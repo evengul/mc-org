@@ -178,6 +178,35 @@ val IdeaCommentAuthorPlugin = createRouteScopedPlugin("IdeaCommentAuthorPlugin")
     }
 }
 
+/**
+ * Only the design's creator passes — superadmins included, who may revert a design to a draft
+ * but not delete it (MCO-624). Must come after [IdeaParamPlugin], whose id it reads.
+ *
+ * This check used to live in the delete pipeline as `.map { if (owner) success else failure }`,
+ * which wraps the failure in a success: every signed-in user could delete every design they
+ * could see.
+ */
+val IdeaOwnerPlugin = createRouteScopedPlugin("IdeaOwnerPlugin") {
+    onUnansweredCall { call ->
+        val user = call.getUser()
+        val ideaId = call.getIdeaId()
+
+        val permitted = DatabaseSteps.query<Unit, Boolean>(
+            sql = SafeSQL.select("SELECT EXISTS(SELECT 1 FROM ideas WHERE id = ? AND created_by = ?)"),
+            parameterSetter = { statement, _ ->
+                statement.setInt(1, ideaId)
+                statement.setInt(2, user.id)
+            },
+            resultMapper = { rs -> rs.next() && rs.getBoolean(1) },
+        ).process(Unit)
+
+        // Fails closed: a database error denies rather than admits.
+        if (permitted !is Result.Success || !permitted.value) {
+            call.forbid("You can only delete your own designs.")
+        }
+    }
+}
+
 val DemoUserPlugin = createRouteScopedPlugin("DemoUserPlugin") {
     onUnansweredCall {
         if (AppConfig.env == Production) {

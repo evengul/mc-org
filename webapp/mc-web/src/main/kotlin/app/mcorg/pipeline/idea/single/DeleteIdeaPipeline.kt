@@ -1,11 +1,8 @@
 package app.mcorg.pipeline.idea.single
 
 import app.mcorg.config.CacheManager
-import app.mcorg.pipeline.Result
-import app.mcorg.pipeline.Step
 import app.mcorg.pipeline.DatabaseSteps
 import app.mcorg.pipeline.SafeSQL
-import app.mcorg.pipeline.failure.AppFailure
 import app.mcorg.presentation.handler.handlePipeline
 import app.mcorg.presentation.templated.dsl.Link
 import app.mcorg.presentation.utils.clientRedirect
@@ -20,35 +17,20 @@ suspend fun ApplicationCall.handleDeleteIdea() {
     handlePipeline(
         onSuccess = { clientRedirect(Link.Ideas.to) }
     ) {
-        ValidateIdeaOwnerStep(userId).run(ideaId)
-        DeleteIdeaStep.run(ideaId)
+        DeleteIdeaStep.run(ideaId to userId)
         CacheManager.onIdeaDeleted(ideaId)
     }
 }
 
-private data class ValidateIdeaOwnerStep(val userId: Int) : Step<Int, AppFailure, Unit> {
-    override suspend fun process(input: Int): Result<AppFailure, Unit> {
-        return DatabaseSteps.query<Int, Boolean>(
-            sql = SafeSQL.select("SELECT COUNT(*) > 0 AS is_owner FROM ideas WHERE id = ? AND created_by = ?"),
-            parameterSetter = { statement, ideaId ->
-                statement.setInt(1, ideaId)
-                statement.setInt(2, userId)
-            },
-            resultMapper = { resultSet ->
-                resultSet.next() && resultSet.getBoolean("is_owner")
-            }
-        ).process(input)
-            .map {
-                if (it) {
-                    Result.success()
-                } else {
-                    Result.failure(AppFailure.AuthError.NotAuthorized)
-                }
-            }
+/**
+ * Scoped by `created_by` as well as `id`. [app.mcorg.presentation.plugins.IdeaOwnerPlugin] on the
+ * route is the authorization; this is the belt to its braces, so a design is never deleted by
+ * someone else even if that plugin is one day dropped from the route tree.
+ */
+private val DeleteIdeaStep = DatabaseSteps.update<Pair<Int, Int>>(
+    sql = SafeSQL.delete("DELETE FROM ideas WHERE id = ? AND created_by = ?"),
+    parameterSetter = { ps, (ideaId, userId) ->
+        ps.setInt(1, ideaId)
+        ps.setInt(2, userId)
     }
-}
-
-private val DeleteIdeaStep = DatabaseSteps.update<Int>(
-    sql = SafeSQL.delete("DELETE FROM ideas WHERE id = ?"),
-    parameterSetter = { ps, input -> ps.setInt(1, input) }
 )
