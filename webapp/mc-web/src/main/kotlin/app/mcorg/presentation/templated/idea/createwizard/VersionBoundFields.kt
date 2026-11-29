@@ -21,7 +21,7 @@ fun DIV.versionBoundFields(supportedVersions: List<MinecraftVersion.Release>, ve
         is MinecraftVersionRange.Unbounded -> {
             p("subtle") {
                 style = "text-align: center;"
-                +"This idea works in all Minecraft versions"
+                +"This design works in all Minecraft versions"
             }
             input {
                 type = InputType.hidden

@@ -123,8 +123,8 @@ private fun FlowContent.whoSees() = legalSection("Who can see what") {
     ul {
         li { +"A world's projects, resources, tasks and tagged containers are visible to its members only." }
         li {
-            +"An idea you publish to the idea bank is visible to everyone signed in to Seam. "
-            +"Ideas you have not published are visible to you and to Seam's operator."
+            +"A design you share with the community is visible to everyone signed in to Seam. "
+            +"Designs you have not shared are visible to you and to Seam's operator."
         }
         li {
             +"If a world admin connects a Discord channel, Seam posts updates about the world there: project and task names, "
@@ -133,8 +133,8 @@ private fun FlowContent.whoSees() = legalSection("Who can see what") {
         }
         li {
             +"Seam's operator can see the list of accounts (username, when they joined, when they last signed in) and the "
-            +"list of worlds (name, Minecraft version, how many members and projects), and can open, edit, publish or remove "
-            +"ideas and comments, to keep the service running and deal with abuse. The operator is not a member of your worlds "
+            +"list of worlds (name, Minecraft version, how many members and projects), and can open, edit, share or remove "
+            +"designs and comments, to keep the service running and deal with abuse. The operator is not a member of your worlds "
             +"and cannot open them through Seam."
         }
     }
@@ -192,7 +192,7 @@ private fun FlowContent.logs() = legalSection("Logs") {
 // webapp/scripts/scrub-fork.sql, run on every worktree and preview copy of the database.
 private fun FlowContent.deleting() = legalSection("Deleting your data") {
     p {
-        +"Deleting your account (Profile → Delete account) immediately removes your Minecraft profile, your memberships, your ideas "
+        +"Deleting your account (Profile → Delete account) immediately removes your Minecraft profile, your memberships, your designs "
         +"and comments, your drafts, your mod links, and every world you are the only member of. A shulker box you are "
         +"carrying stops naming you."
     }

@@ -140,7 +140,7 @@ private fun FlowContent.worldsEmptyState(
         div("worlds-features") {
             worldsFeature("layers", "Plan projects & tasks")
             worldsFeature("route", "Generate resource paths")
-            worldsFeature("lightbulb", "Bank ideas for later")
+            worldsFeature("lightbulb", "Keep designs for later")
         }
     }
 }
@@ -226,7 +226,7 @@ private fun FlowContent.worldHero(world: World, peek: List<WorldProjectPeek>, fr
                         lucide("arrow-right", 15)
                         +"Open & add first project"
                     }
-                    linkButton(ButtonVariant.SECONDARY, href = Link.Ideas.to) { +"Open Ideas bank" }
+                    linkButton(ButtonVariant.SECONDARY, href = Link.Ideas.to) { +"Open Designs" }
                 }
             } else {
                 sectionHeading("Active projects")

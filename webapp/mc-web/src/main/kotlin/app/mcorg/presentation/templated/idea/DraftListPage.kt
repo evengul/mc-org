@@ -32,24 +32,24 @@ fun draftListPage(
     user: TokenProfile,
     drafts: List<IdeaDraft>
 ): String = pageShell(
-    pageTitle = "Seam — My Drafts",
+    pageTitle = "Seam — My drafts",
     user = user,
 ) {
     appHeader(
         user = user,
         breadcrumbBlock = {
-            link("Ideas", "/ideas").current("My Drafts")
+            link("Designs", "/ideas").current("My drafts")
         }
     )
     main {
         container {
             div("drafts-header") {
-                h1("drafts-header__title") { +"My Drafts" }
+                h1("drafts-header__title") { +"My drafts" }
                 linkButton(ButtonVariant.PRIMARY) {
                     href = "#"
                     attributes["hx-post"] = "/ideas/create"
                     attributes["hx-swap"] = "none"
-                    +"New Draft"
+                    +"New design"
                 }
             }
 
@@ -62,7 +62,7 @@ fun draftListPage(
                     // takes any list, and styled because it was not.
                     emptyState(
                         heading = "No drafts yet",
-                        body = "Start a new draft to submit an idea.",
+                        body = "Start a new draft to add a design.",
                     )
                 } else {
                     drafts.forEach { draft ->
@@ -80,7 +80,7 @@ fun kotlinx.html.FlowContent.draftCard(draft: IdeaDraft) {
         div("draft-card__header") {
             div {
                 h2("draft-card__name") {
-                    +(draft.name ?: "Untitled Draft")
+                    +(draft.name ?: "Untitled draft")
                 }
                 p("draft-card__meta") {
                     span { +"Stage: ${draft.currentStage.replace("_", " ").lowercase().replaceFirstChar { it.uppercase() }}" }
@@ -100,7 +100,7 @@ fun kotlinx.html.FlowContent.draftCard(draft: IdeaDraft) {
                     attributes["hx-delete"] = "/ideas/drafts/${draft.id}"
                     hxTarget("#draft-${draft.id}")
                     hxSwap("outerHTML")
-                    attributes["hx-confirm"] = "Cancel editing? The idea will be restored and made visible again. Your changes will be lost."
+                    attributes["hx-confirm"] = "Cancel editing? The design will be restored and made visible again. Your changes will be lost."
                     +"Cancel editing"
                 }
             } else {

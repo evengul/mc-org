@@ -123,7 +123,7 @@ fun FlowContent.appHeader(
             div("app-header__actions") {
                 a(classes = "app-header__link") {
                     href = "/ideas"
-                    +"Ideas"
+                    +"Designs"
                 }
                 if (showProfile) {
                     a(classes = "app-header__link") {

@@ -128,7 +128,7 @@ fun importReviewPage(
                 wizardProgress(wizard)
                 h1("import-review__heading") { +"Review this import" }
                 p("import-review__lead") {
-                    +"Everything below will become a resource to gather. Uncheck what you are not building — you can add it back later from the project."
+                    +"Each material below becomes a resource to gather in the project. Uncheck what you are not building — you can add it back later from the project."
                 }
             }
 
@@ -617,7 +617,7 @@ private fun FlowContent.productionNotice(unrecordable: List<String>) {
             p("import-review__warning") {
                 span("import-review__warning-heading") { +"Not recorded as production: " }
                 +itemNamesFromIds(unrecordable)
-                +". This idea says it produces these, but this world's Minecraft version has no "
+                +". This design says it produces these, but this world's Minecraft version has no "
                 +"such item — the project is created without them."
             }
         }

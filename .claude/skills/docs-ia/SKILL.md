@@ -87,10 +87,10 @@ if activeWorldId    → /worlds/:activeWorldId/roadmap
 **Desktop (≥ 768px)** — one header (`appHeader` in `Navigation.kt`):
 
 ```
-[Logo]   Worlds › [World Name] › [Project]               Ideas   Profile
+[Logo]   Worlds › [World Name] › [Project]             Designs   Profile
 ```
 
-**Mobile (< 768px)** — the default header carries no breadcrumb, and no Ideas link:
+**Mobile (< 768px)** — the default header carries no breadcrumb, and no Designs link:
 
 ```
 [World Name]                                             Profile
@@ -112,9 +112,9 @@ No persistent bottom nav.
 
 ### Decided, not built: one header with a drawer (Q3, MCO-607)
 
-The phone has no way to reach Ideas, and the project page stacks two headers. The decision:
+The phone has no way to reach Designs, and the project page stacks two headers. The decision:
 
-- A **☰ drawer** holding Worlds, Ideas, Profile, Settings and Sign out, with the **world name centred**.
+- A **☰ drawer** holding Worlds, Designs, Profile, Settings and Sign out, with the **world name centred**.
 - On project pages the logo slot becomes **←**, so the second header goes.
 - ⚙ goes into the drawer (Q8).
 
@@ -141,8 +141,8 @@ The breadcrumb locates the *world*; which section of it you are in is the tab. S
 | Settings tab | Worlds › [World Name] |
 | Project page | Worlds › [World Name] › [Project Name] |
 | Project settings | Worlds › [World Name] › [Project Name] › Settings |
-| Idea library | Ideas |
-| One idea | Ideas › [Idea Name] |
+| Design library | Designs |
+| One design | Designs › [Design Name] |
 
 ---
 
@@ -225,14 +225,16 @@ One stacked page per settings scope, with the **danger zone last**. World settin
 
 ---
 
-## Ideas (the idea library)
+## Designs (the design library)
 
 `/ideas` — top-level, linked from the desktop header and from the world empty state.
 
-**Decided (Q7): the library is called Designs**, settled in the Ideas design round (MCO-613, 2026-10-28). The build work, including the rename and the `/designs` URLs, is the *Idea System Overhaul* project (MCO-640 to MCO-646), not this file. Until that ships, the app says "Ideas", and this section describes what renders.
+**Decided (Q7): the library is called Designs**, settled in the Ideas design round (MCO-613, 2026-10-28). Every user-facing string says design (MCO-641): the object is a *design*, the place is *Designs*, "Share with the community" replaces "Publish to hub". The URLs are still `/ideas` until MCO-642 moves them, and code identifiers (`Idea*` types, tables, CSS classes, the `idea_imported` event) stay as they are — out of scope for the rename. A design has *materials* (Litematica's word); a project has *resources* to gather — the import review says so once.
+
+*(This said "Until that ships, the app says \"Ideas\"" until 2026-11-29.)*
 
 - A filterable card grid: version filter, search by name or produced resource.
-- Importing happens on the idea's own page, not on a card. Its world select lists only the worlds whose version the idea supports, so there is no version-mismatch warning to show.
+- Importing happens on the design's own page, not on a card. Its world select lists only the worlds whose version the design supports, so there is no version-mismatch warning to show.
 - Importing creates the project with its resources and no tasks, and lands on the new project's page, or on the batch's next review.
 
 *(This section described import on every card, a version-mismatch modal and two default tasks until 2026-11-27. None of them were built; the compatible-worlds select replaced the modal.)*
@@ -246,9 +248,9 @@ When a world has no projects, the roadmap shows `worldEmptyState`: a world is em
 ```
 ┌───────────────────────┐  ┌───────────────────────┐
 │  Plan your own        │  │  Browse community      │
-│  project              │  │  ideas                 │
+│  project              │  │  designs               │
 │                       │  │                        │
-│  [the three doors]    │  │  [Browse Ideas]        │
+│  [the three doors]    │  │  [Open Designs]        │
 └───────────────────────┘  └───────────────────────┘
 ```
 
@@ -328,4 +330,4 @@ The shared helpers (buttons, modal, empty state, section heading) are adopted by
 | Tasks | Below the plan, collapsed | ✓ Collapsed by default |
 | Roadmap | What a world opens on; first world tab | ✗ It is the world's home |
 | Shelved projects | SHELVED at the foot of the roadmap, folded | ✓ Folded shut; the count is always shown |
-| Ideas | Desktop header + world empty state | ✓ The empty state disappears once projects exist |
+| Designs | Desktop header + world empty state | ✓ The empty state disappears once projects exist |

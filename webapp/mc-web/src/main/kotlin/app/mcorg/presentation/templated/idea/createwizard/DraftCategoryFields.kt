@@ -10,7 +10,7 @@ import app.mcorg.presentation.hxGet
 import app.mcorg.presentation.hxSwap
 import app.mcorg.presentation.hxTarget
 import app.mcorg.presentation.hxTrigger
-import app.mcorg.presentation.templated.utils.toPrettyEnumName
+import app.mcorg.presentation.templated.utils.label
 import kotlinx.html.FlowContent
 import kotlinx.html.InputType
 import kotlinx.html.classes
@@ -66,7 +66,7 @@ fun FlowContent.draftCategorySelect(draft: IdeaDraft) {
                         hxTarget("#category-specific-fields")
                         hxSwap("innerHTML")
                     }
-                    +category.toPrettyEnumName()
+                    +category.label()
                 }
             }
         }

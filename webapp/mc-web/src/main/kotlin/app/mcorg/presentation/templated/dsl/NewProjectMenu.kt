@@ -36,8 +36,8 @@ fun FlowContent.newProjectMenu(worldId: Int) {
                 href = "/ideas"
                 span("np-menu__door-glyph") { +"◆" }
                 span("np-menu__door-text") {
-                    span("np-menu__door-title") { +"From an idea" }
-                    span("np-menu__door-sub") { +"browse the bank" }
+                    span("np-menu__door-title") { +"From a design" }
+                    span("np-menu__door-sub") { +"browse Designs" }
                 }
             }
             button(classes = "np-menu__door") {

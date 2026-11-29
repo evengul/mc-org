@@ -241,7 +241,7 @@ class DraftLifecycleIT : WithUser() {
 
         val response = client.get("/ideas/create") { addAuthCookie(this, ideaCreator) }
         assertEquals(HttpStatusCode.OK, response.status)
-        assertContains(response.bodyAsText(), "My Drafts")
+        assertContains(response.bodyAsText(), "My drafts")
     }
 
     @Test

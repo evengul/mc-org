@@ -107,7 +107,7 @@ private data class ValidateNoExistingCommentStep(val ideaId: Int, val userId: In
             return when (result) {
                 is Result.Success -> {
                     if (result.value) {
-                        Result.failure(AppFailure.customValidationError("user", "You have already commented on this idea"))
+                        Result.failure(AppFailure.customValidationError("user", "You have already commented on this design"))
                     } else {
                         Result.success(input)
                     }

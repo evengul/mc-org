@@ -88,12 +88,12 @@ fun kotlinx.html.FlowContent.worldEmptyState(worldId: Int) {
             }
         }
         div("empty-state-card") {
-            h2("empty-state-card__heading") { +"Browse community ideas" }
-            p("empty-state-card__body") { +"Explore projects shared by the community and import them to get started quickly." }
+            h2("empty-state-card__heading") { +"Browse community designs" }
+            p("empty-state-card__body") { +"Explore designs shared by the community and import one to get started quickly." }
             div("empty-state-card__actions") {
                 linkButton(ButtonVariant.SECONDARY) {
                     href = "/ideas"
-                    +"Browse Ideas"
+                    +"Open Designs"
                 }
             }
         }

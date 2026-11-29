@@ -401,7 +401,7 @@ private object ValidateVersionRangeStep : Step<Pair<Int, Int>, AppFailure, Pair<
         return if (ideaVersion.getOrNull()!!.contains(worldVersion.getOrNull()!!)) {
             Result.Success(input)
         } else {
-            Result.Failure(AppFailure.customValidationError("idea", "Idea is not compatible with the world's Minecraft version"))
+            Result.Failure(AppFailure.customValidationError("idea", "This design does not work in this world's Minecraft version"))
         }
     }
 }

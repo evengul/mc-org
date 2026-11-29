@@ -13,6 +13,7 @@ import app.mcorg.presentation.hxTarget
 import app.mcorg.presentation.templated.dsl.Link
 import app.mcorg.presentation.templated.dsl.emptyState
 import app.mcorg.presentation.templated.utils.formatAsRelativeOrDate
+import app.mcorg.presentation.templated.utils.label
 import app.mcorg.presentation.templated.utils.toPrettyEnumName
 import kotlinx.html.*
 import kotlin.math.min
@@ -20,7 +21,7 @@ import java.net.URLEncoder
 
 fun FlowContent.ideasListContainerContent(result: PaginatedResult<Idea>, filters: IdeaSearchFilters) {
     if (result.items.isEmpty()) {
-        emptyState(heading = "No ideas match your filters")
+        emptyState(heading = "No designs match your filters")
     } else {
         div("ideas-card-grid") {
             result.items.forEach { idea ->
@@ -41,7 +42,7 @@ fun FlowContent.ideaCard(idea: Idea) {
             if (idea.visibility == IdeaVisibility.PRIVATE) {
                 span("badge badge--status") { +"Private" }
             }
-            span("badge") { +idea.category.toPrettyEnumName() }
+            span("badge") { +idea.category.label() }
         }
         p("idea-card__meta") {
             +"by ${idea.author.name} • ${idea.createdAt.formatAsRelativeOrDate()}"

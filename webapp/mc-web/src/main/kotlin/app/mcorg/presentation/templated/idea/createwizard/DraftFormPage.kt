@@ -51,21 +51,21 @@ fun draftFormPage(
     itemNames: Map<String, String>,
     errors: List<ValidationFailure> = emptyList(),
 ): String = pageShell(
-    pageTitle = "Seam — New Idea",
+    pageTitle = "Seam — New design",
     user = user,
 ) {
     appHeader(
         user = user,
         breadcrumbBlock = {
-            link("Ideas", "/ideas").link("Drafts", "/ideas/create").current(draft.name ?: "New idea")
+            link("Designs", "/ideas").link("My drafts", "/ideas/create").current(draft.name ?: "New design")
         }
     )
     main {
         container {
             div("idea-form-head") {
-                h1("idea-form__title") { +(draft.name ?: "New idea") }
+                h1("idea-form__title") { +(draft.name ?: "New design") }
                 p("idea-form__subtitle") {
-                    +"A name and a category are all you need. Everything else is optional, and it stays private until you publish it to the hub."
+                    +"A name and a category are all you need. Everything else is optional, and it stays private until you share it with the community."
                 }
             }
             div {
@@ -138,7 +138,7 @@ private fun FlowContent.draftFormContent(
         div("idea-form__actions") {
             primaryButton {
                 type = ButtonType.submit
-                +"Save Idea"
+                +"Save design"
             }
             // Posts the same fields to a route that skips validation, so "later" actually keeps
             // what you typed instead of quietly dropping it on the way out.

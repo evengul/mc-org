@@ -284,12 +284,12 @@ the stripe-and-glyph notice a generated-UI tell: verdict D.)*
 
 ### Navigation Header
 
-**Desktop** — 56px tall. Logo left, breadcrumb center-left in IBM Plex Mono `--text-sm`, Ideas and Profile links right. No settings gear: settings lives on the thing it configures — a world tab, and a labelled button in the project header (docs-ia, "Navigation Chrome"; MCO-540).
+**Desktop** — 56px tall. Logo left, breadcrumb center-left in IBM Plex Mono `--text-sm`, Designs and Profile links right. No settings gear: settings lives on the thing it configures — a world tab, and a labelled button in the project header (docs-ia, "Navigation Chrome"; MCO-540).
 
 Breadcrumb: `›` separators in `--text-disabled`. Current page: `--text-primary`, not a link. Prior segments: links.
 
 **Mobile** — 56px tall. World name in IBM Plex Mono (a link to the world), Profile right. No
-breadcrumb and no Ideas link.
+breadcrumb and no Designs link.
 
 Project page on a phone: a second header under it, with a back arrow left, the project name, and
 `⚙ Settings` right.
@@ -298,7 +298,7 @@ CSS: `.app-header`, `.app-header__desktop`, `.app-header__mobile`, `.breadcrumb`
 `.breadcrumb__item`, `.breadcrumb__item--current`, `.breadcrumb__sep`,
 `.project-detail__mobile-header`
 
-**Decided, not built (Q3, MCO-607):** on a phone, a ☰ drawer (Worlds, Ideas, Profile, Settings,
+**Decided, not built (Q3, MCO-607):** on a phone, a ☰ drawer (Worlds, Designs, Profile, Settings,
 Sign out) with the world name centred; on project pages the logo slot becomes ←, and the second
 header goes. The shell design round draws it.
 

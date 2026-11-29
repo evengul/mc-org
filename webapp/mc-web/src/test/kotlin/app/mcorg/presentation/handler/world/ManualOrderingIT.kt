@@ -236,7 +236,7 @@ class ManualOrderingIT : WithUser() {
         val id = orderings(world).single().id
 
         val body = client.get("/worlds/$world/roadmap") { addAuthCookie(this) }.bodyAsText()
-        assertContains(body, "Came in with an imported idea — no reason recorded.")
+        assertContains(body, "Came in with an imported design — no reason recorded.")
 
         val response = client.delete("/worlds/$world/roadmap/ordering/$id") {
             addAuthCookie(this)
