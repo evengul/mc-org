@@ -101,8 +101,14 @@ private fun FlowContent.materialListBody(
  * internal disambiguator, not something a builder reading a shopping list needs, so it is dropped
  * here. Falls back to tidying the raw id when the item is not in the catalog at all.
  */
-internal fun IdeaMaterial.displayName(): String =
-    name?.removeSuffix(" (Block)")?.removeSuffix(" (Item)") ?: itemId.prettifyId()
+internal fun IdeaMaterial.displayName(): String = itemDisplayName(itemId, name)
+
+/**
+ * [catalogName] with its suffix dropped, or the tidied [itemId] when the catalog has no name for it.
+ * Shared by every idea surface that shows an item to the person writing or reading a design.
+ */
+internal fun itemDisplayName(itemId: String, catalogName: String?): String =
+    catalogName?.removeSuffix(" (Block)")?.removeSuffix(" (Item)") ?: itemId.prettifyId()
 
 /**
  * Digit grouping separator: U+202F NARROW NO-BREAK SPACE. Written as an escape on purpose — as a

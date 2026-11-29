@@ -47,6 +47,8 @@ fun draftFormPage(
     user: TokenProfile,
     draft: IdeaDraft,
     supportedVersions: List<MinecraftVersion.Release>,
+    /** Catalog names for the draft's item ids, so its rows read as names (MCO-445). */
+    itemNames: Map<String, String>,
     errors: List<ValidationFailure> = emptyList(),
 ): String = pageShell(
     pageTitle = "Seam — New Idea",
@@ -68,7 +70,7 @@ fun draftFormPage(
             }
             div {
                 id = DRAFT_FORM_ID
-                draftFormContent(draft, supportedVersions, errors, user.minecraftUsername)
+                draftFormContent(draft, supportedVersions, itemNames, errors, user.minecraftUsername)
             }
         }
     }
@@ -78,11 +80,12 @@ fun draftFormPage(
 fun draftFormFragment(
     draft: IdeaDraft,
     supportedVersions: List<MinecraftVersion.Release>,
+    itemNames: Map<String, String>,
     errors: List<ValidationFailure>,
     defaultAuthorName: String,
 ): String = createHTML().div {
     id = DRAFT_FORM_ID
-    draftFormContent(draft, supportedVersions, errors, defaultAuthorName)
+    draftFormContent(draft, supportedVersions, itemNames, errors, defaultAuthorName)
 }
 
 const val DRAFT_FORM_ID = "idea-form"
@@ -90,6 +93,7 @@ const val DRAFT_FORM_ID = "idea-form"
 private fun FlowContent.draftFormContent(
     draft: IdeaDraft,
     supportedVersions: List<MinecraftVersion.Release>,
+    itemNames: Map<String, String>,
     errors: List<ValidationFailure>,
     defaultAuthorName: String,
 ) {
@@ -122,8 +126,8 @@ private fun FlowContent.draftFormContent(
         // "Materials" alone stopped covering this section when production moved in (MCO-412):
         // it now holds both what the design consumes and what it makes.
         optionalSection("Materials and output", "What it takes to build and what it produces — or drop in a .litematic") {
-            draftItemRequirementFields(draft)
-            draftProductionFields(draft)
+            draftItemRequirementFields(draft, itemNames)
+            draftProductionFields(draft, itemNames)
         }
 
         optionalSection("Versions and credit", "Defaults to all versions, credited to you") {

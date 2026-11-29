@@ -16,6 +16,8 @@ import app.mcorg.presentation.templated.idea.createwizard.draftFormFragment
 import app.mcorg.presentation.templated.idea.createwizard.draftFormPage
 import app.mcorg.presentation.templated.idea.draftListPage
 import app.mcorg.pipeline.idea.commonsteps.GetIdeaStep
+import app.mcorg.pipeline.idea.commonsteps.GetItemDisplayNamesStep
+import app.mcorg.domain.model.idea.IdeaDraft
 import app.mcorg.presentation.utils.clientRedirect
 import app.mcorg.presentation.utils.getIdeaId
 import app.mcorg.presentation.utils.getUser
@@ -120,7 +122,7 @@ suspend fun ApplicationCall.handleGetDraftWizard() {
 
     handlePipeline(
         onSuccess = { draft ->
-            respondHtml(draftFormPage(user, draft, supportedVersions))
+            respondHtml(draftFormPage(user, draft, supportedVersions, draftItemNames(draft)))
         }
     ) {
         GetDraftStep().run(GetDraftInput(draftId, user.id))
@@ -207,6 +209,7 @@ suspend fun ApplicationCall.handlePublishDraft() {
             draftFormFragment(
                 draft = draft,
                 supportedVersions = GetSupportedVersionsStep.getSupportedVersions(),
+                itemNames = draftItemNames(draft),
                 errors = validationErrors,
                 defaultAuthorName = user.minecraftUsername,
             ),
@@ -224,6 +227,27 @@ suspend fun ApplicationCall.handlePublishDraft() {
         PublishDraftStep().run(PublishDraftInput(draft, user.id))
     }
 }
+
+/**
+ * Catalog names for every item id the draft's rows show — materials, production rates and each
+ * build-time variant's materials (MCO-445). The draft JSON keeps ids only.
+ *
+ * Display only, so a failed lookup degrades to tidied ids rather than failing the page.
+ */
+private suspend fun draftItemNames(draft: IdeaDraft): Map<String, String> {
+    val data = runCatching { draftJson.decodeFromString(DraftData.serializer(), draft.data) }.getOrNull()
+        ?: return emptyMap()
+    val ids = buildSet {
+        data.itemRequirements?.keys?.let(::addAll)
+        data.productionModes.orEmpty().forEach { mode ->
+            addAll(mode.rates.keys)
+            addAll(mode.requirements.keys)
+        }
+    }
+    return GetItemDisplayNamesStep.process(ids).getOrNull().orEmpty()
+}
+
+private val draftJson = Json { ignoreUnknownKeys = true; isLenient = true }
 
 /** A draft id that is not a number, or a draft that is not the caller's or no longer exists. */
 private suspend fun ApplicationCall.respondDraftNotFound() = respondRefusal(

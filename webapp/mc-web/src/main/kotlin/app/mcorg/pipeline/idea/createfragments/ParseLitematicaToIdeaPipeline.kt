@@ -2,16 +2,16 @@ package app.mcorg.pipeline.idea.createfragments
 
 import app.mcorg.presentation.templated.dsl.ghostButton
 import app.mcorg.domain.model.minecraft.Litematica
-import app.mcorg.domain.model.minecraft.MinecraftVersionRange
 import app.mcorg.pipeline.Result
 import app.mcorg.pipeline.Step
 import app.mcorg.pipeline.failure.AppFailure
-import app.mcorg.pipeline.idea.commonsteps.GetItemsInVersionRangeStep
+import app.mcorg.pipeline.idea.commonsteps.GetItemDisplayNamesStep
 import app.mcorg.pipeline.project.LitematicParts
 import app.mcorg.pipeline.project.ReceiveSchematicStep
 import app.mcorg.pipeline.project.SchematicParseGate
 import app.mcorg.pipeline.project.readLitematicParts
 import app.mcorg.presentation.handler.handlePipeline
+import app.mcorg.presentation.templated.idea.itemDisplayName
 import app.mcorg.presentation.plugins.UPLOAD_TOO_LARGE_MESSAGE
 import app.mcorg.presentation.utils.respondHtml
 import io.ktor.http.content.MultiPartData
@@ -46,15 +46,13 @@ suspend fun ApplicationCall.handleParseLitematica() {
 
     handlePipeline(
         onSuccess = { (_, litematica) ->
-            val allItems = GetItemsInVersionRangeStep.process(MinecraftVersionRange.Unbounded)
-                .getOrNull()
-                .orEmpty()
-                .associateBy { it.id }
+            // Display only: a failed lookup leaves tidied ids, never a failed upload (MCO-445).
+            val names = GetItemDisplayNamesStep.process(litematica.items.keys).getOrNull().orEmpty()
 
             val html = litematica.items.entries
                 .sortedByDescending { it.value }
                 .joinToString("") { (itemId, qty) ->
-                    val itemName = allItems[itemId]?.name ?: itemId
+                    val itemName = itemDisplayName(itemId, names[itemId])
                     createHTML().li("item-req") {
                         // Scoped by mode: the same item appears in several variants' lists, and
                         // duplicate ids would make the de-duplication lookup pick the wrong row.

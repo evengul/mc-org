@@ -105,6 +105,17 @@ fun draftItemSearchScript() = """
         return field ? field.value.trim() : '';
     }
 
+    /**
+     * The picked item's name for a row label, without the catalog's " (Item)" / " (Block)" suffix,
+     * or the id when no label was set. Kotlin's `itemDisplayName` is the server-side twin, and the
+     * two must agree or a row reads differently after a reload (MCO-445).
+     */
+    function selectedItemLabelIn(combo) {
+        var label = combo && combo.querySelector('.item-search-selected-label');
+        var name = label ? label.textContent.trim() : '';
+        return name.replace(/ \((Block|Item)\)${'$'}/, '') || selectedItemIn(combo);
+    }
+
     function clearSelectedItem(combo) {
         if (!combo) return;
         combo.querySelector('.item-search-selected-id').value = '';
