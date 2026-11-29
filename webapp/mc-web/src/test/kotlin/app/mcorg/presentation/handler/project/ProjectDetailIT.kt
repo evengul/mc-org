@@ -91,6 +91,26 @@ class ProjectDetailIT : WithUser() {
         assertContains(body, "plan-task-section")
     }
 
+    /**
+     * Tasks are listed in the order they were written: the same order the mod gets, and where a
+     * new task is appended. Sorting open-first and A→Z put "Construct last thing" before "second",
+     * and moved a task just added once the page reloaded (MCO-610).
+     */
+    @Test
+    fun `tasks are listed in the order they were added, done ones included`() = testApplication {
+        setupRoutes()
+        val ordered = createProject(worldId)
+        val first = createTask(ordered, "Construct first thing")
+        createTask(ordered, "Construct second thing")
+        createTask(ordered, "Construct last thing")
+        completeTask(first)
+
+        val body = client.get("/worlds/$worldId/projects/$ordered") { addAuthCookie(this) }.bodyAsText()
+
+        val names = Regex("task-row__name[^\"]*\">([^<]+)<").findAll(body).map { it.groupValues[1] }.toList()
+        assertEquals(listOf("Construct first thing", "Construct second thing", "Construct last thing"), names)
+    }
+
     @Test
     fun `the mobile back button goes to the roadmap, like the breadcrumb`() = testApplication {
         setupRoutes()
@@ -327,6 +347,13 @@ class ProjectDetailIT : WithUser() {
             }
         ).process(Unit)
         (result as Result.Success).value
+    }
+
+    private fun completeTask(taskId: Int) = runBlocking {
+        DatabaseSteps.update<Int>(
+            sql = SafeSQL.update("UPDATE action_task SET completed = TRUE WHERE id = ?"),
+            parameterSetter = { stmt, id -> stmt.setInt(1, id) }
+        ).process(taskId)
     }
 
     private fun getCollected(id: Int): Int = runBlocking {

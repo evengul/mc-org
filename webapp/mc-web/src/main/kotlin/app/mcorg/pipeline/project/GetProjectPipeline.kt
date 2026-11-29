@@ -29,8 +29,7 @@ import app.mcorg.pipeline.project.resources.GetProductionsViewStep
 import app.mcorg.presentation.templated.dsl.pages.ProductionsView
 import app.mcorg.pipeline.resources.commonsteps.GetAllResourceGatheringItemsStep
 import app.mcorg.pipeline.resources.commonsteps.GetProgressForProjectStep
-import app.mcorg.pipeline.task.SearchTasksInput
-import app.mcorg.pipeline.task.SearchTasksStep
+import app.mcorg.pipeline.task.commonsteps.GetActionTasksForProjectStep
 import app.mcorg.pipeline.world.ValidateWorldMemberRole
 import app.mcorg.presentation.handler.defaultHandleError
 import app.mcorg.presentation.templated.dsl.pages.projectDetailPage
@@ -63,7 +62,7 @@ suspend fun ApplicationCall.handleGetProject() {
 
     val productions = GetProductionsViewStep.process(projectId).getOrNull() ?: ProductionsView(emptyList())
 
-    val tasks = when (val result = SearchTasksStep(projectId).process(SearchTasksInput(completionStatus = "ALL"))) {
+    val tasks = when (val result = GetActionTasksForProjectStep.process(projectId)) {
         is Result.Success -> result.value
         is Result.Failure -> {
             defaultHandleError(result.error)
