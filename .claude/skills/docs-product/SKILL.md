@@ -101,8 +101,8 @@ Rules that follow from this:
   together — which is why the CTA is **lapis, not copper/green** (copper read as red and
   collided with danger).
 - **Never convey state by colour alone.** Success/warning/danger must *also* carry an
-  icon or text label. Status badges already do this (they are text-labelled); callouts
-  carry an icon. Honour this in any new component.
+  icon or text label. Status badges already do this (they are text-labelled), and notices
+  say their state in their first words (`.callout__lead`). Honour this in any new component.
 
 ---
 

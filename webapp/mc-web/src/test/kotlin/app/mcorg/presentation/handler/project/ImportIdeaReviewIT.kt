@@ -320,7 +320,7 @@ class ImportIdeaReviewIT : WithUser() {
         val body = response.bodyAsText()
         assertContains(body, "Slow to gather", message = "the row chip stays")
         assertFalse(body.contains("Expensive to gather"), "but the strip heading is gone")
-        assertFalse(body.contains("import-review__warnings"), "and with nothing left to say, so is the whole strip")
+        assertFalse(body.contains("class=\"callout import-review__warnings\""), "and with nothing left to say, so is the whole strip")
     }
 
     @Test

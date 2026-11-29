@@ -78,7 +78,6 @@ private fun kotlinx.html.FlowContent.landingHero(microsoftUrl: String, error: Si
             alt = "A Seam work list: blocks to gather with the amount still needed, where each comes from, and a Log button per row, then the small jobs as chips."
             attributes["width"] = "1048"
             attributes["height"] = "398"
-            attributes["loading"] = "lazy"
         }
     }
 }
