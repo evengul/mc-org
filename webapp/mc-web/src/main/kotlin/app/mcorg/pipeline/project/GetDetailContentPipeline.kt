@@ -15,8 +15,7 @@ import app.mcorg.pipeline.resources.pendingFarmSuppliesFor
 import app.mcorg.pipeline.resources.prerequisiteFarmsFor
 import app.mcorg.pipeline.resources.commonsteps.GetAllResourceGatheringItemsStep
 import app.mcorg.pipeline.resources.commonsteps.GetProgressForProjectStep
-import app.mcorg.pipeline.task.SearchTasksInput
-import app.mcorg.pipeline.task.SearchTasksStep
+import app.mcorg.pipeline.task.commonsteps.GetActionTasksForProjectStep
 import app.mcorg.presentation.handler.defaultHandleError
 import app.mcorg.presentation.templated.dsl.pages.gatheringPlannerFragment
 import app.mcorg.pipeline.world.settings.general.versionGapsForPlan
@@ -60,7 +59,7 @@ suspend fun ApplicationCall.respondGatheringPlannerContent(outOfBand: Boolean = 
     }
 
     val resources = GetAllResourceGatheringItemsStep.process(projectId).getOrNull() ?: emptyList()
-    val tasks = when (val result = SearchTasksStep(projectId).process(SearchTasksInput(completionStatus = "ALL"))) {
+    val tasks = when (val result = GetActionTasksForProjectStep.process(projectId)) {
         is Result.Success -> result.value
         is Result.Failure -> {
             defaultHandleError(result.error)

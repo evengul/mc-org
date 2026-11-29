@@ -81,7 +81,8 @@ fun FlowContent.addTaskInline(worldId: Int, projectId: Int) {
             id = "add-task-form"
             attributes["hx-post"] = "/worlds/$worldId/projects/$projectId/tasks"
             attributes["hx-target"] = "#task-list"
-            attributes["hx-swap"] = "afterbegin"
+            // The list loads oldest first, so a new task belongs at the bottom.
+            attributes["hx-swap"] = "beforeend"
             hxOnSuccess("this.reset(); this.classList.remove('add-task-inline--visible');")
             input(type = InputType.text, classes = "add-task-inline__input") {
                 name = "name"

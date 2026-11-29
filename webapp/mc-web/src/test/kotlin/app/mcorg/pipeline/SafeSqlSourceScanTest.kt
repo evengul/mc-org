@@ -36,9 +36,6 @@ class SafeSqlSourceScanTest {
         "app/mcorg/api/ReporterStore.kt" to mapOf(
             "placeholders" to "a run of literal '?' sized to the id list; every id is bound with setLong",
         ),
-        "app/mcorg/pipeline/task/SearchTasksStep.kt" to mapOf(
-            "sortBy" to "chosen by a `when` over fixed ORDER BY clauses; the request value itself never reaches the SQL",
-        ),
         "app/mcorg/pipeline/project/commonsteps/SearchProjectsStep.kt" to mapOf(
             "sortBy" to "chosen by a `when` over fixed ORDER BY clauses; the request value itself never reaches the SQL",
         ),

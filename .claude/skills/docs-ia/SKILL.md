@@ -265,8 +265,33 @@ Recorded on the Webapp coherence pass project (P-MCO-63, 2026-10-09). Each is th
 ### Project state: one vocabulary (Q4)
 
 - **As built:** `ProjectState` has seven values: Pending, Active, Paused, Done, Cancelled, Archived, Decommissioned. Its labels (`ProjectStateBadge.kt`) are mapped onto four badge styles, so Paused, Cancelled, Archived and Decommissioned all look alike. The world tally on the Worlds page uses its own words ("in flight", "queued").
-- **Decided, not built:** the `ProjectState` labels everywhere, the world tally's words included. Glyphs only where the roadmap needs one in a dense cell. Paused, Cancelled, Archived and Decommissioned each get a visual of their own.
-- **First:** the state audit (MCO-609) asks what state, stage, type and progress are for and which a player should ever set, since much of it is derived from gathering. Tasks get their own audit (MCO-610).
+- **Decided, not built:** one set of labels everywhere, the world tally's words included. Glyphs only where the roadmap needs one in a dense cell. Each state the player can choose gets a visual of its own.
+
+**What a player chooses, and what Seam derives** (MCO-609, 2026-11-29). A player sets a state only for a fact Seam cannot observe. Everything Seam can see, it works out itself.
+
+| Shown as | Stored | Who sets it |
+|---|---|---|
+| *planned* | one "open" state | Derived: nothing gathered and no task done |
+| *building* | the same "open" state | Derived: anything gathered, or any task done (`GetStartedProjectsStep`'s rule) |
+| Paused | PAUSED | The player |
+| Done | DONE | The player. Seam cannot see the build, and Done makes a farm's output world supply. When everything is gathered and every task is done, Seam says "ready to mark done" and offers it, but never sets it. |
+| Decommissioned | DECOMMISSIONED | The player, only from Done, with an optional reason. It means it was built, worked, and stopped. |
+| Shelved | SHELVED | The player: not doing this, or out of the way. It replaces Cancelled and Archived. |
+
+- **Why:** PENDING and ACTIVE recorded which way a project came in, not whether anyone had started it. Every import arrives ACTIVE, and nothing moved a project after that. The roadmap already ignored them for "building / planned" (MCO-579). On the owner's worlds, Cancelled had no rows and Archived had one.
+- **"Started" and "ready to mark done" each have one definition.** The roadmap's badges, its notes and the project page all read them. A note that says "ready" from tasks alone is wrong whenever there is gathering left.
+- **No stage, no type.** `ProjectStage` was frozen at creation (a blank project read IDEA forever), and `ProjectType` was asked once and read only by the Discord embed. Both go, in mc-org, seam-mod (the Notebook's "Stage:" line) and seam-discord. Nothing replaces them: what a project is for is said by what it makes and needs.
+- **Built by:** MCO-579 (the state model and the removal of stage), MCO-702 (the removal of type), MCO-611 (the words and visuals).
+
+### Tasks: the work the plan can't know (MCO-610)
+
+Decided 2026-11-29.
+
+- **What a task is.** A task is work the plan can't know about: clearing the site, spawn-proofing, build steps, setting up. It is free text and a checkbox. Gathering belongs in the plan. A task that names items ("Find 20 slimeblocks") is allowed, but nothing turns it into a resource.
+- **Progress.** Gathering and tasks are shown side by side and never blended into one number, because items and tasks are different units. Both must be complete before Seam says "ready to mark done".
+- **Order.** Tasks are listed in the order they were written, everywhere: on the project page, through `/api/v1` to the mod, and where a new task is added (at the bottom). Ticking a task doesn't move it. *(Until 2026-11-29 the page sorted open tasks first and then A→Z, while the mod got creation order.)*
+- **A project with only tasks** is a supported kind of project.
+- **Open (MCO-611):** where tasks sit on a page whose spine is the plan. Some come before gathering (site prep) and some after (build steps), so a fixed section at either end is wrong for half of them. How a player reorders tasks is also open.
 
 ### Quantities count in shulker boxes (Q5)
 

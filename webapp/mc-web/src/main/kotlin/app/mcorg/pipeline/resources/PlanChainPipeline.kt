@@ -19,8 +19,7 @@ import app.mcorg.pipeline.minecraft.GetItemSourceGraphForVersionStep
 import app.mcorg.pipeline.project.commonsteps.GetProjectByIdStep
 import app.mcorg.pipeline.resources.commonsteps.GetAllResourceGatheringItemsStep
 import app.mcorg.pipeline.resources.commonsteps.GetProgressForProjectStep
-import app.mcorg.pipeline.task.SearchTasksInput
-import app.mcorg.pipeline.task.SearchTasksStep
+import app.mcorg.pipeline.task.commonsteps.GetActionTasksForProjectStep
 import app.mcorg.presentation.handler.defaultHandleError
 import app.mcorg.presentation.templated.dsl.pages.drillChainFragment
 import app.mcorg.presentation.templated.dsl.pages.drillNotFoundFragment
@@ -444,7 +443,7 @@ internal suspend fun ApplicationCall.listRerenderFragment(
             return null
         }
     }
-    val tasks = when (val r = SearchTasksStep(projectId).process(SearchTasksInput(completionStatus = "ALL"))) {
+    val tasks = when (val r = GetActionTasksForProjectStep.process(projectId)) {
         is Result.Success -> r.value
         is Result.Failure -> {
             defaultHandleError(r.error)
