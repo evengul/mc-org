@@ -160,7 +160,7 @@ class NeedsAttentionSectionTest {
         val nodes = (1..12).map { question(tag("filler_$it", "Filler $it"), 1_000L) } + blocked(netherPortal, 2)
         val html = render(plan(*nodes.toTypedArray()))
 
-        assertContains(visiblePart(html), "Blocked: ")
+        assertContains(visiblePart(html), "callout__lead\">Blocked:</span>")
         assertContains(visiblePart(html), "Nether Portal")
     }
 

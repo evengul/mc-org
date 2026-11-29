@@ -226,7 +226,7 @@ class ImportReviewPageTest {
             warnings = classifyImportWarnings(mapOf(dragonEgg to 50), null),
         )
 
-        assertContains(html, "callout__icon")
+        assertContains(html, "import-review__warnings")
         assertFalse(html.contains("Not obtainable in survival"), "and says nothing it has no basis for")
     }
 
@@ -367,7 +367,7 @@ class ImportReviewPageTest {
         )
 
         assertContains(html, "That is normal for a farm or a sorter")
-        assertFalse(html.contains("callout__icon"), "no warning icon for something that is not wrong")
+        assertFalse(html.contains("import-review__warnings"), "no warning strip for something that is not wrong")
     }
 
     @Test

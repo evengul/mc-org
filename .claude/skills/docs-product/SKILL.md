@@ -131,7 +131,7 @@ set on the class, not a token.
 > it rendered at the *inherited* size. MCO-388 folded them into `--text-xl`. Don't reintroduce
 > the name; `--text-lg` / `--text-xl` are the two heading steps.
 
-**Section headers** render as: uppercase, letter-spacing 0.08em, muted color. CSS class: `.section-label`. Example: `RESOURCES TO GATHER`.
+**Section headers** render as: uppercase, letter-spacing 0.08em, muted color. CSS class: `.section-label`. Example: `NEXT UP`. One per panel, at most three words, nothing after it but a count (AI tells, rule 1).
 
 ---
 
@@ -158,7 +158,7 @@ Max content width: `1080px`. Mobile breakpoint: `768px`.
 | Token | Value | Use |
 |-------|-------|-----|
 | `--radius` | 6px | Everything by default — **buttons always**, cards, inputs, panels |
-| `--radius-pill` | 999px | Badges, chips, sort pills. **Never buttons.** |
+| `--radius-pill` | 999px | The project state badge. **Never buttons**, and no other attribute (AI tells, rule 2). |
 
 Shadows are **ink-coloured** — `rgba(42, 34, 24, …)`, i.e. `--text-primary` at low alpha. A
 shadow on warm paper is a smudge of the same ink, never a neutral grey halo. Two levels only:
@@ -265,17 +265,22 @@ Dense data table: the targets a player defined, behind the list toggle.
 - Mobile: thead hidden, rows become stacked cards with `data-label` attributes on td
 - CSS: `.data-table`, plus `.plan-resource-table` for the project's own (`PlanResourceTable.kt`)
 
-### Warning / Notice Callout
+### Notice (callout)
 
-Used for partial dependency notices and inline warnings. **Not a banner. Not full-width.**
+Used for inline warnings, errors, confirmations and notes. **Not a banner. Not full-width.**
 
-- Left border: 3px `--amber`
-- Background: `--bg-raised`
-- Padding: `--space-3` / `--space-4`
-- IBM Plex Mono `⚠` in amber, then Inter body text
-- CSS: `.callout`, `.callout__icon`, `.callout__body`
-- Info variant: `.callout--info` (lapis `--accent` rule + ⓘ icon — the "quiet lapis")
-- Success variant: `.callout--success` (`--green` rule + ✓ icon)
+- A plain paper box: `--bg-raised`, 1px `--border` all round, `--radius`
+- Padding: `--space-3` / `--space-4`; Inter body text
+- **The first words say the state** ("Couldn't sign in.", "Blocked:", "Copy this token now.") in
+  `.callout__lead`: IBM Plex Mono, weight 600, in the state's colour (`--red` error, `--amber`
+  warning, `--green` success; ink for a note). The words carry the state, so colour is never
+  alone. A note with no state to report (an explanation) needs no lead.
+- No side stripe and no glyph.
+- CSS: `.callout`, `.callout__lead`, `.callout__body`; variants `.callout--error`,
+  `.callout--success`, `.callout--info`. The default is a warning.
+
+*(Until 2026-11-29 a callout was a 3px coloured left stripe with a glyph (⚠ ✓ ⓘ !). MCO-659 judged
+the stripe-and-glyph notice a generated-UI tell: verdict D.)*
 
 ### Navigation Header
 
@@ -336,6 +341,14 @@ As built there are four ways to confirm a delete, and the shared confirm modal's
 Destructive actions live in a danger zone at the foot of the thing's settings page (`dangerZone`),
 not in a page header. Project delete has moved there already.
 
+**How the danger zone looks (MCO-659, verdict E; MCO-614 applies it):** the last section, headed by
+what it does ("Delete world"), in sentence case, with no ⚠, no red fill and no red border. One
+sentence says what goes with it, with numbers ("Its 30 projects and their tasks and resources go
+with it."). The red button is its only red. No "there is no going back" and no "this action cannot
+be undone": the type-the-name confirm says that by making you do it. *(As built it is still a
+red-tinted, red-bordered "⚠ Danger Zone" box with GitHub's copy, on world settings, project
+settings and profile.)*
+
 ### Task List
 
 - Checkboxes: CSS-styled, 18px, border `--border`, checked: `--green` background
@@ -350,11 +363,14 @@ Use **Lucide** icons only. Icons only where they carry meaning not expressed by 
 
 | Icon | Usage |
 |------|-------|
-| `←` | Back navigation |
-| `⚙` | Settings, on a button beside its label (`aria-hidden`); never alone, never on a nav tab |
+| `←` | Back, only where it stands alone (the phone header); never beside a "Back to …" label |
+| `⚙` | Settings, on a button beside its label (`aria-hidden`); never alone, never on a nav tab (MCO-540) |
 | `☰` | Hamburger / drawer |
-| `⚠` | Warning callout |
-| `+` | Add actions (prefer text button over icon-only) |
+| `+` | Create buttons only (prefer text button over icon-only) |
+| `⇄` | A source the player can switch |
+
+*(This table listed `⚠` for the warning callout until 2026-11-29; MCO-659 removed glyphs from
+notices.)*
 
 No icon decorations on nav items. No custom icons, apart from the item glyphs, which draw
 Minecraft items rather than UI actions (`itemGlyph`).
@@ -408,6 +424,48 @@ re-add the set — write the component's own rule instead.
 
 ---
 
+## AI tells
+
+Much of the app's copy and styling was written by agents, and some of it reads as generated
+rather than made for this game. MCO-659 (2026-11-29) gave each pattern a verdict. New work follows
+these rules, and each design round applies them on its own pages. Where a rule names an issue, the
+build still breaks it until that issue lands.
+
+1. **Uppercase letter-spaced labels:** one per panel, naming the panel, at most three words.
+   Nothing follows on the line except a count: no em dash, no prose, no "·" chain. Never on table
+   column heads, pills, buttons or the footer, and never stacked over a heading that says the same.
+2. **Pills:** only the project state badge is a pill. Version, category, difficulty, privacy and
+   flags like "slow to gather" are muted monospace text. A control is a button with `--radius`,
+   whatever it is, including a source switch.
+3. **Glyphs and arrows:** none where the words already say it: no "→ Open world", "See how it
+   works →", "← Back to …" or "⚙ Produces". Keep "+" on create buttons and "⇄" on a switchable
+   source. No glyphs as list markers; a warning says so in words. The roadmap's state glyphs stay
+   (Q4). This rule decides whether a mark appears, not which icon system draws it.
+4. **Side stripes:** a coloured left edge marks a selection (the current drill node, the open
+   row), never a notice or a card. Notices follow "Notice (callout)" above.
+5. **Danger zone:** see "Destructive actions".
+6. **Avatars:** no letter-in-a-circle avatars. Names alone, until player heads are rendered
+   server-side from Mojang's skin data; never from a third-party head service (privacy).
+7. **Copy, sentence by sentence:** no em dash as the joint of a sentence; use a period or a colon,
+   and don't swap it for a comma. "·" only between short values ("0% gathered · 813,669 to go"),
+   at most three. No *rather than* or *X, not Y* correctives: say the positive. Don't pad lists to
+   three. Sentence case in headings. Straight quotes.
+8. **Copy, page by page:** no subtitle that restates its heading ("Configure basic settings for your
+   world"), no stock phrases ("without leaving the field", "At a glance", "get started quickly"),
+   and no boilerplate from other products ("there is no going back"). Empty states name the
+   situation ("Nobody has been invited yet."), not the filter.
+9. **The catalogue:** the vocabulary and habits on [Wikipedia: Signs of AI
+   writing](https://en.wikipedia.org/wiki/Wikipedia:Signs_of_AI_writing) (*crucial, seamless,
+   leverage, serves as, in summary, it's important to note…*) have zero hits in the app. Keep it
+   that way.
+10. **Bold lead-ins** only when the lead is a state ("Typed by hand.").
+
+What reads as Seam's own, and stays: the paper and lapis palette, monospace numerals, the
+graph-paper supply graph, the green farm cards, the dense item tables with Log buttons, and dotted
+lines for promised supply.
+
+Rewording existing copy to rules 7–8 is MCO-616's job, so each string is rewritten once.
+
 ## What Never Changes
 
 These rules apply to every UI implementation without exception:
@@ -418,7 +476,7 @@ These rules apply to every UI implementation without exception:
 - No icons other than Lucide
 - No pill border-radius on buttons — always `--radius` (6px)
 - Status badges say their state in words; a glyph beside the words only in the roadmap's dense cells
-- Warning callouts left-border only — never full-width banners
+- Notices are boxes that say their state in words — never a side stripe, never a full-width banner
 - Mobile minimum tap target: 36px for counter buttons, 44px for primary actions
 - Each accent hue keeps one role: lapis = act/info, grass = done, gold = warn, redstone = danger, brown = structure
 - Never convey state by colour alone — success/warning/danger also carry an icon or text label (the primary user is red-green colour-blind)

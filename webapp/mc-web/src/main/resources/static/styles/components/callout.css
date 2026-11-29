@@ -1,5 +1,10 @@
 /* ==========================================================================
    CALLOUT / NOTICE
+   A plain paper box whose first words say the state (.callout__lead), in the
+   state's colour. No side stripe and no glyph: MCO-659 judged the
+   stripe-and-glyph notice a generated-UI tell (docs-product, "AI tells").
+   The words carry the state, so colour is never alone (the primary user is
+   red-green colour-blind).
    ========================================================================== */
 
 .callout {
@@ -7,39 +12,8 @@
     gap: var(--space-3);
     padding: var(--space-3) var(--space-4);
     background: var(--bg-raised);
-    border-left: 3px solid var(--amber);
-    border-radius: 0 var(--radius) var(--radius) 0;
-}
-
-.callout--error {
-    border-left-color: var(--red);
-}
-
-.callout--success {
-    border-left-color: var(--green);
-}
-
-.callout--info {
-    border-left-color: var(--accent);
-}
-
-.callout__icon {
-    font-size: var(--text-base);
-    color: var(--amber);
-    flex-shrink: 0;
-    line-height: 1.5;
-}
-
-.callout--error .callout__icon {
-    color: var(--red);
-}
-
-.callout--success .callout__icon {
-    color: var(--green);
-}
-
-.callout--info .callout__icon {
-    color: var(--accent);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
 }
 
 .callout__body {
@@ -56,9 +30,24 @@
     margin: 0;
 }
 
-/* The bold first line of a multi-line callout. Lived in pages/worlds.css until MCO-514, so the
-   settings page's "No server is connected" callout rendered it as plain text. */
+/* The state, in words: the bold first line of a notice. A warning is the default. Lived in
+   pages/worlds.css until MCO-514, so the settings page's "No server is connected" callout
+   rendered it as plain text. */
 .callout__lead {
     font-family: var(--font-ui);
     font-weight: 600;
+    color: var(--amber);
+}
+
+.callout--error .callout__lead {
+    color: var(--red);
+}
+
+.callout--success .callout__lead {
+    color: var(--green);
+}
+
+/* A note explains; it has no state to report, so its lead (if any) is ink. */
+.callout--info .callout__lead {
+    color: var(--text-primary);
 }

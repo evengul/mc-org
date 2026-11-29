@@ -486,10 +486,6 @@ private fun FlowContent.warningStrip(warnings: ImportWarnings) {
     if (blocked.isEmpty() && capped.isEmpty()) return
 
     div("callout import-review__warnings") {
-        span("callout__icon") {
-            attributes["aria-hidden"] = "true"
-            +"!"
-        }
         div("callout__body") {
             if (blocked.isNotEmpty()) {
                 p("import-review__warning") {
@@ -612,10 +608,6 @@ private fun FlowContent.productionNotice(unrecordable: List<String>) {
     if (unrecordable.isEmpty()) return
 
     div("callout callout--info import-review__warnings") {
-        span("callout__icon") {
-            attributes["aria-hidden"] = "true"
-            +"i"
-        }
         div("callout__body") {
             p("import-review__warning") {
                 span("import-review__warning-heading") { +"Not recorded as production: " }

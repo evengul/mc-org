@@ -99,7 +99,6 @@ private fun FlowContent.draftFormContent(
 
         if (errors.isNotEmpty()) {
             div("callout callout--error") {
-                span("callout__icon") { +"⚠" }
                 div("callout__body") {
                     errors.forEach { error -> p { +error.userMessage() } }
                 }

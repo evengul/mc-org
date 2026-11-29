@@ -76,10 +76,6 @@ fun FlowContent.worldsContent(
             if (justCreated != null) {
                 div("callout callout--success worlds-callout") {
                     attributes["role"] = "note"
-                    span("callout__icon") {
-                        attributes["aria-hidden"] = "true"
-                        +"✓"
-                    }
                     div("callout__body") {
                         span("callout__lead") { +"${justCreated.name} is ready." }
                         +" Open it to plan your first project."
