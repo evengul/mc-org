@@ -28,7 +28,8 @@ class DraftProductionFieldsTest {
         updatedAt = ZonedDateTime.now(),
     )
 
-    private fun render(data: String) = createHTML().div { draftProductionFields(draft(data)) }
+    private fun render(data: String, itemNames: Map<String, String> = emptyMap()) =
+        createHTML().div { draftProductionFields(draft(data), itemNames) }
 
     /**
      * The markup a reader actually sees, with two things cut out.
@@ -39,7 +40,7 @@ class DraftProductionFieldsTest {
      * has a name field, because a second mode always gets one. Leaving it in makes
      * "one mode is never called a mode" unfalsifiable in the same way.
      */
-    private fun markup(data: String) = render(data)
+    private fun markup(data: String, itemNames: Map<String, String> = emptyMap()) = render(data, itemNames)
         .substringBefore("<script")
         .replace(Regex("<template[\\s\\S]*?</template>"), "")
 
@@ -81,6 +82,32 @@ class DraftProductionFieldsTest {
 
         assertContains(html, "productionRate[0][minecraft:ice]")
         assertContains(html, "71000")
+    }
+
+    @Test
+    fun `a saved rate row reads as the item's name, while still submitting its id (MCO-445)`() {
+        val html = markup(
+            """{"productionModes":[{"name":"","rates":{"minecraft:redstone":2400,"minecraft:retired_thing":null}}]}""",
+            itemNames = mapOf("minecraft:redstone" to "Redstone Dust (Item)"),
+        )
+
+        assertContains(html, "<span>Redstone Dust × 2400/h</span>")
+        // Not in the catalog any more: still readable, not blank.
+        assertContains(html, "<span>Retired Thing — rate unmeasured</span>")
+        assertFalse(html.contains("(Item)"))
+        assertContains(html, "name=\"productionRate[0][minecraft:redstone]\"")
+    }
+
+    @Test
+    fun `a build-time variant's saved materials read as names too (MCO-445)`() {
+        val html = markup(
+            """{"productionModes":[{"name":"","rates":{}},
+                {"name":"4 modules","kind":"BUILD_TIME","rates":{},"requirements":{"minecraft:cobblestone":1600}}]}""",
+            itemNames = mapOf("minecraft:cobblestone" to "Cobblestone (Block)"),
+        )
+
+        assertContains(html, ">Cobblestone × 1600<")
+        assertContains(html, "name=\"modeRequirements[1][minecraft:cobblestone]\"")
     }
 
     @Test

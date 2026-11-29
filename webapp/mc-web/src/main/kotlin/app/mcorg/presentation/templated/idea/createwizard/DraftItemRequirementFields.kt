@@ -6,6 +6,7 @@ import app.mcorg.presentation.templated.dsl.secondaryButton
 import app.mcorg.presentation.templated.dsl.ghostButton
 import app.mcorg.domain.model.idea.IdeaDraft
 import app.mcorg.presentation.templated.dsl.fieldError
+import app.mcorg.presentation.templated.idea.itemDisplayName
 import app.mcorg.domain.model.minecraft.MinecraftVersionRange
 import app.mcorg.pipeline.idea.draft.DraftData
 import app.mcorg.presentation.hxPost
@@ -29,7 +30,12 @@ import kotlinx.serialization.json.Json
 
 private val json = Json { ignoreUnknownKeys = true; isLenient = true }
 
-fun FlowContent.draftItemRequirementFields(draft: IdeaDraft) {
+/**
+ * [itemNames] is the catalog's name for each id the draft holds (MCO-445). The draft stores ids
+ * only, so without it a row that came back from a save reads `minecraft:redstone` while the same
+ * row freshly added reads "Redstone Dust".
+ */
+fun FlowContent.draftItemRequirementFields(draft: IdeaDraft, itemNames: Map<String, String>) {
     val data = runCatching { json.decodeFromString(DraftData.serializer(), draft.data) }.getOrDefault(DraftData())
     val versionRange = data.versionRange ?: MinecraftVersionRange.Unbounded
 
@@ -97,7 +103,7 @@ fun FlowContent.draftItemRequirementFields(draft: IdeaDraft) {
             ?.forEach { (itemId, qty) ->
                 li("item-req") {
                     id = "item-req-$itemId"
-                    +"$itemId \u00d7 $qty"
+                    +"${itemDisplayName(itemId, itemNames[itemId])} \u00d7 $qty"
                     hiddenInput {
                         name = "itemRequirements[$itemId]"
                         value = qty.toString()
@@ -117,8 +123,9 @@ fun FlowContent.draftItemRequirementFields(draft: IdeaDraft) {
 }
 
 private fun addItemScript() = """
-    var itemId = document.getElementById('selected-item-id').value.trim();
-    var itemLabel = document.getElementById('selected-item-label').textContent.trim() || itemId;
+    var combo = document.getElementById('selected-item-id').closest('.item-search-combo');
+    var itemId = selectedItemIn(combo);
+    var itemLabel = selectedItemLabelIn(combo);
     var amount = parseInt(document.getElementById('item-amount').value) || 1;
     if (!itemId) return;
     var existing = document.getElementById('item-req-' + itemId);
@@ -126,9 +133,10 @@ private fun addItemScript() = """
     var li = document.createElement('li');
     li.id = 'item-req-' + itemId;
     li.className = 'item-req';
-    li.innerHTML = itemLabel + ' \u00d7 ' + amount +
-        '<input type="hidden" name="itemRequirements[' + itemId + ']" value="' + amount + '">' +
+    li.innerHTML = '<input type="hidden" name="itemRequirements[' + itemId + ']" value="' + amount + '">' +
         '<button type="button" class="${buttonClasses(ButtonVariant.GHOST, small = true)}" onclick="this.closest(\'li\').remove()">Remove</button>';
+    // The name as text, ahead of the input: the same shape the server renders a saved row in.
+    li.insertBefore(document.createTextNode(itemLabel + ' \u00d7 ' + amount), li.firstChild);
     document.getElementById('draft-item-list').appendChild(li);
     document.getElementById('selected-item-id').value = '';
     document.getElementById('selected-item-label').textContent = '';

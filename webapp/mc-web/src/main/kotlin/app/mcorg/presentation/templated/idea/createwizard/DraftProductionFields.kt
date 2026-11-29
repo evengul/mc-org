@@ -14,6 +14,7 @@ import app.mcorg.presentation.hxPost
 import app.mcorg.presentation.hxSwap
 import app.mcorg.presentation.hxTarget
 import app.mcorg.presentation.templated.dsl.fieldError
+import app.mcorg.presentation.templated.idea.itemDisplayName
 import app.mcorg.presentation.hxTrigger
 import kotlinx.html.ButtonType
 import kotlinx.html.FlowContent
@@ -62,7 +63,7 @@ private const val MODE_INDEX_TOKEN = "__MODE_INDEX__"
  * names show up at all — including on the first block, which has to be nameable once there is
  * something to distinguish it from.
  */
-fun FlowContent.draftProductionFields(draft: IdeaDraft) {
+fun FlowContent.draftProductionFields(draft: IdeaDraft, itemNames: Map<String, String>) {
     val data = runCatching { productionJson.decodeFromString(DraftData.serializer(), draft.data) }
         .getOrDefault(DraftData())
     val modes = data.productionModes.orEmpty().ifEmpty { listOf(DraftProductionMode()) }
@@ -102,7 +103,9 @@ fun FlowContent.draftProductionFields(draft: IdeaDraft) {
         div {
             id = "production-modes"
             modes.forEachIndexed { index, mode ->
-                productionModeBlock(index.toString(), mode, showName = modes.size > 1, versionRange = versionRange)
+                productionModeBlock(
+                    index.toString(), mode, showName = modes.size > 1, versionRange = versionRange, itemNames = itemNames,
+                )
             }
         }
 
@@ -127,6 +130,7 @@ fun FlowContent.draftProductionFields(draft: IdeaDraft) {
                                 mode = DraftProductionMode(kind = kind),
                                 showName = true,
                                 versionRange = versionRange,
+                                itemNames = emptyMap(),
                             )
                         } +
                         "</template>"
@@ -173,6 +177,8 @@ private fun FlowContent.productionModeBlock(
     mode: DraftProductionMode,
     showName: Boolean,
     versionRange: MinecraftVersionRange,
+    /** Catalog names for the draft's ids — see [draftItemRequirementFields] (MCO-445). */
+    itemNames: Map<String, String>,
 ) {
     val isBuildTime = mode.kind == IdeaModeKind.BUILD_TIME
     div("production-mode") {
@@ -251,7 +257,8 @@ private fun FlowContent.productionModeBlock(
                         // value wins on parse — the correction disappears with no feedback.
                         // Scoped per mode by the enclosing <ul>, since one item can appear in several.
                         attributes["data-item-id"] = itemId
-                        span { +if (rate == null) "$itemId — rate unmeasured" else "$itemId × $rate/h" }
+                        val label = itemDisplayName(itemId, itemNames[itemId])
+                        span { +if (rate == null) "$label — rate unmeasured" else "$label × $rate/h" }
                         hiddenInput {
                             name = "productionRate[$index][$itemId]"
                             value = rate?.toString() ?: ""
@@ -314,7 +321,7 @@ private fun FlowContent.productionModeBlock(
                                 li("item-req") {
                                     id = "item-req-$index-$itemId"
                                     attributes["data-item-id"] = itemId
-                                    +"$itemId × $quantity"
+                                    +"${itemDisplayName(itemId, itemNames[itemId])} × $quantity"
                                     hiddenInput {
                                         name = "modeRequirements[$index][$itemId]"
                                         value = quantity.toString()
@@ -363,6 +370,7 @@ private fun productionScript() = """
         var combo = block.querySelector('.item-search-combo');
         var rateInput = block.querySelector('.production-item-rate');
         var itemId = selectedItemIn(combo);
+        var itemLabel = selectedItemLabelIn(combo);
         var rawRate = rateInput.value.trim();
         var rate = rawRate === '' ? null : parseInt(rawRate, 10);
         // Nothing picked from the results yet — typing a name into the box is not a choice.
@@ -376,10 +384,12 @@ private fun productionScript() = """
         var li = document.createElement('li');
         li.className = 'item-req';
         li.dataset.itemId = itemId;
-        var label = rate === null ? itemId + ' — rate unmeasured' : itemId + ' × ' + rate + '/h';
-        li.innerHTML = '<span>' + label + '</span>' +
+        var label = rate === null ? itemLabel + ' — rate unmeasured' : itemLabel + ' × ' + rate + '/h';
+        li.innerHTML = '<span></span>' +
             '<input type="hidden" name="productionRate[' + index + '][' + itemId + ']" value="' + (rate === null ? '' : rate) + '">' +
             '<button type="button" class="${buttonClasses(ButtonVariant.GHOST, small = true)}" onclick="this.closest(\'li\').remove()">Remove</button>';
+        // As text: the name comes from the catalog, and markup built from it is not ours to trust.
+        li.querySelector('span').textContent = label;
         list.appendChild(li);
         clearSelectedItem(combo);
         rateInput.value = '';
