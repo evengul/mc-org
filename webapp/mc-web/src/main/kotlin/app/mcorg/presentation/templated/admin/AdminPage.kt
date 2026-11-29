@@ -1,10 +1,7 @@
 package app.mcorg.presentation.templated.admin
 
-import app.mcorg.presentation.templated.dsl.secondaryButton
 import app.mcorg.presentation.templated.dsl.ghostButton
 import app.mcorg.presentation.templated.dsl.dangerButton
-import app.mcorg.presentation.templated.dsl.linkButton
-import app.mcorg.presentation.templated.dsl.ButtonVariant
 import app.mcorg.domain.model.admin.ManagedUser
 import app.mcorg.domain.model.admin.ManagedWorld
 import app.mcorg.domain.model.user.Role
@@ -30,17 +27,10 @@ import kotlinx.html.ButtonType
 import kotlinx.html.FlowContent
 import kotlinx.html.InputType
 import kotlinx.html.TBODY
-import kotlinx.html.a
-import kotlinx.html.button
-import kotlinx.html.classes
 import kotlinx.html.div
-import kotlinx.html.h1
-import kotlinx.html.h2
 import kotlinx.html.id
 import kotlinx.html.input
 import kotlinx.html.main
-import kotlinx.html.p
-import kotlinx.html.section
 import kotlinx.html.span
 import kotlinx.html.table
 import kotlinx.html.tbody
@@ -85,10 +75,7 @@ fun adminPage(
     )
     main {
         container {
-            pageHeading(
-                title = "Admin Dashboard",
-                subtitle = "Manage users, worlds, and system settings.",
-            )
+            pageHeading(title = "Admin")
             div("admin-page__sections") {
                 userManagementSection(users, totalUserCount, currentPage = 1)
                 worldManagementSection(worlds, totalWorldCount, currentPage = 1)
@@ -104,7 +91,6 @@ private fun FlowContent.userManagementSection(
 ) {
     section(
         title = "Users",
-        subtitle = "View and manage all users in the system.",
         tight = true,
     ) {
         input(classes = "admin-search") {
@@ -134,7 +120,6 @@ private fun FlowContent.userManagementTable(
                 th { +"Status" }
                 th { +"Joined" }
                 th { +"Last Active" }
-                th { +"Actions" }
             }
         }
         tbody {
@@ -143,7 +128,7 @@ private fun FlowContent.userManagementTable(
         tfoot {
             tr {
                 td {
-                    attributes["colspan"] = "6"
+                    attributes["colspan"] = "5"
                     paginationInfo(totalUserCount, currentPage, AdminTable.USERS)
                 }
             }
@@ -156,7 +141,7 @@ fun TBODY.userRows(users: List<ManagedUser>) {
     if (users.isEmpty()) {
         tr("data-table__empty") {
             td {
-                attributes["colspan"] = "6"
+                attributes["colspan"] = "5"
                 +"No matches"
             }
         }
@@ -184,12 +169,6 @@ fun TBODY.userRows(users: List<ManagedUser>) {
                 attributes["data-label"] = "Last Active"
                 +(user.lastSeen?.formatAsDateTime() ?: "Never")
             }
-            td {
-                attributes["data-label"] = "Actions"
-                div("data-table__actions") {
-                    userActionButtons(user)
-                }
-            }
         }
     }
 }
@@ -202,36 +181,6 @@ private fun FlowContent.userStatus(role: Role) {
     }
 }
 
-private fun FlowContent.userActionButtons(user: ManagedUser) {
-    when (user.globalRole) {
-        Role.OWNER -> {}
-        Role.ADMIN -> secondaryButton(small = true) {
-            type = ButtonType.button
-            +"Remove Admin"
-        }
-        Role.MEMBER -> secondaryButton(small = true) {
-            type = ButtonType.button
-            +"Make Admin"
-        }
-        Role.BANNED -> secondaryButton(small = true) {
-            type = ButtonType.button
-            +"Unban User"
-        }
-    }
-    if (user.globalRole != Role.BANNED && user.globalRole != Role.OWNER) {
-        dangerButton(small = true) {
-            type = ButtonType.button
-            +"Ban user"
-        }
-    }
-    if (user.globalRole != Role.OWNER) {
-        dangerButton(small = true) {
-            type = ButtonType.button
-            +"Delete user"
-        }
-    }
-}
-
 private fun FlowContent.worldManagementSection(
     worlds: List<ManagedWorld>,
     totalWorldCount: Int,
@@ -239,7 +188,6 @@ private fun FlowContent.worldManagementSection(
 ) {
     section(
         title = "Worlds",
-        subtitle = "View and manage all worlds in the system.",
         tight = true,
     ) {
         input(classes = "admin-search") {
@@ -331,14 +279,10 @@ fun TBODY.worldRows(worlds: List<ManagedWorld>) {
 }
 
 private fun FlowContent.worldActionButtons(world: ManagedWorld) {
-    linkButton(ButtonVariant.SECONDARY, small = true) {
-        href = Link.Worlds.world(world.id).to
-        +"View"
-    }
     dangerButton(small = true) {
         type = ButtonType.button
         hxDeleteWithConfirm(
-            url = Link.Worlds.world(world.id).settings().to,
+            url = Link.AdminDashboard.world(world.id),
             title = "Delete World",
             description = "Are you sure you want to delete this world?",
             warning = "All related projects and tasks will also be deleted.",

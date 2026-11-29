@@ -80,5 +80,8 @@ sealed interface Link {
 
     object AdminDashboard : Link {
         override val to: String = "/admin"
+
+        /** A world as the admin page manages it: `DELETE` removes it for a superadmin who is no member. */
+        fun world(worldId: Int): String = "$to/worlds/$worldId"
     }
 }
