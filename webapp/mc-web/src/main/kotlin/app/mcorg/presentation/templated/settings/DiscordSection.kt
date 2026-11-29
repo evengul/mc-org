@@ -1,5 +1,8 @@
 package app.mcorg.presentation.templated.settings
 
+import app.mcorg.presentation.templated.dsl.sectionHeading
+import app.mcorg.presentation.templated.dsl.primaryButton
+import app.mcorg.presentation.templated.dsl.ghostButton
 import app.mcorg.presentation.*
 import app.mcorg.presentation.templated.dsl.fieldError
 import app.mcorg.presentation.templated.dsl.BadgeVariant
@@ -85,7 +88,7 @@ fun FlowContent.discordSectionBody(
 
 private fun FlowContent.connectDiscordForm(worldId: Int) {
     div("connect-discord") {
-        h3 { +"Connect a channel" }
+        sectionHeading("Connect a channel", level = 3)
         form(classes = "connect-discord__form") {
             encType = FormEncType.applicationXWwwFormUrlEncoded
             hxTarget("#discord-section")
@@ -123,8 +126,7 @@ private fun FlowContent.connectDiscordForm(worldId: Int) {
             }
             fieldError("channel_id")
             div("connect-discord__actions") {
-                button {
-                    classes = setOf("btn", "btn--primary")
+                primaryButton {
                     type = ButtonType.submit
                     +"Connect"
                 }
@@ -135,7 +137,7 @@ private fun FlowContent.connectDiscordForm(worldId: Int) {
 
 private fun FlowContent.discordConnectionsList(worldId: Int, connections: List<DiscordConnection>) {
     div("discord-connections") {
-        h3 { +"Connected channels" }
+        sectionHeading("Connected channels", level = 3)
         ul("person-row-list") {
             id = "discord-connections-list"
             if (connections.isEmpty()) {
@@ -164,8 +166,7 @@ private fun UL.discordConnectionRow(worldId: Int, connection: DiscordConnection)
             }
         }
         div("person-row__end") {
-            button {
-                classes = setOf("btn", "btn--ghost", "btn--sm")
+            ghostButton(small = true) {
                 type = ButtonType.button
                 hxDeleteWithConfirm(
                     url = "${Link.Worlds.world(worldId).settings().to}/discord/${connection.subscriptionId}",

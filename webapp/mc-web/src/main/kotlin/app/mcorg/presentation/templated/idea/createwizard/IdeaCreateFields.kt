@@ -1,12 +1,10 @@
 package app.mcorg.presentation.templated.idea.createwizard
 
+import app.mcorg.presentation.templated.dsl.ghostButton
 import app.mcorg.domain.model.idea.schema.CategoryField
 import app.mcorg.presentation.templated.dsl.fieldError
 import app.mcorg.domain.model.idea.schema.CategoryValue
 import app.mcorg.domain.model.minecraft.MinecraftVersionRange
-import app.mcorg.presentation.templated.dsl.iconButton
-import app.mcorg.presentation.templated.dsl.IconSize
-import app.mcorg.presentation.templated.dsl.Icons
 import kotlinx.html.ButtonType
 import kotlinx.html.DIV
 import kotlinx.html.InputType
@@ -334,7 +332,7 @@ fun DIV.renderCreateTypedMapField(versionRange: MinecraftVersionRange, field: Ca
         mapFieldRow(versionRange, field)
     }
     div("map-field-actions") {
-        button(classes = "btn btn--ghost btn--sm") {
+        ghostButton(small = true) {
             type = ButtonType.button
             onClick = addMapRowScript(containerId)
             +"+ Add row"
@@ -351,10 +349,11 @@ private fun DIV.mapFieldRow(
     div("cluster cluster--xs map-field-row") {
         div("map-field-cell") { renderCreateField(versionRange, field.keyType, key) }
         div("map-field-cell") { renderCreateField(versionRange, field.valueType, value) }
-        iconButton(Icons.DELETE, "Remove Entry") {
-            iconSize = IconSize.SMALL
-            buttonBlock = { type = ButtonType.button }
-            onClick = "this.closest('.map-field-row').remove(); return false;"
+        ghostButton(small = true) {
+            type = ButtonType.button
+            attributes["aria-label"] = "Remove entry"
+            attributes["onclick"] = "this.closest('.map-field-row').remove(); return false;"
+            +"Remove"
         }
     }
 }

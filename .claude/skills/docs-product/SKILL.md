@@ -131,7 +131,7 @@ set on the class, not a token.
 > it rendered at the *inherited* size. MCO-388 folded them into `--text-xl`. Don't reintroduce
 > the name; `--text-lg` / `--text-xl` are the two heading steps.
 
-**Section headers** render as: uppercase, letter-spacing 0.08em, muted color. CSS class: `.section-label`. Example: `NEXT UP`. One per panel, at most three words, nothing after it but a count (AI tells, rule 1).
+**Section headers** render as: uppercase, letter-spacing 0.08em, muted color, weight 600. Drawn by `sectionHeading(label)` (class `.section-heading`). Example: `NEXT UP`. One per panel, at most three words, nothing after it but a count (AI tells, rule 1).
 
 ---
 
@@ -375,9 +375,9 @@ notices.)*
 No icon decorations on nav items. No custom icons, apart from the item glyphs, which draw
 Minecraft items rather than UI actions (`itemGlyph`).
 
-**Known violations:** the build has three icon systems besides the item glyphs: `lucide()`
-(inline Lucide), `iconComponent()` (Material-style SVGs under `/static/icons/`) and bare Unicode
-glyphs (⇄, ⤓, ◐). The rule above is the target. Which system survives is an open decision, not a
+**Known violations:** the build has two icon systems besides the item glyphs: `lucide()`
+(inline Lucide) and bare Unicode glyphs (⇄, ⤓, ◐). (`iconComponent()` was the third until MCO-606
+removed it.) The rule above is the target. Which system survives is an open decision, not a
 fix to make in passing.
 
 ---
@@ -407,7 +407,7 @@ re-document as though it were live.
 .container     /* max-width 1080px, centered, horizontal padding */
 .surface       /* bg-surface + border + border-radius */
 .divider       /* 1px border-top in --border color */
-.section-label /* uppercase, tracked, muted section header */
+.section-label /* uppercase, tracked, muted label; the shared token. mc-org draws sectionHeading() */
 .subtle        /* muted small text */
 .is-hidden     /* display: none */
 .stack, .stack--xs      /* vertical flex + gap */

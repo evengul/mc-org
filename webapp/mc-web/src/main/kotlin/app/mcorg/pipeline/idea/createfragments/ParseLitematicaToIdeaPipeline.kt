@@ -1,5 +1,6 @@
 package app.mcorg.pipeline.idea.createfragments
 
+import app.mcorg.presentation.templated.dsl.ghostButton
 import app.mcorg.domain.model.minecraft.Litematica
 import app.mcorg.domain.model.minecraft.MinecraftVersionRange
 import app.mcorg.pipeline.Result
@@ -68,7 +69,7 @@ suspend fun ApplicationCall.handleParseLitematica() {
                             }
                             value = qty.toString()
                         }
-                        button(classes = "btn btn--ghost btn--sm") {
+                        ghostButton(small = true) {
                             type = ButtonType.button
                             attributes["onclick"] = "this.closest('li').remove()"
                             +"Remove"

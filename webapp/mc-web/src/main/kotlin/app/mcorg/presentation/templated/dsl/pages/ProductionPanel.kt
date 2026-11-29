@@ -1,5 +1,8 @@
 package app.mcorg.presentation.templated.dsl.pages
 
+import app.mcorg.presentation.templated.dsl.sectionHeading
+import app.mcorg.presentation.templated.dsl.emptyNote
+import app.mcorg.presentation.templated.dsl.ghostButton
 import app.mcorg.domain.model.project.Project
 import app.mcorg.domain.model.project.ProjectProduction
 import app.mcorg.domain.model.project.ProjectProductionMode
@@ -83,7 +86,7 @@ private fun DIV.productionsFieldInner(worldId: Int, projectId: Int, view: Produc
             if (view.modes.isNotEmpty()) badge("${view.modes.size} modes", BadgeVariant.NEUTRAL)
         }
     } else {
-        button(classes = "btn btn--ghost btn--sm") {
+        ghostButton(small = true) {
             type = ButtonType.button
             attributes["data-production-panel-url"] = panelUrl
             +"+ Produces"
@@ -133,7 +136,7 @@ fun FlowContent.productionsPanel(worldId: Int, projectId: Int, view: Productions
         productionList(base, view.productions)
     } else {
         div("production-panel__modes") {
-            span("section-label") { +"Modes · ${view.modes.size}" }
+            sectionHeading("Modes · ${view.modes.size}")
             view.modes.forEach { mode ->
                 div("production-panel__mode") {
                     span("production-panel__mode-name") { +mode.name }
@@ -145,7 +148,7 @@ fun FlowContent.productionsPanel(worldId: Int, projectId: Int, view: Productions
 
     // Ruled off from the last mode's rows, or the add form reads as part of that mode.
     if (view.modes.isNotEmpty()) div("resource-panel__divider") {}
-    span("section-label production-panel__add-label") { +"Add produced item" }
+    sectionHeading("Add produced item", classes = "production-panel__add-label")
     div("production-panel__add") {
         if (view.modes.isNotEmpty()) {
             label("production-panel__mode-label") {
@@ -191,7 +194,7 @@ fun FlowContent.productionsPanel(worldId: Int, projectId: Int, view: Productions
 /** One list of produced items with editable rates: the project's own, or one mode's. */
 private fun FlowContent.productionList(base: String, productions: List<ProjectProduction>, mode: ProjectProductionMode? = null) {
     if (productions.isEmpty()) {
-        p("resource-panel__source-empty") { +"No produced items declared" }
+        emptyNote("No produced items declared")
         return
     }
     // A rate edit names its mode, so it lands in that mode's row and not in a list beside it.
@@ -212,7 +215,7 @@ private fun FlowContent.productionList(base: String, productions: List<ProjectPr
                         attributes["hx-trigger"] = "change"
                     }
                     span("production-row__unit") { +"/hr" }
-                    button(classes = "btn btn--ghost btn--sm production-row__delete") {
+                    ghostButton(small = true, classes = "production-row__delete") {
                         type = ButtonType.button
                         attributes["aria-label"] = "Remove ${production.name}" + (mode?.let { " from ${it.name}" } ?: "")
                         attributes["hx-delete"] = "$base/${production.id}"

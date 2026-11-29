@@ -1,5 +1,6 @@
 package app.mcorg.presentation.templated.idea
 
+import app.mcorg.presentation.templated.dsl.sectionHeading
 import app.mcorg.domain.model.idea.IdeaProductionMode
 import app.mcorg.pipeline.idea.single.IdeaMaterial
 import kotlinx.html.FlowContent
@@ -46,7 +47,7 @@ fun FlowContent.ideaMaterialList(
     if (variants.isEmpty()) return
 
     section("idea-detail__materials") {
-        h2("idea-detail__section-title") { +"Materials" }
+        sectionHeading("Materials")
         p("idea-detail__section-subtitle") {
             // One variant is not a choice, so it must not be described as one — "can be built 1
             // ways" was both ungrammatical and untrue. It still gets its own named block, because
@@ -77,7 +78,7 @@ private fun FlowContent.materialListBody(
     headingLevel: Int = 2,
 ) {
     if (headingLevel == 2) {
-        h2("idea-detail__section-title") { +title }
+        sectionHeading(title)
     } else {
         h3("idea-materials__variant-title") { +title }
     }

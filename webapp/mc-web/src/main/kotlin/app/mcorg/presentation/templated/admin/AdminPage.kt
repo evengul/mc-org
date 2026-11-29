@@ -1,5 +1,10 @@
 package app.mcorg.presentation.templated.admin
 
+import app.mcorg.presentation.templated.dsl.secondaryButton
+import app.mcorg.presentation.templated.dsl.ghostButton
+import app.mcorg.presentation.templated.dsl.dangerButton
+import app.mcorg.presentation.templated.dsl.linkButton
+import app.mcorg.presentation.templated.dsl.ButtonVariant
 import app.mcorg.domain.model.admin.ManagedUser
 import app.mcorg.domain.model.admin.ManagedWorld
 import app.mcorg.domain.model.user.Role
@@ -98,7 +103,6 @@ private fun FlowContent.userManagementSection(
     currentPage: Int,
 ) {
     section(
-        eyebrow = "USER MANAGEMENT",
         title = "Users",
         subtitle = "View and manage all users in the system.",
         tight = true,
@@ -201,32 +205,27 @@ private fun FlowContent.userStatus(role: Role) {
 private fun FlowContent.userActionButtons(user: ManagedUser) {
     when (user.globalRole) {
         Role.OWNER -> {}
-        Role.ADMIN -> button {
-            classes = setOf("btn", "btn--secondary", "btn--sm")
+        Role.ADMIN -> secondaryButton(small = true) {
             type = ButtonType.button
             +"Remove Admin"
         }
-        Role.MEMBER -> button {
-            classes = setOf("btn", "btn--secondary", "btn--sm")
+        Role.MEMBER -> secondaryButton(small = true) {
             type = ButtonType.button
             +"Make Admin"
         }
-        Role.BANNED -> button {
-            classes = setOf("btn", "btn--secondary", "btn--sm")
+        Role.BANNED -> secondaryButton(small = true) {
             type = ButtonType.button
             +"Unban User"
         }
     }
     if (user.globalRole != Role.BANNED && user.globalRole != Role.OWNER) {
-        button {
-            classes = setOf("btn", "btn--danger", "btn--sm")
+        dangerButton(small = true) {
             type = ButtonType.button
             +"Ban user"
         }
     }
     if (user.globalRole != Role.OWNER) {
-        button {
-            classes = setOf("btn", "btn--danger", "btn--sm")
+        dangerButton(small = true) {
             type = ButtonType.button
             +"Delete user"
         }
@@ -239,7 +238,6 @@ private fun FlowContent.worldManagementSection(
     currentPage: Int,
 ) {
     section(
-        eyebrow = "WORLD MANAGEMENT",
         title = "Worlds",
         subtitle = "View and manage all worlds in the system.",
         tight = true,
@@ -333,12 +331,11 @@ fun TBODY.worldRows(worlds: List<ManagedWorld>) {
 }
 
 private fun FlowContent.worldActionButtons(world: ManagedWorld) {
-    a(classes = "btn btn--secondary btn--sm") {
+    linkButton(ButtonVariant.SECONDARY, small = true) {
         href = Link.Worlds.world(world.id).to
         +"View"
     }
-    button {
-        classes = setOf("btn", "btn--danger", "btn--sm")
+    dangerButton(small = true) {
         type = ButtonType.button
         hxDeleteWithConfirm(
             url = Link.Worlds.world(world.id).settings().to,
@@ -378,8 +375,7 @@ fun FlowContent.paginationInfoBody(
     val start = (currentPage - 1) * PAGE_SIZE + 1
     val end = minOf(currentPage * PAGE_SIZE, totalCount)
 
-    button {
-        classes = setOf("btn", "btn--ghost", "btn--sm")
+    ghostButton(small = true) {
         type = ButtonType.button
         disabled = currentPage <= 1
         hxGet(Link.AdminDashboard.to + "/${table.plural}/search?page=${currentPage - 1}")
@@ -391,8 +387,7 @@ fun FlowContent.paginationInfoBody(
     span("pagination-info__label") {
         +"Showing $start–$end of $totalCount ${table.plural} (Page $currentPage of $pages)"
     }
-    button {
-        classes = setOf("btn", "btn--ghost", "btn--sm")
+    ghostButton(small = true) {
         type = ButtonType.button
         disabled = currentPage >= pages
         hxGet(Link.AdminDashboard.to + "/${table.plural}/search?page=${currentPage + 1}")

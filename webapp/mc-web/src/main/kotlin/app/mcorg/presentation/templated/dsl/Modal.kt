@@ -1,130 +1,122 @@
 package app.mcorg.presentation.templated.dsl
 
-import app.mcorg.presentation.hxOnSuccess
-import app.mcorg.presentation.hxPost
-import app.mcorg.presentation.hxSwap
-import app.mcorg.presentation.hxTarget
 import kotlinx.html.*
 
 const val CONFIRM_DELETE_MODAL_ID = "confirm-delete-modal"
 
-fun BODY.confirmDeleteModal() {
-    dialog {
-        id = CONFIRM_DELETE_MODAL_ID
-        classes = setOf("modal-backdrop")
-        attributes["role"] = "dialog"
-        attributes["aria-labelledby"] = "$CONFIRM_DELETE_MODAL_ID-title"
-        attributes["aria-describedby"] = "$CONFIRM_DELETE_MODAL_ID-description"
-        attributes["onclick"] = "if(event.target===this)this.close()"
-
-        div("modal") {
-            button(classes = "modal__close-btn") {
-                type = ButtonType.button
-                attributes["onclick"] = "window.closeDeleteConfirmModal()"
-                +"×"
-            }
-
-            div("modal__heading") {
-                id = "$CONFIRM_DELETE_MODAL_ID-title"
-            }
-
-            div("modal__body") {
-                p {
-                    id = "$CONFIRM_DELETE_MODAL_ID-description"
-                    classes = setOf("modal__description")
-                }
-
-                div {
-                    id = "$CONFIRM_DELETE_MODAL_ID-warning"
-                    classes = setOf("modal__warning")
-                }
-
-                div {
-                    id = "$CONFIRM_DELETE_MODAL_ID-input-container"
-                    classes = setOf("is-hidden")
-
-                    label {
-                        htmlFor = "$CONFIRM_DELETE_MODAL_ID-input"
-                        id = "$CONFIRM_DELETE_MODAL_ID-input-label"
-                    }
-
-                    input {
-                        type = InputType.text
-                        id = "$CONFIRM_DELETE_MODAL_ID-input"
-                        attributes["autocomplete"] = "off"
-                        attributes["oninput"] = "window.validateDeleteConfirmation()"
-                    }
-
-                    p {
-                        id = "$CONFIRM_DELETE_MODAL_ID-validation-error"
-                        classes = setOf("modal__error", "is-hidden")
-                        +"Text does not match"
-                    }
-                }
-
-                // Inside the body, as in modalForm: .modal__actions has no padding of its own,
-                // so outside it the buttons sit on the dialog's edge.
-                div("modal__actions") {
-                    button(classes = "btn btn--secondary") {
-                        type = ButtonType.button
-                        attributes["onclick"] = "window.closeDeleteConfirmModal()"
-                        +"Cancel"
-                    }
-                    button(classes = "btn btn--danger") {
-                        id = "$CONFIRM_DELETE_MODAL_ID-confirm-btn"
-                        type = ButtonType.button
-                        disabled = true
-                        attributes["onclick"] = "window.executeDeleteConfirmation()"
-                        +"Delete"
-                    }
-                }
-            }
-        }
-    }
-}
-
-fun FlowContent.modal(id: String, title: String, body: FlowContent.() -> Unit) {
+/**
+ * Every dialog in the app: a `dialog.modal-backdrop` holding a heading and a body
+ * (`components/modal.css`). Open it with `document.getElementById(id).showModal()`.
+ *
+ * A dialog that submits writes its own `form` inside [body]. An htmx form closes the dialog in
+ * `hxOnSuccess("this.reset(); this.closest('dialog')?.close()")`: closing only on success is what
+ * keeps a validation message visible in the dialog (MCO-591).
+ *
+ * @param title the heading's text. Null leaves the heading empty, for a dialog whose script
+ *   fills it in when it opens.
+ * @param headingId an id on the heading, for `aria-labelledby` or a script that writes it.
+ * @param onClose when given, a × button before the heading that runs this script.
+ * @param dialog extra attributes on the `dialog` element itself (role, aria, a backdrop click).
+ */
+fun FlowContent.modal(
+    id: String,
+    title: String? = null,
+    headingId: String? = null,
+    onClose: String? = null,
+    dialog: DIALOG.() -> Unit = {},
+    body: DIV.() -> Unit,
+) {
     dialog {
         this.id = id
         classes = setOf("modal-backdrop")
+        dialog()
         div("modal") {
-            div("modal__heading") { +title }
+            if (onClose != null) {
+                button(classes = "modal__close-btn") {
+                    type = ButtonType.button
+                    attributes["onclick"] = onClose
+                    +"×"
+                }
+            }
+            div("modal__heading") {
+                if (headingId != null) this.id = headingId
+                if (title != null) +title
+            }
             div("modal__body") { body() }
         }
     }
 }
 
-fun FlowContent.modalActions(block: FlowContent.() -> Unit) {
+/**
+ * The row of buttons at the foot of a [modal]. It belongs inside the body: `.modal__actions`
+ * has no padding of its own, so outside it the buttons sit on the dialog's edge.
+ */
+fun FlowContent.modalActions(block: DIV.() -> Unit) {
     div("modal__actions") { block() }
 }
 
 /**
- * Convenience wrapper that renders a modal with a form baked in.
- * The form submits via hx-post to [action], targeting [hxTarget] with [hxSwap] strategy.
- * Validation messages land in the form's `fieldError` slots, so the dialog closes only on a
- * status below 400 and stays open to show them.
+ * The one delete confirmation, rendered once per page by `pageShell`. `confirmation-modal.js`
+ * fills its heading, description, warning and type-to-confirm field from the `hx-delete`
+ * trigger that opened it (`hxDeleteWithConfirm`).
  */
-fun FlowContent.modalForm(
-    id: String,
-    title: String,
-    action: String,
-    hxTarget: String,
-    hxSwap: String = "outerHTML",
-    body: FlowContent.() -> Unit
-) {
-    dialog {
-        this.id = id
-        classes = setOf("modal-backdrop")
-        div("modal") {
-            div("modal__heading") { +title }
-            div("modal__body") {
-                form {
-                    hxPost(action)
-                    hxTarget(hxTarget)
-                    hxSwap(hxSwap)
-                    hxOnSuccess("this.reset(); this.closest('dialog')?.close()")
-                    body()
-                }
+fun BODY.confirmDeleteModal() {
+    modal(
+        id = CONFIRM_DELETE_MODAL_ID,
+        headingId = "$CONFIRM_DELETE_MODAL_ID-title",
+        onClose = "window.closeDeleteConfirmModal()",
+        dialog = {
+            attributes["role"] = "dialog"
+            attributes["aria-labelledby"] = "$CONFIRM_DELETE_MODAL_ID-title"
+            attributes["aria-describedby"] = "$CONFIRM_DELETE_MODAL_ID-description"
+            attributes["onclick"] = "if(event.target===this)this.close()"
+        },
+    ) {
+        p {
+            id = "$CONFIRM_DELETE_MODAL_ID-description"
+            classes = setOf("modal__description")
+        }
+
+        div {
+            id = "$CONFIRM_DELETE_MODAL_ID-warning"
+            classes = setOf("modal__warning")
+        }
+
+        div {
+            id = "$CONFIRM_DELETE_MODAL_ID-input-container"
+            classes = setOf("is-hidden")
+
+            label {
+                htmlFor = "$CONFIRM_DELETE_MODAL_ID-input"
+                id = "$CONFIRM_DELETE_MODAL_ID-input-label"
+            }
+
+            input {
+                type = InputType.text
+                id = "$CONFIRM_DELETE_MODAL_ID-input"
+                attributes["autocomplete"] = "off"
+                attributes["oninput"] = "window.validateDeleteConfirmation()"
+            }
+
+            p {
+                id = "$CONFIRM_DELETE_MODAL_ID-validation-error"
+                classes = setOf("modal__error", "is-hidden")
+                +"Text does not match"
+            }
+        }
+
+        modalActions {
+            secondaryButton {
+                type = ButtonType.button
+                attributes["onclick"] = "window.closeDeleteConfirmModal()"
+                +"Cancel"
+            }
+            dangerButton {
+                id = "$CONFIRM_DELETE_MODAL_ID-confirm-btn"
+                type = ButtonType.button
+                disabled = true
+                attributes["onclick"] = "window.executeDeleteConfirmation()"
+                +"Delete"
             }
         }
     }

@@ -1,5 +1,9 @@
 package app.mcorg.presentation.templated.dsl.pages
 
+import app.mcorg.presentation.templated.dsl.sectionHeading
+import app.mcorg.presentation.templated.dsl.styledButton
+import app.mcorg.presentation.templated.dsl.ButtonVariant
+import app.mcorg.presentation.templated.dsl.ghostButton
 import app.mcorg.domain.model.world.Roadmap
 import app.mcorg.domain.model.world.RoadmapCycle
 import app.mcorg.domain.model.world.RoadmapCycleOption
@@ -40,7 +44,7 @@ internal fun FlowContent.cycleSection(roadmap: Roadmap) {
 
     div("roadmap-cycles") {
         id = "roadmap-cycles"
-        span("section-label") { +"Circular supply" }
+        sectionHeading("Circular supply")
 
         roadmap.cycles.forEach { cycle -> cyclePrompt(roadmap.worldId, cycle) }
     }
@@ -59,8 +63,8 @@ internal fun FlowContent.settledLoopsSection(roadmap: Roadmap, canEdit: Boolean)
     div("rmg-section rmg-gathering") {
         id = "roadmap-settled-loops"
         div("rmg-gathering__head") {
-            sectionLabel { +"SETTLED LOOPS · ${orders.size}" }
-            span("rmg-note") { +"farms that supply each other, in the order you chose" }
+            sectionHeading { +"SETTLED LOOPS · ${orders.size}" }
+            span("section-note") { +"farms that supply each other, in the order you chose" }
         }
         div("rmg-chips") {
             orders.forEach { order -> resolvedOrderRow(roadmap.worldId, order, canEdit) }
@@ -89,7 +93,7 @@ private fun FlowContent.cyclePrompt(worldId: Int, cycle: RoadmapCycle) {
                     action = "/worlds/$worldId/roadmap/cycle-order"
                     hiddenInput { name = "first"; value = option.firstProjectId.toString() }
                     hiddenInput { name = "waiting"; value = option.waitingProjectId.toString() }
-                    button(classes = "btn btn--sm ${if (option == cycle.breaking) "btn--secondary" else "btn--ghost"}") {
+                    styledButton(if (option == cycle.breaking) ButtonVariant.SECONDARY else ButtonVariant.GHOST, small = true) {
                         type = ButtonType.submit
                         +"${option.firstProjectName} first"
                     }
@@ -118,7 +122,7 @@ private fun FlowContent.resolvedOrderRow(worldId: Int, order: RoadmapCycleOrder,
                 action = "/worlds/$worldId/roadmap/cycle-order/clear"
                 hiddenInput { name = "first"; value = order.firstProjectId.toString() }
                 hiddenInput { name = "waiting"; value = order.waitingProjectId.toString() }
-                button(classes = "btn btn--sm btn--ghost") {
+                ghostButton(small = true) {
                     type = ButtonType.submit
                     +"Undo"
                 }
@@ -136,19 +140,6 @@ private fun FlowContent.resolvedOrderRow(worldId: Int, order: RoadmapCycleOrder,
 private fun RoadmapCycleOption.claimText(): String =
     if (quantity != null && itemName != null) "%,d %s".format(quantity, itemName)
     else "the dependency"
-
-/**
- * A roadmap section's tracked caps label — "TO BUILD · 6 FARMS", "MANUAL ORDERING · 0" — exposed as
- * a level-2 heading under the page's "Roadmap" h1, so a screen reader can move section to section.
- * The old Table view was one table a reader could navigate; the page that replaced it is nine
- * sections, and without headings they read as one run of text (MCO-529).
- */
-internal inline fun FlowContent.sectionLabel(crossinline block: SPAN.() -> Unit) =
-    span("rmg-label") {
-        attributes["role"] = "heading"
-        attributes["aria-level"] = "2"
-        block()
-    }
 
 /**
  * The roadmap's title and meta line, above its card as on every other page (MCO-505).

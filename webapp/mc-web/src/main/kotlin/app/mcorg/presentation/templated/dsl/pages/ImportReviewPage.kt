@@ -1,5 +1,10 @@
 package app.mcorg.presentation.templated.dsl.pages
 
+import app.mcorg.presentation.templated.dsl.sectionHeading
+import app.mcorg.presentation.templated.dsl.primaryButton
+import app.mcorg.presentation.templated.dsl.linkButton
+import app.mcorg.presentation.templated.dsl.ButtonVariant
+import app.mcorg.presentation.templated.dsl.buttonClasses
 import app.mcorg.domain.model.minecraft.Item
 import app.mcorg.domain.model.user.TokenProfile
 import app.mcorg.pipeline.project.ImportWarning
@@ -165,7 +170,7 @@ fun importReviewPage(
                 runtimeModeList(runtimeModes)
 
                 div("import-review__actions") {
-                    button(classes = "btn btn--primary") {
+                    primaryButton {
                         type = ButtonType.submit
                         // Both labels render and CSS shows one, as with the region toggle: the
                         // button is the last thing read before committing, and "Create project"
@@ -181,17 +186,17 @@ fun importReviewPage(
                         // design is a real answer — the batch was selected against a plan, and
                         // reading the list is when you find out one of them is wrong.
                         wizard.nextHref?.let { href ->
-                            a(classes = "btn btn--ghost") {
+                            linkButton(ButtonVariant.GHOST) {
                                 this.href = href
                                 +"Skip this one"
                             }
                         }
-                        a(classes = "btn btn--ghost") {
+                        linkButton(ButtonVariant.GHOST) {
                             href = wizard.returnHref
                             +"Done, back to plan"
                         }
                     } else {
-                        a(classes = "btn btn--ghost") {
+                        linkButton(ButtonVariant.GHOST) {
                             href = Link.Worlds.world(worldId).roadmap().to
                             +"Cancel"
                         }
@@ -585,7 +590,7 @@ private fun FlowContent.buildTimeChoice(
 private fun FlowContent.runtimeModeList(modes: List<ImportedRuntimeMode>) {
     if (modes.size < 2) return
     div("import-review__runtime-modes") {
-        span("section-label") { +"Runtime modes · ${modes.size}" }
+        sectionHeading("Runtime modes · ${modes.size}")
         p("import-review__runtime-lead") {
             +"Once the project is Done, the farm supplies what every mode makes."
         }
@@ -651,7 +656,7 @@ private fun namesOf(flagged: List<ImportWarning>): String {
 private fun FlowContent.materialsSummary(groups: List<MaterialGroup>, allRows: List<Pair<Item, Int>>) {
     val distinct = allRows.distinctBy { it.first.id }.size
     div("import-review__summary") {
-        span("section-label") { +"Materials" }
+        sectionHeading("Materials")
         span("import-review__count") {
             +"$distinct ${if (distinct == 1) "item" else "items"}"
             if (groups.size > 1) +" in ${groups.size} sections"
@@ -698,7 +703,7 @@ private fun FlowContent.regionGroup(
                 +"${group.rows.size} ${if (group.rows.size == 1) "material" else "materials"}"
                 +" · ${"%,d".format(blocks)} blocks"
             }
-            span("btn btn--ghost btn--sm import-review__region-toggle") {
+            span(buttonClasses(ButtonVariant.GHOST, small = true, classes = "import-review__region-toggle")) {
                 span("import-review__region-toggle--closed") { +"Show materials ▾" }
                 span("import-review__region-toggle--open") { +"Hide materials ▴" }
             }

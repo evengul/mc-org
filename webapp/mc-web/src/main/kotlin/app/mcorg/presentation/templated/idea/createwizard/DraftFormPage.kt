@@ -1,5 +1,7 @@
 package app.mcorg.presentation.templated.idea.createwizard
 
+import app.mcorg.presentation.templated.dsl.primaryButton
+import app.mcorg.presentation.templated.dsl.ghostButton
 import app.mcorg.domain.model.idea.IdeaDraft
 import app.mcorg.domain.model.minecraft.MinecraftVersion
 import app.mcorg.domain.model.user.TokenProfile
@@ -130,13 +132,13 @@ private fun FlowContent.draftFormContent(
         }
 
         div("idea-form__actions") {
-            button(classes = "btn btn--primary") {
+            primaryButton {
                 type = ButtonType.submit
                 +"Save Idea"
             }
             // Posts the same fields to a route that skips validation, so "later" actually keeps
             // what you typed instead of quietly dropping it on the way out.
-            button(classes = "btn btn--ghost") {
+            ghostButton {
                 type = ButtonType.button
                 hxPost("/ideas/drafts/${draft.id}/save")
                 +"Save for later"

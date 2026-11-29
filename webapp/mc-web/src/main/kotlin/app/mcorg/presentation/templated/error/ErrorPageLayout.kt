@@ -1,5 +1,7 @@
 package app.mcorg.presentation.templated.error
 
+import app.mcorg.presentation.templated.dsl.linkButton
+import app.mcorg.presentation.templated.dsl.ButtonVariant
 import app.mcorg.presentation.templated.dsl.pageShell
 import kotlinx.html.FlowContent
 import kotlinx.html.a
@@ -38,7 +40,7 @@ fun errorPageLayout(
 }
 
 private fun FlowContent.errorPageCta(text: String, target: String) {
-    a(classes = "btn btn--primary error-page__cta") {
+    linkButton(ButtonVariant.PRIMARY, classes = "error-page__cta") {
         href = target
         +text
     }

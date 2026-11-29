@@ -1,5 +1,6 @@
 package app.mcorg.presentation.templated.link
 
+import app.mcorg.presentation.templated.dsl.primaryButton
 import app.mcorg.domain.model.user.TokenProfile
 import app.mcorg.presentation.templated.dsl.appHeader
 import app.mcorg.presentation.templated.dsl.container
@@ -80,7 +81,8 @@ private fun FlowContent.linkForm(prefillCode: String?) {
         }
         // Wrapped so the button sizes to its content — a direct flex child would stretch full width.
         div {
-            button(classes = "btn btn--primary", type = ButtonType.submit) {
+            primaryButton {
+                type = ButtonType.submit
                 +"Link device"
             }
         }

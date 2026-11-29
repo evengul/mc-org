@@ -1,5 +1,8 @@
 package app.mcorg.presentation.templated.dsl.pages
 
+import app.mcorg.presentation.templated.dsl.sectionHeading
+import app.mcorg.presentation.templated.dsl.emptyNote
+import app.mcorg.presentation.templated.dsl.ghostButton
 import app.mcorg.domain.model.minecraft.MinecraftTag
 import app.mcorg.domain.model.project.Project
 import app.mcorg.engine.model.ItemSourceGraph
@@ -75,14 +78,14 @@ fun FlowContent.drillChainContent(
     val encodedTargetId = encodeId(target.item.id)
 
     div("drill-header") {
-        button(classes = "btn btn--ghost btn--sm") {
+        ghostButton(small = true) {
             attributes["hx-get"] = listFragmentUrl
             attributes["hx-target"] = "#project-content"
             attributes["hx-swap"] = "outerHTML"
             attributes["hx-push-url"] = listPageUrl
             +"< Back to plan"
         }
-        span("section-label") {
+        sectionHeading {
             +"$targetName · chain — if gathered alone · tap ⇄ to re-pin"
         }
     }
@@ -214,7 +217,7 @@ fun drillNotFoundFragment(project: Project, reason: String): String = createHTML
     val listPageUrl = "/worlds/$worldId/projects/$projectId?lens=list"
 
     div("drill-header") {
-        button(classes = "btn btn--ghost btn--sm") {
+        ghostButton(small = true) {
             attributes["hx-get"] = listFragmentUrl
             attributes["hx-target"] = "#project-content"
             attributes["hx-swap"] = "outerHTML"
@@ -338,7 +341,7 @@ fun nodePickerFragment(
             }
 
             if (displayed.isEmpty()) {
-                p("picker__empty") { +(if (q.isEmpty()) "Nothing to choose from." else "Nothing matches \"$q\".") }
+                emptyNote(if (q.isEmpty()) "Nothing to choose from." else "Nothing matches \"$q\".")
             } else {
                 div("stack--xs") {
                     for (rm in displayed) {
@@ -366,13 +369,11 @@ fun nodePickerFragment(
             val filtered = if (q.isEmpty()) ranked else ranked.filter { sourceLabel(it.source, graph).contains(q, ignoreCase = true) }
             val displayed = filtered.take(PICKER_MAX_OPTIONS)
 
-            span("section-label picker__label") { +"Choose source" }
+            sectionHeading("Choose source", classes = "picker__label")
             if (ranked.size > PICKER_MAX_OPTIONS) pickerSearch(sourcesUrl, pickerSlotId, q)
 
             if (displayed.isEmpty()) {
-                p("picker__empty") {
-                    +(if (ranked.isEmpty()) "No sources available for this item." else "No sources match \"$q\".")
-                }
+                emptyNote(if (ranked.isEmpty()) "No sources available for this item." else "No sources match \"$q\".")
             } else {
                 div("stack--xs") {
                     for (rs in displayed) {
@@ -395,7 +396,7 @@ fun nodePickerFragment(
         // Clear override control — shown when an override is currently active
         val hasOverride = activeSourceKey != null || activeMemberId != null
         if (hasOverride) {
-            button(classes = "btn btn--ghost btn--sm picker__clear") {
+            ghostButton(small = true, classes = "picker__clear") {
                 type = ButtonType.button
                 attributes["hx-delete"] = clearUrl
                 attributes["hx-target"] = "#project-content"
@@ -478,7 +479,7 @@ private fun FlowContent.overflowNote(shown: Int, matching: Int, q: String) {
  * Graceful fallback fragment for the picker slot when node/plan lookup fails.
  * Rendered into `#picker-{nodeSlug}` via innerHTML.
  */
-fun pickerNotFoundFragment(reason: String): String = createHTML().p("picker__empty") { +reason }
+fun pickerNotFoundFragment(reason: String): String = createHTML().p("empty-note picker__empty") { +reason }
 
 // ---------------------------------------------------------------------------
 // Active choices panel
@@ -518,7 +519,7 @@ fun FlowContent.activeChoicesPanel(
 
     div("active-choices") {
         id = "active-choices"
-        span("section-label active-choices__label") { +"Active choices" }
+        sectionHeading("Active choices", classes = "active-choices__label")
 
         div("active-choices__list") {
             // Source pins
@@ -578,7 +579,7 @@ private fun FlowContent.activeChoiceRow(
     div("active-choice") {
         span("active-choice__label") { +label }
         div("active-choice__actions") {
-            button(classes = "btn btn--ghost btn--sm active-choice__edit") {
+            ghostButton(small = true, classes = "active-choice__edit") {
                 type = ButtonType.button
                 attributes["hx-get"] = pickerUrl
                 attributes["hx-target"] = "#$pickerSlotId"
@@ -586,7 +587,7 @@ private fun FlowContent.activeChoiceRow(
                 +"⇄ Edit"
             }
             if (clearUrl != null) {
-                button(classes = "btn btn--ghost btn--sm active-choice__clear") {
+                ghostButton(small = true, classes = "active-choice__clear") {
                     type = ButtonType.button
                     attributes["hx-delete"] = clearUrl
                     attributes["hx-target"] = "#project-content"

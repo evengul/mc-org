@@ -153,8 +153,8 @@ form {
 respondHtml(taskRowFragment(worldId, projectId, task))
 ```
 
-(For modal create flows prefer the `modalForm(...)` DSL — it wires `hx-post`/target/swap and auto-closes +
-resets on success. See docs-frontend.)
+(A modal create flow is a `modal(...)` holding this form, closed and reset in
+`hxOnSuccess("this.reset(); this.closest('dialog')?.close()")`. See docs-frontend, "Modals".)
 
 ### Update action (button trigger)
 

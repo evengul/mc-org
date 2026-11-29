@@ -1,5 +1,6 @@
 package app.mcorg.presentation.templated.idea
 
+import app.mcorg.presentation.templated.dsl.sectionHeading
 import app.mcorg.domain.model.idea.Idea
 import app.mcorg.domain.model.idea.schema.CategoryField
 import app.mcorg.domain.model.idea.schema.CategoryValue
@@ -34,7 +35,7 @@ fun FlowContent.ideaDetailFields(idea: Idea) {
     if (rows.isEmpty()) return
 
     section("idea-detail__fields") {
-        h2("idea-detail__section-title") { +"Design details" }
+        sectionHeading("Design details")
         div("idea-fields") {
             rows.forEach { (field, value) -> ideaFieldRow(field, value) }
         }

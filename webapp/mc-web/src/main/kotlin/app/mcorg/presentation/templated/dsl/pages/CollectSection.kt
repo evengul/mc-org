@@ -1,5 +1,9 @@
 package app.mcorg.presentation.templated.dsl.pages
 
+import app.mcorg.presentation.templated.dsl.sectionHeading
+import app.mcorg.presentation.templated.dsl.ghostButton
+import app.mcorg.presentation.templated.dsl.ButtonVariant
+import app.mcorg.presentation.templated.dsl.buttonClasses
 import app.mcorg.engine.plan.Activity
 import app.mcorg.pipeline.resources.CollectBlocks
 import app.mcorg.pipeline.resources.FarmRun
@@ -46,7 +50,7 @@ internal fun FlowContent.collectSection(
     val blocks = CollectBlocks.of(runs)
 
     div("collect__head") {
-        span("section-label") { +"Collect · longest run first" }
+        sectionHeading("Collect · longest run first")
         span("collect__note") {
             +"Times are estimates from each design's measured rate. Supply isn't capped; collect whenever."
         }
@@ -188,7 +192,7 @@ private fun FlowContent.collectBlockBody(
  * and the CSS picks one from the details element's `open`, so no script keeps them in step.
  */
 private fun FlowContent.showHide() {
-    span("btn btn--ghost btn--sm collect-fold__toggle") {
+    span(buttonClasses(ButtonVariant.GHOST, small = true, classes = "collect-fold__toggle")) {
         span("collect-fold__show") { +"Show ▾" }
         span("collect-fold__hide") { +"Hide ▴" }
     }
@@ -225,7 +229,7 @@ private fun FlowContent.modeLines(
                 chipStates.take(BLOCK_CHIPS).forEach { smallJobChip(worldId, projectId, it) }
                 if (chipStates.size > BLOCK_CHIPS) {
                     details("small-jobs__rest") {
-                        summary { span("btn btn--ghost btn--sm") { +"Show all ${chipStates.size}" } }
+                        summary { span(buttonClasses(ButtonVariant.GHOST, small = true)) { +"Show all ${chipStates.size}" } }
                         div("small-jobs__chips") {
                             chipStates.drop(BLOCK_CHIPS).forEach { smallJobChip(worldId, projectId, it) }
                         }
@@ -296,7 +300,7 @@ private fun DIV.farmHead(worldId: Int, run: FarmRun) {
     } else {
         span("collect-block__time") { +"Unknown time" }
         span("collect-block__detail") { +unmeasuredText(run.unmeasured) }
-        button(classes = "btn btn--ghost btn--sm collect-block__add-rate") {
+        ghostButton(small = true, classes = "collect-block__add-rate") {
             type = ButtonType.button
             attributes["data-production-panel-url"] = "${productionsBase(worldId, run.projectId)}/panel"
             +"Add a rate"

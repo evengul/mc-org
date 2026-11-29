@@ -1,5 +1,6 @@
 package app.mcorg.presentation.templated.idea
 
+import app.mcorg.presentation.templated.dsl.secondaryButton
 import app.mcorg.domain.model.idea.Idea
 import app.mcorg.domain.model.idea.IdeaVisibility
 import app.mcorg.domain.model.user.TokenProfile
@@ -47,7 +48,7 @@ private fun DIV.visibilityContent(idea: Idea, user: TokenProfile) {
         idea.visibility == IdeaVisibility.PUBLIC ->
             span("idea-visibility__state") { +"On the community hub" }
 
-        user.isIdeaCreator -> button(classes = "btn btn--secondary") {
+        user.isIdeaCreator -> secondaryButton {
             type = ButtonType.button
             hxPatch(Link.Ideas.single(idea.id) + "/public")
             hxTarget("#$VISIBILITY_ID")

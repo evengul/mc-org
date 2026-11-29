@@ -1,5 +1,9 @@
 package app.mcorg.presentation.templated.idea
 
+import app.mcorg.presentation.templated.dsl.sectionHeading
+import app.mcorg.presentation.templated.dsl.primaryButton
+import app.mcorg.presentation.templated.dsl.ghostButton
+import app.mcorg.presentation.templated.dsl.dangerButton
 import app.mcorg.domain.model.idea.Comment
 import app.mcorg.domain.model.idea.Idea
 import app.mcorg.domain.model.idea.IdeaVisibility
@@ -64,7 +68,7 @@ private fun FlowContent.ideaDetailHeader(user: TokenProfile, idea: Idea) {
             }
             if (user.id == idea.createdBy || user.isSuperAdmin) {
                 div(classes = "idea-detail__header-actions") {
-                    button(classes = "btn btn--ghost btn--sm") {
+                    ghostButton(small = true) {
                         hxPost(Link.Ideas.single(idea.id) + "/revert")
                         hxSwap("none")
                         attributes["hx-confirm"] = "Edit this Idea"
@@ -73,7 +77,7 @@ private fun FlowContent.ideaDetailHeader(user: TokenProfile, idea: Idea) {
                         attributes["data-hx-delete-confirm-description"] = "Do you want to edit this idea? It will be reverted to a draft, and you'll have to republish it to make it visible to others again."
                         +"Edit"
                     }
-                    button(classes = "btn btn--danger btn--sm") {
+                    dangerButton(small = true) {
                         hxDeleteWithConfirm(
                             url = Link.Ideas.single(idea.id),
                             title = "Delete Idea",
@@ -104,14 +108,14 @@ private fun FlowContent.ideaDetailHeader(user: TokenProfile, idea: Idea) {
 
         div("idea-detail__actions") {
             ideaVisibilityControl(idea, user)
-            button(classes = "btn btn--ghost") {
+            ghostButton {
                 id = "idea-favorite-button"
                 hxPut(Link.Ideas.single(idea.id) + "/favourite")
                 hxTarget("#idea-favorite-button")
                 hxSwap("outerHTML")
                 +"♥ Favourite (${idea.favouritesCount})"
             }
-            button(classes = "btn btn--primary") {
+            primaryButton {
                 hxGet(Link.Ideas.single(idea.id) + "/import/select")
                 hxSwap("outerHTML")
                 type = ButtonType.button
@@ -136,7 +140,7 @@ fun ideaRatingDistributionOob(total: Int, average: Double, countPerStar: Map<Int
     }
 
 private fun SECTION.ratingDistributionContent(total: Int, average: Double, countPerStar: Map<Int, Int>) {
-    h2("idea-detail__section-title") { +"Rating Distribution" }
+    sectionHeading("Rating Distribution")
     if (total == 0) {
         p("idea-detail__section-subtitle") { +"Be the first to rate this idea" }
     } else {
@@ -163,7 +167,7 @@ private fun SECTION.ratingDistributionContent(total: Int, average: Double, count
 
 private fun FlowContent.ideaCommentsSection(userId: Int, idea: Idea, comments: List<Comment>) {
     section("idea-detail__comments") {
-        h2("idea-detail__section-title") { +"Comments and ratings" }
+        sectionHeading("Comments and ratings")
         p("idea-detail__section-subtitle") { +"Share your thoughts and rate this idea" }
 
         div {
@@ -213,7 +217,7 @@ private fun FlowContent.ideaCommentForm(ideaId: Int) {
                     }
                 }
             }
-            button(classes = "btn btn--ghost btn--sm idea-comment-reset--hidden") {
+            ghostButton(small = true, classes = "idea-comment-reset--hidden") {
                 id = "idea-comment-reset-rating-button"
                 type = ButtonType.button
                 onClick = "document.querySelectorAll('.idea-rating-input').forEach(i => i.checked = false); this.classList.add('idea-comment-reset--hidden');"
@@ -228,7 +232,7 @@ private fun FlowContent.ideaCommentForm(ideaId: Int) {
         }
 
         div("idea-comment-form__footer") {
-            button(classes = "btn btn--primary") {
+            primaryButton {
                 type = ButtonType.submit
                 +"Post"
             }
@@ -275,7 +279,7 @@ fun LI.ideaCommentItem(userId: Int, comment: Comment) {
     }
     div("idea-comment__actions") {
         if (comment.commenterId == userId) {
-            button(classes = "btn btn--ghost btn--sm") {
+            ghostButton(small = true) {
                 hxDeleteWithConfirm(
                     url = Link.Ideas.single(comment.ideaId) + "/comments/${comment.id}",
                     title = "Delete Comment",

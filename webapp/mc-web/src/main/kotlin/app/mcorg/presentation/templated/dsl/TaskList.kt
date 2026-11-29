@@ -20,7 +20,7 @@ fun FlowContent.taskList(
         if (tasks.isEmpty()) {
             li("task-list__empty") {
                 id = "task-list-empty"
-                span { +"No tasks yet." }
+                emptyNote("No tasks yet.")
             }
         }
         tasks.forEach { task ->
@@ -68,7 +68,7 @@ fun taskRowFragment(worldId: Int, projectId: Int, task: ActionTask): String =
 fun FlowContent.addTaskInline(worldId: Int, projectId: Int) {
     div("add-task-inline") {
         id = "add-task-inline"
-        button(classes = "btn btn--secondary btn--sm add-task-inline__trigger") {
+        secondaryButton(small = true, classes = "add-task-inline__trigger") {
             type = ButtonType.button
             attributes["onclick"] = """
                 var f=document.getElementById('add-task-form');
@@ -92,7 +92,7 @@ fun FlowContent.addTaskInline(worldId: Int, projectId: Int) {
                 attributes["onkeydown"] =
                     "if(event.key==='Escape'){this.form.reset();this.form.classList.remove('add-task-inline--visible');}"
             }
-            button(classes = "btn btn--primary btn--sm") {
+            primaryButton(small = true) {
                 type = ButtonType.submit
                 +"Add"
             }

@@ -1,5 +1,9 @@
 package app.mcorg.presentation.templated.dsl.pages
 
+import app.mcorg.presentation.templated.dsl.sectionHeading
+import app.mcorg.presentation.templated.dsl.emptyNote
+import app.mcorg.presentation.templated.dsl.primaryButton
+import app.mcorg.presentation.templated.dsl.secondaryButton
 import app.mcorg.domain.model.project.ProjectState
 import app.mcorg.domain.model.world.ManualOrdering
 import app.mcorg.domain.model.world.OrderingCandidate
@@ -65,9 +69,9 @@ fun FlowContent.manualOrderingSection(
     div("rmg-section rmg-ordering") {
         id = "rmg-ordering"
         div("rmg-ordering__head") {
-            sectionLabel { +"MANUAL ORDERING · ${orderings.size}" }
+            sectionHeading { +"MANUAL ORDERING · ${orderings.size}" }
             if (orderings.isNotEmpty()) {
-                span("rmg-note") {
+                span("section-note") {
                     +if (generatedEdgeCount == 1) {
                         "1 edge is generated from farm output — these are the ones you added by hand"
                     } else {
@@ -77,7 +81,7 @@ fun FlowContent.manualOrderingSection(
                 }
             }
             if (canEdit && canOrder) {
-                button(classes = "btn btn--secondary btn--sm rmg-ordering__add") {
+                secondaryButton(small = true, classes = "rmg-ordering__add") {
                     type = ButtonType.button
                     hxGet(formUrl(worldId))
                     hxTarget("#$FORM_ID")
@@ -92,7 +96,7 @@ fun FlowContent.manualOrderingSection(
         orderingFormSlot()
 
         if (orderings.isEmpty()) {
-            p("rmg-ordering__empty") { +emptyLine(generatedEdgeCount, canEdit) }
+            emptyNote(emptyLine(generatedEdgeCount, canEdit))
             return@div
         }
 
@@ -226,11 +230,11 @@ private fun FORM.orderingFormFields(state: OrderingFormState) {
     }
 
     div("rmg-ordering__col rmg-ordering__actions") {
-        button(classes = "btn btn--primary btn--sm") {
+        primaryButton(small = true) {
             type = ButtonType.submit
             +if (state.editingId != null) "Save changes" else "Add"
         }
-        button(classes = "btn btn--secondary btn--sm") {
+        secondaryButton(small = true) {
             type = ButtonType.button
             hxGet(formUrl(worldId, close = true))
             hxTarget("#$FORM_ID")

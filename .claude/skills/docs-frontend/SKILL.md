@@ -115,7 +115,7 @@ From `design-tokens.css`. Prefer the DSL wrappers; drop to raw classes for ad-ho
 | `divider()` | `.divider` | 1px top border in `--border` |
 | `pageHeading(title, subtitle?)` | `.page-heading` | `h1` title + optional subtitle |
 
-Utility classes (use directly): `.section-label` (uppercase tracked muted label) · `.subtle` (muted
+Utility classes (use directly): `.subtle` (muted
 small text) · `.is-hidden` (display:none) · `.stack` / `.stack--xs` (vertical flex gap) · `.cluster` /
 `.cluster--xs` (horizontal flex gap) · `.mt-4`.
 
@@ -127,46 +127,33 @@ component's own class. Don't re-add it.
 
 ## Buttons (`Buttons.kt`)
 
-**As built, the four text-button helpers below have no callers.** Every button in the app is a raw
-`button(classes = "btn btn--<variant>")` or an anchor with those classes. The component sweep
-(MCO-606, decision Q10) ports every surface through the helpers before the first design is ported;
-until it lands, match the raw classes, and prefer the helper in new code.
-
-Canonical variants — `FlowContent` extensions taking a content lambda. Emit `btn btn--<variant>` (+ `btn--sm`
-when `small = true`). These are the ones to use.
+Every `.btn` in the app is drawn through these helpers; no Kotlin file outside `Buttons.kt` writes
+a `btn--` class (MCO-606). The block is the element's own (`BUTTON.()` / `A.()`), so `type`, `id`,
+`disabled`, `name`, `value` and the `hx*` helpers go inside it as on a raw element.
 
 ```kotlin
-primaryButton { +"Create" }                 // .btn--primary  — main CTA (accent)
-secondaryButton { +"Add task" }             // .btn--secondary — supporting (raised bg)
-ghostButton { +"Cancel" }                   // .btn--ghost     — tertiary
-dangerButton { +"Delete" }                  // .btn--danger    — destructive
-primaryButton(small = true) { +"Go" }       // adds .btn--sm
+primaryButton { +"Create" }                         // .btn--primary  — main CTA (accent)
+secondaryButton { +"Add task" }                     // .btn--secondary — supporting (raised bg)
+ghostButton { +"Cancel" }                           // .btn--ghost     — tertiary
+dangerButton { +"Delete" }                          // .btn--danger    — destructive
+ghostButton(small = true, classes = "work-row__source") { … }   // .btn--sm + the caller's hook
+styledButton(if (primary) ButtonVariant.PRIMARY else ButtonVariant.SECONDARY) { … }  // chosen at runtime
+linkButton(ButtonVariant.SECONDARY, href = "/auth/sign-out") { +"Sign out" }       // navigation
+span(buttonClasses(ButtonVariant.GHOST, small = true)) { +"Show all" }   // a summary's label, a script string
 ```
 
-To wire HTMX or set attributes, put helpers inside the lambda:
+- **No `type` is set for you.** Inside a form a bare `button` submits, so a button that must not
+  says `type = ButtonType.button`, as it would on a raw element.
+- `buttonClasses(...)` is for what cannot be a `button` or an `a`: the `span` that labels a
+  `summary` toggle, a `createHTML()` fragment, and markup written into a script string.
+- An icon-only button is a ghost button with a text label ("Remove") and an `aria-label`.
+  `iconButton`, `GenericButton` and the 48px SVG icon set behind them were removed in MCO-606.
 
-```kotlin
-primaryButton {
-    hxPost(Link.Worlds.world(worldId).project(projectId).tasks().to)
-    hxTarget("#task-list")
-    +"Add task"
-}
-```
-
-**Icon buttons** (`iconButton`) — render an SVG icon, `btn--icon-only` + a color/size variant:
-
-```kotlin
-iconButton(Icons.DELETE, ariaLabel = "Delete", color = IconButtonColor.DANGER, size = ButtonSize.SMALL) {
-    hxDelete(...); hxTarget(...)
-}
-```
-
-For a **navigation link styled as a button**, use a plain anchor with the button classes:
-`a(classes = "btn btn--primary") { href = Link.Ideas.single(id); +"View" }`.
-
-These five — `primaryButton`, `secondaryButton`, `ghostButton`, `dangerButton`, `iconButton` — are the entire
-button API. There is no `actionButton`/`neutralButton`/`backButton` family. `GenericButton.kt` is older
-and is not one of them.
+**Button-like controls that are components of their own**, not button variants: each has its own
+class and look, and stays that way until a design round says otherwise. `np-menu__door` (the
+"+ New project" doors), `pin-btn` (the Worlds pin), `rmg-act` (roadmap row actions), `chip`
+(capsule filter), `work-row__tick` (work-list checkbox), `resource-panel__close-btn` and
+`modal__close-btn` (× close).
 
 ---
 
@@ -193,53 +180,92 @@ progressBar(current, total, large = true)          // 6px, .progress--lg (projec
 Fill turns green (`.progress__fill--complete`) at 100%. Width is a computed inline `style` — this is the one
 sanctioned inline-style exception (a dynamic percentage can't be a class).
 
-## Section (`Section.kt`)
+## Section heading (`Section.kt`)
+
+One way to name a block of a page: the roadmap's uppercase label with an optional muted note beside
+it (MCO-606 made it the shared one; it replaced seven heading patterns).
 
 ```kotlin
-section(title = "Resources", eyebrow = "TO GATHER", subtitle = null, tight = false, card = false) {
+sectionHeading("Worth a farm")                                 // <span class="section-heading" role="heading" aria-level="2">
+sectionHeading("Settled loops · 2", note = "farms that supply each other, in the order you chose")
+sectionHeading("Choose source", classes = "picker__label")   // with the caller's hook
+sectionHeading("Send invitation", level = 3)                   // a part of a section
+sectionHeading(classes = "…") { +"Prerequisites"; span { +"3" } }      // when the label has markup
+```
+
+- It is a `span` drawn as a block, so it is valid inside a `summary` and starts its own line.
+  The note follows the label; the element holding both lays them out (the roadmap's `rmg-*__head`
+  rows are flex).
+- `role="heading"` with `aria-level` makes the page an outline for a screen reader. 2 is a block of
+  the page or of a panel. 3 is a part of a section (a form inside a settings section) and is drawn
+  in sentence case at `--text-sm`, so it reads as part of the label above it, not as a sibling.
+- `.section-label` still exists in `design-tokens.css` because the token file is the shared
+  contract the other Seam surfaces vendor. mc-org itself draws no `.section-label` any more.
+
+`section(...)` is a stacked block with its heading drawn through `sectionHeading`:
+
+```kotlin
+section(title = "Members", subtitle = "Who can see and edit this world.", tight = false, card = false) {
     // DIV body
 }
 ```
 
-`eyebrow` renders as a `.section-label`. `card = true` wraps the body in `.section__card`; `tight = true`
-reduces vertical rhythm.
+`card = true` wraps the body in `.section__card`, and `tight = true` reduces vertical rhythm.
+Settings, profile, admin and the device-link page are built from it.
 
 ## Empty states (`EmptyState.kt`)
 
-```kotlin
-emptyState("No resources defined", body = "Add resources to get started.") {
-    primaryButton { +"Switch to Execute" }   // optional actions block
-}
+Two forms. A page or section with nothing in it yet is `emptyState`. A list with no rows, inside a
+page that has other content, is `emptyNote`.
 
-emptyStateCards(id = "world-empty") {         // two equal-weight cards
-    // each card built with surface { } etc.
+```kotlin
+emptyState("No gathering plan yet", body = "Add what the build needs, and the plan is worked out from it.",
+           id = "plan-empty-state") {
+    secondaryButton(small = true) { +"Add resources" }       // the way out, optional
 }
+emptyState("No worlds yet", pageHeading = true, glyph = { lucide("box", 34) },
+           richBody = { +"A "; b { +"world" }; +" in Seam mirrors one of your Minecraft worlds." }) { … }
+emptyNote("No source selected")                                  // p.empty-note
+emptyStateCards(id = "world-empty") { … }                        // the world's two door cards
 ```
+
+- `emptyState` takes its look from the Worlds page's first-run state (2026-07), the newest of the
+  ones it replaced: a heading in the page's own ink, a muted line, then the actions stacked. The
+  heading is `--text-lg`, under the page title; `pageHeading = true` makes it the page's `h1`, at
+  the Worlds page's 22px.
+- `emptyNote` is the roadmap's ordering line: muted body text, `--text-sm`, no box.
+- A list whose rows are a component keeps its own empty row: `personRow(empty = true)`,
+  `data-table__empty`, `task-list__empty` (whose `li` holds an `emptyNote`). `worldTally` and the
+  Worlds hero's "No projects yet" line are states of those components, not empty states.
 
 ## Modals (`Modal.kt`)
 
-`modalForm` has callers; `modal()` has none, and most dialogs are hand-built `dialog` elements.
-Which shape every dialog takes is the component sweep's modal decision (MCO-606), which the
-delete tiers (MCO-615) build on.
+Every dialog is a `modal()` (owner's decision, MCO-606). `modalForm` was removed: a dialog that
+submits writes its own `form` inside the body.
 
 ```kotlin
-modal(id = "delete-confirm", title = "Delete project") {
-    p { +"This cannot be undone." }
-    modalActions { ghostButton { +"Cancel" }; dangerButton { +"Delete" } }
-}
-
-// Modal with a baked-in HTMX form (resets + closes on success automatically):
-modalForm(id = "add-task", title = "New task",
-          action = Link.Worlds.world(worldId).project(projectId).tasks().to,
-          hxTarget = "#task-list", hxSwap = "afterbegin") {
-    input(classes = "form-control") { name = "name" }
-    modalActions { primaryButton { +"Create" } }
+modal(id = "create-project-modal", title = "Create Project") {
+    form {
+        hxPost("/worlds/$worldId/projects"); hxTarget("this"); hxSwap("afterbegin")
+        hxOnSuccess("this.reset(); this.closest('dialog')?.close()")
+        input(classes = "form-control") { name = "name" }
+        fieldError("name")
+        modalActions { primaryButton { type = ButtonType.submit; +"Create" } }
+    }
 }
 ```
 
-Open/close via the `<dialog>` element (`showModal()` / `close()`). For destructive actions prefer
-`hxDeleteWithConfirm(...)` (see docs-htmx) — it drives the shared confirm-delete modal that `pageShell`
-already injects.
+- Close an htmx form's dialog in `hxOnSuccess`, as above. Closing only on success is what keeps a
+  validation message visible (MCO-591).
+- A plain or multipart POST (the schematic uploads) is a `form` with `method`/`encType` like any other.
+- `modalActions { }` belongs inside the body: `.modal__actions` has no padding of its own.
+- `title = null` leaves the heading empty for a script to fill, `headingId` names it, `onClose`
+  draws a × button, and `dialog = { … }` sets attributes on the `dialog` element. The shared
+  `confirmDeleteModal()` uses all four; it is what `hxDeleteWithConfirm(...)` (docs-htmx) opens.
+- `dialog#resource-panel` on the project page is not a modal. It is the slide-over panel (bottom
+  sheet on a phone), styled by `resource-panel.css`, and it does not go through `modal()`.
+
+Open and close via the `<dialog>` element (`showModal()` / `close()`).
 
 ## Tabs (`Tabs.kt`)
 
@@ -255,7 +281,7 @@ addTaskInline(worldId, projectId)           // inline "+ Add task" reveal-form
 ```
 
 `taskRowFragment(worldId, projectId, task)` returns a single `<li>` string for HTMX afterbegin swaps.
-Checkboxes `hx-patch` the complete endpoint; rows get `.task-row--done`.
+Checkboxes `hx-patch` the complete endpoint; a done row's name gets `.task-row__name--done`.
 
 ## Chest counts (`pages/ChestCounts.kt`)
 
@@ -296,19 +322,15 @@ createAlert(id = "toast-1", type = AlertType.SUCCESS, title = "Saved", message =
 // types: SUCCESS | ERROR | WARNING | INFO. SUCCESS/INFO auto-close after 3s.
 ```
 
-## Icons (`Lucide.kt`, `Icons.kt`)
-
-Two helpers, which is one more than the rule in docs-product ("Iconography") allows. Which survives
-is an open decision.
+## Icons (`Lucide.kt`)
 
 ```kotlin
 lucide("search", size = 16)                          // inline Lucide <svg class="icon">, sized per call
-iconComponent(Icons.SEARCH, size = IconSize.MEDIUM)   // the app's own SVGs, in a <div class="icon ...">
 ```
 
-`iconComponent`'s SVGs live under `/static/icons/`. Its `IconColor` variants all resolve to
-`inherit`, and it emits no size class, so its icons take the surrounding text colour and their
-size from the SVG's own `width`/`height`.
+The one icon helper. The app's own 48px SVG set (`Icons.kt`, `iconComponent`) went with
+`iconButton` in MCO-606. `/static/icons/` now holds only the item glyphs and the Microsoft logo on
+the sign-in page.
 
 ---
 

@@ -24,23 +24,6 @@
 
 .rmg-section:last-child { border-bottom: none; }
 
-/* Shared label + note vocabulary --------------------------------------------------- */
-
-.rmg-label {
-    font-family: var(--font-ui);
-    font-size: var(--text-label);
-    font-weight: 600;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--text-muted);
-}
-
-.rmg-note {
-    font-family: var(--font-ui);
-    font-size: var(--text-label);
-    color: var(--text-disabled);
-}
-
 /* Tone classes carry the state colour. Every one of them sits beside a glyph or a
    word in the markup — the primary user is red-green colour-blind, so colour is
    never the only cue. */
@@ -171,13 +154,6 @@
     color: var(--text-muted);
     max-width: 110ch;
     text-wrap: pretty;
-}
-
-.rmg-graph__empty {
-    font-family: var(--font-body);
-    font-size: var(--text-sm);
-    color: var(--text-muted);
-    max-width: 65ch;
 }
 
 /* The graph-paper motif is the app background's own idiom, at the 24px grid the
@@ -1191,16 +1167,6 @@ a.rmg-panelrow__card:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--
 .rmg-ordering__action:hover { text-decoration: underline; }
 .rmg-ordering__action--edit { color: var(--accent); }
 .rmg-ordering__action--remove { color: var(--red); }
-
-/* Body copy, so Inter — the same voice as the graph's empty sentence directly above it
-   (MCO-700). The mono face is for labels and chrome. */
-.rmg-ordering__empty {
-    font-family: var(--font-body);
-    font-size: var(--text-sm);
-    color: var(--text-muted);
-    max-width: 65ch;
-    margin: 0;
-}
 
 .rmg-ordering__footer {
     font-family: var(--font-body);

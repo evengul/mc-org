@@ -1,5 +1,15 @@
 package app.mcorg.presentation.templated.dsl.pages
 
+import app.mcorg.presentation.templated.dsl.sectionHeading
+import app.mcorg.presentation.templated.dsl.emptyState
+import app.mcorg.presentation.templated.dsl.modal
+import app.mcorg.presentation.templated.dsl.modalActions
+import app.mcorg.presentation.templated.dsl.primaryButton
+import app.mcorg.presentation.templated.dsl.secondaryButton
+import app.mcorg.presentation.templated.dsl.ghostButton
+import app.mcorg.presentation.templated.dsl.linkButton
+import app.mcorg.presentation.templated.dsl.ButtonVariant
+import app.mcorg.presentation.templated.dsl.buttonClasses
 import app.mcorg.domain.idea.canBeOpenedBy
 import app.mcorg.presentation.templated.dsl.fieldError
 import app.mcorg.domain.model.project.Project
@@ -191,7 +201,7 @@ private fun FlowContent.projectImportedFromIdea(project: Project, user: TokenPro
  * the settings page now, one deliberate step further from a stray click.
  */
 private fun FlowContent.projectSettingsLink(project: Project) {
-    a(classes = "btn btn--secondary btn--sm project-detail__settings") {
+    linkButton(ButtonVariant.SECONDARY, small = true, classes = "project-detail__settings") {
         href = Link.Worlds.world(project.worldId).project(project.id).settings().to
         span { attributes["aria-hidden"] = "true"; +"⚙ " }
         +"Settings"
@@ -382,9 +392,9 @@ private fun FlowContent.nextUpWidget(
     div("next-up") {
         id = "next-up"
         div("next-up__head") {
-            span("section-label") { +"NEXT UP" }
+            sectionHeading("NEXT UP")
             if (candidates.size > 1) {
-                button(classes = "btn btn--ghost btn--sm next-up__shuffle") {
+                ghostButton(small = true, classes = "next-up__shuffle") {
                     id = "next-up-shuffle"
                     type = ButtonType.button
                     +"Something else ↻"
@@ -449,16 +459,16 @@ private fun FlowContent.listLensContent(
 
         div("project-detail__section") {
             div("project-detail__section-header") {
-                span("project-detail__section-title section-label") { +"Resources" }
+                sectionHeading("Resources")
                 div("project-detail__section-actions") {
-                    button(classes = "btn btn--ghost btn--sm") {
+                    ghostButton(small = true) {
                         id = "plan-upload-schematic-btn"
                         type = ButtonType.button
                         attributes["onclick"] =
                             "document.getElementById('resource-schematic-modal')?.showModal()"
                         +"Upload schematic"
                     }
-                    button(classes = "btn btn--secondary btn--sm plan-add-resource-btn") {
+                    secondaryButton(small = true, classes = "plan-add-resource-btn") {
                         id = "plan-add-resource-btn"
                         type = ButtonType.button
                         +"+ Add resource"
@@ -511,12 +521,12 @@ private fun FlowContent.listLensContent(
                             }
                         }
                         div("plan-add-resource-form__actions") {
-                            button(classes = "btn btn--primary btn--sm") {
+                            primaryButton(small = true) {
                                 id = "plan-add-resource-submit"
                                 type = ButtonType.button
                                 +"Add"
                             }
-                            button(classes = "btn btn--ghost btn--sm") {
+                            ghostButton(small = true) {
                                 id = "plan-add-resource-cancel"
                                 type = ButtonType.button
                                 +"Cancel"
@@ -553,11 +563,11 @@ private fun FlowContent.listLensContent(
     div("project-detail__section") {
         div("project-detail__section-header plan-tasks-header") {
             id = "plan-tasks-header"
-            span("project-detail__section-title section-label") {
+            sectionHeading {
                 val done = tasks.count { it.completed }
                 +"Tasks — $done / ${tasks.size}"
             }
-            button(classes = "btn btn--ghost btn--sm plan-tasks-toggle") {
+            ghostButton(small = true, classes = "plan-tasks-toggle") {
                 id = "plan-tasks-toggle"
                 type = ButtonType.button
                 +"Show"
@@ -592,12 +602,12 @@ private fun FlowContent.listLensContent(
  */
 private fun FlowContent.listResolutionToggle() {
     div("list-resolution") {
-        button(classes = "btn btn--ghost btn--sm list-resolution__option") {
+        ghostButton(small = true, classes = "list-resolution__option") {
             type = ButtonType.button
             attributes["data-resolution"] = "targets"
             +"What I need · edit the list"
         }
-        button(classes = "btn btn--ghost btn--sm list-resolution__option") {
+        ghostButton(small = true, classes = "list-resolution__option") {
             type = ButtonType.button
             attributes["data-resolution"] = "breakdown"
             hidden = true
@@ -635,13 +645,14 @@ fun FlowContent.gatheringPlanSections(
 ) {
     if (plan == null) {
         // Empty state — no resources yet or all collected
-        div("plan-empty-state") {
-            id = "plan-empty-state"
-            p("plan-empty-state__text") { +"No gathering plan yet." }
-            p("plan-empty-state__hint") { +"Add what the build needs, and the plan is worked out from it." }
+        emptyState(
+            heading = "No gathering plan yet",
+            body = "Add what the build needs, and the plan is worked out from it.",
+            id = "plan-empty-state",
+        ) {
             // The work list opens first and has no add controls of its own, so an empty one is the
             // place a new project starts from: this is the same door as the toggle's (plan-view.js).
-            button(classes = "btn btn--secondary btn--sm list-resolution__option") {
+            secondaryButton(small = true, classes = "list-resolution__option") {
                 type = ButtonType.button
                 attributes["data-resolution"] = "targets"
                 +"Add resources"
@@ -738,7 +749,7 @@ fun FlowContent.gatheringPlanSections(
             }
 
             div("project-detail__section") {
-                span("section-label") { +groupLabel(group) }
+                sectionHeading(groupLabel(group))
                 if (group == ActivityGroup.NEEDS_ATTENTION) {
                     needsAttentionList(project, ordered, versionGaps)
                 } else {
@@ -835,7 +846,7 @@ private fun FlowContent.smallJobsStrip(worldId: Int, projectId: Int, jobs: List<
             if (hidden > 0) {
                 details("small-jobs__rest") {
                     summary {
-                        span("btn btn--ghost btn--sm") { +"$hidden more" }
+                        span(buttonClasses(ButtonVariant.GHOST, small = true)) { +"$hidden more" }
                     }
                     div("small-jobs__chips") {
                         jobs.drop(SMALL_JOB_CHIPS).forEach { smallJobChip(worldId, projectId, it) }
@@ -897,7 +908,7 @@ private fun FlowContent.farmScaleSection(
 
     div("plan-farm-scale") {
         id = "plan-farm-scale"
-        span("section-label") { +"Worth a farm" }
+        sectionHeading("Worth a farm")
         p("plan-farm-scale__lead") {
             if (demands.isEmpty() && suggestions.isEmpty()) {
                 +"Nothing in this plan is above "
@@ -949,7 +960,7 @@ private fun FlowContent.farmScaleSection(
             }
 
             div("plan-farm-scale__batch-actions") {
-                button(classes = "btn btn--sm btn--primary plan-farm-scale__batch-submit") {
+                primaryButton(small = true, classes = "plan-farm-scale__batch-submit") {
                     type = ButtonType.submit
                     +"Review selected designs"
                 }
@@ -997,7 +1008,7 @@ private fun FlowContent.plannedFarmAnswers(worldId: Int, projectId: Int, planned
 
     details("plan-farm-scale__planned") {
         summary {
-            span("btn btn--ghost btn--sm plan-farm-scale__planned-toggle") {
+            span(buttonClasses(ButtonVariant.GHOST, small = true, classes = "plan-farm-scale__planned-toggle")) {
                 span("plan-farm-scale__planned-toggle--closed") {
                     +"$lines answered by ${if (planned.size == 1) "a farm project" else "farm projects"} ▾"
                 }
@@ -1059,7 +1070,7 @@ private fun FlowContent.farmScaleDemandLine(
         rateLabel?.let { label -> span("plan-farm-scale__rate") { +label } }
         note?.let { text -> span("plan-farm-scale__note") { +text } }
         if (canDismiss) {
-            button(classes = "btn btn--ghost btn--sm plan-farm-scale__dismiss") {
+            ghostButton(small = true, classes = "plan-farm-scale__dismiss") {
                 // type=button, because half of these lines sit inside the batch import form and
                 // a default submit would open the review wizard instead.
                 type = ButtonType.button
@@ -1100,7 +1111,7 @@ private fun FlowContent.dismissedFarmDemands(
 
     details("plan-farm-scale__dismissed") {
         summary {
-            span("btn btn--ghost btn--sm plan-farm-scale__dismissed-toggle") {
+            span(buttonClasses(ButtonVariant.GHOST, small = true, classes = "plan-farm-scale__dismissed-toggle")) {
                 span("plan-farm-scale__dismissed-toggle--closed") {
                     +"${dismissals.size} dismissed ▾"
                 }
@@ -1113,7 +1124,7 @@ private fun FlowContent.dismissedFarmDemands(
                     span("plan-farm-scale__dismissed-name") { +dismissal.itemName }
                     dismissalNote(dismissal, stillDemanded[dismissal.itemId])
                     if (canRestore) {
-                        button(classes = "btn btn--ghost btn--sm plan-farm-scale__restore") {
+                        ghostButton(small = true, classes = "plan-farm-scale__restore") {
                             type = ButtonType.button
                             hxDelete(farmDismissalHref(worldId, projectId, dismissal.itemId))
                             hxTarget("#project-content")
@@ -1243,7 +1254,7 @@ private fun FlowContent.designChoice(
             // (MCO-478): a `details` whose summary is a ghost button that says what it will do.
             details("plan-farm-scale__alternatives") {
                 summary {
-                    span("btn btn--ghost btn--sm plan-farm-scale__alternatives-toggle") {
+                    span(buttonClasses(ButtonVariant.GHOST, small = true, classes = "plan-farm-scale__alternatives-toggle")) {
                         span("plan-farm-scale__alternatives-toggle--closed") {
                             +"${choice.alternatives.size} other ${designWord(choice.alternatives.size)} ${coverVerb(choice.alternatives.size)} this ▾"
                         }
@@ -1383,7 +1394,7 @@ private fun FlowContent.pendingFarmNotice(worldId: Int, pendingFarms: List<Pendi
 
     div("plan-pending-farms") {
         id = "plan-pending-farms"
-        span("section-label") { +"Prerequisites" }
+        sectionHeading("Prerequisites")
         pendingFarms.forEach { farm ->
             p("plan-pending-farms__line") {
                 a(classes = "plan-pending-farms__project") {
@@ -1489,7 +1500,7 @@ private fun FlowContent.needsAttentionList(
             loadOnArrival("/worlds/${project.worldId}/projects/${project.id}/plan/attention/bulk")
             details("plan-attention__rest") {
                 summary {
-                    span("btn btn--ghost btn--sm plan-attention__toggle") {
+                    span(buttonClasses(ButtonVariant.GHOST, small = true, classes = "plan-attention__toggle")) {
                         span("plan-attention__toggle--closed") { +"Show ${rest.size} smaller choices ▾" }
                         span("plan-attention__toggle--open") { +"Hide smaller choices ▴" }
                     }
@@ -1686,7 +1697,7 @@ private fun FlowContent.openTagActivityRow(worldId: Int, projectId: Int, activit
         // Secondary, not primary: the open question above is the one to act on, and a solid
         // lapis button on the row below it would pull the eye away from it.
         if (!open) {
-            button(classes = "btn btn--secondary btn--sm") {
+            secondaryButton(small = true) {
                 type = ButtonType.button
                 attributes["hx-get"] = pickerUrl
                 attributes["hx-target"] = "#$pickerSlotId"
@@ -1743,7 +1754,7 @@ private fun FlowContent.blockedActivityRow(
 private fun FlowContent.drillButton(worldId: Int, projectId: Int, encodedItemId: String) {
     val drillUrl = "/worlds/$worldId/projects/$projectId/plan/chain/$encodedItemId"
     val pushUrl = "/worlds/$worldId/projects/$projectId?drill=$encodedItemId"
-    button(classes = "btn btn--ghost btn--sm") {
+    ghostButton(small = true) {
         type = ButtonType.button
         attributes["hx-get"] = drillUrl
         attributes["hx-target"] = "#project-content"
@@ -1776,65 +1787,56 @@ internal fun groupLabel(group: ActivityGroup): String = when (group) {
  * the upload replaces them, since a schematic is the complete material list for a build.
  */
 fun FlowContent.resourceSchematicModal(worldId: Int, projectId: Int, existingResourceCount: Int) {
-    dialog {
-        id = "resource-schematic-modal"
-        classes = setOf("modal-backdrop")
-        div("modal") {
-            div("modal__heading") { +"Upload schematic" }
-            div("modal__body") {
-                if (existingResourceCount > 0) {
-                    val noun = if (existingResourceCount == 1) "resource" else "resources"
-                    p("modal__warning") {
-                        +"This replaces the project's $existingResourceCount existing $noun."
-                    }
+    modal(id = "resource-schematic-modal", title = "Upload schematic") {
+        if (existingResourceCount > 0) {
+            val noun = if (existingResourceCount == 1) "resource" else "resources"
+            p("modal__warning") {
+                +"This replaces the project's $existingResourceCount existing $noun."
+            }
+        }
+        form {
+            hxPost("/worlds/$worldId/projects/$projectId/resources/from-schematic")
+            hxTarget("#plan-resource-table")
+            hxSwap("outerHTML")
+            hxIndicator("#resource-schematic-progress")
+            attributes["hx-encoding"] = "multipart/form-data"
+            hxOnSuccess("this.reset(); this.closest('dialog')?.close()")
+
+            label {
+                htmlFor = "resource-schematic-file"
+                +"Schematic files"
+                span("required-indicator") { +"*" }
+            }
+            input(classes = "form-control") {
+                id = "resource-schematic-file"
+                type = InputType.file
+                name = "schematicFile"
+                accept = ".litematic"
+                required = true
+                // A build that spans dimensions is several files (MCO-414); replacing the
+                // list from only one of them would drop the rest of the build.
+                multiple = true
+            }
+            fieldError("schematicFile")
+
+            // Upload/parse feedback: hidden until the request is in flight (see
+            // .htmx-indicator in modal.css) — large schematics can take a while to
+            // parse and there's otherwise no visible sign of progress.
+            div("modal__progress htmx-indicator") {
+                id = "resource-schematic-progress"
+                div("modal__progress-spinner") {}
+                span { +"Parsing schematic…" }
+            }
+
+            modalActions {
+                primaryButton {
+                    type = ButtonType.submit
+                    +"Replace resources"
                 }
-                form {
-                    hxPost("/worlds/$worldId/projects/$projectId/resources/from-schematic")
-                    hxTarget("#plan-resource-table")
-                    hxSwap("outerHTML")
-                    hxIndicator("#resource-schematic-progress")
-                    attributes["hx-encoding"] = "multipart/form-data"
-                    hxOnSuccess("this.reset(); this.closest('dialog')?.close()")
-
-                    label {
-                        htmlFor = "resource-schematic-file"
-                        +"Schematic files"
-                        span("required-indicator") { +"*" }
-                    }
-                    input(classes = "form-control") {
-                        id = "resource-schematic-file"
-                        type = InputType.file
-                        name = "schematicFile"
-                        accept = ".litematic"
-                        required = true
-                        // A build that spans dimensions is several files (MCO-414); replacing the
-                        // list from only one of them would drop the rest of the build.
-                        multiple = true
-                    }
-                    fieldError("schematicFile")
-
-                    // Upload/parse feedback: hidden until the request is in flight (see
-                    // .htmx-indicator in modal.css) — large schematics can take a while to
-                    // parse and there's otherwise no visible sign of progress.
-                    div("modal__progress htmx-indicator") {
-                        id = "resource-schematic-progress"
-                        div("modal__progress-spinner") {}
-                        span { +"Parsing schematic…" }
-                    }
-
-                    div("modal__actions") {
-                        button {
-                            classes = setOf("btn", "btn--primary")
-                            type = ButtonType.submit
-                            +"Replace resources"
-                        }
-                        button {
-                            classes = setOf("btn", "btn--ghost")
-                            type = ButtonType.button
-                            attributes["onclick"] = "this.closest('dialog')?.close()"
-                            +"Cancel"
-                        }
-                    }
+                ghostButton {
+                    type = ButtonType.button
+                    attributes["onclick"] = "this.closest('dialog')?.close()"
+                    +"Cancel"
                 }
             }
         }

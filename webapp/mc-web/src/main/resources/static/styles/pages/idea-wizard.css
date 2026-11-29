@@ -271,7 +271,7 @@
     min-width: 0;
 }
 
-.map-field-row .btn--icon-only {
+.map-field-row > .btn {
     flex: 0 0 auto;
 }
 

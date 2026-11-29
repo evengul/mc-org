@@ -1,5 +1,6 @@
 package app.mcorg.presentation.templated.dsl.pages
 
+import app.mcorg.presentation.templated.dsl.sectionHeading
 import app.mcorg.pipeline.resources.FarmAsks
 import app.mcorg.pipeline.resources.ItemAsk
 import app.mcorg.pipeline.resources.ModeAsk
@@ -30,7 +31,7 @@ internal fun FlowContent.farmSetItTo(worldId: Int, worldName: String, asks: Farm
     div("set-it-to") {
         div("set-it-to__card") {
             div("set-it-to__head") {
-                span("section-label") { +"Set it to · $worldName" }
+                sectionHeading("Set it to · $worldName")
                 span("set-it-to__note") { +"Longest first. Estimates from your measured rates; supply isn't capped." }
             }
             if (asks.farmModeCount == 0) {
@@ -135,7 +136,7 @@ private fun FlowContent.everyMode(asks: FarmAsks) {
         .values.sortedBy { it.first().modePosition }
 
     div("set-it-to__every") {
-        span("section-label") { +"Every mode · ${modes.size}" }
+        sectionHeading("Every mode · ${modes.size}")
         div("set-it-to__modes") {
             modes.forEach { rates ->
                 val first = rates.first()

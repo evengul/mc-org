@@ -133,12 +133,6 @@ dialog#resource-panel::backdrop {
     padding-top: var(--space-2);
 }
 
-.resource-panel__source-empty {
-    color: var(--text-muted);
-    font-size: var(--text-sm);
-    margin: 0;
-}
-
 .resource-panel__source-btn,
 .resource-panel__project-picker {
     width: 100%;

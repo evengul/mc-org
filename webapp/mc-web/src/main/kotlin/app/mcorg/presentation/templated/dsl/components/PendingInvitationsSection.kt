@@ -1,5 +1,7 @@
 package app.mcorg.presentation.templated.dsl.components
 
+import app.mcorg.presentation.templated.dsl.primaryButton
+import app.mcorg.presentation.templated.dsl.ghostButton
 import app.mcorg.domain.model.invite.Invite
 import kotlinx.html.ButtonType
 import kotlinx.html.FlowContent
@@ -48,8 +50,7 @@ fun FlowContent.invitationRow(invitation: Invite) {
             }
         }
         div("invitation-row__actions") {
-            button {
-                classes = setOf("btn", "btn--ghost")
+            ghostButton {
                 type = ButtonType.button
                 attributes["hx-patch"] = "/invites/${invitation.id}/decline"
                 attributes["hx-target"] = "#worlds-content"
@@ -57,8 +58,7 @@ fun FlowContent.invitationRow(invitation: Invite) {
                 attributes["hx-confirm"] = "Decline invitation to ${invitation.worldName}?"
                 +"Decline"
             }
-            button {
-                classes = setOf("btn", "btn--primary")
+            primaryButton {
                 type = ButtonType.button
                 attributes["hx-patch"] = "/invites/${invitation.id}/accept"
                 attributes["hx-target"] = "#worlds-content"

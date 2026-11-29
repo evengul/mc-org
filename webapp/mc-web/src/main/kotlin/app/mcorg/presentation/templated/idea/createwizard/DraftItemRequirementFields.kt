@@ -1,5 +1,9 @@
 package app.mcorg.presentation.templated.idea.createwizard
 
+import app.mcorg.presentation.templated.dsl.buttonClasses
+import app.mcorg.presentation.templated.dsl.ButtonVariant
+import app.mcorg.presentation.templated.dsl.secondaryButton
+import app.mcorg.presentation.templated.dsl.ghostButton
 import app.mcorg.domain.model.idea.IdeaDraft
 import app.mcorg.presentation.templated.dsl.fieldError
 import app.mcorg.domain.model.minecraft.MinecraftVersionRange
@@ -56,7 +60,7 @@ fun FlowContent.draftItemRequirementFields(draft: IdeaDraft) {
                 value = "1"
             }
         }
-        button(classes = "btn btn--secondary item-add-line__action") {
+        secondaryButton(classes = "item-add-line__action") {
             type = ButtonType.button
             attributes["onclick"] = addItemScript()
             +"Add"
@@ -98,7 +102,7 @@ fun FlowContent.draftItemRequirementFields(draft: IdeaDraft) {
                         name = "itemRequirements[$itemId]"
                         value = qty.toString()
                     }
-                    button(classes = "btn btn--ghost btn--sm") {
+                    ghostButton(small = true) {
                         type = ButtonType.button
                         attributes["onclick"] = "this.closest('li').remove()"
                         +"Remove"
@@ -124,7 +128,7 @@ private fun addItemScript() = """
     li.className = 'item-req';
     li.innerHTML = itemLabel + ' \u00d7 ' + amount +
         '<input type="hidden" name="itemRequirements[' + itemId + ']" value="' + amount + '">' +
-        '<button type="button" class="btn btn--ghost btn--sm" onclick="this.closest(\'li\').remove()">Remove</button>';
+        '<button type="button" class="${buttonClasses(ButtonVariant.GHOST, small = true)}" onclick="this.closest(\'li\').remove()">Remove</button>';
     document.getElementById('draft-item-list').appendChild(li);
     document.getElementById('selected-item-id').value = '';
     document.getElementById('selected-item-label').textContent = '';

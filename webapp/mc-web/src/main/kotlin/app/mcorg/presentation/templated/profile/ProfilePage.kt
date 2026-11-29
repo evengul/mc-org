@@ -1,5 +1,8 @@
 package app.mcorg.presentation.templated.profile
 
+import app.mcorg.presentation.templated.dsl.dangerButton
+import app.mcorg.presentation.templated.dsl.linkButton
+import app.mcorg.presentation.templated.dsl.ButtonVariant
 import app.mcorg.domain.model.user.TokenProfile
 import app.mcorg.presentation.hxDeleteWithConfirm
 import app.mcorg.presentation.templated.dsl.appHeader
@@ -38,11 +41,11 @@ fun profilePage(user: TokenProfile): String = pageShell(
 
 private fun kotlinx.html.FlowContent.accountSection() {
     section(
-        eyebrow = "ACCOUNT",
+        title = "Account",
         subtitle = "Sign out of your account on this device. You will need to sign in again to access your worlds and projects.",
         tight = true,
     ) {
-        a(classes = "btn btn--secondary") {
+        linkButton(ButtonVariant.SECONDARY) {
             href = "/auth/sign-out"
             +"Sign out"
         }
@@ -53,8 +56,7 @@ private fun kotlinx.html.FlowContent.deleteAccountSection() {
     dangerZone(
         description = "Permanently delete your account and all associated data. This action cannot be undone.",
     ) {
-        button {
-            classes = setOf("btn", "btn--danger")
+        dangerButton {
             type = ButtonType.button
             hxDeleteWithConfirm(
                 url = "/account",

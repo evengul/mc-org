@@ -1,5 +1,9 @@
 package app.mcorg.presentation.templated.idea
 
+import app.mcorg.presentation.templated.dsl.ghostButton
+import app.mcorg.presentation.templated.dsl.dangerButton
+import app.mcorg.presentation.templated.dsl.linkButton
+import app.mcorg.presentation.templated.dsl.ButtonVariant
 import app.mcorg.domain.model.idea.IdeaDraft
 import app.mcorg.domain.model.user.TokenProfile
 import app.mcorg.pipeline.idea.draft.name
@@ -40,8 +44,8 @@ fun draftListPage(
     main {
         container {
             div("drafts-header") {
-                h1("section-heading") { +"My Drafts" }
-                a(classes = "btn btn--primary") {
+                h1("drafts-header__title") { +"My Drafts" }
+                linkButton(ButtonVariant.PRIMARY) {
                     href = "#"
                     attributes["hx-post"] = "/ideas/create"
                     attributes["hx-swap"] = "none"
@@ -86,12 +90,12 @@ fun kotlinx.html.FlowContent.draftCard(draft: IdeaDraft) {
             }
         }
         div("draft-card__actions") {
-            a(classes = "btn btn--secondary btn--sm") {
+            linkButton(ButtonVariant.SECONDARY, small = true) {
                 href = "/ideas/drafts/${draft.id}/edit"
                 +"Continue Editing"
             }
             if (draft.sourceIdeaId != null) {
-                button(classes = "btn btn--ghost btn--sm") {
+                ghostButton(small = true) {
                     type = ButtonType.button
                     attributes["hx-delete"] = "/ideas/drafts/${draft.id}"
                     hxTarget("#draft-${draft.id}")
@@ -100,7 +104,7 @@ fun kotlinx.html.FlowContent.draftCard(draft: IdeaDraft) {
                     +"Cancel editing"
                 }
             } else {
-                button(classes = "btn btn--danger btn--sm") {
+                dangerButton(small = true) {
                     type = ButtonType.button
                     attributes["hx-delete"] = "/ideas/drafts/${draft.id}"
                     hxTarget("#draft-${draft.id}")

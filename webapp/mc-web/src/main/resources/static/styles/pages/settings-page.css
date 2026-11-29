@@ -274,7 +274,7 @@
     margin-top: var(--space-3);
 }
 
-.version-impact__project .section-label {
+.version-impact__project .section-heading {
     display: block;
     margin-bottom: var(--space-1);
 }
