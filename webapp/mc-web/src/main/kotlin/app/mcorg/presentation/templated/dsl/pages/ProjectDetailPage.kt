@@ -151,7 +151,11 @@ fun projectDetailPage(
                 id = "project-content"
                 if (drillTarget != null) {
                     // ?drill=<item> deep-links straight into a target's chain (reload/share-safe).
-                    drillChainContent(project, drillTarget, drillCandidateCounts, drillNodeIngredients, overrides = drillOverrides, graph = drillGraph, highlightItemId = drillHighlightItemId)
+                    drillChainContent(
+                        project, drillTarget, drillCandidateCounts, drillNodeIngredients,
+                        overrides = drillOverrides, graph = drillGraph, highlightItemId = drillHighlightItemId,
+                        assumptions = plan?.assumptions.orEmpty(),
+                    )
                 } else {
                     gatheringPlannerContent(project, resources, tasks, plan, progressMap, measurements, pendingFarms, farmScaleThreshold, farmSuggestions, versionGaps, isWorldAdmin, farmDismissals, farmRuns, isRenewable)
                 }
@@ -1531,11 +1535,19 @@ private fun FlowContent.assumedChoices(project: Project, assumptions: List<TagAs
         ul("assumed-choices__list") {
             for (assumption in assumptions) {
                 li("assumed-choices__item") {
-                    a(
-                        href = "/worlds/${project.worldId}/projects/${project.id}?drill=" +
-                            URLEncoder.encode(assumption.tagId, StandardCharsets.UTF_8),
-                        classes = "assumed-choices__link",
-                    ) { +assumption.tagName }
+                    // Opens the drill the same way ⇄ does (MCO-699): on the member the tag was
+                    // answered with, whose Active choices row is where the answer is changed. The
+                    // href is the same drill as a full page, for a new tab or a reload.
+                    val encodedTagId = URLEncoder.encode(assumption.tagId, StandardCharsets.UTF_8)
+                    val pushUrl = "/worlds/${project.worldId}/projects/${project.id}?drill=$encodedTagId"
+                    a(href = pushUrl, classes = "assumed-choices__link") {
+                        attributes["hx-get"] = "/worlds/${project.worldId}/projects/${project.id}/plan/chain/$encodedTagId"
+                        attributes["hx-target"] = "#project-content"
+                        attributes["hx-swap"] = "outerHTML"
+                        attributes["hx-push-url"] = pushUrl
+                        attributes["data-drill-nav"] = "in"
+                        +assumption.tagName
+                    }
                     span("assumed-choices__answer") { +" → ${assumption.memberName}" }
                     span("assumed-choices__share") {
                         +" (${shareLabel(assumption.shareOfPlan)} of the plan)"

@@ -5,7 +5,9 @@ import app.mcorg.engine.plan.GatheringPlan
 import app.mcorg.engine.plan.PlanNode
 import app.mcorg.engine.plan.PlanNodeStatus
 import app.mcorg.engine.plan.PlanRequirement
+import app.mcorg.engine.plan.PlanOverrides
 import app.mcorg.engine.plan.PlanTarget
+import app.mcorg.engine.plan.TagAssumption
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -70,6 +72,57 @@ class DrillTreeResolutionTest {
     @Test
     fun `returns null for an item not in the plan at all`() {
         assertNull(hopperPlan().drillTreeFor("minecraft:diamond"))
+    }
+
+    // ── tags answered for the player (MCO-699) ────────────────────────────────
+
+    // torch (target) -> coal + stick. "#minecraft:coals" was too small to ask about, so the
+    // planner assumed coal: the tag never appears in the tree, its member stands in its place.
+    private fun torchPlan(): GatheringPlan = GatheringPlan(
+        nodes = mapOf(
+            "minecraft:torch" to PlanNode(
+                item = Item("minecraft:torch", "Torch"),
+                quantity = 4, crafts = 1, leftover = 0, status = PlanNodeStatus.RESOLVED,
+                requires = listOf(PlanRequirement("minecraft:coal", 1), PlanRequirement("minecraft:stick", 1)),
+            ),
+            "minecraft:coal" to PlanNode(Item("minecraft:coal", "Coal"), 1, 1, 0, PlanNodeStatus.RAW_GATHER),
+            "minecraft:stick" to PlanNode(Item("minecraft:stick", "Stick"), 1, 1, 0, PlanNodeStatus.RAW_GATHER),
+        ),
+        targets = listOf(PlanTarget(Item("minecraft:torch", "Torch"), 4)),
+        assumptions = listOf(
+            TagAssumption("#minecraft:coals", "Charcoal or Coal", "minecraft:coal", "Coal", shareOfPlan = 0.0001),
+        ),
+    )
+
+    @Test
+    fun `an assumed tag drills into the chain holding the member it was answered with`() {
+        val tree = torchPlan().drillTreeFor("#minecraft:coals")
+        assertEquals("minecraft:torch", tree?.item?.id, "'Answered for you' links pass the tag id")
+        assertNotNull(tree?.let { findNodeById(it, "minecraft:coal") })
+    }
+
+    @Test
+    fun `an assumed tag focuses on its member, so the drill has a node to highlight`() {
+        assertEquals("minecraft:coal", torchPlan().drillFocusFor("#minecraft:coals"))
+    }
+
+    @Test
+    fun `a tag the player has since answered focuses on their answer, not the old assumption`() {
+        // The assumption leaves the plan once the player answers, but the link they clicked
+        // (or bookmarked) still carries the tag id.
+        val answered = PlanOverrides(tagMember = mapOf("#minecraft:coals" to "minecraft:stick"))
+        assertEquals("minecraft:stick", torchPlan().drillFocusFor("#minecraft:coals", answered))
+        assertEquals("minecraft:torch", torchPlan().drillTreeFor("#minecraft:coals", answered)?.item?.id)
+    }
+
+    @Test
+    fun `an item id is its own focus`() {
+        assertEquals("minecraft:stick", torchPlan().drillFocusFor("minecraft:stick"))
+    }
+
+    @Test
+    fun `a tag that is neither assumed nor answered still resolves to nothing`() {
+        assertNull(torchPlan().drillTreeFor("#minecraft:planks"))
     }
 
     // ── buildNodeIngredients ──────────────────────────────────────────────────
