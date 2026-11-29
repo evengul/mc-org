@@ -99,8 +99,10 @@ private fun FlowContent.draftFormContent(
 
         if (errors.isNotEmpty()) {
             div("callout callout--error") {
-                span("callout__icon") { +"⚠" }
                 div("callout__body") {
+                    // The state in words: without its stripe and glyph (MCO-659) the box would
+                    // otherwise read as a note, not a failed save.
+                    span("callout__lead") { +"Couldn't save the draft." }
                     errors.forEach { error -> p { +error.userMessage() } }
                 }
             }

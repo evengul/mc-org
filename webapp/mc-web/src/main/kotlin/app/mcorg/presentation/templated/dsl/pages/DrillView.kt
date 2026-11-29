@@ -224,7 +224,6 @@ fun drillNotFoundFragment(project: Project, reason: String): String = createHTML
     }
 
     div("callout callout--info") {
-        span("callout__icon") { +"i" }
         div("callout__body") { +reason }
     }
 }

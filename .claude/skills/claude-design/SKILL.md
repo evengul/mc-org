@@ -189,7 +189,15 @@ the canvas's `url` and a `path`:
   - **Server-rendered HTML with HTMX swaps.** An interaction is a request
     that returns a fragment, so nothing should need client-side state to
     work.
-  - **The Plan/Execute toggle**, where the page has one.
+  - **The AI-tell rules** (docs-product → "AI tells", MCO-659): one uppercase
+    label per panel, the state badge as the only pill, no glyphs or arrows
+    where the words say it, no side-stripe notices, no "⚠ Danger Zone" box,
+    no letter avatars, and copy without em-dash joints, "·" chains of
+    clauses, correctives, padded triads or restating subtitles. The canvas
+    follows them, or argues an exception on the board. A sketch that draws a
+    stripe-and-glyph notice brings the tell back with it.
+  - **The project page is the plan** (docs-ia → "Project Page"): it opens
+    on the work list, and "What I need" sits behind one quiet toggle.
 - The deliverable: 2–3 directions in the first round, each shown in named
   states with concrete numbers, plus a desktop view and a line on what each
   direction gives up.

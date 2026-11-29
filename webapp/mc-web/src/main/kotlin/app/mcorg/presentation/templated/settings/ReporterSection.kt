@@ -73,10 +73,6 @@ private fun FlowContent.mintedTokenReveal(worldId: Int, minted: MintedReporterTo
     div("callout reporter-reveal") {
         id = "reporter-token-reveal"
         attributes["role"] = "note"
-        span("callout__icon") {
-            attributes["aria-hidden"] = "true"
-            +"!"
-        }
         div("callout__body") {
             span("callout__lead") { +"Copy this token now." }
             +" It is shown once and is not stored — if you lose it, revoke it and generate another."
@@ -105,10 +101,6 @@ private fun FlowContent.reporterStatus(tokens: List<ReporterTokenRow>?) {
         div("callout callout--error reporter-status") {
             id = "reporter-status-unavailable"
             attributes["role"] = "note"
-            span("callout__icon") {
-                attributes["aria-hidden"] = "true"
-                +"!"
-            }
             div("callout__body") {
                 span("callout__lead") { +"Couldn't load this world's server connection." }
                 +(
@@ -123,10 +115,6 @@ private fun FlowContent.reporterStatus(tokens: List<ReporterTokenRow>?) {
         div("callout reporter-status") {
             id = "reporter-status-none"
             attributes["role"] = "note"
-            span("callout__icon") {
-                attributes["aria-hidden"] = "true"
-                +"!"
-            }
             div("callout__body") {
                 span("callout__lead") { +"No server is connected to this world." }
                 +(
@@ -141,10 +129,6 @@ private fun FlowContent.reporterStatus(tokens: List<ReporterTokenRow>?) {
         div("callout reporter-status") {
             id = "reporter-status-never"
             attributes["role"] = "note"
-            span("callout__icon") {
-                attributes["aria-hidden"] = "true"
-                +"!"
-            }
             div("callout__body") {
                 span("callout__lead") { +"No server has used this token yet." }
                 +(

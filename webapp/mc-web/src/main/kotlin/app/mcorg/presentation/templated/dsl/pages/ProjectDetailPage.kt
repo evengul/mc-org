@@ -1665,7 +1665,6 @@ private fun FlowContent.openTagActivityRow(worldId: Int, projectId: Int, activit
         "/worlds/$worldId/projects/$projectId/plan/chain/$encodedItemId/sources?node=$encodedItemId&origin=list"
     div("callout") {
         id = "plan-activity-${activity.item.id.replace(":", "-")}"
-        span("callout__icon") { +"!" }
         div("callout__body") {
             // The quantity leads (MCO-400). Without it every question looks alike, and on a real
             // import they are not: on the YAMS build one choice carries 110,824 items and the
@@ -1723,9 +1722,9 @@ private fun FlowContent.blockedActivityRow(
     val encodedItemId = URLEncoder.encode(activity.item.id, StandardCharsets.UTF_8)
     div("callout") {
         id = "plan-activity-${activity.item.id.replace(":", "-")}"
-        span("callout__icon") { +"!" }
         div("callout__body") {
-            span { +"Blocked: " }
+            span("callout__lead") { +"Blocked:" }
+            +" "
             +activity.item.name
             if (missingFromVersion) {
                 +" — not in this world's Minecraft version"

@@ -5,6 +5,7 @@ import app.mcorg.presentation.templated.dsl.container
 import app.mcorg.presentation.templated.dsl.pageShell
 import kotlinx.html.a
 import kotlinx.html.div
+import kotlinx.html.figure
 import kotlinx.html.h1
 import kotlinx.html.header
 import kotlinx.html.id
@@ -34,7 +35,7 @@ fun landingPage(microsoftUrl: String, error: SignInError? = null): String = page
 private fun kotlinx.html.FlowContent.landingHero(microsoftUrl: String, error: SignInError?) {
     div("landing-hero") {
         h1("landing-hero__title") {
-            +"Organize your Minecraft projects."
+            +"Know what a build takes before you start it."
         }
         // After a failed sign-in the reason takes the pitch's place: whoever comes back from one
         // already knows what Seam is, and this is the line they read first (MCO-625).
@@ -47,7 +48,7 @@ private fun kotlinx.html.FlowContent.landingHero(microsoftUrl: String, error: Si
             }
         } else {
             p("landing-hero__tagline") {
-                +"Plan builds, track resources, and turn farms into project dependencies — without leaving the field."
+                +"Add a build or drop in its schematic. Seam works out what to gather and where each item comes from."
             }
         }
         a(classes = "btn-microsoft landing-hero__cta") {
@@ -64,8 +65,19 @@ private fun kotlinx.html.FlowContent.landingHero(microsoftUrl: String, error: Si
             +"New to Seam? "
             a {
                 href = "https://seam.gg"
-                +"See how it works →"
+                +"See how it works"
             }
+        }
+    }
+    // The product, not a hero formula (MCO-659, verdict I): one group of a real plan's work list,
+    // captured from the app. It goes stale when the project page is redrawn (MCO-611), and is
+    // re-captured then.
+    figure("landing-shot") {
+        img(classes = "landing-shot__img") {
+            src = "/static/sign-in-work-list.png"
+            alt = "A Seam work list: blocks to gather with the amount still needed, where each comes from, and a Log button per row, then the small jobs as chips."
+            attributes["width"] = "1048"
+            attributes["height"] = "398"
         }
     }
 }

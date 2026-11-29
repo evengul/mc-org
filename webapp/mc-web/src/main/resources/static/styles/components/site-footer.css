@@ -22,9 +22,11 @@
     gap: var(--space-1);
 }
 
+/* Small print, not a label. The capitals are Mojang's required wording, verbatim
+   (NOT_OFFICIAL_MINECRAFT), so they stay; what MCO-659 removed is the monospace, letter-spaced
+   setting that made them read as one more uppercase UI label (docs-product, "AI tells" rule 1). */
 .site-footer__disclaimer {
-    font-family: var(--font-ui);
-    letter-spacing: 0.02em;
+    font-family: var(--font-body);
     margin: 0;
 }
 

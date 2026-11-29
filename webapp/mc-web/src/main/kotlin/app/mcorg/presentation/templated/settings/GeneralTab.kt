@@ -119,15 +119,15 @@ fun versionImpactFragment(worldId: Int, impact: WorldVersionImpact?): String =
 private fun FlowContent.versionImpactBody(worldId: Int, impact: WorldVersionImpact) {
     if (impact.isEmpty) {
         div("callout callout--success") {
-            span("callout__icon") { +"✓" }
             div("callout__body") {
-                +"Nothing in this world is lost by switching to ${impact.version}."
+                span("callout__lead") { +"Safe to switch." }
+                +" Nothing in this world is lost by switching to ${impact.version}."
             }
         }
     } else {
         div("callout") {
-            span("callout__icon") { +"!" }
             div("callout__body") {
+                span("callout__lead") { +"Switching leaves items missing." }
                 p {
                     +"Minecraft ${impact.version} does not have "
                     +countPhrase(impact.itemCount, "item")
@@ -180,9 +180,9 @@ fun FlowContent.currentVersionGapNotice(impact: WorldVersionImpact) {
     if (impact.isEmpty) return
     div("callout") {
         id = "world-version-gap-notice"
-        span("callout__icon") { +"!" }
         div("callout__body") {
-            +"This world refers to "
+            span("callout__lead") { +"Items missing." }
+            +" This world refers to "
             +countPhrase(impact.itemCount, "item")
             +" that Minecraft ${impact.version} does not have. They show as missing in the affected plans."
         }

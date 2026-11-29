@@ -50,7 +50,9 @@
     line-height: 1.2;
 }
 
-/* Replaces the tagline after a failed sign-in: a section-style label over the reason. */
+/* Replaces the tagline after a failed sign-in: the state in words, then the reason. Not an
+   uppercase label: MCO-659 limits those to naming a panel (docs-product, "AI tells" rule 1),
+   and a notice's lead is plain words in the state's colour, like .callout__lead. */
 .landing-hero__error {
     display: flex;
     flex-direction: column;
@@ -60,11 +62,34 @@
 
 .landing-hero__error-label {
     font-family: var(--font-ui);
-    font-size: var(--text-label);
-    font-weight: 500;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    font-size: var(--text-base);
+    font-weight: 600;
     color: var(--red);
+}
+
+/* One group of a real work list, under the sign-in button: the product instead of a hero
+   formula (MCO-659, verdict I). */
+.landing-shot {
+    margin: 0;
+}
+
+.landing-shot__img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-card);
+}
+
+/* At phone width the whole panel shrinks past reading. Show its left part at a legible size
+   instead: the item names, their sources and the first chips. */
+@media (max-width: 768px) {
+    .landing-shot__img {
+        height: 240px;
+        object-fit: cover;
+        object-position: left top;
+    }
 }
 
 .landing-hero__error-body {

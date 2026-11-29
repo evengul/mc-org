@@ -80,23 +80,19 @@
         <!-- ============================ CALLOUTS ============================ -->
         <section class="sg-section">
             <h2>Callouts</h2>
-            <p>Info uses the quiet lapis (pale rule + ⓘ icon). Success / warning / danger each carry an icon as well as colour, so the state survives red-green colour vision.</p>
+            <p>A notice is a plain bordered box. Its first words say the state in the state's colour, so the state survives red-green colour vision without a stripe or an icon. A note that only explains needs no lead.</p>
             <div class="sg-stack">
                 <div class="callout callout--info">
-                    <span class="callout__icon">&#9432;</span>
-                    <div class="callout__body"><p><strong>Info.</strong> Resource graph last rebuilt 3 minutes ago.</p></div>
+                    <div class="callout__body"><p>Resource graph last rebuilt 3 minutes ago.</p></div>
                 </div>
                 <div class="callout callout--success">
-                    <span class="callout__icon">&#10003;</span>
-                    <div class="callout__body"><p><strong>Success.</strong> Roadmap generated for 12 projects.</p></div>
+                    <div class="callout__body"><p><span class="callout__lead">Roadmap ready.</span> 12 projects are in it.</p></div>
                 </div>
                 <div class="callout">
-                    <span class="callout__icon">&#9888;</span>
-                    <div class="callout__body"><p><strong>Warning.</strong> Two recipes have unresolved ingredients.</p></div>
+                    <div class="callout__body"><p><span class="callout__lead">Two recipes need an answer.</span> Their ingredients have more than one source.</p></div>
                 </div>
                 <div class="callout callout--error">
-                    <span class="callout__icon">&#10007;</span>
-                    <div class="callout__body"><p><strong>Danger.</strong> Could not reach the data server.</p></div>
+                    <div class="callout__body"><p><span class="callout__lead">Couldn't reach the data server.</span> Try again in a minute.</p></div>
                 </div>
             </div>
         </section>

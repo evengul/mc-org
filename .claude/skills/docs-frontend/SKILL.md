@@ -340,10 +340,20 @@ table(classes = "data-table") {
 }
 ```
 
-For a callout, emit the `.callout` structure directly (left-border notice). Variants: default = warning
-(amber + ⚠), `.callout--error` (redstone + ✕), `.callout--success` (grass + ✓), `.callout--info` (the
-"quiet lapis" — lapis rule + ⓘ, our info treatment). If a reusable DSL helper is worth adding, build it
-against these classes.
+For a notice, emit the `.callout` structure directly: a bordered paper box whose first words say the
+state. No glyph and no side stripe (MCO-659).
+
+```kotlin
+div("callout callout--error") {                        // default = warning; --error | --success | --info
+    div("callout__body") {
+        span("callout__lead") { +"Couldn't load this world's server connection." }  // the state, in words
+        +" Reload the page, or try again in a minute."
+    }
+}
+```
+
+The lead takes the variant's colour; an `--info` note that only explains something needs none. If a
+reusable DSL helper is worth adding, build it against these classes.
 
 ---
 
@@ -380,6 +390,9 @@ in **docs-htmx** — load it for fragment/OOB/inline-edit patterns. Two new-syst
 ---
 
 ## Hard rules
+
+- Follow docs-product's **AI tells** list: uppercase labels, pills, glyphs, side stripes, the danger
+  zone, avatars and copy each have a rule there (MCO-659).
 
 - No inline `style =` — use CSS classes. (Sole exception: a computed dimension like progress-bar width.)
 - No hardcoded colors / px / font names — always `var(--token)`.

@@ -839,7 +839,6 @@ private fun FlowContent.graphSection(view: RoadmapGraphView) {
 
         view.manualEdgeNote?.let { note ->
             div("callout callout--info") {
-                span("callout__icon") { +"i" }
                 div("callout__body") { +note }
             }
         }
