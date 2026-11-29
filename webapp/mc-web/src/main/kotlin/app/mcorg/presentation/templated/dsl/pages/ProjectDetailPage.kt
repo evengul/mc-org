@@ -749,7 +749,7 @@ fun FlowContent.gatheringPlanSections(
             }
 
             div("project-detail__section") {
-                sectionHeading(groupLabel(group), level = 3)
+                sectionHeading(groupLabel(group))
                 if (group == ActivityGroup.NEEDS_ATTENTION) {
                     needsAttentionList(project, ordered, versionGaps)
                 } else {

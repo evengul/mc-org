@@ -36,9 +36,16 @@
 .empty-state__heading {
     font-family: var(--font-ui);
     font-weight: 600;
-    font-size: 22px;
+    font-size: var(--text-lg);
     color: var(--text-primary);
     margin: 0 0 var(--space-3);
+}
+
+/* The whole page is empty (pageHeading = true): the heading is the page's h1, and keeps the
+   Worlds first-run size it was designed at. An empty section inside a page stays at --text-lg,
+   under the page title (20px on the project page). */
+h1.empty-state__heading {
+    font-size: 22px;
 }
 
 .empty-state__body {

@@ -216,7 +216,7 @@ fun FlowContent.resourcePanelVariantSection(
     val swapUrl = "/worlds/$worldId/projects/$projectId/resources/gathering/${resource.id}/variant"
 
     if (variantSuggestions.isNotEmpty()) {
-        sectionHeading("Suggested", level = 3, classes = "resource-panel__variant-label")
+        sectionHeading("Suggested", classes = "resource-panel__variant-label")
         div("stack--xs resource-panel__variant-suggestions") {
             for (suggestion in variantSuggestions) {
                 div("picker-opt") {
@@ -234,7 +234,7 @@ fun FlowContent.resourcePanelVariantSection(
     // Free-text search over the whole version catalog. The results container carries the swap
     // URL on a data attribute so resource-panel.js knows where to PATCH the selected item.
     div("item-search-combo resource-panel__variant-search") {
-        sectionHeading(level = 3, classes = "resource-panel__variant-label") {
+        sectionHeading(classes = "resource-panel__variant-label") {
             +(if (variantSuggestions.isEmpty()) "Swap to any item" else "Or search any item")
         }
         div("item-search-field") {

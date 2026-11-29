@@ -15,8 +15,9 @@ import kotlinx.html.span
  * (MCO-606), and the one the design rounds start from.
  *
  * The label is a heading to assistive technology (`role="heading"`), so a page reads as an
- * outline. [level] is its depth under the page's `h1`: 2 for a block of the page, 3 for a part
- * of a block (a group inside a panel, a form inside a settings section).
+ * outline. [level] is its depth under the page's `h1`: 2 for a block of the page or of a panel,
+ * 3 for a part of a section (a form inside a settings section), which is drawn in sentence case
+ * so it reads as part of the labelled block above it.
  *
  * A `span` drawn as a block, so it is valid inside a `summary` and still starts its own line.
  *

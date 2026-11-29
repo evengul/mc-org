@@ -188,7 +188,8 @@ it (MCO-606 made it the shared one; it replaced seven heading patterns).
 ```kotlin
 sectionHeading("Worth a farm")                                 // <span class="section-heading" role="heading" aria-level="2">
 sectionHeading("Settled loops · 2", note = "farms that supply each other, in the order you chose")
-sectionHeading("Choose source", level = 3, classes = "picker__label")   // a part of a panel
+sectionHeading("Choose source", classes = "picker__label")   // with the caller's hook
+sectionHeading("Send invitation", level = 3)                   // a part of a section
 sectionHeading(classes = "…") { +"Prerequisites"; span { +"3" } }      // when the label has markup
 ```
 
@@ -196,7 +197,8 @@ sectionHeading(classes = "…") { +"Prerequisites"; span { +"3" } }      // when
   The note follows the label; the element holding both lays them out (the roadmap's `rmg-*__head`
   rows are flex).
 - `role="heading"` with `aria-level` makes the page an outline for a screen reader. 2 is a block of
-  the page, 3 a part of a block.
+  the page or of a panel. 3 is a part of a section (a form inside a settings section) and is drawn
+  in sentence case at `--text-sm`, so it reads as part of the label above it, not as a sibling.
 - `.section-label` still exists in `design-tokens.css` because the token file is the shared
   contract the other Seam surfaces vendor. mc-org itself draws no `.section-label` any more.
 
@@ -228,8 +230,9 @@ emptyStateCards(id = "world-empty") { … }                        // the world'
 ```
 
 - `emptyState` takes its look from the Worlds page's first-run state (2026-07), the newest of the
-  ones it replaced: a 22px heading in the page's own ink, a muted line, then the actions stacked.
-  `pageHeading = true` makes the heading the page's `h1`.
+  ones it replaced: a heading in the page's own ink, a muted line, then the actions stacked. The
+  heading is `--text-lg`, under the page title; `pageHeading = true` makes it the page's `h1`, at
+  the Worlds page's 22px.
 - `emptyNote` is the roadmap's ordering line: muted body text, `--text-sm`, no box.
 - A list whose rows are a component keeps its own empty row: `personRow(empty = true)`,
   `data-table__empty`, `task-list__empty` (whose `li` holds an `emptyNote`). `worldTally` and the

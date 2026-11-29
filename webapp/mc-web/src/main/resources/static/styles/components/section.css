@@ -22,6 +22,15 @@
     color: var(--text-muted);
 }
 
+/* Level 3: a part of a section (a form inside a settings section). Sentence case in the
+   page's ink, so it reads as part of the labelled block above it rather than as a sibling. */
+.section-heading[aria-level="3"] {
+    font-size: var(--text-sm);
+    letter-spacing: normal;
+    text-transform: none;
+    color: var(--text-primary);
+}
+
 .section-note {
     font-family: var(--font-ui);
     font-size: var(--text-label);

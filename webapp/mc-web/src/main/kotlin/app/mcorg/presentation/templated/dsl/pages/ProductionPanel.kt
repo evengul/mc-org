@@ -148,7 +148,7 @@ fun FlowContent.productionsPanel(worldId: Int, projectId: Int, view: Productions
 
     // Ruled off from the last mode's rows, or the add form reads as part of that mode.
     if (view.modes.isNotEmpty()) div("resource-panel__divider") {}
-    sectionHeading("Add produced item", level = 3, classes = "production-panel__add-label")
+    sectionHeading("Add produced item", classes = "production-panel__add-label")
     div("production-panel__add") {
         if (view.modes.isNotEmpty()) {
             label("production-panel__mode-label") {

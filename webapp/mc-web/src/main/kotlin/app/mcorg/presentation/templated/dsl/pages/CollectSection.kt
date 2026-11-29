@@ -50,7 +50,7 @@ internal fun FlowContent.collectSection(
     val blocks = CollectBlocks.of(runs)
 
     div("collect__head") {
-        sectionHeading("Collect · longest run first", level = 3)
+        sectionHeading("Collect · longest run first")
         span("collect__note") {
             +"Times are estimates from each design's measured rate. Supply isn't capped; collect whenever."
         }

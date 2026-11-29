@@ -369,7 +369,7 @@ fun nodePickerFragment(
             val filtered = if (q.isEmpty()) ranked else ranked.filter { sourceLabel(it.source, graph).contains(q, ignoreCase = true) }
             val displayed = filtered.take(PICKER_MAX_OPTIONS)
 
-            sectionHeading("Choose source", level = 3, classes = "picker__label")
+            sectionHeading("Choose source", classes = "picker__label")
             if (ranked.size > PICKER_MAX_OPTIONS) pickerSearch(sourcesUrl, pickerSlotId, q)
 
             if (displayed.isEmpty()) {
@@ -519,7 +519,7 @@ fun FlowContent.activeChoicesPanel(
 
     div("active-choices") {
         id = "active-choices"
-        sectionHeading("Active choices", level = 3, classes = "active-choices__label")
+        sectionHeading("Active choices", classes = "active-choices__label")
 
         div("active-choices__list") {
             // Source pins

@@ -240,7 +240,7 @@ private fun FlowContent.startHereSection(view: RoadmapGraphView) {
             view.startHereNote?.let { note -> p("rmg-start__note") { +note } }
             if (start.tasksTotal > 0) {
                 div("rmg-start__tasks") {
-                    sectionHeading("TASKS", level = 3, classes = "rmg-start__tasks-label")
+                    sectionHeading("TASKS", classes = "rmg-start__tasks-label")
                     progressBar(start.tasksCompleted, start.tasksTotal, large = true)
                     span("rmg-start__tasks-count") {
                         +"${start.tasksCompleted} / ${start.tasksTotal}"
