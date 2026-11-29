@@ -12,7 +12,7 @@ import kotlin.test.assertTrue
  */
 class ItemSearchRankingTest {
 
-    private fun item(name: String) = Item("minecraft:" + name.lowercase().replace(Regex("[^a-z]+"), "_"), name)
+    private fun item(name: String) = Item("minecraft:" + name.lowercase().replace(Regex("[^a-z0-9]+"), "_"), name)
 
     private val blackstone = listOf(
         item("Polished Blackstone Bricks (Block)"),
@@ -103,6 +103,13 @@ class ItemSearchRankingTest {
         val catalog = listOf(item("Oak Log (Block)"), item("Stripped Oak Log (Block)"))
 
         assertEquals("Oak Log (Block)", rankItemSearch(catalog, "Oak Log (Block)").first().name)
+    }
+
+    @Test
+    fun `re-searching a picked item puts it ahead of its block twin`() {
+        val catalog = listOf(item("Redstone (Item)"), item("Redstone (Block)"))
+
+        assertEquals(listOf("Redstone (Item)", "Redstone (Block)"), names(rankItemSearch(catalog, "Redstone (Item)")))
     }
 
     @Test

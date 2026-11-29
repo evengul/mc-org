@@ -20,10 +20,11 @@ internal const val ITEM_SEARCH_LIMIT = 20
  * "block" match every block in the game. The suffix still breaks an exact tie, so "Redstone (Block)"
  * and "Redstone (Item)" both appear, in a fixed order. The query loses a trailing suffix the same
  * way, because picking an option writes its full catalog name back into the search input
- * (`selectSearchedItem`), and searching that again has to find the item it names.
+ * (`selectSearchedItem`), and searching that again has to find the item it names, first.
  */
 internal fun rankItemSearch(items: List<Item>, query: String, limit: Int = ITEM_SEARCH_LIMIT): List<Item> {
-    val q = searchableName(query.trim())
+    val typed = query.trim().lowercase()
+    val q = searchableName(typed)
     if (q.isEmpty()) return emptyList()
 
     return items.asSequence()
@@ -32,7 +33,15 @@ internal fun rankItemSearch(items: List<Item>, query: String, limit: Int = ITEM_
             matchTier(searchable, q)?.let { tier -> Ranked(item, tier, searchable.length) }
         }
         .sortedWith(
-            compareBy<Ranked>({ it.tier }, { it.length }, { it.item.name.lowercase() }, { it.item.id })
+            compareBy<Ranked>(
+                { it.tier },
+                // Within the exact tier, the option whose full name was typed — suffix and all — wins,
+                // so re-searching a picked "Redstone (Item)" puts the item ahead of the block.
+                { it.item.name.lowercase() != typed },
+                { it.length },
+                { it.item.name.lowercase() },
+                { it.item.id },
+            )
         )
         .take(limit)
         .map { it.item }
