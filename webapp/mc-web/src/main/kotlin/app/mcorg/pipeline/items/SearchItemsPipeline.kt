@@ -20,11 +20,8 @@ suspend fun ApplicationCall.handleSearchItems() {
     val versionRange = ValidateIdeaMinecraftVersionStep.process(parameters).getOrNull()
         ?: MinecraftVersionRange.Unbounded
 
-    val items = GetItemsInVersionRangeStep.process(versionRange)
-        .getOrNull()
-        .orEmpty()
-        .filter { it.name.lowercase().contains(q) }
-        .take(20)
+    val catalog = GetItemsInVersionRangeStep.process(versionRange).getOrNull().orEmpty()
+    val items = rankItemSearch(catalog, q)
 
     respondHtml(createHTML().div {
         if (items.isEmpty()) {

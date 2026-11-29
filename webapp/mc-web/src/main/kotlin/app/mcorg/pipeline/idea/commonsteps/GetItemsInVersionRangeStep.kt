@@ -17,26 +17,27 @@ object GetItemsInVersionRangeStep : Step<MinecraftVersionRange, AppFailure.Datab
         return DatabaseSteps.query<MinecraftVersionRange, List<Item>>(
             sql = SafeSQL.select(getQuery(input)),
             resultMapper = {
-                buildList {
-                    while (it.next()) {
-                        if (input !is MinecraftVersionRange.Unbounded) {
-                            val version = try {
-                                MinecraftVersion.fromString(it.getString("version"))
-                            } catch (e: Exception) {
-                                logger.warn("Invalid item version format in database: ${it.getString("version")}", e)
-                                continue
-                            }
-                            if (!input.contains(version)) continue
+                // Keyed on the whole item, in first-seen order. A bounded range returns one row per
+                // (item, version), and checking a list with `contains` made this O(n²) over the
+                // catalog on every search keystroke (MCO-451).
+                val items = LinkedHashSet<Item>()
+                while (it.next()) {
+                    if (input !is MinecraftVersionRange.Unbounded) {
+                        val version = try {
+                            MinecraftVersion.fromString(it.getString("version"))
+                        } catch (e: Exception) {
+                            logger.warn("Invalid item version format in database: ${it.getString("version")}", e)
+                            continue
                         }
-                        val item = Item(
-                            id = it.getString("item_id"),
-                            name = it.getString("item_name")
-                        )
-                        if (!this.contains(item)) {
-                            add(item)
-                        }
+                        if (!input.contains(version)) continue
                     }
+                    val item = Item(
+                        id = it.getString("item_id"),
+                        name = it.getString("item_name")
+                    )
+                    items.add(item)
                 }
+                items.toList()
             }
         ).process(input)
     }
@@ -46,8 +47,8 @@ object GetItemsInVersionRangeStep : Step<MinecraftVersionRange, AppFailure.Datab
 private fun getQuery(range: MinecraftVersionRange): String {
     @Language("SQL")
     val sql = when (range) {
-        is MinecraftVersionRange.Unbounded -> "select distinct item_id, item_name from minecraft_items order by item_name desc"
-        else -> "select distinct item_id, item_name, version from minecraft_items order by item_name desc"
+        is MinecraftVersionRange.Unbounded -> "select distinct item_id, item_name from minecraft_items order by item_name"
+        else -> "select distinct item_id, item_name, version from minecraft_items order by item_name"
     }
 
     return sql
