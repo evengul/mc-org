@@ -134,6 +134,29 @@ the real ingested Minecraft data instantly (no re-ingestion) and matches CI exac
   argument, so it can only ever reset the worktree you are in. (MCO-413 undid its
   migration by hand the first time, which is why the flag exists.)
 
+- **`--prune` decides what is live from `git worktree list --porcelain`, and a name
+  missing there means a database deleted.** It runs unattended from the `ExitWorktree`
+  hook, so it is built to delete too little rather than too much:
+  - A worktree **in the middle of a rebase or bisect** has a detached HEAD, and its record
+    says `detached` rather than naming a branch. `--prune` recovers the branch from that
+    worktree's git dir (`rebase-merge/head-name`, `rebase-apply/head-name`, `BISECT_START`).
+    *(Until 2026-11-29 it read only `branch` lines. At 21:51 that day it deleted the live
+    database of `mco-641-ideas-become-designs` while its session was rebasing onto master —
+    MCO-710.)*
+  - A worktree's **directory name** also counts (`wt/worktree-<dir>`, `wt/claude/<dir>`).
+    The Neon branch is named once, at provisioning, so a git branch renamed later still
+    matches through the directory it was created in (MCO-518, which stays open for the
+    real fix: the worktree recording its own Neon branch).
+  - **Fail-safe:** a worktree still on disk with a detached HEAD and no rebase or bisect in
+    progress has no branch to recover. `--prune` then deletes **nothing** for that run, and
+    prints `cannot tell which branch <path> is on`. To clear it, check that worktree out on
+    its branch or finish what it is doing, then prune again. A failed `git worktree list`
+    deletes nothing the same way. A record whose directory is gone (`locked` on unmounted
+    media, or `prunable`) keeps its branch's database until `git worktree prune` removes
+    the record, and a detached one without a directory claims nothing and never blocks.
+  - Recovery when it took one anyway: `bash webapp/scripts/worktree-db.sh` from the
+    worktree forks a fresh branch from production. Its data is gone.
+
 **Scripts:**
 
 - `webapp/scripts/worktree-db.sh` — fork Neon branch + point `local.env` at it + migrate
