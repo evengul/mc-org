@@ -3,6 +3,7 @@ package app.mcorg.presentation.handler
 import app.mcorg.pipeline.idea.createfragments.handleGetAuthorFields
 import app.mcorg.pipeline.idea.createfragments.handleGetCreateCategoryFields
 import app.mcorg.pipeline.idea.createfragments.handleGetItemRequirementFields
+import app.mcorg.pipeline.idea.createfragments.handleGetTeamMemberField
 import app.mcorg.pipeline.idea.createfragments.handleGetVersionFields
 import app.mcorg.pipeline.idea.createfragments.handleParseLitematica
 import app.mcorg.pipeline.idea.draft.handleCreateDraft
@@ -79,6 +80,9 @@ class IdeaHandler {
                 }
                 get("/author-fields") {
                     call.handleGetAuthorFields()
+                }
+                get("/team-member-field") {
+                    call.handleGetTeamMemberField()
                 }
                 get("/version-fields") {
                     call.handleGetVersionFields()

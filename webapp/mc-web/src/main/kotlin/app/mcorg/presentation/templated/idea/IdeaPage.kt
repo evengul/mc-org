@@ -4,6 +4,8 @@ import app.mcorg.presentation.templated.dsl.sectionHeading
 import app.mcorg.presentation.templated.dsl.primaryButton
 import app.mcorg.presentation.templated.dsl.ghostButton
 import app.mcorg.presentation.templated.dsl.dangerButton
+import app.mcorg.presentation.templated.dsl.ButtonVariant
+import app.mcorg.presentation.templated.dsl.buttonClasses
 import app.mcorg.domain.model.idea.Comment
 import app.mcorg.domain.model.idea.Idea
 import app.mcorg.domain.model.idea.IdeaVisibility
@@ -51,7 +53,7 @@ fun ideaPage(
                 ideaProductionModes(productionModes)
                 ideaMaterialList(materials, productionModes)
                 ideaRatingDistribution(idea, comments)
-                ideaCommentsSection(user.id, idea, comments)
+                ideaCommentsSection(user, idea, comments)
             }
         }
     }
@@ -77,16 +79,20 @@ private fun FlowContent.ideaDetailHeader(user: TokenProfile, idea: Idea) {
                         attributes["data-hx-delete-confirm-description"] = "Do you want to edit this idea? It will be reverted to a draft, and you'll have to republish it to make it visible to others again."
                         +"Edit"
                     }
-                    dangerButton(small = true) {
-                        hxDeleteWithConfirm(
-                            url = Link.Ideas.single(idea.id),
-                            title = "Delete Idea",
-                            description = "This action cannot be undone. Projects imported from this idea will not be impacted.",
-                            warning = "⚠ The idea \"${idea.name}\" along with ratings and comments will be permanently deleted.",
-                            confirmText = idea.name
-                        )
-                        hxSwap("none")
-                        +"Delete"
+                    // Only the creator may delete (IdeaOwnerPlugin); a superadmin may Edit, which
+                    // reverts to a draft, but not delete.
+                    if (user.id == idea.createdBy) {
+                        dangerButton(small = true) {
+                            hxDeleteWithConfirm(
+                                url = Link.Ideas.single(idea.id),
+                                title = "Delete Idea",
+                                description = "This action cannot be undone. Projects imported from this idea will not be impacted.",
+                                warning = "⚠ The idea \"${idea.name}\" along with ratings and comments will be permanently deleted.",
+                                confirmText = idea.name
+                            )
+                            hxSwap("none")
+                            +"Delete"
+                        }
                     }
                 }
             }
@@ -108,13 +114,7 @@ private fun FlowContent.ideaDetailHeader(user: TokenProfile, idea: Idea) {
 
         div("idea-detail__actions") {
             ideaVisibilityControl(idea, user)
-            ghostButton {
-                id = "idea-favorite-button"
-                hxPut(Link.Ideas.single(idea.id) + "/favourite")
-                hxTarget("#idea-favorite-button")
-                hxSwap("outerHTML")
-                +"♥ Favourite (${idea.favouritesCount})"
-            }
+            ideaFavouriteButton(idea.id, idea.favouritesCount)
             primaryButton {
                 hxGet(Link.Ideas.single(idea.id) + "/import/select")
                 hxSwap("outerHTML")
@@ -123,6 +123,22 @@ private fun FlowContent.ideaDetailHeader(user: TokenProfile, idea: Idea) {
             }
         }
     }
+}
+
+private fun FlowContent.ideaFavouriteButton(ideaId: Int, count: Int) {
+    ghostButton { favouriteButtonContent(ideaId, count) }
+}
+
+/** What the toggle answers with: the same button, so it can be clicked again. */
+fun ideaFavouriteButtonFragment(ideaId: Int, count: Int): String =
+    createHTML().button(classes = buttonClasses(ButtonVariant.GHOST)) { favouriteButtonContent(ideaId, count) }
+
+private fun BUTTON.favouriteButtonContent(ideaId: Int, count: Int) {
+    id = "idea-favorite-button"
+    hxPut(Link.Ideas.single(ideaId) + "/favourite")
+    hxTarget("#idea-favorite-button")
+    hxSwap("outerHTML")
+    +"♥ Favourite ($count)"
 }
 
 private fun FlowContent.ideaRatingDistribution(idea: Idea, comments: List<Comment>) {
@@ -165,14 +181,14 @@ private fun SECTION.ratingDistributionContent(total: Int, average: Double, count
     }
 }
 
-private fun FlowContent.ideaCommentsSection(userId: Int, idea: Idea, comments: List<Comment>) {
+private fun FlowContent.ideaCommentsSection(user: TokenProfile, idea: Idea, comments: List<Comment>) {
     section("idea-detail__comments") {
         sectionHeading("Comments and ratings")
         p("idea-detail__section-subtitle") { +"Share your thoughts and rate this idea" }
 
         div {
             id = "idea-comment-input-section"
-            if (comments.any { it.commenterId == userId }) {
+            if (comments.any { it.commenterId == user.id }) {
                 p("idea-detail__section-subtitle") { +"You have already commented on this idea." }
             } else {
                 ideaCommentForm(idea.id)
@@ -183,7 +199,7 @@ private fun FlowContent.ideaCommentsSection(userId: Int, idea: Idea, comments: L
             id = "idea-comments-list"
             comments.forEach { comment ->
                 li {
-                    ideaCommentItem(userId, comment)
+                    ideaCommentItem(comment, canDelete = canDeleteComment(user, idea.createdBy, comment))
                 }
             }
         }
@@ -254,7 +270,11 @@ fun ideaAlreadyCommentedOob(): String =
         p("idea-detail__section-subtitle") { +"You have already commented on this idea." }
     }
 
-fun LI.ideaCommentItem(userId: Int, comment: Comment) {
+/** Mirrors IdeaCommentAuthorPlugin: the commenter, the design's creator, or a superadmin. */
+fun canDeleteComment(user: TokenProfile, ideaCreatedBy: Int, comment: Comment): Boolean =
+    comment.commenterId == user.id || ideaCreatedBy == user.id || user.isSuperAdmin
+
+fun LI.ideaCommentItem(comment: Comment, canDelete: Boolean) {
     id = "idea-comment-${comment.id}"
     classes += "idea-comment"
     div("idea-comment__header") {
@@ -278,7 +298,7 @@ fun LI.ideaCommentItem(userId: Int, comment: Comment) {
         p("idea-comment__content") { +content }
     }
     div("idea-comment__actions") {
-        if (comment.commenterId == userId) {
+        if (canDelete) {
             ghostButton(small = true) {
                 hxDeleteWithConfirm(
                     url = Link.Ideas.single(comment.ideaId) + "/comments/${comment.id}",
