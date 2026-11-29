@@ -35,7 +35,8 @@ suspend fun ApplicationCall.handleCreateIdeaComment() {
     handlePipeline(
         onSuccess = { (comment, distribution) ->
             respondHtml(
-                createHTML().li { ideaCommentItem(userId, comment) } +
+                // Always the caller's own comment, so they can always delete it.
+                createHTML().li { ideaCommentItem(comment, canDelete = true) } +
                 ideaRatingDistributionOob(distribution.total, distribution.average, distribution.countPerStar) +
                 ideaAlreadyCommentedOob()
             )

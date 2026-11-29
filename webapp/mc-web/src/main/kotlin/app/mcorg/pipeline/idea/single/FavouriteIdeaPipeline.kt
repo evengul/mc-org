@@ -7,6 +7,7 @@ import app.mcorg.pipeline.SafeSQL
 import app.mcorg.pipeline.TransactionConnection
 import app.mcorg.pipeline.failure.AppFailure
 import app.mcorg.presentation.handler.handlePipeline
+import app.mcorg.presentation.templated.idea.ideaFavouriteButtonFragment
 import app.mcorg.presentation.utils.getIdeaId
 import app.mcorg.presentation.utils.getUser
 import app.mcorg.presentation.utils.respondHtml
@@ -22,7 +23,7 @@ suspend fun ApplicationCall.handleFavouriteIdea() {
     val userId = this.getUser().id
 
     handlePipeline(
-        onSuccess = { respondHtml("Favorite (${it})") }) {
+        onSuccess = { count -> respondHtml(ideaFavouriteButtonFragment(ideaId, count)) }) {
         ChangeFavouriteStateStep.run(Input(ideaId, userId))
         GetFavouriteCountForIdeaStep.run(ideaId)
     }

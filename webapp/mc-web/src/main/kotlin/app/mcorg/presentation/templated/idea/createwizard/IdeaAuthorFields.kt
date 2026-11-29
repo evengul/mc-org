@@ -1,8 +1,15 @@
 package app.mcorg.presentation.templated.idea.createwizard
 
+import app.mcorg.presentation.templated.dsl.ButtonVariant
+import app.mcorg.presentation.templated.dsl.buttonClasses
 import app.mcorg.presentation.templated.dsl.ghostButton
 import app.mcorg.domain.model.idea.Author
+import app.mcorg.presentation.hxGet
+import app.mcorg.presentation.hxOutOfBands
+import app.mcorg.presentation.hxSwap
+import app.mcorg.presentation.hxTarget
 import app.mcorg.presentation.templated.dsl.fieldError
+import kotlinx.html.BUTTON
 import kotlinx.html.ButtonType
 import kotlinx.html.DIV
 import kotlinx.html.InputType
@@ -15,6 +22,7 @@ import kotlinx.html.input
 import kotlinx.html.label
 import kotlinx.html.p
 import kotlinx.html.span
+import kotlinx.html.stream.createHTML
 
 /**
  * [defaultName] pre-fills the field for a first-time author — almost always the signed-in user
@@ -42,32 +50,55 @@ fun DIV.singleAuthorFields(data: Author.SingleAuthor? = null, defaultName: Strin
 }
 
 fun DIV.teamAuthorFields(data: Author.Team? = null) {
+    // One blank row to start a team; an existing team shows just its members, since a blank row
+    // left over at the end would be submitted empty on every save.
+    val members: List<Author.TeamAuthor?> = data?.members?.takeIf { it.isNotEmpty() } ?: listOf(null)
+
     div {
         id = "team-members-container"
         classes += "stack stack--sm"
 
-        div("team-member-row stack stack--xs") {
-            data?.members?.forEachIndexed { index, author ->
-                teamAuthor(author, index)
-            }
-            teamAuthor(null, data?.members?.size ?: 0)
+        members.forEachIndexed { index, author ->
+            div { teamMemberRowContent(author, index) }
         }
     }
 
-    ghostButton(small = true) {
-        type = ButtonType.button
-        attributes["onclick"] = "addTeamMember()"
-        +"+ Add Team Member"
-    }
+    ghostButton(small = true) { addTeamMemberButtonContent(nextIndex = members.size) }
 }
 
-private fun DIV.teamAuthor(author: Author.TeamAuthor? = null, index: Int) {
+/** What "+ Add Team Member" answers with: a blank row at [index], and the button for the next. */
+fun addedTeamMemberFragment(index: Int): String =
+    createHTML().div { teamMemberRowContent(null, index) } +
+        createHTML().button(classes = buttonClasses(ButtonVariant.GHOST, small = true)) {
+            addTeamMemberButtonContent(index + 1, outOfBand = true)
+        }
+
+/**
+ * Asks for row [nextIndex]. The answer carries the row and this button again, out of band, asking
+ * for the row after — so indices stay contiguous from 0, which `ValidateIdeaAuthorStep` relies on:
+ * it stops reading members at the first gap.
+ */
+private fun BUTTON.addTeamMemberButtonContent(nextIndex: Int, outOfBand: Boolean = false) {
+    id = "add-team-member-button"
+    type = ButtonType.button
+    hxGet("/ideas/create/team-member-field?index=$nextIndex")
+    hxTarget("#team-members-container")
+    hxSwap("beforeend")
+    if (outOfBand) hxOutOfBands("true")
+    +"+ Add Team Member"
+}
+
+private fun DIV.teamMemberRowContent(author: Author.TeamAuthor?, index: Int) {
+    classes = setOf("team-member-row", "stack", "stack--xs")
+
     label { +"Member Name" }
     input {
         name = "teamMembers[$index][name]"
         type = InputType.text
         classes += "form-control"
-        required = true
+        // Not `required`: the section can be collapsed, and a required field the browser cannot
+        // focus blocks the whole form with no message (see singleAuthorFields). The server skips
+        // a nameless row and asks for at least one member.
         value = author?.name ?: ""
         placeholder = "Team member name"
     }

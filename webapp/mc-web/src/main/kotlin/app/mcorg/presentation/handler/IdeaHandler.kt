@@ -3,6 +3,7 @@ package app.mcorg.presentation.handler
 import app.mcorg.pipeline.idea.createfragments.handleGetAuthorFields
 import app.mcorg.pipeline.idea.createfragments.handleGetCreateCategoryFields
 import app.mcorg.pipeline.idea.createfragments.handleGetItemRequirementFields
+import app.mcorg.pipeline.idea.createfragments.handleGetTeamMemberField
 import app.mcorg.pipeline.idea.createfragments.handleGetVersionFields
 import app.mcorg.pipeline.idea.createfragments.handleParseLitematica
 import app.mcorg.pipeline.idea.draft.handleCreateDraft
@@ -27,6 +28,7 @@ import app.mcorg.pipeline.project.handleImportIdea
 import app.mcorg.pipeline.project.handleReviewIdeaImport
 import app.mcorg.presentation.plugins.IdeaCommentAuthorPlugin
 import app.mcorg.presentation.plugins.IdeaCommentParamPlugin
+import app.mcorg.presentation.plugins.IdeaOwnerPlugin
 import app.mcorg.presentation.plugins.IdeaParamPlugin
 import app.mcorg.presentation.plugins.IdeaPublisherPlugin
 import app.mcorg.presentation.plugins.IdeaVisibilityPlugin
@@ -78,6 +80,9 @@ class IdeaHandler {
                 }
                 get("/author-fields") {
                     call.handleGetAuthorFields()
+                }
+                get("/team-member-field") {
+                    call.handleGetTeamMemberField()
                 }
                 get("/version-fields") {
                     call.handleGetVersionFields()
@@ -142,8 +147,13 @@ class IdeaHandler {
                 patch("/archive") {
                     // Archive idea
                 }
-                delete {
-                    call.handleDeleteIdea()
+                // Owner only (MCO-624). Scoped to the delete, like the comment delete below: the
+                // routes beside it are open to other readers.
+                method(HttpMethod.Delete) {
+                    install(IdeaOwnerPlugin)
+                    handle {
+                        call.handleDeleteIdea()
+                    }
                 }
 
                 // Ownership is enforced inside the handler; no role needed to pull your own idea
