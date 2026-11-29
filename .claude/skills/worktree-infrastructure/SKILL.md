@@ -150,8 +150,10 @@ the real ingested Minecraft data instantly (no re-ingestion) and matches CI exac
   - **Fail-safe:** a worktree still on disk with a detached HEAD and no rebase or bisect in
     progress has no branch to recover. `--prune` then deletes **nothing** for that run, and
     prints `cannot tell which branch <path> is on`. To clear it, check that worktree out on
-    its branch or finish what it is doing, then prune again. A `prunable` record (its
-    directory is gone) claims nothing and never blocks.
+    its branch or finish what it is doing, then prune again. A failed `git worktree list`
+    deletes nothing the same way. A record whose directory is gone (`locked` on unmounted
+    media, or `prunable`) keeps its branch's database until `git worktree prune` removes
+    the record, and a detached one without a directory claims nothing and never blocks.
   - Recovery when it took one anyway: `bash webapp/scripts/worktree-db.sh` from the
     worktree forks a fresh branch from production. Its data is gone.
 

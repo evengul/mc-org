@@ -74,27 +74,41 @@ active_names() {
     # The first record is the main checkout. Its database is the localhost Docker one, never a
     # wt/* branch, so it has nothing to protect and must not block a prune by being detached.
     if [ -z "$main" ]; then main="$path"; path=""; branch=""; detached=0; return 0; fi
-    # A record whose directory is gone (`prunable`) owns no live database; never let it block.
+    # A named branch is kept even when the directory is gone: a `locked` worktree on unmounted
+    # media still points at its database, and a `prunable` one is git's to prune first.
+    [ -n "$branch" ] && printf '%s\n' "$branch"
+    # Only a directory on disk can be inspected; a detached record without one claims nothing
+    # and must not block every prune until someone runs `git worktree prune`.
     if [ -d "$path" ]; then
       local dir; dir="$(basename "$path")"
       printf 'worktree-%s\nclaude/%s\n' "$dir" "$dir"
-      [ "$detached" = 1 ] && branch="$(detached_branch "$path")"
-      if [ -n "$branch" ]; then
-        printf '%s\n' "$branch"
-      elif [ "$detached" = 1 ]; then
-        echo "worktree-db-cleanup: cannot tell which branch $path is on (detached HEAD, no rebase or bisect in progress)." >&2
-        unknown=1
+      if [ "$detached" = 1 ]; then
+        branch="$(detached_branch "$path")"
+        if [ -n "$branch" ]; then
+          printf '%s\n' "$branch"
+        else
+          echo "worktree-db-cleanup: cannot tell which branch $path is on (detached HEAD, no rebase or bisect in progress)." >&2
+          unknown=1
+        fi
       fi
     fi
     path=""; branch=""; detached=0
   }
+  # Captured, not streamed: this runs where set -e is off, and a failed `git worktree list` read
+  # through a process substitution would look like a repository with no worktrees — every wt/*
+  # branch an orphan.
+  local porcelain
+  if ! porcelain="$(git worktree list --porcelain)" || [ -z "$porcelain" ]; then
+    echo "worktree-db-cleanup: git worktree list failed." >&2
+    return 1
+  fi
   while IFS= read -r line; do
     case "$line" in
       "worktree "*) flush; path="${line#worktree }" ;;
       "branch refs/heads/"*) branch="${line#branch refs/heads/}" ;;
       detached) detached=1 ;;
     esac
-  done < <(git worktree list --porcelain)
+  done <<<"$porcelain"
   flush
   return "$unknown"
 }
@@ -102,8 +116,8 @@ active_names() {
 prune() {
   local active nb wt orphans=0
   if ! active="$(active_names)"; then
-    echo "worktree-db-cleanup: deleting nothing this run, so that worktree's database survives." >&2
-    echo "worktree-db-cleanup: check it out on its branch (or finish its rebase/bisect), then prune again." >&2
+    echo "worktree-db-cleanup: deleting nothing this run: the live worktrees could not all be named." >&2
+    echo "worktree-db-cleanup: fix what is named above (check a detached worktree out on its branch, or finish its rebase/bisect), then prune again." >&2
     return 0
   fi
   while IFS= read -r nb; do
