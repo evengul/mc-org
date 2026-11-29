@@ -1,5 +1,7 @@
 package app.mcorg.presentation.templated.dsl.pages
 
+import app.mcorg.presentation.templated.dsl.sectionHeading
+import app.mcorg.presentation.templated.dsl.ghostButton
 import app.mcorg.domain.model.resources.ResourceGatheringItem
 import app.mcorg.engine.plan.GatheringPlan
 import app.mcorg.presentation.hxDelete
@@ -106,7 +108,7 @@ fun TR.planResourceRow(
     td("plan-resource-table__action") {
         label(COL_ACTIONS)
         div("plan-resource-table__action-group") {
-            button(classes = "btn btn--ghost btn--sm plan-resource-table__ignore-btn") {
+            ghostButton(small = true, classes = "plan-resource-table__ignore-btn") {
                 type = ButtonType.button
                 attributes["title"] = "Ignore — exclude from the material list and gathering plan"
                 attributes["aria-label"] = "Ignore ${item.name}"
@@ -116,7 +118,7 @@ fun TR.planResourceRow(
                 hxSwap("outerHTML")
                 +"⊘"
             }
-            button(classes = "btn btn--ghost btn--sm plan-resource-table__delete-btn") {
+            ghostButton(small = true, classes = "plan-resource-table__delete-btn") {
                 type = ButtonType.button
                 hxDelete("/worlds/$worldId/projects/$projectId/resources/gathering/${item.id}?context=plan")
                 hxTarget("#project-content")
@@ -149,7 +151,7 @@ fun TR.ignoredResourceRow(worldId: Int, projectId: Int, item: ResourceGatheringI
     td("plan-resource-table__chests") { label(COL_CHESTS) }
     td("plan-resource-table__action") {
         label(COL_ACTIONS)
-        button(classes = "btn btn--ghost btn--sm plan-resource-table__unignore-btn") {
+        ghostButton(small = true, classes = "plan-resource-table__unignore-btn") {
             type = ButtonType.button
             attributes["title"] = "Un-ignore — include back in the material list and gathering plan"
             hxPatch("/worlds/$worldId/projects/$projectId/resources/gathering/${item.id}/ignore")
@@ -333,7 +335,7 @@ fun FlowContent.ignoredResourcesSection(worldId: Int, projectId: Int, resources:
     div("project-detail__section plan-ignored-section") {
         id = "plan-ignored-section"
         div("project-detail__section-header") {
-            span("project-detail__section-title section-label") { +"Ignored (${ignoredResources.size})" }
+            sectionHeading("Ignored (${ignoredResources.size})")
         }
         table("data-table plan-resource-table plan-resource-table--ignored") {
             id = "plan-ignored-table"

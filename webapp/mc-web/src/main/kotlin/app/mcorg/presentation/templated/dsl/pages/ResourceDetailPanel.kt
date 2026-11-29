@@ -1,5 +1,10 @@
 package app.mcorg.presentation.templated.dsl.pages
 
+import app.mcorg.presentation.templated.dsl.sectionHeading
+import app.mcorg.presentation.templated.dsl.emptyNote
+import app.mcorg.presentation.templated.dsl.secondaryButton
+import app.mcorg.presentation.templated.dsl.ghostButton
+import app.mcorg.presentation.templated.dsl.dangerButton
 import app.mcorg.domain.model.minecraft.Item
 import app.mcorg.domain.model.resources.ResourceGatheringItem
 import app.mcorg.domain.model.resources.ResourceSourceType
@@ -86,7 +91,7 @@ fun FlowContent.resourceDetailPanel(
         resourcePanelVariantSection(worldId, projectId, resource, variantSuggestions, version)
     }
     div("resource-panel__footer") {
-        button(classes = "btn btn--danger resource-panel__remove-btn") {
+        dangerButton(classes = "resource-panel__remove-btn") {
             type = ButtonType.button
             hxDeleteWithConfirm(
                 url = "/worlds/$worldId/projects/$projectId/resources/gathering/${resource.id}?context=plan",
@@ -115,8 +120,8 @@ fun FlowContent.resourcePanelSourceSection(
     val sourceUrl = "/worlds/$worldId/projects/$projectId/resources/gathering/${resource.id}/source"
     when (resource.sourceType) {
         null -> {
-            p("resource-panel__source-empty") { +"No source selected" }
-            button(classes = "btn btn--secondary resource-panel__source-btn") {
+            emptyNote("No source selected")
+            secondaryButton(classes = "resource-panel__source-btn") {
                 type = ButtonType.button
                 hxPatch(sourceUrl)
                 attributes["hx-vals"] = """{"type":"${ResourceSourceType.MANUAL.value}"}"""
@@ -158,7 +163,7 @@ fun FlowContent.resourcePanelSourceSection(
             div("resource-panel__source-set") {
                 span("resource-panel__source-dot") {}
                 span("resource-panel__source-label") { +"Manual gather" }
-                button(classes = "btn btn--ghost btn--sm resource-panel__change-btn") {
+                ghostButton(small = true, classes = "resource-panel__change-btn") {
                     type = ButtonType.button
                     hxDelete(sourceUrl)
                     hxTarget("#resource-panel-source")
@@ -172,7 +177,7 @@ fun FlowContent.resourcePanelSourceSection(
             div("resource-panel__source-set") {
                 span("resource-panel__source-dot") {}
                 span("resource-panel__source-label") { +label }
-                button(classes = "btn btn--ghost btn--sm resource-panel__change-btn") {
+                ghostButton(small = true, classes = "resource-panel__change-btn") {
                     type = ButtonType.button
                     hxDelete(sourceUrl)
                     hxTarget("#resource-panel-source")
@@ -211,7 +216,7 @@ fun FlowContent.resourcePanelVariantSection(
     val swapUrl = "/worlds/$worldId/projects/$projectId/resources/gathering/${resource.id}/variant"
 
     if (variantSuggestions.isNotEmpty()) {
-        span("section-label resource-panel__variant-label") { +"Suggested" }
+        sectionHeading("Suggested", level = 3, classes = "resource-panel__variant-label")
         div("stack--xs resource-panel__variant-suggestions") {
             for (suggestion in variantSuggestions) {
                 div("picker-opt") {
@@ -229,7 +234,7 @@ fun FlowContent.resourcePanelVariantSection(
     // Free-text search over the whole version catalog. The results container carries the swap
     // URL on a data attribute so resource-panel.js knows where to PATCH the selected item.
     div("item-search-combo resource-panel__variant-search") {
-        span("section-label resource-panel__variant-label") {
+        sectionHeading(level = 3, classes = "resource-panel__variant-label") {
             +(if (variantSuggestions.isEmpty()) "Swap to any item" else "Or search any item")
         }
         div("item-search-field") {

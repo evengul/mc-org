@@ -1,5 +1,9 @@
 package app.mcorg.presentation.templated.idea.createwizard
 
+import app.mcorg.presentation.templated.dsl.buttonClasses
+import app.mcorg.presentation.templated.dsl.ButtonVariant
+import app.mcorg.presentation.templated.dsl.secondaryButton
+import app.mcorg.presentation.templated.dsl.ghostButton
 import app.mcorg.domain.model.idea.IdeaCategory
 import app.mcorg.domain.model.idea.IdeaDraft
 import app.mcorg.domain.model.idea.IdeaModeKind
@@ -131,7 +135,7 @@ fun FlowContent.draftProductionFields(draft: IdeaDraft) {
         }
 
         div("production-mode-actions") {
-            button(classes = "btn btn--ghost btn--sm") {
+            ghostButton(small = true) {
                 type = ButtonType.button
                 id = "add-production-mode"
                 attributes["onclick"] = "addProductionMode('RUNTIME')"
@@ -140,7 +144,7 @@ fun FlowContent.draftProductionFields(draft: IdeaDraft) {
             // The second door, and the one MCO-463 exists for. Phrased as a question about the
             // design rather than about the schema — an author knows whether their farm has a
             // bigger version; nobody knows what a "build-time mode" is until they are told.
-            button(classes = "btn btn--ghost btn--sm") {
+            ghostButton(small = true) {
                 type = ButtonType.button
                 id = "add-build-time-mode"
                 attributes["onclick"] = "addProductionMode('BUILD_TIME')"
@@ -228,7 +232,7 @@ private fun FlowContent.productionModeBlock(
                 min = "0"
                 attributes["data-mode-index"] = index.toString()
             }
-            button(classes = "btn btn--secondary btn--sm") {
+            secondaryButton(small = true) {
                 type = ButtonType.button
                 attributes["onclick"] = "addProductionRate(this)"
                 +"Add"
@@ -252,7 +256,7 @@ private fun FlowContent.productionModeBlock(
                             name = "productionRate[$index][$itemId]"
                             value = rate?.toString() ?: ""
                         }
-                        button(classes = "btn btn--ghost btn--sm") {
+                        ghostButton(small = true) {
                             type = ButtonType.button
                             attributes["onclick"] = "this.closest('li').remove()"
                             +"Remove"
@@ -315,7 +319,7 @@ private fun FlowContent.productionModeBlock(
                                         name = "modeRequirements[$index][$itemId]"
                                         value = quantity.toString()
                                     }
-                                    button(classes = "btn btn--ghost btn--sm") {
+                                    ghostButton(small = true) {
                                         type = ButtonType.button
                                         attributes["onclick"] = "this.closest('li').remove()"
                                         +"Remove"
@@ -375,7 +379,7 @@ private fun productionScript() = """
         var label = rate === null ? itemId + ' — rate unmeasured' : itemId + ' × ' + rate + '/h';
         li.innerHTML = '<span>' + label + '</span>' +
             '<input type="hidden" name="productionRate[' + index + '][' + itemId + ']" value="' + (rate === null ? '' : rate) + '">' +
-            '<button type="button" class="btn btn--ghost btn--sm" onclick="this.closest(\'li\').remove()">Remove</button>';
+            '<button type="button" class="${buttonClasses(ButtonVariant.GHOST, small = true)}" onclick="this.closest(\'li\').remove()">Remove</button>';
         list.appendChild(li);
         clearSelectedItem(combo);
         rateInput.value = '';

@@ -1,5 +1,8 @@
 package app.mcorg.presentation.templated.settings
 
+import app.mcorg.presentation.templated.dsl.sectionHeading
+import app.mcorg.presentation.templated.dsl.primaryButton
+import app.mcorg.presentation.templated.dsl.ghostButton
 import app.mcorg.domain.model.invite.Invite
 import app.mcorg.presentation.templated.dsl.fieldError
 import app.mcorg.domain.model.invite.InviteStatus
@@ -38,7 +41,7 @@ fun DIV.invitationsSection(data: SettingsPageData) {
 
 fun DIV.sendInvitationForm(worldId: Int) {
     div("send-invitation") {
-        h3 { +"Send invitation" }
+        sectionHeading("Send invitation", level = 3)
         form(classes = "send-invitation__form") {
             encType = FormEncType.applicationXWwwFormUrlEncoded
             hxTarget("#invitation-list")
@@ -80,8 +83,7 @@ fun DIV.sendInvitationForm(worldId: Int) {
             fieldError("toUsername")
             fieldError("role")
             div("send-invitation__actions") {
-                button {
-                    classes = setOf("btn", "btn--primary")
+                primaryButton {
                     type = ButtonType.submit
                     +"Send Invitation"
                 }
@@ -97,7 +99,7 @@ fun DIV.invitationsListWithFilter(
     selectedFilter: InvitationStatusFilter = InvitationStatusFilter.PENDING
 ) {
     div("invitations-list-section") {
-        h3 { +"Invitations" }
+        sectionHeading("Invitations", level = 3)
         worldInvitationTabs(worldId, counts, selectedFilter)
         ul { worldInvitations(invitations) }
     }
@@ -198,8 +200,7 @@ fun FlowContent.inviteRowStart(invite: Invite) {
 }
 
 fun FlowContent.inviteRowEnd(invite: Invite) {
-    button {
-        classes = setOf("btn", "btn--ghost", "btn--sm")
+    ghostButton(small = true) {
         type = ButtonType.button
         hxDeleteWithConfirm(
             url = Link.Worlds.world(invite.worldId).settings().to + "/members/invitations/${invite.id}",

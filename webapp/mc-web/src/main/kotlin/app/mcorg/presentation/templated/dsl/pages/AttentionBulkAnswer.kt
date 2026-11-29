@@ -1,5 +1,9 @@
 package app.mcorg.presentation.templated.dsl.pages
 
+import app.mcorg.presentation.templated.dsl.secondaryButton
+import app.mcorg.presentation.templated.dsl.ghostButton
+import app.mcorg.presentation.templated.dsl.ButtonVariant
+import app.mcorg.presentation.templated.dsl.buttonClasses
 import app.mcorg.presentation.hxOutOfBands
 import app.mcorg.presentation.templated.dsl.ALERT_CONTAINER_ID
 import app.mcorg.presentation.templated.dsl.AlertType
@@ -65,7 +69,7 @@ private fun bulkUrl(worldId: Int, projectId: Int) =
 fun bulkAnswerControl(worldId: Int, projectId: Int, picks: List<RecommendedAnswer>): String =
     createHTML().details("plan-attention__bulk") {
         summary {
-            span("btn btn--ghost btn--sm plan-attention__toggle") {
+            span(buttonClasses(ButtonVariant.GHOST, small = true, classes = "plan-attention__toggle")) {
                 span("plan-attention__toggle--closed") {
                     +"Answer the remaining ${picks.size} with the recommended pick ▾"
                 }
@@ -84,7 +88,7 @@ fun bulkAnswerControl(worldId: Int, projectId: Int, picks: List<RecommendedAnswe
         p("plan-attention__bulk-note") {
             +"These become your answers — each one shows as answered and can be changed on its own."
         }
-        button(classes = "btn btn--secondary btn--sm") {
+        secondaryButton(small = true) {
             id = "plan-attention-bulk-submit"
             type = ButtonType.button
             attributes["hx-post"] = bulkUrl(worldId, projectId)
@@ -113,7 +117,7 @@ fun bulkAnswerUndoToast(worldId: Int, projectId: Int, createdIds: List<Int>): St
                 message = "Recorded as your choices — change any of them from the picker.",
                 autoClose = false,
             )
-            button(classes = "btn btn--ghost btn--sm") {
+            ghostButton(small = true) {
                 id = "plan-attention-bulk-undo-button"
                 type = ButtonType.button
                 attributes["hx-delete"] =

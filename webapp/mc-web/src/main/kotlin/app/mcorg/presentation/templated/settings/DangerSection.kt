@@ -1,5 +1,6 @@
 package app.mcorg.presentation.templated.settings
 
+import app.mcorg.presentation.templated.dsl.dangerButton
 import app.mcorg.domain.model.world.World
 import app.mcorg.presentation.hxDeleteWithConfirm
 import app.mcorg.presentation.templated.dsl.Link
@@ -13,8 +14,7 @@ fun DIV.dangerSection(world: World) {
     dangerZone(
         description = "Once you delete a world, there is no going back. All projects, tasks, and resources will be permanently deleted.",
     ) {
-        button {
-            classes = setOf("btn", "btn--danger")
+        dangerButton {
             type = ButtonType.button
             hxDeleteWithConfirm(
                 url = Link.Worlds.world(world.id).settings().to,

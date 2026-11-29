@@ -1,11 +1,32 @@
 /* ========================================
    SECTION
-   Stacked content section: optional eyebrow + h2 + subtitle, then body.
+   Stacked content section: a section heading + optional subtitle, then body.
    Used by settings tabs, profile sections, admin tables. The --tight
    modifier matches profile / admin (gap-3); the default matches the
    slightly more spacious settings layout (gap-4). The --card modifier
    wraps body content in a surface card.
+
+   SECTION HEADING — the one way a block of a page is named (sectionHeading()).
+   The roadmap's label + note (2026-09), newest of the seven patterns it
+   replaced (MCO-606). The note is drawn beside the label by whatever holds
+   both, so it carries no layout of its own.
    ======================================== */
+
+.section-heading {
+    display: block;
+    font-family: var(--font-ui);
+    font-size: var(--text-label);
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+}
+
+.section-note {
+    font-family: var(--font-ui);
+    font-size: var(--text-label);
+    color: var(--text-disabled);
+}
 
 .section {
     display: flex;
@@ -21,14 +42,6 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-1);
-}
-
-.section__heading-title {
-    margin: 0;
-    font-family: var(--font-ui);
-    font-size: 18px;
-    font-weight: 600;
-    color: var(--text-primary);
 }
 
 .section__subtitle {

@@ -1,5 +1,10 @@
 package app.mcorg.presentation.templated.dsl.pages
 
+import app.mcorg.presentation.templated.dsl.primaryButton
+import app.mcorg.presentation.templated.dsl.secondaryButton
+import app.mcorg.presentation.templated.dsl.dangerButton
+import app.mcorg.presentation.templated.dsl.linkButton
+import app.mcorg.presentation.templated.dsl.ButtonVariant
 import app.mcorg.domain.model.project.Project
 import app.mcorg.domain.model.user.TokenProfile
 import app.mcorg.pipeline.resources.StorageTracking
@@ -63,7 +68,7 @@ fun projectSettingsPage(user: TokenProfile, data: ProjectSettingsData): String =
     )
     main {
         container {
-            a(classes = "btn btn--ghost btn--sm project-settings__back") {
+            linkButton(ButtonVariant.GHOST, small = true, classes = "project-settings__back") {
                 href = Link.Worlds.world(project.worldId).project(project.id).to
                 +"← Back to ${project.name}"
             }
@@ -80,7 +85,7 @@ fun projectSettingsPage(user: TokenProfile, data: ProjectSettingsData): String =
                     dangerZone(
                         description = "Once you delete a project, there is no going back. Its tasks, resources and progress are deleted with it.",
                     ) {
-                        button(classes = "btn btn--danger") {
+                        dangerButton {
                             type = ButtonType.button
                             hxDeleteWithConfirm(
                                 url = Link.Worlds.world(project.worldId).project(project.id).to,
@@ -138,7 +143,7 @@ private fun FlowContent.storageTrackingSection(worldId: Int, projectId: Int, tra
             p("settings-form__helper") {
                 +"Turning this off keeps every count where it is, and lets you type them again."
             }
-            button(classes = "btn btn--secondary btn--sm") {
+            secondaryButton(small = true) {
                 type = ButtonType.submit
                 +"Type counts by hand instead"
             }
@@ -156,7 +161,7 @@ private fun FlowContent.storageTrackingSection(worldId: Int, projectId: Int, tra
                             "Once one has, its contents can drive the counts."
                     }
                 }
-                button(classes = "btn btn--primary btn--sm") {
+                primaryButton(small = true) {
                     type = ButtonType.submit
                     disabled = true
                     +"Count from chests"
@@ -166,7 +171,7 @@ private fun FlowContent.storageTrackingSection(worldId: Int, projectId: Int, tra
                     +"Once your tagging is complete, let the ${chests(tracking.readableContainers)} drive the counts. "
                     +"Each sweep then sets every count to what the chests hold."
                 }
-                button(classes = "btn btn--primary btn--sm") {
+                primaryButton(small = true) {
                     type = ButtonType.submit
                     +"Count from chests"
                 }

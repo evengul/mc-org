@@ -254,14 +254,6 @@ a.ideas-pagination__page:hover {
     margin-top: var(--space-5);
 }
 
-.idea-detail__section-title {
-    font-family: var(--font-ui);
-    font-size: var(--text-base);
-    font-weight: 600;
-    color: var(--text-primary);
-    margin: 0 0 var(--space-4) 0;
-}
-
 .idea-detail__section-subtitle {
     font-family: var(--font-body);
     font-size: var(--text-sm);

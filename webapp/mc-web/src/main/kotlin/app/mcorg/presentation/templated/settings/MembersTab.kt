@@ -1,5 +1,6 @@
 package app.mcorg.presentation.templated.settings
 
+import app.mcorg.presentation.templated.dsl.dangerButton
 import app.mcorg.domain.model.user.Role
 import app.mcorg.domain.model.user.TokenProfile
 import app.mcorg.domain.model.user.WorldMember
@@ -56,8 +57,7 @@ private fun DIV.membersList(currentUser: TokenProfile, members: List<WorldMember
                                 }
                             }
                         }
-                        button {
-                            classes = setOf("btn", "btn--danger", "btn--sm")
+                        dangerButton(small = true) {
                             type = ButtonType.button
                             hxDeleteWithConfirm(
                                 url = "${Link.Worlds.world(member.worldId).to}/settings/members/${member.id}",

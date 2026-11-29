@@ -1,5 +1,6 @@
 package app.mcorg.presentation.templated.dsl.pages
 
+import app.mcorg.presentation.templated.dsl.ghostButton
 import app.mcorg.pipeline.resources.CarriedBoxes
 import app.mcorg.pipeline.resources.FollowedChests
 import app.mcorg.pipeline.resources.MeasuredStock
@@ -40,7 +41,7 @@ fun FlowContent.driftChip(
         +"${measured.measured} in ${measured.containerCount} ${if (measured.containerCount == 1) "chest" else "chests"}"
         span("resource-row__drift-delta") { +(if (delta > 0) "+$delta" else "$delta") }
     }
-    button(classes = "btn btn--ghost btn--sm resource-row__adopt") {
+    ghostButton(small = true, classes = "resource-row__adopt") {
         attributes["hx-post"] =
             "/worlds/$worldId/projects/$projectId/resources/gathering/$resourceId/adopt"
         attributes["hx-target"] = "#$rowId"

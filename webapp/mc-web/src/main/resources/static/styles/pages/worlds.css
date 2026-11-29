@@ -38,19 +38,6 @@ svg.icon--fill  { fill: currentColor; stroke: none; }
                       color: var(--text-muted); margin-bottom: var(--space-4); }
 
 /* ════════════════════════════ EMPTY STATE ════════════════════════════ */
-.worlds-empty        { display: flex; flex-direction: column; align-items: center;
-                       text-align: center; padding-block: var(--space-8); }
-.world-glyph         { width: 72px; height: 72px; border-radius: 12px;
-                       background: var(--accent-muted); color: var(--accent);
-                       display: flex; align-items: center; justify-content: center;
-                       margin-bottom: var(--space-4); }
-.world-glyph svg.icon { stroke-width: 1.6; }
-.worlds-empty__title { font-family: var(--font-ui); font-weight: 600; font-size: 22px;
-                       color: var(--text-primary); margin-bottom: var(--space-3); }
-.worlds-empty__text  { max-width: 440px; font-family: var(--font-body);
-                       font-size: var(--text-base); line-height: 1.55;
-                       color: var(--text-muted); margin-bottom: var(--space-5); }
-.worlds-empty__text b { color: var(--text-primary); font-weight: 500; }
 .worlds-demo-notice  { font-family: var(--font-body); font-size: var(--text-xs);
                        color: var(--text-muted); margin-top: var(--space-3); }
 
@@ -74,7 +61,7 @@ svg.icon--fill  { fill: currentColor; stroke: none; }
 .world-hero__main    { flex: 1; padding: var(--space-5); }
 .world-hero__aside   { width: 300px; flex: none; border-left: 1px solid var(--border);
                        background: var(--bg-raised); padding: var(--space-4) var(--space-5); }
-.world-hero__aside .section-label { margin-bottom: var(--space-3); }
+.world-hero__aside .section-heading { margin-bottom: var(--space-3); }
 /* Just-created highlight ring (first-run only) */
 .world-hero--fresh   { box-shadow: 0 0 0 3px var(--accent-muted),
                        var(--shadow-card); }
@@ -116,8 +103,6 @@ svg.icon--fill  { fill: currentColor; stroke: none; }
 .world-peek__row:focus-visible .world-peek__name { color: var(--accent); }
 .world-peek__row:hover .world-peek__go,
 .world-peek__row:focus-visible .world-peek__go { opacity: 1; }
-.world-hero__peek-empty { font-family: var(--font-body); font-size: var(--text-sm);
-                          color: var(--text-muted); }
 /* first-run: stacked actions instead of a peek */
 .world-hero__actions { display: flex; flex-direction: column; gap: var(--space-3);
                        justify-content: center; height: 100%; }

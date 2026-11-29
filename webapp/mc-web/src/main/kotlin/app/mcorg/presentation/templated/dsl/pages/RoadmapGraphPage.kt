@@ -1,5 +1,7 @@
 package app.mcorg.presentation.templated.dsl.pages
 
+import app.mcorg.presentation.templated.dsl.sectionHeading
+import app.mcorg.presentation.templated.dsl.emptyNote
 import app.mcorg.domain.model.project.ProjectState
 import app.mcorg.domain.model.user.TokenProfile
 import app.mcorg.domain.model.world.ManualOrdering
@@ -227,7 +229,7 @@ private fun FlowContent.startHereSection(view: RoadmapGraphView) {
     val start = view.startHere ?: return
     div("rmg-section rmg-start") {
         div("rmg-start__main") {
-            sectionLabel { +"START HERE" }
+            sectionHeading { +"START HERE" }
             div("rmg-start__name-row") {
                 a(classes = "rmg-start__name") {
                     href = "/worlds/${view.roadmap.worldId}/projects/${start.projectId}"
@@ -238,7 +240,7 @@ private fun FlowContent.startHereSection(view: RoadmapGraphView) {
             view.startHereNote?.let { note -> p("rmg-start__note") { +note } }
             if (start.tasksTotal > 0) {
                 div("rmg-start__tasks") {
-                    span("rmg-label rmg-start__tasks-label") { +"TASKS" }
+                    sectionHeading("TASKS", level = 3, classes = "rmg-start__tasks-label")
                     progressBar(start.tasksCompleted, start.tasksTotal, large = true)
                     span("rmg-start__tasks-count") {
                         +"${start.tasksCompleted} / ${start.tasksTotal}"
@@ -252,7 +254,7 @@ private fun FlowContent.startHereSection(view: RoadmapGraphView) {
 
 private fun FlowContent.glanceAside(view: RoadmapGraphView) {
     div("rmg-start__aside") {
-        sectionLabel { +"AT A GLANCE" }
+        sectionHeading { +"AT A GLANCE" }
         div("rmg-deflist") {
             shapeRows(view).forEach { (key, value) ->
                 span("rmg-deflist__key") { +key }
@@ -283,7 +285,7 @@ private fun FlowContent.finishFirstSection(view: RoadmapGraphView, toBuild: Road
     }
     div("rmg-section rmg-start") {
         div("rmg-start__main") {
-            sectionLabel { +if (active.isEmpty()) "NOTHING STARTED" else "FINISH THESE FIRST" }
+            sectionHeading { +if (active.isEmpty()) "NOTHING STARTED" else "FINISH THESE FIRST" }
             div("rmg-start__name-row rmg-finish__names") {
                 if (active.isEmpty()) {
                     val count = RoadmapToBuild.countWord(toBuild.rows.size).replaceFirstChar { it.uppercase() }
@@ -342,9 +344,9 @@ private fun FlowContent.orderBandSection(view: RoadmapGraphView, toBuild: Roadma
             } else {
                 "${toBuild.chains} CHAINS · ${toBuild.ordered.size} FARMS"
             }
-            sectionLabel { +"ORDER AMONG THE FARMS YOU'RE BUILDING · $chains" }
+            sectionHeading { +"ORDER AMONG THE FARMS YOU'RE BUILDING · $chains" }
             if (others > 0) {
-                span("rmg-note") {
+                span("section-note") {
                     +"the other ${RoadmapToBuild.countWord(others)} ${if (others == 1) "is" else "are"} in any order"
                 }
             }
@@ -368,7 +370,7 @@ private fun FlowContent.startOfChainSection(view: RoadmapGraphView, chain: List<
     val unordered = view.toBuild.rows.size - chain.size
     div("rmg-section rmg-start") {
         div("rmg-start__main") {
-            sectionLabel { +"START HERE" }
+            sectionHeading { +"START HERE" }
             div("rmg-start__name-row") {
                 a(classes = "rmg-start__name") {
                     href = "/worlds/${view.roadmap.worldId}/projects/${first.projectId}"
@@ -411,8 +413,8 @@ private fun FlowContent.orderListSection(
     div("rmg-section rmg-order") {
         div("rmg-order__head") {
             val to = destination?.let { " → ${it.uppercase()}" } ?: ""
-            sectionLabel { +"ORDER AMONG THE FARMS YOU'RE BUILDING · 1 CHAIN OF ${chain.size}$to" }
-            span("rmg-note") {
+            sectionHeading { +"ORDER AMONG THE FARMS YOU'RE BUILDING · 1 CHAIN OF ${chain.size}$to" }
+            span("section-note") {
                 +if (others > 0) {
                     "a total order, so numbered — the other ${RoadmapToBuild.countWord(others)} are in any order"
                 } else {
@@ -496,8 +498,8 @@ private fun FlowContent.toBuildSection(view: RoadmapGraphView, toBuild: RoadmapT
                 toBuild.unsettled > 0 -> "ORDER UNSETTLED"
                 else -> "ANY ORDER"
             }
-            sectionLabel { +"TO BUILD · $count ${if (count == 1) "FARM" else "FARMS"} · $tail" }
-            span("rmg-note") {
+            sectionHeading { +"TO BUILD · $count ${if (count == 1) "FARM" else "FARMS"} · $tail" }
+            span("section-note") {
                 +if (toBuild.chain != null) {
                     if (toBuild.chain.size == count) "numbered in the order above" else "numbered in the order above, then state and name"
                 } else if (inOrder > 0) {
@@ -616,8 +618,8 @@ private fun FlowContent.gatheringInsteadSection(view: RoadmapGraphView, canEdit:
     div("rmg-section rmg-gathering") {
         id = "roadmap-gathering-instead"
         div("rmg-gathering__head") {
-            sectionLabel { +"GATHERING INSTEAD · ${farms.size}" }
-            span("rmg-note") { +"out of the plan — what they make is yours to gather, and nothing waits on them" }
+            sectionHeading { +"GATHERING INSTEAD · ${farms.size}" }
+            span("section-note") { +"out of the plan — what they make is yours to gather, and nothing waits on them" }
         }
         div("rmg-chips") {
             farms.forEach { farm ->
@@ -672,8 +674,8 @@ private fun FlowContent.groupedToBuild(
     div("rmg-tobuild__head") {
         val state = grouped.stateWord.uppercase()
         val order = if (toBuild.unsettled > 0) "ORDER UNSETTLED" else "ANY ORDER"
-        sectionLabel { +"TO BUILD · $count ${if (count == 1) "FARM" else "FARMS"} · ALL $state · $order" }
-        span("rmg-note") { +"one state, so grouped by where the output goes, then name" }
+        sectionHeading { +"TO BUILD · $count ${if (count == 1) "FARM" else "FARMS"} · ALL $state · $order" }
+        span("section-note") { +"one state, so grouped by where the output goes, then name" }
     }
     val classes = "rmg-tobuild__table rmg-tobuild__table--grouped${if (canEdit) " rmg-tobuild__table--actions" else ""}"
     ariaTable(classes, "Farms to build, by what they feed") {
@@ -814,19 +816,19 @@ private fun FlowContent.graphSection(view: RoadmapGraphView) {
             // No legend and no line-weight key: they explain how to read a graph, and there is
             // none here. The section is its name and the one sentence (MCO-700).
             div("rmg-graph__head") {
-                sectionLabel { +"SUPPLY GRAPH" }
+                sectionHeading { +"SUPPLY GRAPH" }
             }
-            p("rmg-graph__empty") {
-                +"No project in this world supplies another yet, so there is no chain to draw. "
-                +"Define some resources and the graph fills in."
-            }
+            emptyNote(
+                "No project in this world supplies another yet, so there is no chain to draw. " +
+                    "Define some resources and the graph fills in."
+            )
             return@div
         }
 
         div("rmg-graph__head") {
             // Nothing in the graph is a dependency: it is supply, drawn now or promised (MCO-571),
             // and its line weight is the per-panel rank MCO-566 shipped.
-            sectionLabel { +"SUPPLY GRAPH · LINE WEIGHT = RANK BY ITEMS, PER PANEL" }
+            sectionHeading { +"SUPPLY GRAPH · LINE WEIGHT = RANK BY ITEMS, PER PANEL" }
             span("rmg-legend") {
                 span { +"▬ SUPPLYING NOW" }
                 span { +"┄ PROMISED / BY HAND" }
@@ -861,7 +863,7 @@ private fun FlowContent.graphSection(view: RoadmapGraphView) {
 private fun FlowContent.panelRowSection(view: RoadmapGraphView) {
     div("rmg-section rmg-graph") {
         div("rmg-graph__head") {
-            sectionLabel { +"SUPPLY · NO FARM PRODUCES YET" }
+            sectionHeading { +"SUPPLY · NO FARM PRODUCES YET" }
             span("rmg-legend") {
                 span("rmg-legend__key") {
                     span("rmg-swatch rmg-swatch--promised") {}
@@ -1172,8 +1174,8 @@ private fun FlowContent.moreFinalProjectsSection(view: RoadmapGraphView) {
     if (view.hiddenTerminals.isEmpty()) return
     div("rmg-section rmg-unchained") {
         div("rmg-unchained__head") {
-            sectionLabel { +"MORE FINAL PROJECTS · ${view.hiddenTerminals.size}" }
-            span("rmg-note") { +"past the three drawn above — smallest supply last" }
+            sectionHeading { +"MORE FINAL PROJECTS · ${view.hiddenTerminals.size}" }
+            span("section-note") { +"past the three drawn above — smallest supply last" }
         }
         div("rmg-chips") {
             view.hiddenTerminals.forEach { terminal ->
@@ -1193,8 +1195,8 @@ private fun FlowContent.unchainedSection(view: RoadmapGraphView) {
     if (view.unchained.isEmpty()) return
     div("rmg-section rmg-unchained") {
         div("rmg-unchained__head") {
-            sectionLabel { +"NOT IN ANY CHAIN · ${view.unchained.size}" }
-            span("rmg-note") { +"nothing supplies them, they supply nothing — do them whenever" }
+            sectionHeading { +"NOT IN ANY CHAIN · ${view.unchained.size}" }
+            span("section-note") { +"nothing supplies them, they supply nothing — do them whenever" }
         }
         div("rmg-chips") {
             view.unchained.forEach { row ->
@@ -1214,10 +1216,10 @@ private fun FlowContent.producingSection(view: RoadmapGraphView) {
     if (view.producerRows.isEmpty()) return
     div("rmg-section rmg-producing") {
         div("rmg-producing__head") {
-            sectionLabel {
+            sectionHeading {
                 +"PRODUCING · ${view.producerCount} ${if (view.producerCount == 1) "FARM" else "FARMS"}"
             }
-            span("rmg-note") { +"done, and still feeding the roadmap · items · supply lines" }
+            span("section-note") { +"done, and still feeding the roadmap · items · supply lines" }
         }
         div("rmg-grid") {
             view.producerRows.forEachIndexed { index, row ->
@@ -1260,8 +1262,8 @@ private fun FlowContent.stoppedSection(view: RoadmapGraphView) {
     if (view.stopped.isEmpty()) return
     div("rmg-section rmg-stopped") {
         div("rmg-stopped__head") {
-            sectionLabel { +"STOPPED · ${view.stopped.size}" }
-            span("rmg-note") { +"decommissioned — they supply nothing now" }
+            sectionHeading { +"STOPPED · ${view.stopped.size}" }
+            span("section-note") { +"decommissioned — they supply nothing now" }
         }
         div("rmg-chips") {
             view.stopped.forEach { farm ->
@@ -1297,8 +1299,8 @@ private fun FlowContent.shelvedSection(view: RoadmapGraphView) {
     details("rmg-section rmg-shelved") {
         id = "roadmap-shelved"
         summary("rmg-shelved__head") {
-            sectionLabel { +"SHELVED · ${view.shelved.size}" }
-            span("rmg-note") { +"cancelled or archived — kept for the record" }
+            sectionHeading { +"SHELVED · ${view.shelved.size}" }
+            span("section-note") { +"cancelled or archived — kept for the record" }
         }
         div("rmg-chips") {
             view.shelved.forEach { project ->

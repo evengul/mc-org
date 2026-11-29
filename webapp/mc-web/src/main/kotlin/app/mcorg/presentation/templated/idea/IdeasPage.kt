@@ -1,5 +1,8 @@
 package app.mcorg.presentation.templated.idea
 
+import app.mcorg.presentation.templated.dsl.ghostButton
+import app.mcorg.presentation.templated.dsl.linkButton
+import app.mcorg.presentation.templated.dsl.ButtonVariant
 import app.mcorg.domain.model.idea.Idea
 import app.mcorg.domain.model.user.TokenProfile
 import app.mcorg.pipeline.idea.IdeaSearchFilters
@@ -30,14 +33,14 @@ fun ideasPage(
             // Sits above the layout grid, not inside it: as a grid child it landed in the second
             // row *under* the filter sidebar, which was tolerable when only creators saw it and is
             // not now that it is every user's way in.
-            a(classes = "btn btn--primary ideas-submit-btn") {
+            linkButton(ButtonVariant.PRIMARY, classes = "ideas-submit-btn") {
                 href = "${Link.Ideas.to}/create"
                 +"New Idea"
             }
 
             div("ideas-layout") {
                 // Mobile: filter toggle button (hidden on desktop)
-                button(classes = "btn btn--ghost ideas-filter-toggle") {
+                ghostButton(classes = "ideas-filter-toggle") {
                     attributes["aria-controls"] = "ideas-filter-panel"
                     attributes["onclick"] =
                         "document.getElementById('ideas-filter-panel').classList.toggle('ideas-filter-panel--open'); document.getElementById('ideas-filter-backdrop').classList.toggle('ideas-filter-backdrop--open')"
@@ -56,7 +59,7 @@ fun ideasPage(
                     id = "ideas-filter-panel"
                     // Mobile close button
                     div("ideas-filter-close") {
-                        button(classes = "btn btn--ghost btn--sm") {
+                        ghostButton(small = true) {
                             attributes["onclick"] =
                                 "document.getElementById('ideas-filter-panel').classList.remove('ideas-filter-panel--open'); document.getElementById('ideas-filter-backdrop').classList.remove('ideas-filter-backdrop--open')"
                             +"Close"

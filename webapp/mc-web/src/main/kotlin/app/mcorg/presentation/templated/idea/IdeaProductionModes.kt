@@ -1,5 +1,6 @@
 package app.mcorg.presentation.templated.idea
 
+import app.mcorg.presentation.templated.dsl.sectionHeading
 import app.mcorg.domain.model.idea.IdeaProductionMode
 import kotlinx.html.FlowContent
 import kotlinx.html.div
@@ -28,7 +29,7 @@ fun FlowContent.ideaProductionModes(modes: List<IdeaProductionMode>) {
     val named = populated.size > 1
 
     section("idea-detail__productions") {
-        h2("idea-detail__section-title") { +"Produces" }
+        sectionHeading("Produces")
         populated.forEach { mode ->
             div("idea-productions__mode") {
                 if (named) {

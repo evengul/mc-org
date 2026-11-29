@@ -17,10 +17,10 @@ import kotlinx.html.summary
 fun FlowContent.newProjectMenu(worldId: Int) {
     details("np-menu") {
         attributes["id"] = "new-project-menu"
-        summary("btn btn--primary np-menu__trigger") { +"+ New project" }
+        summary(buttonClasses(ButtonVariant.PRIMARY, classes = "np-menu__trigger")) { +"+ New project" }
         div("np-menu__panel") {
             div("np-menu__header") {
-                span("section-label") { +"New project · pick a door" }
+                sectionHeading("New project · pick a door")
             }
             button(classes = "np-menu__door") {
                 type = ButtonType.button

@@ -2,10 +2,10 @@
    EMPTY STATE COMPONENT
    ========================================================================== */
 
-/* The heading and body rules were missing here for as long as the file has existed, so
-   `emptyState()` rendered two elements nothing styled. They lived in pages/idea-hub.css
-   instead — a page stylesheet, so the one page that linked it looked right and every other
-   caller got unstyled text. The padding below comes from that copy too. */
+/* One look for every empty page or section: the Worlds page's first-run state (2026-07), the
+   newest of the four that existed, which is where these values come from (MCO-606). The
+   heading is the page's own voice, not a muted aside, so a player reads it as "this is where
+   your X will be" rather than as an error. */
 
 .empty-state {
     display: flex;
@@ -15,30 +15,63 @@
     max-width: 600px;
     margin: 0 auto;
     padding: var(--space-8) var(--space-5);
-    gap: var(--space-2);
+}
+
+.empty-state__glyph {
+    width: 72px;
+    height: 72px;
+    border-radius: 12px;
+    background: var(--accent-muted);
+    color: var(--accent);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: var(--space-4);
+}
+
+.empty-state__glyph svg.icon {
+    stroke-width: 1.6;
 }
 
 .empty-state__heading {
     font-family: var(--font-ui);
-    font-size: var(--text-base);
-    color: var(--text-muted);
-    margin: 0;
+    font-weight: 600;
+    font-size: 22px;
+    color: var(--text-primary);
+    margin: 0 0 var(--space-3);
 }
 
 .empty-state__body {
+    max-width: 440px;
     font-family: var(--font-body);
-    font-size: var(--text-sm);
+    font-size: var(--text-base);
+    line-height: 1.55;
     color: var(--text-muted);
-    margin: 0;
-    line-height: 1.5;
+    margin: 0 0 var(--space-5);
+}
+
+.empty-state__body b {
+    color: var(--text-primary);
+    font-weight: 500;
 }
 
 .empty-state__actions {
     display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
+    flex-direction: column;
+    align-items: center;
     gap: var(--space-3);
-    margin-top: var(--space-3);
+}
+
+/* --- Note ---
+   A list with no rows, inside a page that has other content: one muted line, no box. The
+   roadmap's ordering line (2026-09) is the newest of the seven one-off copies this replaced. */
+
+.empty-note {
+    font-family: var(--font-body);
+    font-size: var(--text-sm);
+    color: var(--text-muted);
+    max-width: 65ch;
+    margin: 0;
 }
 
 /* --- Cards ---

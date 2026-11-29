@@ -1,5 +1,7 @@
 package app.mcorg.presentation.templated.settings
 
+import app.mcorg.presentation.templated.dsl.sectionHeading
+import app.mcorg.presentation.templated.dsl.primaryButton
 import app.mcorg.domain.model.minecraft.MinecraftVersion
 import app.mcorg.presentation.templated.dsl.fieldError
 import app.mcorg.domain.model.world.World
@@ -137,7 +139,7 @@ private fun FlowContent.versionImpactBody(worldId: Int, impact: WorldVersionImpa
                 }
                 impact.projects.forEach { project ->
                     div("version-impact__project") {
-                        span("section-label") { +project.projectName }
+                        sectionHeading(project.projectName)
                         ul("version-impact__items") {
                             project.items.forEach { item ->
                                 li {
@@ -155,7 +157,7 @@ private fun FlowContent.versionImpactBody(worldId: Int, impact: WorldVersionImpa
     }
 
     div("version-impact__actions") {
-        button(classes = "btn btn--primary btn--sm") {
+        primaryButton(small = true) {
             type = ButtonType.button
             hxPatch("/worlds/$worldId/settings/version")
             // The select is the single source for which version is being switched to, so the

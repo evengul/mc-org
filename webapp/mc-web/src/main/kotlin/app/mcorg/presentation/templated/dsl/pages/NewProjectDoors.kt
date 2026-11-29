@@ -1,5 +1,12 @@
 package app.mcorg.presentation.templated.dsl.pages
 
+import app.mcorg.presentation.templated.dsl.modal
+import app.mcorg.presentation.templated.dsl.modalActions
+import app.mcorg.presentation.templated.dsl.primaryButton
+import app.mcorg.presentation.templated.dsl.ghostButton
+import app.mcorg.presentation.templated.dsl.secondaryButton
+import app.mcorg.presentation.templated.dsl.linkButton
+import app.mcorg.presentation.templated.dsl.ButtonVariant
 import app.mcorg.domain.model.minecraft.Dimension
 import app.mcorg.presentation.templated.dsl.fieldError
 import app.mcorg.domain.model.project.ProjectType
@@ -9,7 +16,6 @@ import app.mcorg.presentation.hxPost
 import app.mcorg.presentation.hxSwap
 import app.mcorg.presentation.hxTarget
 import app.mcorg.presentation.templated.dsl.emptyStateCards
-import app.mcorg.presentation.templated.dsl.modalForm
 import app.mcorg.presentation.templated.dsl.newProjectMenu
 import kotlinx.html.ButtonType
 import kotlinx.html.InputType
@@ -85,7 +91,7 @@ fun kotlinx.html.FlowContent.worldEmptyState(worldId: Int) {
             h2("empty-state-card__heading") { +"Browse community ideas" }
             p("empty-state-card__body") { +"Explore projects shared by the community and import them to get started quickly." }
             div("empty-state-card__actions") {
-                a(classes = "btn btn--secondary") {
+                linkButton(ButtonVariant.SECONDARY) {
                     href = "/ideas"
                     +"Browse Ideas"
                 }
@@ -95,78 +101,69 @@ fun kotlinx.html.FlowContent.worldEmptyState(worldId: Int) {
 }
 
 private fun kotlinx.html.FlowContent.schematicProjectModal(worldId: Int) {
-    dialog {
-            id = "schematic-project-modal"
-            classes = setOf("modal-backdrop")
-            div("modal") {
-                div("modal__heading") { +"From a schematic" }
-                div("modal__body") {
-                    // A plain multipart POST, not an HTMX swap: the upload now leads to the
-                    // review page (MCO-303), which is a page of its own rather than a
-                    // fragment — the browser navigating there is the whole mechanism.
-                    form {
-                        method = kotlinx.html.FormMethod.post
-                        action = "/worlds/$worldId/projects/from-schematic/review"
-                        encType = kotlinx.html.FormEncType.multipartFormData
-                        attributes["onsubmit"] =
-                            "document.getElementById('schematic-project-progress')?.classList.add('is-uploading')"
+    modal(id = "schematic-project-modal", title = "From a schematic") {
+        // A plain multipart POST, not an HTMX swap: the upload now leads to the
+        // review page (MCO-303), which is a page of its own rather than a
+        // fragment — the browser navigating there is the whole mechanism.
+        form {
+            method = kotlinx.html.FormMethod.post
+            action = "/worlds/$worldId/projects/from-schematic/review"
+            encType = kotlinx.html.FormEncType.multipartFormData
+            attributes["onsubmit"] =
+                "document.getElementById('schematic-project-progress')?.classList.add('is-uploading')"
 
-                        label {
-                            htmlFor = "schematic-project-file"
-                            +"Schematic files"
-                            span("required-indicator") { +"*" }
-                        }
-                        input(classes = "form-control") {
-                            id = "schematic-project-file"
-                            type = InputType.file
-                            name = "schematicFile"
-                            accept = ".litematic"
-                            required = true
-                            // Litematica saves a selection from one world, so a build with a
-                            // nether side is two files (MCO-414). They import as one project.
-                            multiple = true
-                        }
-                        p("form-help-text") {
-                            +"Pick several if the build spans dimensions — they become one project."
-                        }
+            label {
+                htmlFor = "schematic-project-file"
+                +"Schematic files"
+                span("required-indicator") { +"*" }
+            }
+            input(classes = "form-control") {
+                id = "schematic-project-file"
+                type = InputType.file
+                name = "schematicFile"
+                accept = ".litematic"
+                required = true
+                // Litematica saves a selection from one world, so a build with a
+                // nether side is two files (MCO-414). They import as one project.
+                multiple = true
+            }
+            p("form-help-text") {
+                +"Pick several if the build spans dimensions — they become one project."
+            }
 
-                        label {
-                            htmlFor = "schematic-project-name"
-                            +"Project name"
-                        }
-                        input(classes = "form-control") {
-                            id = "schematic-project-name"
-                            type = InputType.text
-                            name = "name"
-                            placeholder = "Defaults to the schematic's name"
-                            maxLength = "100"
-                        }
+            label {
+                htmlFor = "schematic-project-name"
+                +"Project name"
+            }
+            input(classes = "form-control") {
+                id = "schematic-project-name"
+                type = InputType.text
+                name = "name"
+                placeholder = "Defaults to the schematic's name"
+                maxLength = "100"
+            }
 
-                        // Upload/parse feedback: revealed by the form's onsubmit (.is-uploading
-                        // in modal.css) — large schematics take a while to parse and the page
-                        // does not navigate until they have.
-                        div("modal__progress htmx-indicator") {
-                            id = "schematic-project-progress"
-                            div("modal__progress-spinner") {}
-                            span { +"Parsing schematic…" }
-                        }
+            // Upload/parse feedback: revealed by the form's onsubmit (.is-uploading
+            // in modal.css) — large schematics take a while to parse and the page
+            // does not navigate until they have.
+            div("modal__progress htmx-indicator") {
+                id = "schematic-project-progress"
+                div("modal__progress-spinner") {}
+                span { +"Parsing schematic…" }
+            }
 
-                        div("modal__actions") {
-                            button {
-                                classes = setOf("btn", "btn--primary")
-                                type = ButtonType.submit
-                                +"Create from schematic"
-                            }
-                            button {
-                                classes = setOf("btn", "btn--ghost")
-                                type = ButtonType.button
-                                attributes["onclick"] = "this.closest('dialog')?.close()"
-                                +"Cancel"
-                            }
-                        }
-                    }
+            modalActions {
+                primaryButton {
+                    type = ButtonType.submit
+                    +"Create from schematic"
+                }
+                ghostButton {
+                    type = ButtonType.button
+                    attributes["onclick"] = "this.closest('dialog')?.close()"
+                    +"Cancel"
                 }
             }
+        }
     }
 }
 
@@ -181,158 +178,149 @@ private fun kotlinx.html.FlowContent.schematicProjectModal(worldId: Int) {
  * panel from MCO-297 cannot be reused here; it takes over once the project exists.
  */
 private fun kotlinx.html.FlowContent.recordFarmModal(worldId: Int) {
-    dialog {
-        id = "record-farm-modal"
-        classes = setOf("modal-backdrop")
-        div("modal") {
-            div("modal__heading") { +"Record an existing farm" }
-            div("modal__body") {
-                p("modal__description") {
-                    +"A farm already standing in your world. It is recorded as done and producing, so its output counts as supply in every project's gathering plan."
+    modal(id = "record-farm-modal", title = "Record an existing farm") {
+        p("modal__description") {
+            +"A farm already standing in your world. It is recorded as done and producing, so its output counts as supply in every project's gathering plan."
+        }
+        form {
+            id = "record-farm-form"
+            hxPost("/worlds/$worldId/projects/farm")
+            // See createProjectModal: the target only has to exist on both tabs.
+            hxTarget("this")
+            hxSwap("afterbegin")
+            // Not on the item search inside it: hxOnSuccess checks the event's target.
+            hxOnSuccess("window.resetFarmModal(this)")
+
+            label {
+                htmlFor = "record-farm-name"
+                +"Farm name"
+                span("required-indicator") { +"*" }
+            }
+            input(classes = "form-control") {
+                id = "record-farm-name"
+                type = InputType.text
+                name = "farmName"
+                placeholder = "Iron farm"
+                maxLength = "100"
+                minLength = "3"
+                required = true
+            }
+            fieldError("farmName")
+
+            label {
+                htmlFor = "record-farm-description"
+                +"Notes"
+            }
+            textArea(classes = "form-control") {
+                id = "record-farm-description"
+                name = "farmDescription"
+                maxLength = "500"
+                placeholder = "Anything worth remembering — design, quirks, who built it"
+            }
+            fieldError("farmDescription")
+
+            label {
+                htmlFor = "record-farm-type"
+                +"Type"
+            }
+            select(classes = "form-control") {
+                id = "record-farm-type"
+                name = "farmType"
+                ProjectType.entries.forEach { type ->
+                    option {
+                        value = type.name
+                        selected = type == ProjectType.FARMING
+                        +type.name.lowercase().replaceFirstChar { it.uppercase() }
+                    }
                 }
-                form {
-                    id = "record-farm-form"
-                    hxPost("/worlds/$worldId/projects/farm")
-                    // See createProjectModal: the target only has to exist on both tabs.
-                    hxTarget("this")
-                    hxSwap("afterbegin")
-                    // Not on the item search inside it: hxOnSuccess checks the event's target.
-                    hxOnSuccess("window.resetFarmModal(this)")
+            }
 
-                    label {
-                        htmlFor = "record-farm-name"
-                        +"Farm name"
-                        span("required-indicator") { +"*" }
+            label { +"Location" }
+            div("farm-location-row") {
+                input(classes = "form-control") {
+                    id = "record-farm-x"
+                    type = InputType.number
+                    name = "farmX"
+                    placeholder = "X"
+                    attributes["aria-label"] = "X coordinate"
+                }
+                input(classes = "form-control") {
+                    id = "record-farm-y"
+                    type = InputType.number
+                    name = "farmY"
+                    placeholder = "Y"
+                    attributes["aria-label"] = "Y coordinate"
+                }
+                input(classes = "form-control") {
+                    id = "record-farm-z"
+                    type = InputType.number
+                    name = "farmZ"
+                    placeholder = "Z"
+                    attributes["aria-label"] = "Z coordinate"
+                }
+                select(classes = "form-control") {
+                    id = "record-farm-dimension"
+                    name = "farmDimension"
+                    attributes["aria-label"] = "Dimension"
+                    Dimension.entries.forEach { dimension ->
+                        option {
+                            value = dimension.name
+                            +dimension.name.lowercase().replaceFirstChar { it.uppercase() }
+                        }
                     }
-                    input(classes = "form-control") {
-                        id = "record-farm-name"
-                        type = InputType.text
-                        name = "farmName"
-                        placeholder = "Iron farm"
-                        maxLength = "100"
-                        minLength = "3"
-                        required = true
-                    }
-                    fieldError("farmName")
+                }
+            }
+            p("form-help-text") { +"Optional — leave empty if you would rather not pin it down." }
+            fieldError("farmLocation")
 
-                    label {
-                        htmlFor = "record-farm-description"
-                        +"Notes"
+            label {
+                +"Produces"
+                span("required-indicator") { +"*" }
+            }
+            div("item-search-combo") {
+                div("item-search-field") {
+                    input(type = InputType.text, classes = "form-control item-search-input") {
+                        id = "record-farm-item-input"
+                        placeholder = "Search items by name..."
+                        autoComplete = "off"
+                        attributes["hx-get"] = "/items/search"
+                        attributes["hx-trigger"] = "input changed delay:300ms"
+                        attributes["hx-target"] = "#record-farm-item-results"
+                        attributes["hx-swap"] = "innerHTML"
+                        attributes["hx-vals"] = "js:{q: this.value}"
                     }
-                    textArea(classes = "form-control") {
-                        id = "record-farm-description"
-                        name = "farmDescription"
-                        maxLength = "500"
-                        placeholder = "Anything worth remembering — design, quirks, who built it"
+                    div("item-search-results") { id = "record-farm-item-results" }
+                }
+                input(type = InputType.hidden, classes = "item-search-selected-id") { id = "record-farm-selected-item-id" }
+                span("item-selected-label item-search-selected-label") { id = "record-farm-selected-item-label" }
+            }
+            div("item-add-row") {
+                div {
+                    label { htmlFor = "record-farm-rate"; +"Rate per hour" }
+                    input(type = InputType.number, classes = "form-control") {
+                        id = "record-farm-rate"
+                        min = "0"
+                        placeholder = "unknown"
                     }
-                    fieldError("farmDescription")
+                }
+                secondaryButton(small = true) {
+                    type = ButtonType.button
+                    attributes["onclick"] = "window.addFarmProduction()"
+                    +"Add item"
+                }
+            }
+            div("farm-production-list") { id = "farm-production-list" }
+            fieldError("productions")
 
-                    label {
-                        htmlFor = "record-farm-type"
-                        +"Type"
-                    }
-                    select(classes = "form-control") {
-                        id = "record-farm-type"
-                        name = "farmType"
-                        ProjectType.entries.forEach { type ->
-                            option {
-                                value = type.name
-                                selected = type == ProjectType.FARMING
-                                +type.name.lowercase().replaceFirstChar { it.uppercase() }
-                            }
-                        }
-                    }
-
-                    label { +"Location" }
-                    div("farm-location-row") {
-                        input(classes = "form-control") {
-                            id = "record-farm-x"
-                            type = InputType.number
-                            name = "farmX"
-                            placeholder = "X"
-                            attributes["aria-label"] = "X coordinate"
-                        }
-                        input(classes = "form-control") {
-                            id = "record-farm-y"
-                            type = InputType.number
-                            name = "farmY"
-                            placeholder = "Y"
-                            attributes["aria-label"] = "Y coordinate"
-                        }
-                        input(classes = "form-control") {
-                            id = "record-farm-z"
-                            type = InputType.number
-                            name = "farmZ"
-                            placeholder = "Z"
-                            attributes["aria-label"] = "Z coordinate"
-                        }
-                        select(classes = "form-control") {
-                            id = "record-farm-dimension"
-                            name = "farmDimension"
-                            attributes["aria-label"] = "Dimension"
-                            Dimension.entries.forEach { dimension ->
-                                option {
-                                    value = dimension.name
-                                    +dimension.name.lowercase().replaceFirstChar { it.uppercase() }
-                                }
-                            }
-                        }
-                    }
-                    p("form-help-text") { +"Optional — leave empty if you would rather not pin it down." }
-                    fieldError("farmLocation")
-
-                    label {
-                        +"Produces"
-                        span("required-indicator") { +"*" }
-                    }
-                    div("item-search-combo") {
-                        div("item-search-field") {
-                            input(type = InputType.text, classes = "form-control item-search-input") {
-                                id = "record-farm-item-input"
-                                placeholder = "Search items by name..."
-                                autoComplete = "off"
-                                attributes["hx-get"] = "/items/search"
-                                attributes["hx-trigger"] = "input changed delay:300ms"
-                                attributes["hx-target"] = "#record-farm-item-results"
-                                attributes["hx-swap"] = "innerHTML"
-                                attributes["hx-vals"] = "js:{q: this.value}"
-                            }
-                            div("item-search-results") { id = "record-farm-item-results" }
-                        }
-                        input(type = InputType.hidden, classes = "item-search-selected-id") { id = "record-farm-selected-item-id" }
-                        span("item-selected-label item-search-selected-label") { id = "record-farm-selected-item-label" }
-                    }
-                    div("item-add-row") {
-                        div {
-                            label { htmlFor = "record-farm-rate"; +"Rate per hour" }
-                            input(type = InputType.number, classes = "form-control") {
-                                id = "record-farm-rate"
-                                min = "0"
-                                placeholder = "unknown"
-                            }
-                        }
-                        button(classes = "btn btn--secondary btn--sm") {
-                            type = ButtonType.button
-                            attributes["onclick"] = "window.addFarmProduction()"
-                            +"Add item"
-                        }
-                    }
-                    div("farm-production-list") { id = "farm-production-list" }
-                    fieldError("productions")
-
-                    div("modal__actions") {
-                        button {
-                            classes = setOf("btn", "btn--primary")
-                            type = ButtonType.submit
-                            +"Record farm"
-                        }
-                        button {
-                            classes = setOf("btn", "btn--ghost")
-                            type = ButtonType.button
-                            attributes["onclick"] = "window.resetFarmModal(document.getElementById('record-farm-form'))"
-                            +"Cancel"
-                        }
-                    }
+            modalActions {
+                primaryButton {
+                    type = ButtonType.submit
+                    +"Record farm"
+                }
+                ghostButton {
+                    type = ButtonType.button
+                    attributes["onclick"] = "window.resetFarmModal(document.getElementById('record-farm-form'))"
+                    +"Cancel"
                 }
             }
         }
@@ -344,70 +332,68 @@ private fun kotlinx.html.FlowContent.createProjectModal(worldId: Int) {
     // swapped into; it only has to exist, and htmx sends nothing when it does not. The form
     // itself exists on both world tabs. `#projects-view` exists only on the Projects tab,
     // which left this dialog dead on the roadmap.
-    modalForm(
-        id = "create-project-modal",
-        title = "Create Project",
-        action = "/worlds/$worldId/projects",
-        hxTarget = "this",
-        hxSwap = "afterbegin",
-    ) {
-        label {
-            htmlFor = "create-project-name"
-            +"Project Name"
-            span("required-indicator") { +"*" }
-        }
-        input(classes = "form-control") {
-            id = "create-project-name"
-            type = InputType.text
-            name = "name"
-            placeholder = "My awesome build"
-            maxLength = "100"
-            minLength = "3"
-            required = true
-        }
-        fieldError("name")
+    modal(id = "create-project-modal", title = "Create Project") {
+        form {
+            hxPost("/worlds/$worldId/projects")
+            hxTarget("this")
+            hxSwap("afterbegin")
+            hxOnSuccess("this.reset(); this.closest('dialog')?.close()")
+            label {
+                htmlFor = "create-project-name"
+                +"Project Name"
+                span("required-indicator") { +"*" }
+            }
+            input(classes = "form-control") {
+                id = "create-project-name"
+                type = InputType.text
+                name = "name"
+                placeholder = "My awesome build"
+                maxLength = "100"
+                minLength = "3"
+                required = true
+            }
+            fieldError("name")
 
-        label {
-            htmlFor = "create-project-description"
-            +"Description"
-        }
-        textArea(classes = "form-control") {
-            id = "create-project-description"
-            name = "description"
-            maxLength = "500"
-            placeholder = "A brief description of the project"
-        }
-        fieldError("description")
+            label {
+                htmlFor = "create-project-description"
+                +"Description"
+            }
+            textArea(classes = "form-control") {
+                id = "create-project-description"
+                name = "description"
+                maxLength = "500"
+                placeholder = "A brief description of the project"
+            }
+            fieldError("description")
 
-        label {
-            htmlFor = "create-project-type"
-            +"Type"
-            span("required-indicator") { +"*" }
-        }
-        select(classes = "form-control") {
-            id = "create-project-type"
-            name = "type"
-            required = true
-            ProjectType.entries.forEach { type ->
-                option {
-                    value = type.name
-                    +type.name.lowercase().replaceFirstChar { it.uppercase() }
+            label {
+                htmlFor = "create-project-type"
+                +"Type"
+                span("required-indicator") { +"*" }
+            }
+            select(classes = "form-control") {
+                id = "create-project-type"
+                name = "type"
+                required = true
+                ProjectType.entries.forEach { type ->
+                    option {
+                        value = type.name
+                        +type.name.lowercase().replaceFirstChar { it.uppercase() }
+                    }
                 }
             }
-        }
-        fieldError("type")
+            fieldError("type")
 
-        div("modal__actions") {
-            button {
-                classes = setOf("btn", "btn--primary")
-                type = ButtonType.submit
-                +"Create Project"
-            }
-            button {
-                classes = setOf("btn", "btn--ghost")
-                type = ButtonType.button
-                attributes["onclick"] = "this.closest('dialog')?.close()"
-                +"Cancel"
+            modalActions {
+                primaryButton {
+                    type = ButtonType.submit
+                    +"Create Project"
+                }
+                ghostButton {
+                    type = ButtonType.button
+                    attributes["onclick"] = "this.closest('dialog')?.close()"
+                    +"Cancel"
+                }
             }
         }
     }

@@ -70,13 +70,13 @@ class FarmSupplySurfacingIT : WithUser() {
          * The breakdown's heading for supplied items. Matched as markup: "Collect" alone is a
          * substring of too much else on the page to prove the group is there.
          */
-        const val COLLECT_HEADING = """<span class="section-label">Collect</span>"""
+        const val COLLECT_HEADING = """<span class="section-heading" role="heading" aria-level="3">Collect</span>"""
 
         /**
          * The same section once a running farm supplies a line: grouped by farm and ordered by how
          * long each runs (MCO-604). A linked project's lines still come under [COLLECT_HEADING].
          */
-        const val FARM_COLLECT_HEADING = """<span class="section-label">Collect · longest run first</span>"""
+        const val FARM_COLLECT_HEADING = """<span class="section-heading" role="heading" aria-level="3">Collect · longest run first</span>"""
 
         /** The farm named on its block's heading, which is where Collect names the source now. */
         const val IRON_FARM_BLOCK = """<span class="collect-block__name">Iron Farm</span>"""
@@ -415,7 +415,7 @@ class FarmSupplySurfacingIT : WithUser() {
             val body = response.bodyAsText()
             assertContains(body, """id="project-content"""")
             assertFalse(body.contains("plan-row-$rgId"))
-            assertContains(body, "No gathering plan yet.")
+            assertContains(body, "No gathering plan yet")
         } finally {
             deleteProject(project)
         }

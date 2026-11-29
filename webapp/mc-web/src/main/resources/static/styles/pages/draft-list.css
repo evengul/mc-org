@@ -2,7 +2,7 @@
    DRAFT LIST PAGE (/ideas/create)
    ========================================================================== */
 
-.section-heading {
+.drafts-header__title {
     font-family: var(--font-ui);
     font-size: 24px;
     font-weight: 600;

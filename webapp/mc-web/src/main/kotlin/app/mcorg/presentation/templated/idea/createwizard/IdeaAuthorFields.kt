@@ -1,5 +1,6 @@
 package app.mcorg.presentation.templated.idea.createwizard
 
+import app.mcorg.presentation.templated.dsl.ghostButton
 import app.mcorg.domain.model.idea.Author
 import app.mcorg.presentation.templated.dsl.fieldError
 import kotlinx.html.ButtonType
@@ -53,7 +54,8 @@ fun DIV.teamAuthorFields(data: Author.Team? = null) {
         }
     }
 
-    button(type = ButtonType.button, classes = "btn btn--sm btn--ghost") {
+    ghostButton(small = true) {
+        type = ButtonType.button
         attributes["onclick"] = "addTeamMember()"
         +"+ Add Team Member"
     }

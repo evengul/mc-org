@@ -1,5 +1,7 @@
 package app.mcorg.presentation.templated.idea
 
+import app.mcorg.presentation.templated.dsl.linkButton
+import app.mcorg.presentation.templated.dsl.ButtonVariant
 import app.mcorg.domain.model.idea.Idea
 import app.mcorg.domain.model.idea.IdeaVisibility
 import app.mcorg.pipeline.idea.IdeaSearchFilters
@@ -77,7 +79,7 @@ fun FlowContent.ideaPaginationControls(result: PaginatedResult<Idea>, filters: I
 
         if (result.hasPreviousPage) {
             val prevPage = result.page - 1
-            a(classes = "btn btn--ghost btn--sm") {
+            linkButton(ButtonVariant.GHOST, small = true) {
                 href = "/ideas/search?${filtersToQueryString(filters, prevPage)}"
                 hxGet("/ideas/search?page=$prevPage")
                 hxTarget("#ideas-list-container")
@@ -104,7 +106,7 @@ fun FlowContent.ideaPaginationControls(result: PaginatedResult<Idea>, filters: I
 
         if (result.hasNextPage) {
             val nextPage = result.page + 1
-            a(classes = "btn btn--ghost btn--sm") {
+            linkButton(ButtonVariant.GHOST, small = true) {
                 href = "/ideas/search?${filtersToQueryString(filters, nextPage)}"
                 hxGet("/ideas/search?page=$nextPage")
                 hxTarget("#ideas-list-container")

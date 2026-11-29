@@ -1,5 +1,10 @@
 package app.mcorg.presentation.templated.dsl.pages
 
+import app.mcorg.presentation.templated.dsl.styledButton
+import app.mcorg.presentation.templated.dsl.ButtonVariant
+import app.mcorg.presentation.templated.dsl.primaryButton
+import app.mcorg.presentation.templated.dsl.secondaryButton
+import app.mcorg.presentation.templated.dsl.ghostButton
 import app.mcorg.domain.model.minecraft.Item
 import app.mcorg.engine.plan.ActivityGroup
 import app.mcorg.engine.plan.PlanNodeStatus
@@ -198,7 +203,7 @@ private fun DIV.collapsedBody(worldId: Int, projectId: Int, state: WorkRowState)
         // Demoted to a ghost chip: which method is a fact you check, not one you act on every row.
         // Inside a farm's block the heading already names the farm, so the chip keeps only the
         // switch: it is still the way into the item's chain to pick another source.
-        button(classes = "btn btn--ghost btn--sm work-row__source") {
+        ghostButton(small = true, classes = "work-row__source") {
             type = ButtonType.button
             attributes["title"] = "Switch how this is sourced"
             attributes["hx-get"] = "/worlds/$worldId/projects/$projectId/plan/chain/${state.encodedItemId}"
@@ -263,7 +268,7 @@ private fun DIV.stripBody(worldId: Int, projectId: Int, state: WorkRowState) {
                         // Labelled, never colour alone — the primary user is red-green colour-blind.
                         span("badge badge--in-progress") { +"In progress" }
                     }
-                    button(classes = "btn btn--secondary btn--sm work-strip__source") {
+                    secondaryButton(small = true, classes = "work-strip__source") {
                         type = ButtonType.button
                         attributes["title"] = "Switch how this is sourced"
                         attributes["hx-get"] =
@@ -319,7 +324,7 @@ private fun DIV.stripBody(worldId: Int, projectId: Int, state: WorkRowState) {
                     span("work-strip__steps") {
                         STEPS.forEach { amount ->
                             val minus = if (amount < 0) " work-strip__step--minus" else ""
-                            button(classes = "btn btn--secondary btn--sm work-strip__step$minus") {
+                            secondaryButton(small = true, classes = "work-strip__step$minus") {
                                 type = ButtonType.button
                                 stepAttributes(worldId, projectId, state, amount)
                                 +(if (amount > 0) "+$amount" else "$amount")
@@ -329,14 +334,14 @@ private fun DIV.stripBody(worldId: Int, projectId: Int, state: WorkRowState) {
                 }
 
                 div("work-strip__done") {
-                    button(classes = "btn btn--primary btn--sm") {
+                    primaryButton(small = true) {
                         type = ButtonType.button
                         // Marking done is "log the rest": with no stored override, done is
                         // have >= need, so completing the count *is* completing the line.
                         markDoneAttributes(worldId, projectId, state, working = true)
                         +"Mark line done"
                     }
-                    button(classes = "btn btn--ghost btn--sm") {
+                    ghostButton(small = true) {
                         type = ButtonType.button
                         workRowSwapAttributes(worldId, projectId, state, working = false)
                         +"Stop working"
@@ -361,12 +366,12 @@ private fun FlowContent.workRowAction(
     state: WorkRowState,
     working: Boolean,
 ) {
-    val classes = when {
-        state.done -> "btn btn--ghost btn--sm work-row__action"
-        working -> "btn btn--primary btn--sm work-row__action"
-        else -> "btn btn--secondary btn--sm work-row__action"
+    val variant = when {
+        state.done -> ButtonVariant.GHOST
+        working -> ButtonVariant.PRIMARY
+        else -> ButtonVariant.SECONDARY
     }
-    button(classes = classes) {
+    styledButton(variant, small = true, classes = "work-row__action") {
         type = ButtonType.button
         if (state.done) {
             // Reopening means logging less than you need; the count field in the strip is where
@@ -534,7 +539,7 @@ private fun DIV.workRowDrift(worldId: Int, projectId: Int, state: WorkRowState) 
         // One element, not two. A "chests 9" label beside a "Set to 9" button says nine twice and
         // explains neither; the button carries the number, and where it comes from is said once at
         // the top of the page rather than on every row that has no width for it.
-        button(classes = "btn btn--ghost btn--sm work-row__adopt") {
+        ghostButton(small = true, classes = "work-row__adopt") {
             type = ButtonType.button
             attributes["hx-patch"] = "/worlds/$worldId/projects/$projectId/plan/progress"
             attributes["hx-vals"] =

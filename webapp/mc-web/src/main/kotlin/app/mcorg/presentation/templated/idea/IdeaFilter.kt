@@ -1,5 +1,7 @@
 package app.mcorg.presentation.templated.idea
 
+import app.mcorg.presentation.templated.dsl.linkButton
+import app.mcorg.presentation.templated.dsl.ButtonVariant
 import app.mcorg.domain.model.idea.IdeaCategory
 import app.mcorg.domain.model.idea.IdeaDifficulty
 import app.mcorg.presentation.templated.dsl.Link
@@ -17,7 +19,7 @@ fun DIV.emptyCategoryFilters() {
 fun ASIDE.ideaFilter(selectedCategory: IdeaCategory? = null) {
     div("ideas-filter__header") {
         h2("ideas-filter__title") { +"Filters" }
-        a(classes = "btn btn--ghost btn--sm") {
+        linkButton(ButtonVariant.GHOST, small = true) {
             href = Link.Ideas.to
             +"Clear All"
         }

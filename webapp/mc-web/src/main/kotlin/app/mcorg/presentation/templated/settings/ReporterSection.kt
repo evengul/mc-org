@@ -1,5 +1,8 @@
 package app.mcorg.presentation.templated.settings
 
+import app.mcorg.presentation.templated.dsl.sectionHeading
+import app.mcorg.presentation.templated.dsl.primaryButton
+import app.mcorg.presentation.templated.dsl.ghostButton
 import app.mcorg.api.MintedReporterToken
 import app.mcorg.presentation.templated.dsl.fieldError
 import app.mcorg.api.ReporterTokenRow
@@ -142,7 +145,7 @@ private fun FlowContent.reporterStatus(tokens: List<ReporterTokenRow>?) {
 
 private fun FlowContent.generateReporterTokenForm(worldId: Int) {
     div("connect-server") {
-        h3 { +"Generate a token" }
+        sectionHeading("Generate a token", level = 3)
         form(classes = "connect-server__form") {
             encType = FormEncType.applicationXWwwFormUrlEncoded
             hxTarget("#reporter-section")
@@ -167,8 +170,7 @@ private fun FlowContent.generateReporterTokenForm(worldId: Int) {
             }
             fieldError("name")
             div("connect-server__actions") {
-                button {
-                    classes = setOf("btn", "btn--primary")
+                primaryButton {
                     type = ButtonType.submit
                     +"Generate token"
                 }
@@ -179,7 +181,7 @@ private fun FlowContent.generateReporterTokenForm(worldId: Int) {
 
 private fun FlowContent.reporterTokenList(worldId: Int, tokens: List<ReporterTokenRow>?) {
     div("reporter-tokens") {
-        h3 { +"Tokens" }
+        sectionHeading("Tokens", level = 3)
         ul("person-row-list") {
             id = "reporter-token-list"
             if (tokens == null) {
@@ -231,8 +233,7 @@ private fun UL.reporterTokenRow(worldId: Int, token: ReporterTokenRow) {
             }
         }
         div("person-row__end") {
-            button {
-                classes = setOf("btn", "btn--ghost", "btn--sm")
+            ghostButton(small = true) {
                 type = ButtonType.button
                 hxDeleteWithConfirm(
                     url = "${Link.Worlds.world(worldId).settings().to}/reporter/${token.id}",

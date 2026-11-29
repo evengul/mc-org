@@ -26,7 +26,7 @@ private fun locationFieldId(projectId: Int) = "project-meta-location-$projectId"
 private fun metaBase(project: Project) = "/worlds/${project.worldId}/projects/${project.id}/meta"
 
 private fun FlowContent.editTrigger(getUrl: String, targetId: String, label: String) {
-    button(classes = "btn btn--ghost btn--sm project-meta-field__edit") {
+    ghostButton(small = true, classes = "project-meta-field__edit") {
         type = ButtonType.button
         hxGet(getUrl)
         hxTarget("#$targetId")
@@ -38,11 +38,11 @@ private fun FlowContent.editTrigger(getUrl: String, targetId: String, label: Str
 
 private fun FlowContent.editActions(cancelViewUrl: String, targetId: String) {
     div("project-meta-edit__actions") {
-        button(classes = "btn btn--primary btn--sm") {
+        primaryButton(small = true) {
             type = ButtonType.submit
             +"Save"
         }
-        button(classes = "btn btn--ghost btn--sm") {
+        ghostButton(small = true) {
             type = ButtonType.button
             hxGet(cancelViewUrl)
             hxTarget("#$targetId")

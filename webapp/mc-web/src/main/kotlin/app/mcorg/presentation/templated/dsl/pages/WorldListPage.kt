@@ -1,5 +1,15 @@
 package app.mcorg.presentation.templated.dsl.pages
 
+import app.mcorg.presentation.templated.dsl.sectionHeading
+import app.mcorg.presentation.templated.dsl.emptyNote
+import app.mcorg.presentation.templated.dsl.emptyState
+import app.mcorg.presentation.templated.dsl.modal
+import app.mcorg.presentation.templated.dsl.modalActions
+import app.mcorg.presentation.templated.dsl.styledButton
+import app.mcorg.presentation.templated.dsl.primaryButton
+import app.mcorg.presentation.templated.dsl.ghostButton
+import app.mcorg.presentation.templated.dsl.linkButton
+import app.mcorg.presentation.templated.dsl.ButtonVariant
 import app.mcorg.domain.isDemoUserInProduction
 import app.mcorg.presentation.templated.dsl.fieldError
 import app.mcorg.domain.model.invite.Invite
@@ -12,13 +22,17 @@ import app.mcorg.presentation.templated.dsl.appHeader
 import app.mcorg.presentation.templated.dsl.projectStateBadge
 import app.mcorg.presentation.templated.dsl.container
 import app.mcorg.presentation.templated.dsl.lucide
-import app.mcorg.presentation.templated.dsl.modalForm
 import app.mcorg.presentation.templated.dsl.pageHeading
 import app.mcorg.presentation.templated.dsl.pageShell
 import app.mcorg.presentation.templated.dsl.worldTally
 import app.mcorg.presentation.templated.dsl.components.pendingInvitationsSection
 import app.mcorg.presentation.templated.utils.formatAsCompactRelative
+import app.mcorg.presentation.hxOnSuccess
+import app.mcorg.presentation.hxPost
+import app.mcorg.presentation.hxSwap
+import app.mcorg.presentation.hxTarget
 import kotlinx.html.ButtonType
+import kotlinx.html.form
 import kotlinx.html.FlowContent
 import kotlinx.html.InputType
 import kotlinx.html.a
@@ -97,7 +111,7 @@ fun FlowContent.worldsContent(
 
             val others = worlds.drop(1)
             if (others.isNotEmpty()) {
-                div("section-label worlds-subsection") { +"Other worlds" }
+                sectionHeading("Other worlds", classes = "worlds-subsection")
                 div("worlds-roster") {
                     others.forEach { worldRow(it) }
                 }
@@ -112,14 +126,16 @@ private fun FlowContent.worldsEmptyState(
     user: TokenProfile,
     supportedVersions: List<MinecraftVersion.Release>,
 ) {
-    div("worlds-empty") {
-        div("world-glyph") { lucide("box", 34) }
-        h1("worlds-empty__title") { +"No worlds yet" }
-        p("worlds-empty__text") {
+    emptyState(
+        heading = "No worlds yet",
+        pageHeading = true,
+        glyph = { lucide("box", 34) },
+        richBody = {
             +"A "
             b { +"world" }
             +" in Seam mirrors one of your Minecraft worlds — a singleplayer save or a server."
-        }
+        },
+    ) {
         newWorldButton(user, primary = true, label = "Create world")
         div("worlds-features") {
             worldsFeature("layers", "Plan projects & tasks")
@@ -138,7 +154,7 @@ private fun FlowContent.worldsFeature(icon: String, text: String) {
 
 private fun FlowContent.newWorldButton(user: TokenProfile, primary: Boolean, label: String) {
     if (user.isDemoUserInProduction()) {
-        button(classes = "btn ${if (primary) "btn--primary" else "btn--secondary"}") {
+        styledButton(if (primary) ButtonVariant.PRIMARY else ButtonVariant.SECONDARY) {
             type = ButtonType.button
             disabled = true
             +label
@@ -147,7 +163,7 @@ private fun FlowContent.newWorldButton(user: TokenProfile, primary: Boolean, lab
             +"Demo users cannot create worlds. Please register for a full account."
         }
     } else {
-        button(classes = "btn ${if (primary) "btn--primary" else "btn--secondary"}") {
+        styledButton(if (primary) ButtonVariant.PRIMARY else ButtonVariant.SECONDARY) {
             type = ButtonType.button
             attributes["onclick"] = "document.getElementById('create-world-modal')?.showModal()"
             lucide("plus", 15)
@@ -206,16 +222,16 @@ private fun FlowContent.worldHero(world: World, peek: List<WorldProjectPeek>, fr
         div("world-hero__aside") {
             if (fresh) {
                 div("world-hero__actions") {
-                    a(href = Link.Worlds.world(world.id).roadmap().to, classes = "btn btn--primary") {
+                    linkButton(ButtonVariant.PRIMARY, href = Link.Worlds.world(world.id).roadmap().to) {
                         lucide("arrow-right", 15)
                         +"Open & add first project"
                     }
-                    a(href = Link.Ideas.to, classes = "btn btn--secondary") { +"Open Ideas bank" }
+                    linkButton(ButtonVariant.SECONDARY, href = Link.Ideas.to) { +"Open Ideas bank" }
                 }
             } else {
-                div("section-label") { +"Active projects" }
+                sectionHeading("Active projects")
                 if (peek.isEmpty()) {
-                    div("world-hero__peek-empty") { +"No active projects" }
+                    emptyNote("No active projects")
                 } else {
                     peek.forEach { item ->
                         a(href = Link.Worlds.world(world.id).project(item.id).to, classes = "world-peek__row") {
@@ -265,14 +281,14 @@ private fun FlowContent.pinButton(world: World) {
  * "pick a door" menu, which np-menu.js opens on the #new fragment.
  */
 private fun FlowContent.newProjectLink(world: World) {
-    a(href = "${Link.Worlds.world(world.id).roadmap().to}#new", classes = "btn btn--secondary") {
+    linkButton(ButtonVariant.SECONDARY, href = "${Link.Worlds.world(world.id).roadmap().to}#new") {
         lucide("plus", 15)
         +"New project"
     }
 }
 
 private fun FlowContent.openWorldButton(world: World) {
-    a(href = Link.Worlds.world(world.id).roadmap().to, classes = "btn btn--primary") {
+    linkButton(ButtonVariant.PRIMARY, href = Link.Worlds.world(world.id).roadmap().to) {
         lucide("arrow-right", 15)
         +"Open world"
     }
@@ -282,63 +298,63 @@ private fun FlowContent.createWorldModal(
     user: TokenProfile,
     supportedVersions: List<MinecraftVersion.Release>,
 ) {
-    modalForm(
-        id = "create-world-modal",
-        title = "Create world",
-        action = "/worlds",
-        hxTarget = "#worlds-content",
-        hxSwap = "outerHTML",
-    ) {
-        p("worlds-modal-intro") { +"Match it to a Minecraft save or server. You can rename it later." }
+    modal(id = "create-world-modal", title = "Create world") {
+        form {
+            hxPost("/worlds")
+            hxTarget("#worlds-content")
+            hxSwap("outerHTML")
+            hxOnSuccess("this.reset(); this.closest('dialog')?.close()")
+            p("worlds-modal-intro") { +"Match it to a Minecraft save or server. You can rename it later." }
 
-        if (user.isDemoUserInProduction()) {
-            p("form-error") {
-                +"Demo users cannot create worlds. Please register for a full account."
+            if (user.isDemoUserInProduction()) {
+                p("form-error") {
+                    +"Demo users cannot create worlds. Please register for a full account."
+                }
             }
-        }
 
-        label("form-label") {
-            htmlFor = "create-world-name"
-            +"World name"
-        }
-        input(classes = "form-control") {
-            id = "create-world-name"
-            type = InputType.text
-            name = "name"
-            placeholder = "e.g. Survival, SkyBlock SMP"
-            maxLength = "100"
-            minLength = "3"
-            required = true
-            if (user.isDemoUserInProduction()) disabled = true
-        }
-        fieldError("name")
-
-        versionField(supportedVersions, disabled = user.isDemoUserInProduction())
-        fieldError("version")
-
-        label("form-label form-label--optional") {
-            htmlFor = "create-world-description"
-            +"Description · optional"
-        }
-        textArea(classes = "form-control form-control--optional") {
-            id = "create-world-description"
-            name = "description"
-            maxLength = "500"
-            placeholder = "short note about this world"
-            if (user.isDemoUserInProduction()) disabled = true
-        }
-        fieldError("description")
-
-        div("modal__actions") {
-            button(classes = "btn btn--ghost") {
-                type = ButtonType.button
-                attributes["onclick"] = "this.closest('dialog')?.close()"
-                +"Cancel"
+            label("form-label") {
+                htmlFor = "create-world-name"
+                +"World name"
             }
-            button(classes = "btn btn--primary") {
-                type = ButtonType.submit
+            input(classes = "form-control") {
+                id = "create-world-name"
+                type = InputType.text
+                name = "name"
+                placeholder = "e.g. Survival, SkyBlock SMP"
+                maxLength = "100"
+                minLength = "3"
+                required = true
                 if (user.isDemoUserInProduction()) disabled = true
-                +"Create world"
+            }
+            fieldError("name")
+
+            versionField(supportedVersions, disabled = user.isDemoUserInProduction())
+            fieldError("version")
+
+            label("form-label form-label--optional") {
+                htmlFor = "create-world-description"
+                +"Description · optional"
+            }
+            textArea(classes = "form-control form-control--optional") {
+                id = "create-world-description"
+                name = "description"
+                maxLength = "500"
+                placeholder = "short note about this world"
+                if (user.isDemoUserInProduction()) disabled = true
+            }
+            fieldError("description")
+
+            modalActions {
+                ghostButton {
+                    type = ButtonType.button
+                    attributes["onclick"] = "this.closest('dialog')?.close()"
+                    +"Cancel"
+                }
+                primaryButton {
+                    type = ButtonType.submit
+                    if (user.isDemoUserInProduction()) disabled = true
+                    +"Create world"
+                }
             }
         }
     }
