@@ -3,8 +3,6 @@ package app.mcorg.presentation.templated.idea.createwizard
 import app.mcorg.domain.model.minecraft.MinecraftVersion
 import app.mcorg.presentation.templated.dsl.fieldError
 import app.mcorg.domain.model.minecraft.MinecraftVersionRange
-import app.mcorg.presentation.templated.dsl.RadioGroupOption
-import app.mcorg.presentation.templated.dsl.radioGroup
 import kotlinx.html.*
 
 fun DIV.versionBoundFields(supportedVersions: List<MinecraftVersion.Release>, versionRange: MinecraftVersionRange? = null) {

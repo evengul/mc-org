@@ -24,8 +24,55 @@
     gap: var(--space-4);
 }
 
+/* One draft: its name, stage and last edit, and the actions on it */
+.draft-card {
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: var(--space-4);
+    transition: border-color 0.15s ease, background 0.15s ease;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+.draft-card:hover {
+    border-color: var(--border-strong);
+    background: var(--bg-raised);
+}
+
+.draft-card__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+}
+
+.draft-card__name {
+    font-family: var(--font-ui);
+    font-size: var(--text-base);
+    font-weight: 600;
+    color: var(--text-primary);
+    text-decoration: none;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+}
+
+.draft-card__name:hover {
+    text-decoration: underline;
+    color: var(--accent);
+}
+
+.draft-card__meta {
+    font-family: var(--font-ui);
+    font-size: var(--text-sm);
+    color: var(--text-muted);
+}
+
 /* Actions row at the bottom of each draft card */
-.project-card__actions {
+.draft-card__actions {
     display: flex;
     gap: var(--space-2);
     justify-content: flex-end;
@@ -33,7 +80,11 @@
 }
 
 @media (max-width: 768px) {
-    .project-card__actions .btn {
+    .draft-card {
+        min-height: 44px;
+    }
+
+    .draft-card__actions .btn {
         flex: 1;
         justify-content: center;
     }

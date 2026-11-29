@@ -1,12 +1,6 @@
 package app.mcorg.pipeline.project
 
 import app.mcorg.domain.model.project.ProjectState
-import app.mcorg.domain.model.user.Role
-import app.mcorg.event.ProjectStatusChanged
-import app.mcorg.pipeline.resources.invalidateDemandOnStateChange
-import app.mcorg.event.actorDisplayName
-import app.mcorg.event.eventBus
-import java.time.Instant
 import app.mcorg.pipeline.Step
 import app.mcorg.pipeline.DatabaseSteps
 import app.mcorg.pipeline.Result
@@ -14,51 +8,8 @@ import app.mcorg.pipeline.SafeSQL
 import app.mcorg.pipeline.ValidationSteps
 import app.mcorg.pipeline.failure.AppFailure
 import app.mcorg.pipeline.failure.ValidationFailure
-import app.mcorg.pipeline.project.commonsteps.GetProjectByIdStep
-import app.mcorg.pipeline.world.ValidateWorldMemberRole
-import app.mcorg.presentation.handler.handlePipeline
-import app.mcorg.presentation.templated.dsl.projectStateBadgeFragment
-import app.mcorg.presentation.utils.getProjectId
-import app.mcorg.presentation.utils.getUser
-import app.mcorg.presentation.utils.getWorldId
-import app.mcorg.presentation.utils.respondHtml
 import io.ktor.http.Parameters
-import io.ktor.server.application.ApplicationCall
-import io.ktor.server.request.receiveParameters
 import java.sql.Types
-
-suspend fun ApplicationCall.handleUpdateProjectState() {
-    val parameters = this.receiveParameters()
-    val user = this.getUser()
-    val worldId = this.getWorldId()
-    val projectId = this.getProjectId()
-    val bus = this.eventBus
-
-    handlePipeline(
-        onSuccess = { newState ->
-            respondHtml(projectStateBadgeFragment(projectId, newState))
-        }
-    ) {
-        val target = ValidateProjectStateInputStep.run(parameters)
-        val reason = ValidateStateReasonInputStep.run(parameters)
-        ValidateWorldMemberRole<ProjectState>(user, Role.ADMIN, worldId).run(target)
-        val current = GetProjectStateStep.run(projectId)
-        ValidateStateTransitionStep(current).run(target)
-        val newState = UpdateProjectStateStep(projectId, reason).run(target)
-        // Crossing DONE is what adds or removes this project's output as world supply, so every
-        // other project's stored plan may now be wrong (MCO-404). Decommissioning leaves DONE
-        // too, so a stopped farm invalidates the plans that counted on it (MCO-541).
-        invalidateDemandOnStateChange(worldId, projectId, current, newState)
-        val project = GetProjectByIdStep.run(projectId)
-        bus.publish(
-            ProjectStatusChanged(
-                worldId, user.id, Instant.now(), projectId, current, newState,
-                actorName = user.actorDisplayName(), projectName = project.name,
-            )
-        )
-        newState
-    }
-}
 
 object ValidateProjectStateInputStep : Step<Parameters, AppFailure.ValidationError, ProjectState> {
     override suspend fun process(input: Parameters): Result<AppFailure.ValidationError, ProjectState> {
@@ -76,8 +27,8 @@ object ValidateProjectStateInputStep : Step<Parameters, AppFailure.ValidationErr
  * Why a project was decommissioned (MCO-541). "Moved base 2026-09" and "broken since 1.21.4" are
  * different facts, and six months on nothing else records which.
  *
- * Optional, and blank means no reason. Read on every state change because both doors share one
- * form, but [UpdateProjectStateStep] only stores it when the target is DECOMMISSIONED.
+ * Optional, and blank means no reason. Read on every state change because the state form carries it whatever the target,
+ * but [UpdateProjectStateStep] only stores it when the target is DECOMMISSIONED.
  */
 object ValidateStateReasonInputStep : Step<Parameters, AppFailure.ValidationError, String?> {
     const val MAX_LENGTH = 200

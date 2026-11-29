@@ -9,9 +9,8 @@ import app.mcorg.domain.model.world.World
 import app.mcorg.pipeline.world.commonsteps.WorldProjectPeek
 import app.mcorg.presentation.templated.dsl.Link
 import app.mcorg.presentation.templated.dsl.appHeader
-import app.mcorg.presentation.templated.dsl.badgeModifier
+import app.mcorg.presentation.templated.dsl.projectStateBadge
 import app.mcorg.presentation.templated.dsl.container
-import app.mcorg.presentation.templated.dsl.label
 import app.mcorg.presentation.templated.dsl.lucide
 import app.mcorg.presentation.templated.dsl.modalForm
 import app.mcorg.presentation.templated.dsl.pageHeading
@@ -225,7 +224,7 @@ private fun FlowContent.worldHero(world: World, peek: List<WorldProjectPeek>, fr
                     peek.forEach { item ->
                         a(href = Link.Worlds.world(world.id).project(item.id).to, classes = "world-peek__row") {
                             span("world-peek__name") { +item.name }
-                            span("badge ${item.state.badgeModifier}") { +item.state.label }
+                            projectStateBadge(item.state)
                             lucide("arrow-right", 14, false, "world-peek__go")
                         }
                     }

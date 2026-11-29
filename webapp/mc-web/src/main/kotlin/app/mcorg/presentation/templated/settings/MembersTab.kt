@@ -42,7 +42,7 @@ private fun DIV.membersList(currentUser: TokenProfile, members: List<WorldMember
                 }
                 if (member.worldRole != Role.OWNER && currentMember != null && currentMember.worldRole.isHigherThan(member.worldRole)) {
                     end {
-                        select(classes = "form-control form-control--sm") {
+                        select(classes = "form-control") {
                             name = "role"
                             hxPatch("${Link.Worlds.world(member.worldId).to}/settings/members/${member.id}/role")
                             hxTarget("#member-${member.id}-role-display")

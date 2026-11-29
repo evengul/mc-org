@@ -46,7 +46,7 @@ fun DIV.renderTextField(field: CategoryField.Text) {
                 }
             }
         }
-        input(type = InputType.text, classes = "form-control form-control--sm filter-field") {
+        input(type = InputType.text, classes = "form-control filter-field") {
             id = "filter-${field.key}"
             name = "categoryFilters[${field.key}]"
             field.placeholder?.let { placeholder = it }
@@ -71,7 +71,7 @@ fun DIV.renderNumberField(field: CategoryField.Number) {
             }
         }
         div("cluster cluster--xs") {
-            input(type = InputType.number, classes = "form-control form-control--sm filter-field") {
+            input(type = InputType.number, classes = "form-control filter-field") {
                 name = "categoryFilters[${field.key}_min]"
                 placeholder = "Min"
                 field.min?.let { attributes["min"] = it.toString() }
@@ -79,7 +79,7 @@ fun DIV.renderNumberField(field: CategoryField.Number) {
                 field.step?.let { attributes["step"] = it.toString() }
             }
             span("ideas-filter__range-sep") { +"to" }
-            input(type = InputType.number, classes = "form-control form-control--sm filter-field") {
+            input(type = InputType.number, classes = "form-control filter-field") {
                 name = "categoryFilters[${field.key}_max]"
                 placeholder = "Max"
                 field.min?.let { attributes["min"] = it.toString() }
@@ -107,7 +107,7 @@ fun DIV.renderSelectField(field: CategoryField.Select) {
                 }
             }
         }
-        select(classes = "form-control form-control--sm filter-field") {
+        select(classes = "form-control filter-field") {
             id = "filter-${field.key}"
             name = "categoryFilters[${field.key}]"
             option {
@@ -188,14 +188,14 @@ fun DIV.renderRateField(field: CategoryField.Rate) {
             }
         }
         div("cluster cluster--xs") {
-            input(type = InputType.number, classes = "form-control form-control--sm filter-field") {
+            input(type = InputType.number, classes = "form-control filter-field") {
                 name = "categoryFilters[${field.key}_min]"
                 placeholder = "Min ${field.unit}"
                 field.min?.let { attributes["min"] = it.toString() }
                 field.max?.let { attributes["max"] = it.toString() }
             }
             span("ideas-filter__range-sep") { +"to" }
-            input(type = InputType.number, classes = "form-control form-control--sm filter-field") {
+            input(type = InputType.number, classes = "form-control filter-field") {
                 name = "categoryFilters[${field.key}_max]"
                 placeholder = "Max ${field.unit}"
                 field.min?.let { attributes["min"] = it.toString() }
@@ -219,7 +219,7 @@ fun DIV.renderPercentageField(field: CategoryField.Percentage) {
             }
         }
         div("cluster cluster--xs") {
-            input(type = InputType.number, classes = "form-control form-control--sm filter-field") {
+            input(type = InputType.number, classes = "form-control filter-field") {
                 name = "categoryFilters[${field.key}_min]"
                 placeholder = "Min %"
                 attributes["min"] = field.min.toString()
@@ -227,7 +227,7 @@ fun DIV.renderPercentageField(field: CategoryField.Percentage) {
                 attributes["step"] = "0.01"
             }
             span("ideas-filter__range-sep") { +"to" }
-            input(type = InputType.number, classes = "form-control form-control--sm filter-field") {
+            input(type = InputType.number, classes = "form-control filter-field") {
                 name = "categoryFilters[${field.key}_max]"
                 placeholder = "Max %"
                 attributes["min"] = field.min.toString()

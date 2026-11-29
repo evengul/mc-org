@@ -4,7 +4,7 @@ import app.mcorg.domain.model.minecraft.MinecraftVersion
 import app.mcorg.pipeline.DatabaseSteps
 import app.mcorg.pipeline.Result
 import app.mcorg.pipeline.SafeSQL
-import app.mcorg.pipeline.project.handleUpdateProjectState
+import app.mcorg.pipeline.project.handleUpdateProjectStateInline
 import app.mcorg.pipeline.world.CreateWorldInput
 import app.mcorg.pipeline.world.CreateWorldStep
 import app.mcorg.presentation.plugins.AuthPlugin
@@ -49,11 +49,11 @@ class ProjectStateIT : WithUser() {
     }
 
     @Test
-    fun `activating a pending project succeeds and returns badge fragment`() = testApplication {
+    fun `activating a pending project succeeds and returns the state field`() = testApplication {
         setupRoutes()
         val projectId = createProject(worldId)
 
-        val response = client.patch("/worlds/$worldId/projects/$projectId/state") {
+        val response = client.patch("/worlds/$worldId/projects/$projectId/meta/state") {
             addAuthCookie(this)
             contentType(ContentType.Application.FormUrlEncoded)
             setBody("state=ACTIVE")
@@ -61,7 +61,7 @@ class ProjectStateIT : WithUser() {
 
         assertEquals(HttpStatusCode.OK, response.status)
         val body = response.bodyAsText()
-        assertContains(body, "project-state-badge-$projectId")
+        assertContains(body, "project-meta-state-$projectId")
         assertContains(body, "Active")
         assertEquals("ACTIVE", getState(projectId))
     }
@@ -71,7 +71,7 @@ class ProjectStateIT : WithUser() {
         setupRoutes()
         val projectId = createProject(worldId)
 
-        val response = client.patch("/worlds/$worldId/projects/$projectId/state") {
+        val response = client.patch("/worlds/$worldId/projects/$projectId/meta/state") {
             addAuthCookie(this)
             contentType(ContentType.Application.FormUrlEncoded)
             setBody("state=PAUSED")
@@ -87,7 +87,7 @@ class ProjectStateIT : WithUser() {
         val projectId = createProject(worldId, state = "ACTIVE")
         assertNull(getCompletedAt(projectId))
 
-        val response = client.patch("/worlds/$worldId/projects/$projectId/state") {
+        val response = client.patch("/worlds/$worldId/projects/$projectId/meta/state") {
             addAuthCookie(this)
             contentType(ContentType.Application.FormUrlEncoded)
             setBody("state=DONE")
@@ -153,7 +153,7 @@ class ProjectStateIT : WithUser() {
         setupRoutes()
         val projectId = createProject(worldId)
 
-        val response = client.patch("/worlds/$worldId/projects/$projectId/state") {
+        val response = client.patch("/worlds/$worldId/projects/$projectId/meta/state") {
             addAuthCookie(this)
             contentType(ContentType.Application.FormUrlEncoded)
             setBody("state=BOGUS")
@@ -167,7 +167,7 @@ class ProjectStateIT : WithUser() {
         setupRoutes()
         val projectId = createProject(worldId)
 
-        val response = client.patch("/worlds/$worldId/projects/$projectId/state") {
+        val response = client.patch("/worlds/$worldId/projects/$projectId/meta/state") {
             addAuthCookie(this)
             contentType(ContentType.Application.FormUrlEncoded)
             setBody("")
@@ -182,7 +182,7 @@ class ProjectStateIT : WithUser() {
         val projectId = createProject(worldId)
         val outsider = createExtraUser("outsider-state")
 
-        val response = client.patch("/worlds/$worldId/projects/$projectId/state") {
+        val response = client.patch("/worlds/$worldId/projects/$projectId/meta/state") {
             addAuthCookie(this, outsider)
             contentType(ContentType.Application.FormUrlEncoded)
             setBody("state=ACTIVE")
@@ -198,7 +198,7 @@ class ProjectStateIT : WithUser() {
         val projectId = createProject(worldId)
 
         val unauthClient = createClient { followRedirects = false }
-        val response = unauthClient.patch("/worlds/$worldId/projects/$projectId/state") {
+        val response = unauthClient.patch("/worlds/$worldId/projects/$projectId/meta/state") {
             contentType(ContentType.Application.FormUrlEncoded)
             setBody("state=ACTIVE")
         }
@@ -219,7 +219,7 @@ class ProjectStateIT : WithUser() {
                 install(UpdateActiveWorldPlugin)
                 route("/projects/{projectId}") {
                     install(ProjectParamPlugin)
-                    patch("/state") { call.handleUpdateProjectState() }
+                    patch("/meta/state") { call.handleUpdateProjectStateInline() }
                 }
             }
         }
@@ -264,7 +264,7 @@ class ProjectStateIT : WithUser() {
     }
 
     private suspend fun ApplicationTestBuilder.patchState(projectId: Int, form: String): HttpResponse =
-        client.patch("/worlds/$worldId/projects/$projectId/state") {
+        client.patch("/worlds/$worldId/projects/$projectId/meta/state") {
             addAuthCookie(this)
             contentType(ContentType.Application.FormUrlEncoded)
             setBody(form)

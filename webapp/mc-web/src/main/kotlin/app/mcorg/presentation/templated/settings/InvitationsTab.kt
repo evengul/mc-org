@@ -10,7 +10,6 @@ import app.mcorg.presentation.*
 import app.mcorg.presentation.templated.dsl.Link
 import app.mcorg.presentation.templated.dsl.BadgeVariant
 import app.mcorg.presentation.templated.dsl.TabItem
-import app.mcorg.presentation.templated.dsl.TabVariant
 import app.mcorg.presentation.templated.dsl.avatar
 import app.mcorg.presentation.templated.dsl.badge
 import app.mcorg.presentation.templated.dsl.personRow
@@ -133,7 +132,6 @@ fun FlowContent.worldInvitationTabs(
                 else -> "history"
             },
             hxTarget = "#invitation-list",
-            variant = TabVariant.PILLS,
             queryName = "status",
         )
     }
@@ -160,7 +158,6 @@ fun renderInvitationStatusFilterOob(
             else -> "history"
         },
         hxTarget = "#invitation-list",
-        variant = TabVariant.PILLS,
         queryName = "status",
     )
 }

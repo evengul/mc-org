@@ -56,20 +56,8 @@ class IconComponent(
 
     fun render(container: TagConsumer<*>) {
         container.div {
-            // Apply base icon class and modifiers
-            classes = additionalClasses + mutableSetOf("icon").apply {
-                // Add size modifier classes
-                when (this@IconComponent.size) {
-                    IconSize.SMALL -> add("icon--sm")
-                    IconSize.MEDIUM -> add("icon--md")
-                    IconSize.LARGE -> add("icon--lg")
-                }
-
-                // Add color class if not default
-                if (color != IconColor.DEFAULT) {
-                    add("icon--colored")
-                }
-            }
+            // The size is in the SVG's own width and height (readContent), so no size class.
+            classes = additionalClasses + "icon"
 
             // Set CSS custom property for icon color
             attributes["style"] = "color: ${color.cssVar};"
@@ -160,11 +148,9 @@ object Icons {
     }
     val Search = Icon("Search")
     val ADD_WORLD = Icon("Add_World")
-    val BACK = Icon("Back")
     val CLOSE = Icon("Close")
     val CHECK = Icon("Check")
     val DELETE = Icon("Delete")
-    val HOME = Icon("Overworld", "dimensions")
     val FILTER_LIST = Icon("Filter_List")
     val MENU = Icon("Menu")
     val MENU_ADD = Icon("Menu_Add")

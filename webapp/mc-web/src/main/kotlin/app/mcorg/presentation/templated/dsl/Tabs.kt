@@ -22,22 +22,14 @@ data class TabItem(
     val pushUrl: String? = null,
 )
 
-enum class TabVariant {
-    DEFAULT, PILLS
-}
-
 fun FlowContent.tabStrip(
     tabs: List<TabItem>,
     activeValue: String,
     hxTarget: String,
-    variant: TabVariant = TabVariant.DEFAULT,
     queryName: String = "tab",
 ) {
     div {
-        classes = buildSet {
-            add("tabs")
-            if (variant == TabVariant.PILLS) add("tabs--pills")
-        }
+        classes = setOf("tabs")
         attributes["role"] = "tablist"
 
         tabs.forEach { tab ->

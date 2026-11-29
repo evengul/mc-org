@@ -20,7 +20,7 @@ fun FlowContent.taskList(
         if (tasks.isEmpty()) {
             li("task-list__empty") {
                 id = "task-list-empty"
-                span("text-muted") { +"No tasks yet." }
+                span { +"No tasks yet." }
             }
         }
         tasks.forEach { task ->
@@ -33,10 +33,7 @@ fun FlowContent.taskList(
 }
 
 fun LI.taskRowItem(worldId: Int, projectId: Int, task: ActionTask) {
-    classes = buildSet {
-        add("task-row")
-        if (task.completed) add("task-row--done")
-    }
+    classes = setOf("task-row")
     id = "task-row-${task.id}"
     label("task-row__label") {
         input(type = InputType.checkBox, classes = "task-checkbox") {

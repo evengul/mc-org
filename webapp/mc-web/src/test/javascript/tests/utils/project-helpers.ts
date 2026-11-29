@@ -142,7 +142,7 @@ export class ProjectHelpers {
    * Get visible projects on current page
    */
   async getVisibleProjects(): Promise<string[]> {
-    const projectElements = this.page.locator('[data-testid="project-item"], .project-item, .project-card');
+    const projectElements = this.page.locator('[data-testid="project-item"], .project-item');
     const count = await projectElements.count();
     const projects: string[] = [];
 

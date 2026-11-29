@@ -15,7 +15,7 @@ import io.ktor.server.application.*
  * Example:
  * ```
  * call.handlePipeline(
- *     onSuccess = { project -> respondHtml(projectCard(project)) }
+ *     onSuccess = { project -> respondHtml(projectStateViewFragment(project, isAdmin = true)) }
  * ) {
  *     val input = ValidateInputStep.run(parameters)
  *     val projectId = CreateProjectStep(worldId).run(input)

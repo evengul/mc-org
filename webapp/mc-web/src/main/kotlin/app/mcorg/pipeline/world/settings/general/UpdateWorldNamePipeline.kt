@@ -8,11 +8,6 @@ import app.mcorg.pipeline.ValidationSteps
 import app.mcorg.pipeline.failure.AppFailure
 import app.mcorg.pipeline.failure.ValidationFailure
 import app.mcorg.presentation.handler.handlePipeline
-import app.mcorg.presentation.hxOutOfBands
-import app.mcorg.presentation.templated.dsl.IconColor
-import app.mcorg.presentation.templated.dsl.IconSize
-import app.mcorg.presentation.templated.dsl.Icons
-import app.mcorg.presentation.templated.dsl.iconComponent
 import app.mcorg.presentation.templated.dsl.AlertType
 import app.mcorg.presentation.templated.dsl.createAlert
 import app.mcorg.presentation.utils.getWorldId
@@ -20,8 +15,6 @@ import app.mcorg.presentation.utils.respondHtml
 import io.ktor.http.*
 import io.ktor.server.application.*
 import io.ktor.server.request.*
-import kotlinx.html.button
-import kotlinx.html.classes
 import kotlinx.html.li
 import kotlinx.html.stream.createHTML
 
@@ -38,11 +31,6 @@ suspend fun ApplicationCall.handleUpdateWorldName() {
                     title = "World Name Updated",
                     autoClose = true
                 )
-            } + createHTML().button {
-                classes += setOf("btn--back", "btn--sm")
-                hxOutOfBands("innerHTML:#button-back-button")
-                iconComponent(Icons.BACK, size = IconSize.SMALL, color = IconColor.ON_SURFACE)
-                + "Back to $it"
             })
         },
     ) {
