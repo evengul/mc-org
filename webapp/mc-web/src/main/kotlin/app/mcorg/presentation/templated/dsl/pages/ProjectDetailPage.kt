@@ -42,7 +42,6 @@ import app.mcorg.presentation.templated.dsl.Link
 import app.mcorg.pipeline.resources.MeasuredStock
 import app.mcorg.pipeline.resources.ProjectMeasurements
 import app.mcorg.presentation.templated.dsl.TabItem
-import app.mcorg.presentation.templated.dsl.TabVariant
 import app.mcorg.presentation.templated.dsl.addTaskInline
 import app.mcorg.presentation.templated.dsl.appHeader
 import app.mcorg.presentation.templated.dsl.container
@@ -1652,7 +1651,7 @@ private fun FlowContent.openTagActivityRow(worldId: Int, projectId: Int, activit
     val pickerSlotId = "picker-${activity.item.id.replace(Regex("[^a-zA-Z0-9]"), "-")}"
     val pickerUrl =
         "/worlds/$worldId/projects/$projectId/plan/chain/$encodedItemId/sources?node=$encodedItemId&origin=list"
-    div("callout callout--warning") {
+    div("callout") {
         id = "plan-activity-${activity.item.id.replace(":", "-")}"
         span("callout__icon") { +"!" }
         div("callout__body") {
@@ -1710,7 +1709,7 @@ private fun FlowContent.blockedActivityRow(
     missingFromVersion: Boolean = false,
 ) {
     val encodedItemId = URLEncoder.encode(activity.item.id, StandardCharsets.UTF_8)
-    div("callout callout--warning") {
+    div("callout") {
         id = "plan-activity-${activity.item.id.replace(":", "-")}"
         span("callout__icon") { +"!" }
         div("callout__body") {

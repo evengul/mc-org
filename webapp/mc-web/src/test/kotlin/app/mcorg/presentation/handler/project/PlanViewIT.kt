@@ -59,15 +59,14 @@ class PlanViewIT : WithUser() {
         worldId = createWorld()
         projectId = createProject(worldId)
         resourceGatheringId = createResourceGathering(projectId, required = 10)
-        setViewPreference(user.id, projectId, "plan")
     }
 
     // -------------------------------------------------------------------------
-    // Test 1: GET project detail with plan view preference renders plan content
+    // Test 1: GET project detail renders plan content
     // -------------------------------------------------------------------------
 
     @Test
-    fun `returns plan view content when view preference is plan`() = testApplication {
+    fun `returns plan view content`() = testApplication {
         setupRoutes()
 
         val response = client.get("/worlds/$worldId/projects/$projectId") {
@@ -396,19 +395,4 @@ class PlanViewIT : WithUser() {
         ).process(Unit).also { if (it is Result.Failure) fail("could not seed measurement for $itemId: ${it.error}") }
     }
 
-    private fun setViewPreference(userId: Int, projectId: Int, preference: String) = runBlocking {
-        DatabaseSteps.update<Unit>(
-            sql = SafeSQL.insert(
-                "INSERT INTO user_project_view_preference (user_id, project_id, view_preference, updated_at) " +
-                        "VALUES (?, ?, ?, now()) " +
-                        "ON CONFLICT (user_id, project_id) DO UPDATE SET view_preference = ?, updated_at = now()"
-            ),
-            parameterSetter = { stmt, _ ->
-                stmt.setInt(1, userId)
-                stmt.setInt(2, projectId)
-                stmt.setString(3, preference)
-                stmt.setString(4, preference)
-            }
-        ).process(Unit)
-    }
 }

@@ -102,26 +102,26 @@ private fun DIV.nameEditInner(project: Project) {
 // ---------------------------------------------------------------------------
 
 fun FlowContent.projectStateField(project: Project, isAdmin: Boolean) {
-    div("project-meta-field project-meta-field--state") {
+    div("project-meta-field") {
         id = stateFieldId(project.id)
         stateViewInner(project, isAdmin)
     }
 }
 
 fun projectStateViewFragment(project: Project, isAdmin: Boolean): String =
-    createHTML().div("project-meta-field project-meta-field--state") {
+    createHTML().div("project-meta-field") {
         id = stateFieldId(project.id)
         stateViewInner(project, isAdmin)
     }
 
 fun projectStateEditFragment(project: Project): String =
-    createHTML().div("project-meta-field project-meta-field--state") {
+    createHTML().div("project-meta-field") {
         id = stateFieldId(project.id)
         stateEditInner(project)
     }
 
 private fun DIV.stateViewInner(project: Project, isAdmin: Boolean) {
-    span("badge ${project.state.badgeModifier}") { +project.state.label }
+    projectStateBadge(project.state)
     if (project.state == ProjectState.DECOMMISSIONED) decommissionNote(project)
     if (isAdmin) editTrigger("${metaBase(project)}/state?mode=edit", stateFieldId(project.id), "Change project state")
 }
@@ -175,20 +175,20 @@ private fun DIV.stateEditInner(project: Project) {
 // ---------------------------------------------------------------------------
 
 fun FlowContent.projectLocationField(project: Project, isAdmin: Boolean) {
-    div("project-meta-field project-meta-field--location") {
+    div("project-meta-field") {
         id = locationFieldId(project.id)
         locationViewInner(project, isAdmin)
     }
 }
 
 fun projectLocationViewFragment(project: Project, isAdmin: Boolean): String =
-    createHTML().div("project-meta-field project-meta-field--location") {
+    createHTML().div("project-meta-field") {
         id = locationFieldId(project.id)
         locationViewInner(project, isAdmin)
     }
 
 fun projectLocationEditFragment(project: Project): String =
-    createHTML().div("project-meta-field project-meta-field--location") {
+    createHTML().div("project-meta-field") {
         id = locationFieldId(project.id)
         locationEditInner(project)
     }
@@ -206,7 +206,7 @@ private fun DIV.locationViewInner(project: Project, isAdmin: Boolean) {
 
 private fun DIV.locationEditInner(project: Project) {
     val loc = project.location
-    form(classes = "project-meta-edit project-meta-edit--location") {
+    form(classes = "project-meta-edit") {
         hxPatch("${metaBase(project)}/location")
         hxTarget("#${locationFieldId(project.id)}")
         hxSwap("outerHTML")

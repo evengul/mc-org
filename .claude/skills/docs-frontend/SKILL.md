@@ -173,7 +173,7 @@ and is not one of them.
 ## Badges (`Badge.kt`)
 
 ```kotlin
-projectStateBadge(projectId, project.state)   // ProjectStateBadge.kt — a project's state, everywhere
+projectStateBadge(project.state)              // ProjectStateBadge.kt — a project's state, everywhere
 badge("v1.21", BadgeVariant.NEUTRAL)          // NEUTRAL | ACCENT | DANGER
 statusBadge(BadgeStatus.IN_PROGRESS)          // NOT_STARTED | IN_PROGRESS | DONE | BLOCKED
 ```
@@ -243,9 +243,8 @@ already injects.
 
 ## Tabs (`Tabs.kt`)
 
-`tabStrip(tabs = listOf(TabItem(...)), activeValue, hxTarget, variant = TabVariant.DEFAULT | PILLS)`.
-Its only caller is the invitations filter on world settings (`settings/InvitationsTab.kt`), as
-pills. Settings pages are one stacked page with the danger zone last, not tabs (docs-ia, "Settings
+`tabStrip(tabs = listOf(TabItem(...)), activeValue, hxTarget)`.
+Its only caller is the invitations filter on world settings (`settings/InvitationsTab.kt`). Settings pages are one stacked page with the danger zone last, not tabs (docs-ia, "Settings
 Pages"). The world's own sections are `worldTabs`, not this.
 
 ## Task list (`TaskList.kt`)
@@ -285,8 +284,7 @@ followedLabel(measured, followed)    // "from 4 chests · 2m ago" on a storage-t
 - **Danger zone** (`DangerZone.kt`): `dangerZone(title, description) { }`, last on a settings page.
 - **Person row** (`PersonRow.kt`): `personRow(...)` for members and invitations.
 
-The draft list (`idea/DraftListPage.kt`) still borrows `.project-card` from the project card that
-was removed; nothing else uses it.
+The draft list (`idea/DraftListPage.kt`) draws its own `.draft-card` (`pages/draft-list.css`).
 
 ## Toasts / alerts (`Alert.kt`)
 
@@ -309,12 +307,12 @@ iconComponent(Icons.SEARCH, size = IconSize.MEDIUM)   // the app's own SVGs, in 
 ```
 
 `iconComponent`'s SVGs live under `/static/icons/`. Its `IconColor` variants all resolve to
-`inherit`, and its `.icon--sm/md/lg` size classes have no CSS rule, so its icons take the
-surrounding text colour and their size from the SVG.
+`inherit`, and it emits no size class, so its icons take the surrounding text colour and their
+size from the SVG's own `width`/`height`.
 
 ---
 
-## Forms (`form.css`, `RadioGroup.kt`, `SearchableSelect.kt`, `ResourceSearch.kt`)
+## Forms (`form.css`)
 
 `.form-control` is the base class for `input` / `select` / `textarea`:
 
@@ -327,8 +325,6 @@ select(classes = "form-control") { ... }
 Supporting classes: `.is-invalid` (error border) · `.form-error` / `.validation-error-message` (red message,
 default HTMX error target is `.form-error`) · `.form-help-text` · `.required-indicator` · `.form-suffix`
 (unit label) · `.filter-radio-label` / `.filter-checkbox-label` (styled radio/checkbox option rows).
-
-DSL helpers: `radioGroup(...)`, `searchableSelect<V>(...)`.
 
 ---
 

@@ -126,12 +126,13 @@ suspend fun ApplicationCall.handleUpdateProjectStateInline() {
         val current = GetProjectStateStep.run(projectId)
         ValidateStateTransitionStep(current).run(target)
         val newState = UpdateProjectStateStep(projectId, reason).run(target)
-        // Same rule as the Field Log's badge — this is the project page's door to the same
-        // transition, and a farm reaching DONE here supplies the world just as much (MCO-404).
+        // Crossing DONE is what adds or removes this project's output as world supply, so every
+        // other project's stored plan may now be wrong (MCO-404). Decommissioning leaves DONE
+        // too, so a stopped farm invalidates the plans that counted on it (MCO-541).
         invalidateDemandOnStateChange(worldId, projectId, current, newState)
         val project = GetProjectByIdStep.run(projectId)
-        // The same event as handleUpdateProjectState: this is the door the UI actually uses, so
-        // without it no state change a player makes reaches a webhook subscriber (MCO-620).
+        // The only door a state change has, so without this no state change a player makes
+        // reaches a webhook subscriber (MCO-620).
         bus.publish(
             ProjectStatusChanged(
                 worldId, user.id, Instant.now(), projectId, current, newState,

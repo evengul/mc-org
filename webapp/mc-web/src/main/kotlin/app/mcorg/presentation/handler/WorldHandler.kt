@@ -52,7 +52,6 @@ import app.mcorg.pipeline.task.handleDeleteActionTask
 import app.mcorg.pipeline.project.handleStartFarmSuggestionImport
 import app.mcorg.pipeline.resources.handleDismissFarmSuggestion
 import app.mcorg.pipeline.resources.handleRestoreFarmSuggestion
-import app.mcorg.pipeline.project.handleUpdateProjectState
 import app.mcorg.pipeline.project.handleGetProjectNameField
 import app.mcorg.pipeline.project.handleUpdateProjectName
 import app.mcorg.pipeline.project.handleGetProjectStateField
@@ -75,7 +74,6 @@ import app.mcorg.pipeline.world.settings.handleRevokeReporterToken
 import app.mcorg.pipeline.world.settings.handleGetWorldSettings
 import app.mcorg.pipeline.world.settings.invitations.handleCancelInvitation
 import app.mcorg.pipeline.world.settings.invitations.handleCreateInvitation
-import app.mcorg.pipeline.world.settings.invitations.handleGetInvitationListFragment
 import app.mcorg.pipeline.world.commonsteps.GetPermittedWorldsInput
 import app.mcorg.pipeline.world.commonsteps.GetPermittedWorldsStep
 import app.mcorg.pipeline.world.commonsteps.GetWorldProjectPeekStep
@@ -241,9 +239,6 @@ class WorldHandler {
                             handle {
                                 call.handleDeleteProject()
                             }
-                        }
-                        patch("/state") {
-                            call.handleUpdateProjectState()
                         }
                         // Opens the batch review wizard for the designs ticked on the plan
                         // (MCO-459). Creates nothing itself — see the handler.
@@ -424,9 +419,6 @@ class WorldHandler {
                     }
                     route("/members") {
                         route("/invitations") {
-                            get {
-                                call.handleGetInvitationListFragment()
-                            }
                             post {
                                 call.handleCreateInvitation()
                             }

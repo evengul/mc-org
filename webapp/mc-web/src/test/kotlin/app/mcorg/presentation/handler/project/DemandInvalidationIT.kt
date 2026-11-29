@@ -10,7 +10,7 @@ import app.mcorg.pipeline.Result
 import app.mcorg.pipeline.SafeSQL
 import app.mcorg.pipeline.minecraft.StoreMinecraftDataStep
 import app.mcorg.pipeline.project.handleDeleteProject
-import app.mcorg.pipeline.project.handleUpdateProjectState
+import app.mcorg.pipeline.project.handleUpdateProjectStateInline
 import app.mcorg.pipeline.project.resources.handleDeleteProjectProduction
 import app.mcorg.pipeline.project.resources.handleUpsertProjectProduction
 import app.mcorg.pipeline.world.CreateWorldInput
@@ -118,7 +118,7 @@ class DemandInvalidationIT : WithUser() {
     fun `a farm leaving DONE invalidates only the projects that gather what it makes`() = testApplication {
         setupRoutes()
 
-        val response = client.patch("/worlds/$worldId/projects/$farmId/state") {
+        val response = client.patch("/worlds/$worldId/projects/$farmId/meta/state") {
             addAuthCookie(this)
             contentType(ContentType.Application.FormUrlEncoded)
             setBody("state=ACTIVE")
@@ -136,7 +136,7 @@ class DemandInvalidationIT : WithUser() {
         setProjectState(farmId, "ACTIVE")
         stampFingerprint(consumerId)
 
-        val response = client.patch("/worlds/$worldId/projects/$farmId/state") {
+        val response = client.patch("/worlds/$worldId/projects/$farmId/meta/state") {
             addAuthCookie(this)
             contentType(ContentType.Application.FormUrlEncoded)
             setBody("state=DONE")
@@ -152,7 +152,7 @@ class DemandInvalidationIT : WithUser() {
         setProjectState(farmId, "ACTIVE")
         stampFingerprint(consumerId)
 
-        val response = client.patch("/worlds/$worldId/projects/$farmId/state") {
+        val response = client.patch("/worlds/$worldId/projects/$farmId/meta/state") {
             addAuthCookie(this)
             contentType(ContentType.Application.FormUrlEncoded)
             setBody("state=PAUSED")
@@ -173,7 +173,7 @@ class DemandInvalidationIT : WithUser() {
     fun `decommissioning a farm invalidates the projects that gathered from it`() = testApplication {
         setupRoutes()
 
-        val response = client.patch("/worlds/$worldId/projects/$farmId/state") {
+        val response = client.patch("/worlds/$worldId/projects/$farmId/meta/state") {
             addAuthCookie(this)
             contentType(ContentType.Application.FormUrlEncoded)
             setBody("state=DECOMMISSIONED&reason=moved+base")
@@ -249,7 +249,7 @@ class DemandInvalidationIT : WithUser() {
                 route("/projects/{projectId}") {
                     install(ProjectParamPlugin)
                     delete { call.handleDeleteProject() }
-                    patch("/state") { call.handleUpdateProjectState() }
+                    patch("/meta/state") { call.handleUpdateProjectStateInline() }
                     route("/productions") {
                         post { call.handleUpsertProjectProduction() }
                         route("/{productionId}") {

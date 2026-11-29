@@ -24,11 +24,6 @@ sealed interface Link {
                 return Roadmap(id)
             }
 
-            @Suppress("unused")
-            fun resourceMaps(): ResourceMaps {
-                return ResourceMaps(id)
-            }
-
             fun settings(): Settings {
                 return Settings(id)
             }
@@ -61,10 +56,6 @@ sealed interface Link {
                 }
             }
 
-            data class ResourceMaps(val worldId: Int): Link {
-                override val to: String = "/worlds/$worldId/resources"
-            }
-
             data class Settings(val worldId: Int) : Link {
                 override val to: String = "/worlds/$worldId/settings"
             }
@@ -74,7 +65,6 @@ sealed interface Link {
     object Ideas : Link {
         override val to: String = "/ideas"
 
-        @Suppress("unused")
         fun single(id: Int): String {
             return "/ideas/$id"
         }
@@ -90,10 +80,5 @@ sealed interface Link {
 
     object AdminDashboard : Link {
         override val to: String = "/admin"
-    }
-
-    @Suppress("unused")
-    object Servers : Link {
-        override val to: String = "/servers"
     }
 }

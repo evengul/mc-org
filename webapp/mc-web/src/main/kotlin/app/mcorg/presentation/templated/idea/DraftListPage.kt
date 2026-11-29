@@ -71,21 +71,21 @@ fun draftListPage(
 }
 
 fun kotlinx.html.FlowContent.draftCard(draft: IdeaDraft) {
-    div("project-card") {
+    div("draft-card") {
         id = "draft-${draft.id}"
-        div("project-card__header") {
+        div("draft-card__header") {
             div {
-                h2("project-card__name") {
+                h2("draft-card__name") {
                     +(draft.name ?: "Untitled Draft")
                 }
-                p("project-card__meta") {
+                p("draft-card__meta") {
                     span { +"Stage: ${draft.currentStage.replace("_", " ").lowercase().replaceFirstChar { it.uppercase() }}" }
                     span { +" · " }
                     span { +"Updated ${draft.updatedAt.format(DATE_FMT)}" }
                 }
             }
         }
-        div("project-card__actions") {
+        div("draft-card__actions") {
             a(classes = "btn btn--secondary btn--sm") {
                 href = "/ideas/drafts/${draft.id}/edit"
                 +"Continue Editing"

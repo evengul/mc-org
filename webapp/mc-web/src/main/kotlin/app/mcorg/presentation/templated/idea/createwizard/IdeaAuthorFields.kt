@@ -2,9 +2,6 @@ package app.mcorg.presentation.templated.idea.createwizard
 
 import app.mcorg.domain.model.idea.Author
 import app.mcorg.presentation.templated.dsl.fieldError
-import app.mcorg.presentation.templated.dsl.RadioGroupLayout
-import app.mcorg.presentation.templated.dsl.RadioGroupOption
-import app.mcorg.presentation.templated.dsl.radioGroup
 import kotlinx.html.ButtonType
 import kotlinx.html.DIV
 import kotlinx.html.InputType

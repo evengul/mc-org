@@ -104,27 +104,6 @@ class ProjectDetailIT : WithUser() {
     }
 
     // -------------------------------------------------------------------------
-    // Test 2: page load with any stored view preference shows unified planner
-    // -------------------------------------------------------------------------
-
-    @Test
-    fun `returns 200 with unified planner regardless of stored view preference`() = testApplication {
-        setViewPreference(user.id, projectId, "plan")
-
-        setupRoutes()
-
-        val response = client.get("/worlds/$worldId/projects/$projectId") {
-            addAuthCookie(this)
-        }
-
-        assertEquals(HttpStatusCode.OK, response.status)
-        assertContains(response.bodyAsText(), "plan-resource-table")
-
-        // Reset for other tests
-        setViewPreference(user.id, projectId, "execute")
-    }
-
-    // -------------------------------------------------------------------------
     // Test 6b: a /tasks mutation by a non-member of the world is rejected
     // -------------------------------------------------------------------------
 
@@ -350,22 +329,6 @@ class ProjectDetailIT : WithUser() {
         (result as Result.Success).value
     }
 
-    private fun setViewPreference(userId: Int, projectId: Int, preference: String) = runBlocking {
-        DatabaseSteps.update<Unit>(
-            sql = SafeSQL.insert(
-                "INSERT INTO user_project_view_preference (user_id, project_id, view_preference, updated_at) " +
-                        "VALUES (?, ?, ?, now()) " +
-                        "ON CONFLICT (user_id, project_id) DO UPDATE SET view_preference = ?, updated_at = now()"
-            ),
-            parameterSetter = { stmt, _ ->
-                stmt.setInt(1, userId)
-                stmt.setInt(2, projectId)
-                stmt.setString(3, preference)
-                stmt.setString(4, preference)
-            }
-        ).process(Unit)
-    }
-
     private fun getCollected(id: Int): Int = runBlocking {
         DatabaseSteps.query<Int, Int>(
             sql = SafeSQL.select(
@@ -380,18 +343,5 @@ class ProjectDetailIT : WithUser() {
             parameterSetter = { stmt, inp -> stmt.setInt(1, inp) },
             resultMapper = { rs -> if (rs.next()) rs.getInt(1) else 0 }
         ).process(id).getOrNull() ?: 0
-    }
-
-    private fun getViewPreference(userId: Int, projectId: Int): String? = runBlocking {
-        DatabaseSteps.query<Pair<Int, Int>, String?>(
-            sql = SafeSQL.select(
-                "SELECT view_preference FROM user_project_view_preference WHERE user_id = ? AND project_id = ?"
-            ),
-            parameterSetter = { stmt, inp ->
-                stmt.setInt(1, inp.first)
-                stmt.setInt(2, inp.second)
-            },
-            resultMapper = { rs -> if (rs.next()) rs.getString("view_preference") else null }
-        ).process(Pair(userId, projectId)).getOrNull()
     }
 }

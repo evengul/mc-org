@@ -3,7 +3,6 @@ package app.mcorg.presentation.templated.dsl
 import app.mcorg.domain.model.project.ProjectState
 import kotlinx.html.FlowContent
 import kotlinx.html.span
-import kotlinx.html.stream.createHTML
 
 val ProjectState.label: String
     get() = when (this) {
@@ -27,15 +26,7 @@ val ProjectState.badgeModifier: String
         ProjectState.DECOMMISSIONED -> "badge--neutral"
     }
 
-fun FlowContent.projectStateBadge(projectId: Int, state: ProjectState) {
-    span("badge ${state.badgeModifier}") {
-        attributes["id"] = "project-state-badge-$projectId"
-        +state.label
-    }
+/** A project's state as a badge: the one way a state is drawn, wherever it appears. */
+fun FlowContent.projectStateBadge(state: ProjectState) {
+    span("badge ${state.badgeModifier}") { +state.label }
 }
-
-fun projectStateBadgeFragment(projectId: Int, state: ProjectState): String =
-    createHTML().span("badge ${state.badgeModifier}") {
-        attributes["id"] = "project-state-badge-$projectId"
-        +state.label
-    }
