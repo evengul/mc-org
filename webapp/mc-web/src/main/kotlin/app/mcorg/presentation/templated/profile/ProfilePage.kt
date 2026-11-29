@@ -57,10 +57,7 @@ private fun kotlinx.html.FlowContent.accountSection() {
 /** Superadmins only: `/admin` answers 404 to everyone else, so nobody else is shown the way in. */
 private fun kotlinx.html.FlowContent.adminSection() {
     section(title = "Admin", tight = true) {
-        a(classes = "btn btn--secondary") {
-            href = Link.AdminDashboard.to
-            +"Users and worlds"
-        }
+        linkButton(ButtonVariant.SECONDARY, href = Link.AdminDashboard.to) { +"Users and worlds" }
     }
 }
 
