@@ -7,6 +7,7 @@ import app.mcorg.engine.model.ItemSourceGraph
 import app.mcorg.engine.model.SourceNode
 import app.mcorg.engine.plan.PlanNodeStatus
 import app.mcorg.engine.plan.PlanOverrides
+import app.mcorg.engine.plan.TagAssumption
 import app.mcorg.engine.plan.TargetTree
 import app.mcorg.domain.model.project.Project
 import app.mcorg.pipeline.resources.synthesizeTagNode
@@ -962,6 +963,30 @@ class DrillViewTest {
         val html = drillChainFragment(testProject(), tree, emptyMap(), overrides = PlanOverrides.NONE)
 
         assertFalse(html.contains("active-choices"), "Panel should not render when no overrides: $html")
+    }
+
+    @Test
+    fun `active choices panel lists a choice answered for you, editable but not clearable`() {
+        // MCO-699: an "Answered for you" link lands here, and this row is how the player changes
+        // the answer — the member node's own ⇄ opens that item's sources, not the tag's members.
+        val tree = TargetTree(
+            item = item("oak_planks", "Oak Planks"),
+            quantityIfAlone = 4,
+            craftsIfAlone = 1,
+            status = PlanNodeStatus.RAW_GATHER,
+        )
+        val assumed = TagAssumption("#minecraft:planks", "Any Planks", "minecraft:oak_planks", "Oak Planks", 0.0001)
+
+        val html = drillChainFragment(testProject(), tree, emptyMap(), graph = planksTagGraph(), assumptions = listOf(assumed))
+
+        assertContains(html, "active-choices")
+        assertContains(html, "Any Planks → Oak Planks")
+        assertContains(html, "answered for you")
+        assertContains(html, "/sources?node=%23minecraft%3Aplanks")
+        assertContains(html, "⇄ Edit")
+        // There is no override to delete — Clear would send a DELETE for a row that does not exist.
+        assertFalse(html.contains("× Clear"), "An assumption has nothing to clear: $html")
+        assertFalse(html.contains("#minecraft:"), "No raw tag id in user-facing copy: $html")
     }
 
     @Test

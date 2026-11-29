@@ -23,6 +23,7 @@ import app.mcorg.pipeline.resources.prerequisiteFarmsFor
 import app.mcorg.pipeline.resources.GetPlanOverridesStep
 import app.mcorg.pipeline.resources.buildCandidateCounts
 import app.mcorg.pipeline.resources.buildNodeIngredients
+import app.mcorg.pipeline.resources.drillFocusFor
 import app.mcorg.pipeline.resources.drillTreeFor
 import app.mcorg.pipeline.resources.getGraphForWorld
 import app.mcorg.pipeline.project.resources.GetProductionsViewStep
@@ -118,11 +119,14 @@ suspend fun ApplicationCall.handleGetProject() {
     val drillItemId = request.queryParameters["drill"]
         ?.let { URLDecoder.decode(it, StandardCharsets.UTF_8) }
         ?.takeIf { it.isNotBlank() }
-    val drillTarget: TargetTree? = drillItemId?.let { plan?.drillTreeFor(it) }
+    // A tag id (the "Answered for you" links) lands on the member it was answered with (MCO-699),
+    // which needs the overrides before the tree rather than after it.
+    val drillOverrides = if (drillItemId != null && plan != null) GetPlanOverridesStep.process(projectId).getOrNull() ?: PlanOverrides.NONE else PlanOverrides.NONE
+    val drillTarget: TargetTree? = drillItemId?.let { plan?.drillTreeFor(it, drillOverrides) }
+    val drillFocusId = drillItemId?.let { plan?.drillFocusFor(it, drillOverrides) ?: it }
     val drillGraph = if (drillTarget != null) getGraphForWorld(worldId) else null
     val drillCandidateCounts = if (drillTarget != null) buildCandidateCounts(drillTarget, drillGraph) else emptyMap()
     val drillNodeIngredients = if (drillTarget != null && plan != null) buildNodeIngredients(plan) else emptyMap()
-    val drillOverrides = if (drillTarget != null) GetPlanOverridesStep.process(projectId).getOrNull() ?: PlanOverrides.NONE else PlanOverrides.NONE
 
     val versionGaps = versionGapsForPlan(projectId, plan)
     // What the tagged chests hold (MCO-539). One indexed read of the materialised rollup; empty
@@ -146,7 +150,7 @@ suspend fun ApplicationCall.handleGetProject() {
             productions = productions,
             pendingFarms = prerequisiteFarms,
             drillTarget = drillTarget, drillCandidateCounts = drillCandidateCounts,
-            drillNodeIngredients = drillNodeIngredients, drillHighlightItemId = drillItemId,
+            drillNodeIngredients = drillNodeIngredients, drillHighlightItemId = drillFocusId,
             drillOverrides = drillOverrides, drillGraph = drillGraph,
             farmScaleThreshold = farmScaleThreshold,
             farmSuggestions = farmSuggestions,

@@ -8,6 +8,7 @@ import app.mcorg.engine.plan.PlanNodeStatus
 import app.mcorg.engine.plan.PlanOverrides
 import app.mcorg.engine.plan.SourceRanking
 import app.mcorg.engine.plan.UnitCostModel
+import app.mcorg.engine.plan.TagAssumption
 import app.mcorg.engine.plan.TargetTree
 import app.mcorg.engine.plan.TagMemberRanking
 import kotlinx.html.*
@@ -39,9 +40,10 @@ fun drillChainFragment(
     overrides: PlanOverrides = PlanOverrides.NONE,
     graph: ItemSourceGraph? = null,
     highlightItemId: String? = null,
+    assumptions: List<TagAssumption> = emptyList(),
 ): String = createHTML().div {
     id = "project-content"
-    drillChainContent(project, target, candidateCounts, nodeIngredients, overrides, graph, highlightItemId)
+    drillChainContent(project, target, candidateCounts, nodeIngredients, overrides, graph, highlightItemId, assumptions)
 }
 
 /**
@@ -63,6 +65,7 @@ fun FlowContent.drillChainContent(
     overrides: PlanOverrides = PlanOverrides.NONE,
     graph: ItemSourceGraph? = null,
     highlightItemId: String? = null,
+    assumptions: List<TagAssumption> = emptyList(),
 ) {
     val worldId = project.worldId
     val projectId = project.id
@@ -88,7 +91,7 @@ fun FlowContent.drillChainContent(
         renderTargetTree(target, candidateCounts, nodeIngredients, highlightItemId, depth = 0, worldId = worldId, projectId = projectId, encodedTargetId = encodedTargetId)
     }
 
-    activeChoicesPanel(worldId, projectId, encodedTargetId, overrides, graph)
+    activeChoicesPanel(worldId, projectId, encodedTargetId, overrides, graph, assumptions)
 }
 
 /** Renders a [TargetTree] node and recurses into children. */
@@ -508,10 +511,11 @@ fun FlowContent.activeChoicesPanel(
     encodedTargetId: String,
     overrides: PlanOverrides,
     graph: ItemSourceGraph?,
+    assumptions: List<TagAssumption> = emptyList(),
 ) {
     val hasSources = overrides.sourceByItem.isNotEmpty()
     val hasTagMembers = overrides.tagMember.isNotEmpty()
-    if (!hasSources && !hasTagMembers) return
+    if (!hasSources && !hasTagMembers && assumptions.isEmpty()) return
 
     div("active-choices") {
         id = "active-choices"
@@ -545,6 +549,22 @@ fun FlowContent.activeChoicesPanel(
 
                 activeChoiceRow(label, pickerSlotId, pickerUrl, clearUrl)
             }
+
+            // Answered for you (MCO-699). The project page's "Answered for you" links land on the
+            // drill, and this row is where the answer can be changed: the member's own ⇄ in the
+            // chain opens that item's sources, not the tag's members. Picking one writes an
+            // ordinary override, which removes the assumption. No Clear — there is no row to delete.
+            for (assumption in assumptions) {
+                val slug = assumption.tagId.replace(Regex("[^a-zA-Z0-9]"), "-")
+                val encodedNodeId = encodeId(assumption.tagId)
+                val pickerSlotId = "panel-picker-$slug"
+                val pickerUrl = "/worlds/$worldId/projects/$projectId/plan/chain/$encodedTargetId/sources?node=$encodedNodeId"
+
+                activeChoiceRow(
+                    "${assumption.tagName} → ${assumption.memberName} · answered for you",
+                    pickerSlotId, pickerUrl, clearUrl = null,
+                )
+            }
         }
     }
 }
@@ -554,7 +574,7 @@ private fun FlowContent.activeChoiceRow(
     label: String,
     pickerSlotId: String,
     pickerUrl: String,
-    clearUrl: String,
+    clearUrl: String?,
 ) {
     div("active-choice") {
         span("active-choice__label") { +label }
@@ -566,12 +586,14 @@ private fun FlowContent.activeChoiceRow(
                 attributes["hx-swap"] = "innerHTML"
                 +"⇄ Edit"
             }
-            button(classes = "btn btn--ghost btn--sm active-choice__clear") {
-                type = ButtonType.button
-                attributes["hx-delete"] = clearUrl
-                attributes["hx-target"] = "#project-content"
-                attributes["hx-swap"] = "outerHTML"
-                +"× Clear"
+            if (clearUrl != null) {
+                button(classes = "btn btn--ghost btn--sm active-choice__clear") {
+                    type = ButtonType.button
+                    attributes["hx-delete"] = clearUrl
+                    attributes["hx-target"] = "#project-content"
+                    attributes["hx-swap"] = "outerHTML"
+                    +"× Clear"
+                }
             }
         }
         // Picker slot for this row — filled by hx-get on Edit click

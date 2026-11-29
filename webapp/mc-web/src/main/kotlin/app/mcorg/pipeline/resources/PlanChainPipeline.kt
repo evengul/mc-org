@@ -44,6 +44,14 @@ import java.net.URLDecoder
 import java.nio.charset.StandardCharsets
 
 /**
+ * What a drill or picker says when the id in its URL is no longer in the plan — a stale link, or
+ * an item the plan stopped needing. It names nothing, because all the server has is the raw id
+ * (`#minecraft:coals`), and that is not something to show a player (MCO-699).
+ */
+private const val DRILL_NOT_IN_PLAN = "That item isn't part of this plan any more."
+private const val PICKER_NOT_IN_PLAN = "That choice isn't part of this plan any more — try refreshing."
+
+/**
  * GET /worlds/{worldId}/projects/{projectId}/plan/chain/{itemId}
  *
  * Returns a drill-chain view fragment for one plan target. Swaps into #project-content
@@ -89,10 +97,12 @@ suspend fun ApplicationCall.handleGetDrillChain() {
         }
     }
 
-    // Look up the target tree for this item
-    val targetTree = plan.drillTreeFor(itemId)
+    val overrides = GetPlanOverridesStep.process(projectId).getOrNull() ?: PlanOverrides.NONE
+
+    // Look up the target tree for this item — or, for a tag, for the member it was answered with
+    val targetTree = plan.drillTreeFor(itemId, overrides)
     if (targetTree == null) {
-        respondHtml(drillNotFoundFragment(project, "'$itemId' is not a target in this plan."))
+        respondHtml(drillNotFoundFragment(project, DRILL_NOT_IN_PLAN))
         return
     }
 
@@ -102,9 +112,13 @@ suspend fun ApplicationCall.handleGetDrillChain() {
     // Build candidateCounts map: item-id → number of source candidates in the graph
     val candidateCounts = buildCandidateCounts(targetTree, graph)
     val nodeIngredients = buildNodeIngredients(plan)
-    val overrides = GetPlanOverridesStep.process(projectId).getOrNull() ?: PlanOverrides.NONE
 
-    respondHtml(drillChainFragment(project, targetTree, candidateCounts, nodeIngredients, overrides = overrides, graph = graph, highlightItemId = itemId))
+    respondHtml(
+        drillChainFragment(
+            project, targetTree, candidateCounts, nodeIngredients, overrides = overrides, graph = graph,
+            highlightItemId = plan.drillFocusFor(itemId, overrides), assumptions = plan.assumptions,
+        )
+    )
 }
 
 /**
@@ -169,7 +183,7 @@ suspend fun ApplicationCall.handleGetNodePicker() {
     }
 
     val targetTree = plan.drillTreeFor(targetItemId) ?: run {
-        respondHtml(pickerNotFoundFragment("Target '$targetItemId' not found in plan."))
+        respondHtml(pickerNotFoundFragment(PICKER_NOT_IN_PLAN))
         return
     }
 
@@ -189,7 +203,7 @@ suspend fun ApplicationCall.handleGetNodePicker() {
     val node = findNodeById(targetTree, nodeId)
         ?: synthesizeTagNode(nodeId, graph)
         ?: run {
-            respondHtml(pickerNotFoundFragment("Node '$nodeId' not found in chain."))
+            respondHtml(pickerNotFoundFragment(PICKER_NOT_IN_PLAN))
             return
         }
 
@@ -364,7 +378,7 @@ private suspend fun ApplicationCall.respondDrillRerender(
         val reason = if (plan == null)
             "Could not derive the gathering plan."
         else
-            "'$targetItemId' is not a target in this plan."
+            DRILL_NOT_IN_PLAN
         respondHtml(drillNotFoundFragment(project, reason))
         return
     }
@@ -373,7 +387,12 @@ private suspend fun ApplicationCall.respondDrillRerender(
     val candidateCounts = buildCandidateCounts(targetTree, graph)
     val nodeIngredients = buildNodeIngredients(plan)
     val overrides = GetPlanOverridesStep.process(projectId).getOrNull() ?: PlanOverrides.NONE
-    respondHtml(drillChainFragment(project, targetTree, candidateCounts, nodeIngredients, overrides = overrides, graph = graph, highlightItemId = targetItemId))
+    respondHtml(
+        drillChainFragment(
+            project, targetTree, candidateCounts, nodeIngredients, overrides = overrides, graph = graph,
+            highlightItemId = targetItemId, assumptions = plan.assumptions,
+        )
+    )
 }
 
 /**
@@ -540,11 +559,29 @@ internal fun findNodeById(root: TargetTree, nodeId: String): TargetTree? {
  * Resolves the drill chain to show for [itemId]: its own per-target chain when it's a
  * defined target, otherwise the FULL chain of the first target that contains it (so a derived
  * intermediate like raw iron is shown in context — the chain above and below it — rather than
- * as an isolated node). The caller highlights [itemId] within the returned tree.
+ * as an isolated node). The caller highlights [drillFocusFor] within the returned tree.
+ *
+ * A tag id resolves through [drillFocusFor] first, because an answered tag is not in any tree.
  */
-internal fun GatheringPlan.drillTreeFor(itemId: String): TargetTree? =
-    perTarget(itemId)
-        ?: targets.firstNotNullOfOrNull { t -> perTarget(t.item.id)?.takeIf { findNodeById(it, itemId) != null } }
+internal fun GatheringPlan.drillTreeFor(itemId: String, overrides: PlanOverrides = PlanOverrides.NONE): TargetTree? {
+    val focus = drillFocusFor(itemId, overrides)
+    return perTarget(focus)
+        ?: targets.firstNotNullOfOrNull { t -> perTarget(t.item.id)?.takeIf { findNodeById(it, focus) != null } }
+}
+
+/**
+ * The node a drill for [id] lands on: [id] itself for an item, or the member a tag was answered
+ * with (MCO-699).
+ *
+ * A tag that has been answered is not in the tree at all — the member replaced it — so the
+ * "Answered for you" links, which carry the tag id, found nothing and the page reloaded as if
+ * the link were dead. The player's own answer comes before the planner's, because the link they
+ * clicked outlives the assumption: answering the question removes it from [GatheringPlan.assumptions].
+ */
+internal fun GatheringPlan.drillFocusFor(id: String, overrides: PlanOverrides = PlanOverrides.NONE): String =
+    overrides.tagMember[id]
+        ?: assumptions.firstOrNull { it.tagId == id }?.memberId
+        ?: id
 
 /**
  * Obtains the [ItemSourceGraph] for the world's Minecraft version.
