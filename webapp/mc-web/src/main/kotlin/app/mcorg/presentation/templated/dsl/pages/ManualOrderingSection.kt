@@ -363,7 +363,7 @@ private fun FlowContent.orderingList(
                         // as an explanation somebody forgot to type.
                         span("rmg-tone-disabled") {
                             +if (ordering.declaredBy == OrderingSource.IDEA_IMPORT) {
-                                "Came in with an imported idea — no reason recorded."
+                                "Came in with an imported design — no reason recorded."
                             } else {
                                 "No reason recorded."
                             }

@@ -253,7 +253,7 @@ private val draftJson = Json { ignoreUnknownKeys = true; isLenient = true }
 private suspend fun ApplicationCall.respondDraftNotFound() = respondRefusal(
     HttpStatusCode.NotFound,
     "Not found",
-    "That draft no longer exists. It may have been saved as an idea or discarded.",
+    "That draft no longer exists. It may have been saved as a design or discarded.",
     alertId = "not-found-error",
 )
 
@@ -552,11 +552,11 @@ suspend fun ApplicationCall.handleRevertIdeaToDraft() {
 
     // Ownership check at handler level (not inside the pipeline step)
     val idea = when (val r = GetIdeaStep.process(ideaId)) {
-        is Result.Failure -> { respondRefusal(HttpStatusCode.NotFound, "Not found", "That idea no longer exists.", alertId = "not-found-error"); return }
+        is Result.Failure -> { respondRefusal(HttpStatusCode.NotFound, "Not found", "That design no longer exists.", alertId = "not-found-error"); return }
         is Result.Success -> r.value
     }
     if (idea.createdBy != user.id && !user.isSuperAdmin) {
-        respondRefusal(HttpStatusCode.Forbidden, "Not Authorized", "Only the person who created this idea can edit it.", alertId = "not-authorized-error")
+        respondRefusal(HttpStatusCode.Forbidden, "Not authorized", "Only the person who created this design can edit it.", alertId = "not-authorized-error")
         return
     }
 

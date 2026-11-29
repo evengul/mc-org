@@ -46,18 +46,18 @@ private fun DIV.visibilityContent(idea: Idea, user: TokenProfile) {
 
     when {
         idea.visibility == IdeaVisibility.PUBLIC ->
-            span("idea-visibility__state") { +"On the community hub" }
+            span("idea-visibility__state") { +"Shared with the community" }
 
         user.isIdeaCreator -> secondaryButton {
             type = ButtonType.button
             hxPatch(Link.Ideas.single(idea.id) + "/public")
             hxTarget("#$VISIBILITY_ID")
             hxSwap("outerHTML")
-            +"Publish to hub"
+            +"Share with the community"
         }
 
         else -> span("idea-visibility__state") {
-            +"Private — you don't have permission to publish to the hub"
+            +"Private — you don't have permission to share with the community"
         }
     }
 }

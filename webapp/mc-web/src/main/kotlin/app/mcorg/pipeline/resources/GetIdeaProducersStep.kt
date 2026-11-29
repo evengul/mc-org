@@ -40,7 +40,7 @@ data class IdeaProducerInput(
  * ## Version
  *
  * A design whose version range does not contain [IdeaProducerInput.worldVersion] is left out: the
- * import refuses it ("Idea is not compatible with the world's Minecraft version"), so suggesting it
+ * import refuses it ("This design does not work in this world's Minecraft version"), so suggesting it
  * only leads the user to that refusal. The range is JSON, so it is checked here rather than in SQL,
  * with the same [MinecraftVersionRange.contains] the import uses — decoded once per idea, and an
  * idea whose range will not decode is left out on its own rather than failing every suggestion.

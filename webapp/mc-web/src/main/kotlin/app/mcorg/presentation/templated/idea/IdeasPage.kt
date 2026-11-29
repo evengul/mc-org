@@ -18,11 +18,11 @@ fun ideasPage(
     result: PaginatedResult<Idea>,
     filters: IdeaSearchFilters = IdeaSearchFilters()
 ): String = pageShell(
-    pageTitle = "Seam — Ideas",
+    pageTitle = "Seam — Designs",
     user = user,
 ) {
     appHeader(user = user) {
-        current("Ideas")
+        current("Designs")
     }
     main {
         container {
@@ -35,7 +35,7 @@ fun ideasPage(
             // not now that it is every user's way in.
             linkButton(ButtonVariant.PRIMARY, classes = "ideas-submit-btn") {
                 href = "${Link.Ideas.to}/create"
-                +"New Idea"
+                +"New design"
             }
 
             div("ideas-layout") {

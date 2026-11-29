@@ -132,7 +132,7 @@ class IdeaVisibilityIT : WithUser() {
 
         assertEquals(HttpStatusCode.Forbidden, forbidden.status)
         assertContains(forbidden.bodyAsText(), "hx-swap-oob=\"afterbegin:#alert-container\"")
-        assertContains(forbidden.bodyAsText(), "publish ideas to the hub")
+        assertContains(forbidden.bodyAsText(), "share designs with the community")
 
         assertEquals(HttpStatusCode.NotFound, hidden.status)
         assertContains(hidden.bodyAsText(), "hx-swap-oob=\"afterbegin:#alert-container\"")

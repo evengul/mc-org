@@ -28,6 +28,7 @@ import app.mcorg.presentation.templated.dsl.pageShell
 import app.mcorg.presentation.templated.dsl.progressBar
 import app.mcorg.presentation.templated.utils.formatAsDateTime
 import app.mcorg.presentation.templated.utils.formatAsRelativeOrDate
+import app.mcorg.presentation.templated.utils.label
 import app.mcorg.presentation.templated.utils.toPrettyEnumName
 import kotlinx.html.*
 import kotlin.math.min
@@ -43,7 +44,7 @@ fun ideaPage(
     user = user,
 ) {
     appHeader(user = user) {
-        link("Ideas", "/ideas").current(idea.name)
+        link("Designs", "/ideas").current(idea.name)
     }
     main {
         container {
@@ -73,10 +74,10 @@ private fun FlowContent.ideaDetailHeader(user: TokenProfile, idea: Idea) {
                     ghostButton(small = true) {
                         hxPost(Link.Ideas.single(idea.id) + "/revert")
                         hxSwap("none")
-                        attributes["hx-confirm"] = "Edit this Idea"
+                        attributes["hx-confirm"] = "Edit this design"
                         attributes["data-hx-delete-confirm"] = "true"
-                        attributes["data-hx-delete-confirm-title"] = "Edit this Idea"
-                        attributes["data-hx-delete-confirm-description"] = "Do you want to edit this idea? It will be reverted to a draft, and you'll have to republish it to make it visible to others again."
+                        attributes["data-hx-delete-confirm-title"] = "Edit this design"
+                        attributes["data-hx-delete-confirm-description"] = "Do you want to edit this design? It will be reverted to a draft and hidden until you save it again."
                         +"Edit"
                     }
                     // Only the creator may delete (IdeaOwnerPlugin); a superadmin may Edit, which
@@ -85,9 +86,9 @@ private fun FlowContent.ideaDetailHeader(user: TokenProfile, idea: Idea) {
                         dangerButton(small = true) {
                             hxDeleteWithConfirm(
                                 url = Link.Ideas.single(idea.id),
-                                title = "Delete Idea",
-                                description = "This action cannot be undone. Projects imported from this idea will not be impacted.",
-                                warning = "⚠ The idea \"${idea.name}\" along with ratings and comments will be permanently deleted.",
+                                title = "Delete design",
+                                description = "This action cannot be undone. Projects imported from this design will not be impacted.",
+                                warning = "⚠ The design \"${idea.name}\" along with ratings and comments will be permanently deleted.",
                                 confirmText = idea.name
                             )
                             hxSwap("none")
@@ -102,7 +103,7 @@ private fun FlowContent.ideaDetailHeader(user: TokenProfile, idea: Idea) {
             if (idea.visibility == IdeaVisibility.PRIVATE) {
                 span("badge badge--status") { +"Private" }
             }
-            span("badge") { +idea.category.toPrettyEnumName() }
+            span("badge") { +idea.category.label() }
             span("badge") { +idea.difficulty.toPrettyEnumName() }
             span("badge") { +idea.worksInVersionRange.toString() }
             idea.labels.forEach { label ->
@@ -156,9 +157,9 @@ fun ideaRatingDistributionOob(total: Int, average: Double, countPerStar: Map<Int
     }
 
 private fun SECTION.ratingDistributionContent(total: Int, average: Double, countPerStar: Map<Int, Int>) {
-    sectionHeading("Rating Distribution")
+    sectionHeading("Rating distribution")
     if (total == 0) {
-        p("idea-detail__section-subtitle") { +"Be the first to rate this idea" }
+        p("idea-detail__section-subtitle") { +"Be the first to rate this design" }
     } else {
         div("idea-ratings-layout") {
             div("idea-ratings__summary") {
@@ -184,12 +185,12 @@ private fun SECTION.ratingDistributionContent(total: Int, average: Double, count
 private fun FlowContent.ideaCommentsSection(user: TokenProfile, idea: Idea, comments: List<Comment>) {
     section("idea-detail__comments") {
         sectionHeading("Comments and ratings")
-        p("idea-detail__section-subtitle") { +"Share your thoughts and rate this idea" }
+        p("idea-detail__section-subtitle") { +"Share your thoughts and rate this design" }
 
         div {
             id = "idea-comment-input-section"
             if (comments.any { it.commenterId == user.id }) {
-                p("idea-detail__section-subtitle") { +"You have already commented on this idea." }
+                p("idea-detail__section-subtitle") { +"You have already commented on this design." }
             } else {
                 ideaCommentForm(idea.id)
             }
@@ -267,7 +268,7 @@ fun ideaAlreadyCommentedOob(): String =
     createHTML().div {
         id = "idea-comment-input-section"
         hxOutOfBands("outerHTML")
-        p("idea-detail__section-subtitle") { +"You have already commented on this idea." }
+        p("idea-detail__section-subtitle") { +"You have already commented on this design." }
     }
 
 /** Mirrors IdeaCommentAuthorPlugin: the commenter, the design's creator, or a superadmin. */

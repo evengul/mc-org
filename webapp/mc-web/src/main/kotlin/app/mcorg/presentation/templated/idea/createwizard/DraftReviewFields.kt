@@ -4,6 +4,7 @@ import app.mcorg.domain.model.idea.Author
 import app.mcorg.domain.model.idea.IdeaDraft
 import app.mcorg.domain.model.idea.schema.IdeaCategorySchemas
 import app.mcorg.pipeline.idea.draft.DraftData
+import app.mcorg.presentation.templated.utils.label
 import app.mcorg.presentation.templated.utils.toPrettyEnumName
 import kotlinx.html.FlowContent
 import kotlinx.html.div
@@ -18,7 +19,7 @@ private val json = Json { ignoreUnknownKeys = true; isLenient = true }
 fun FlowContent.draftReviewFields(draft: IdeaDraft) {
     val data = runCatching { json.decodeFromString(DraftData.serializer(), draft.data) }.getOrDefault(DraftData())
 
-    p { +"Review your idea before saving. It stays private until you publish it to the hub." }
+    p { +"Review your design before saving. It stays private until you share it with the community." }
     hr {}
 
     reviewRow("Name", data.name ?: "(not set)")
@@ -46,7 +47,7 @@ fun FlowContent.draftReviewFields(draft: IdeaDraft) {
         reviewRow("Item Requirements", "None")
     }
 
-    reviewRow("Category", data.category?.toPrettyEnumName() ?: "(not set)")
+    reviewRow("Category", data.category?.label() ?: "(not set)")
 
     data.category?.let { cat ->
         val schema = IdeaCategorySchemas.getSchema(cat)

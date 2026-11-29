@@ -3,6 +3,7 @@ package app.mcorg.presentation.templated.dsl
 import kotlinx.html.div
 import kotlinx.html.stream.createHTML
 import org.junit.jupiter.api.Test
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.test.assertEquals
 
@@ -64,10 +65,11 @@ class NavigationTest {
     }
 
     @Test
-    fun `appHeader renders Ideas link`() {
+    fun `appHeader renders Designs link`() {
         val html = render { appHeader() }
         assertTrue(html.contains("app-header__actions"))
-        assertTrue(html.contains("Ideas"))
+        assertTrue(html.contains(">Designs<"))
+        assertFalse(html.contains("Ideas"))
         assertTrue(html.contains("/ideas"))
     }
 

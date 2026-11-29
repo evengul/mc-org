@@ -98,7 +98,7 @@ class GetIdeasIT : WithUser() {
 
         assertEquals(HttpStatusCode.OK, response.status)
         val body = response.bodyAsText()
-        assertContains(body, "No ideas match your filters")
+        assertContains(body, "No designs match your filters")
     }
 
     @Test
@@ -232,7 +232,8 @@ class GetIdeasIT : WithUser() {
         assertContains(body, "Iron Farm")
         assertContains(body, "idea-detail")
         assertContains(body, "app-header")
-        assertContains(body, "Ideas") // breadcrumb
+        // The breadcrumb itself, not the nav link, which says Designs on every page.
+        assertContains(body, Regex("""class="breadcrumb__item"[^>]*>Designs</a>"""))
     }
 
     // --- Helper ---

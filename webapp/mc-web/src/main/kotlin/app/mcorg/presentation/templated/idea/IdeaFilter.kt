@@ -5,6 +5,7 @@ import app.mcorg.presentation.templated.dsl.ButtonVariant
 import app.mcorg.domain.model.idea.IdeaCategory
 import app.mcorg.domain.model.idea.IdeaDifficulty
 import app.mcorg.presentation.templated.dsl.Link
+import app.mcorg.presentation.templated.utils.label
 import app.mcorg.presentation.templated.utils.toPrettyEnumName
 import kotlinx.html.*
 
@@ -53,7 +54,7 @@ fun FORM.filterSearchInput() {
         input(type = InputType.text, classes = "form-control ideas-filter__input") {
             id = "filter-search"
             name = "query"
-            placeholder = "Search ideas…"
+            placeholder = "Search designs…"
             attributes["hx-get"] = "${Link.Ideas.to}/search"
             attributes["hx-target"] = "#ideas-list-container"
             attributes["hx-trigger"] = "input delay:400ms"
@@ -89,7 +90,7 @@ fun FORM.filterCategoryRadios(selectedCategory: IdeaCategory?) {
                         attributes["hx-swap"] = "innerHTML"
                         attributes["hx-include"] = "#idea-filter-form"
                     }
-                    +category.toPrettyEnumName()
+                    +category.label()
                 }
             }
         }

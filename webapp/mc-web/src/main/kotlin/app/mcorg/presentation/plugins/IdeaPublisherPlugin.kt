@@ -16,7 +16,7 @@ import io.ktor.server.application.createRouteScopedPlugin
 val IdeaPublisherPlugin = createRouteScopedPlugin("IdeaPublisherPlugin") {
     onUnansweredCall {
         if (!it.getUser().isIdeaCreator) {
-            it.forbid("You don't have permission to publish ideas to the hub.")
+            it.forbid("You don't have permission to share designs with the community.")
         }
     }
 }
