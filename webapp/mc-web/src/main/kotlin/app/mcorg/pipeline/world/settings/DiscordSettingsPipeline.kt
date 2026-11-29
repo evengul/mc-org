@@ -52,6 +52,8 @@ private val DISCORD_RENDERED_EVENTS = listOf(
     "project_resources_complete",
     "project_unblocked",
     "resource_milestone_reached",
+    // A design import's only announcement: render.ts shows it as a new project (MCO-701).
+    "idea_imported",
 )
 
 /** Whether the Discord integration is wired up for this instance (Worker URL + shared secret set). */

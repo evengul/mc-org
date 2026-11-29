@@ -132,7 +132,7 @@ its envelope list. Consumers should treat unknown fields as ignorable regardless
 
 ## Event types
 
-Eleven types are emitted (`SeamEvent.kt`). The five marked ✅ are the ones `seam-discord` currently
+Eleven types are emitted (`SeamEvent.kt`). The six marked ✅ are the ones `seam-discord` currently
 renders; see [Subscription filters](#subscription-filters).
 
 | `event_type` | Rendered by seam-discord |
@@ -147,7 +147,34 @@ renders; see [Subscription filters](#subscription-filters).
 | `production_path_generated` | — |
 | `dependency_edge_added` | — |
 | `dependency_edge_removed` | — |
-| `idea_imported` | — |
+| `idea_imported` | ✅ (as a new project, MCO-701) |
+
+### A project is announced once, by the door that made it
+
+Every way of creating a project announces it with exactly one event. A blank project, a recorded
+farm and a schematic import publish `project_created`. **Importing a design (an idea, on the wire)
+publishes `idea_imported` alone, and never `project_created` as well** (MCO-701, decided
+2026-11-29). One action is one event, so a subscriber that counts both types does not see an
+import twice; the cost is that a consumer which wants every new project must treat `idea_imported`
+as one, which `seam-discord` does.
+
+`idea_imported`'s `data` therefore carries what `project_created`'s does, under the same keys,
+plus where the project came from:
+
+```json
+{ "idea_id": 7, "project_id": 42, "name": "Iron Farm", "type": "FARMING", "already_built": false }
+```
+
+| Key | Type | Notes |
+| --- | --- | --- |
+| `idea_id` | int | The design the project was made from. |
+| `project_id` | int | The project the import created. Same meaning as in `project_created`. |
+| `name` | string | The **project's** name, which the review screen lets the importer change, so it can differ from the design's. Same key as `project_created`. |
+| `type` | string | `ProjectType` name, derived from the design's category. Same key as `project_created`. |
+| `already_built` | bool | `true` when the import recorded a build already standing in the world: the project is created `DONE`, not as work to do. |
+
+`project_id`, `type` and `already_built` were added in MCO-701. An `idea_imported` row queued
+before that carries only `idea_id` and `name`, so a consumer must still render without them.
 
 ## Responding
 
@@ -192,7 +219,7 @@ receiver that cannot dedup should at minimum be idempotent per delivery id.
 A subscription stores an `event_filter` array. `["*"]` matches everything; otherwise the filter is
 an explicit list of `event_type` values (`eventMatchesFilter`).
 
-**Decision (MCO-358): new Discord subscriptions are created with the five rendered types, not
+**Decision (MCO-358): new Discord subscriptions are created with the rendered types, not
 `["*"]`.**
 
 The reasoning is bandwidth and nothing more: every delivery is an outbox row, an HMAC, and a POST
@@ -214,6 +241,10 @@ The cost of this decision is a coupling that must be maintained by hand: when `s
 to render a new type, `DISCORD_RENDERED_EVENTS` in `DiscordSettingsPipeline.kt` has to be widened,
 **and existing subscriptions must be updated** — a stored filter is not retroactively changed.
 Other consumers are unaffected and may still subscribe with `["*"]`.
+
+`idea_imported` was the first type added after that decision (MCO-701). Rather than ask every
+connected world to reconnect, `V2_83_0` appended it to the stored filter of every Discord
+subscription that has an explicit list. A future widening can do the same.
 
 Reconnecting is safe: a world has at most one **active** subscription per Discord channel (a
 partial unique index on `(world_id, metadata->>'discord_channel_id')`), and connecting a channel

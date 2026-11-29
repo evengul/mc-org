@@ -8,6 +8,7 @@ import app.mcorg.domain.model.minecraft.MinecraftVersion
 import app.mcorg.domain.model.minecraft.MinecraftVersionRange
 import app.mcorg.domain.model.project.ProjectType
 import app.mcorg.event.IdeaImported
+import app.mcorg.event.actorDisplayName
 import app.mcorg.event.eventBus
 import app.mcorg.domain.model.idea.IdeaProductionMode
 import app.mcorg.domain.model.idea.buildTimeModes
@@ -290,7 +291,20 @@ suspend fun ApplicationCall.handleImportIdea() {
             invalidateDemandSuppliedBy(worldId, projectId)
         }
         CacheManager.onProjectCreated(worldId, projectId)
-        bus.publish(IdeaImported(worldId, user.id, Instant.now(), ideaId, reviewedIdea.name))
+        // The import's one announcement; no ProjectCreated alongside it (MCO-701).
+        bus.publish(
+            IdeaImported(
+                worldId = worldId,
+                actorId = user.id,
+                timestamp = Instant.now(),
+                ideaId = ideaId,
+                projectId = projectId,
+                name = reviewedIdea.name,
+                type = reviewedIdea.category.toProjectType(),
+                alreadyBuilt = alreadyBuilt,
+                actorName = user.actorDisplayName(),
+            )
+        )
         projectId
     }
 }
@@ -850,16 +864,17 @@ private data class CreateProjectFromIdeaStep(
         }
         return Result.success()
     }
+}
 
-    private fun IdeaCategory.toProjectType(): ProjectType {
-        return when (this) {
-            IdeaCategory.BUILD -> ProjectType.BUILDING
-            IdeaCategory.FARM -> ProjectType.FARMING
-            IdeaCategory.STORAGE -> ProjectType.TECHNICAL
-            IdeaCategory.CART_TECH -> ProjectType.TECHNICAL
-            IdeaCategory.TNT -> ProjectType.TECHNICAL
-            IdeaCategory.SLIMESTONE -> ProjectType.REDSTONE
-            IdeaCategory.OTHER -> ProjectType.DECORATION
-        }
+/** The project type an idea's category becomes; shared by the insert and the announcement. */
+private fun IdeaCategory.toProjectType(): ProjectType {
+    return when (this) {
+        IdeaCategory.BUILD -> ProjectType.BUILDING
+        IdeaCategory.FARM -> ProjectType.FARMING
+        IdeaCategory.STORAGE -> ProjectType.TECHNICAL
+        IdeaCategory.CART_TECH -> ProjectType.TECHNICAL
+        IdeaCategory.TNT -> ProjectType.TECHNICAL
+        IdeaCategory.SLIMESTONE -> ProjectType.REDSTONE
+        IdeaCategory.OTHER -> ProjectType.DECORATION
     }
 }

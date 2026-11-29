@@ -153,6 +153,7 @@ class ConnectDiscordIT : WithUser() {
                 "project_resources_complete",
                 "project_unblocked",
                 "resource_milestone_reached",
+                "idea_imported",
             ),
             filter,
             "Reconnecting must replace the wildcard with the types seam-discord renders",

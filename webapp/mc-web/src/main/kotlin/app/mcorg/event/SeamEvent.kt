@@ -243,19 +243,33 @@ data class DependencyEdgeRemoved(
     }
 }
 
-/** An idea was imported into a world (e.g. from the Discord triage feed). */
+/**
+ * An idea (a "design" in the UI) was imported into a world, which creates project [projectId].
+ *
+ * This is the import's only announcement: it does **not** also publish [ProjectCreated], so a
+ * consumer that wants every new project treats this as one (MCO-701). That is why it carries
+ * `project_created`'s keys — `project_id`, `name`, `type` — under the same names. [name] is the
+ * project's name, which the review screen may have changed from the idea's. [alreadyBuilt] marks
+ * an import of a build already standing in the world, created DONE rather than as work to do.
+ */
 data class IdeaImported(
     override val worldId: Int,
     override val actorId: Int?,
     override val timestamp: Instant,
     val ideaId: Int,
+    val projectId: Int,
     val name: String,
+    val type: ProjectType,
+    val alreadyBuilt: Boolean,
     override val actorName: String? = null,
 ) : SeamEvent {
     override val eventType = "idea_imported"
     override fun data() = buildJsonObject {
         put("idea_id", ideaId)
+        put("project_id", projectId)
         put("name", name)
+        put("type", type.name)
+        put("already_built", alreadyBuilt)
     }
 }
 
