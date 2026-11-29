@@ -40,6 +40,8 @@ svg.icon--fill  { fill: currentColor; stroke: none; }
 /* ════════════════════════════ EMPTY STATE ════════════════════════════ */
 .worlds-demo-notice  { font-family: var(--font-body); font-size: var(--text-xs);
                        color: var(--text-muted); margin-top: var(--space-3); }
+/* In the empty state the actions column already spaces it. */
+.empty-state__actions .worlds-demo-notice { margin-top: 0; }
 
 .worlds-features { display: flex; gap: var(--space-6); margin-top: var(--space-8);
                    flex-wrap: wrap; justify-content: center; }
