@@ -30,14 +30,82 @@ delete_branch() {
   neonctl branches delete "$1" --project-id "$NEON_PROJECT_ID" --force >/dev/null
 }
 
+# The branch a detached worktree is really on, or nothing. A rebase or bisect detaches HEAD, so
+# the porcelain record says "detached" and names no branch; git keeps the original branch in the
+# worktree's own git dir until the operation ends. A rebase started from a detached HEAD writes
+# the literal "detached HEAD" there, which is no branch at all.
+detached_branch() {
+  local gitdir name=""
+  gitdir="$(git -C "$1" rev-parse --absolute-git-dir 2>/dev/null)" || return 0
+  if [ -f "$gitdir/rebase-merge/head-name" ]; then
+    name="$(cat "$gitdir/rebase-merge/head-name" 2>/dev/null || true)"
+  elif [ -f "$gitdir/rebase-apply/head-name" ]; then
+    name="$(cat "$gitdir/rebase-apply/head-name" 2>/dev/null || true)"
+  elif [ -f "$gitdir/BISECT_START" ]; then
+    name="$(cat "$gitdir/BISECT_START" 2>/dev/null || true)"
+  fi
+  name="${name#refs/heads/}"
+  # BISECT_START holds a commit id when the bisect began detached; that is no branch either.
+  if [ -n "$name" ] && [ "$name" != "detached HEAD" ] \
+      && git -C "$1" show-ref --verify --quiet "refs/heads/$name"; then
+    printf '%s\n' "$name"
+  fi
+}
+
+# Every name a live worktree's Neon branch can carry, one per line. Exits non-zero, after naming
+# each one, when a worktree still on disk has a branch that cannot be determined.
+#
+# --porcelain, not the human format. `git worktree list` appends annotations *after* the
+# bracketed branch ("[branch] locked", "[branch] prunable"), which a bracket-stripping sed
+# leaves on the line — so an exact-line match against the branch name fails and the worktree
+# reads as an orphan. That deleted a live locked worktree's database once.
+#
+# Records, not lines: a worktree in the middle of a rebase or bisect prints "detached" instead
+# of a branch line, and a line-wise sed simply missed it. That deleted the database of a
+# worktree rebasing onto master on 2026-11-29 (MCO-710).
+#
+# The directory name counts too (worktree-<dir> for EnterWorktree, claude/<dir> for the desktop
+# app), because the Neon branch is named once, at provisioning: a branch renamed afterwards
+# still matches through the directory it was created in (MCO-518).
+active_names() {
+  local path="" branch="" detached=0 line unknown=0 main=""
+  flush() {
+    [ -z "$path" ] && return 0
+    # The first record is the main checkout. Its database is the localhost Docker one, never a
+    # wt/* branch, so it has nothing to protect and must not block a prune by being detached.
+    if [ -z "$main" ]; then main="$path"; path=""; branch=""; detached=0; return 0; fi
+    # A record whose directory is gone (`prunable`) owns no live database; never let it block.
+    if [ -d "$path" ]; then
+      local dir; dir="$(basename "$path")"
+      printf 'worktree-%s\nclaude/%s\n' "$dir" "$dir"
+      [ "$detached" = 1 ] && branch="$(detached_branch "$path")"
+      if [ -n "$branch" ]; then
+        printf '%s\n' "$branch"
+      elif [ "$detached" = 1 ]; then
+        echo "worktree-db-cleanup: cannot tell which branch $path is on (detached HEAD, no rebase or bisect in progress)." >&2
+        unknown=1
+      fi
+    fi
+    path=""; branch=""; detached=0
+  }
+  while IFS= read -r line; do
+    case "$line" in
+      "worktree "*) flush; path="${line#worktree }" ;;
+      "branch refs/heads/"*) branch="${line#branch refs/heads/}" ;;
+      detached) detached=1 ;;
+    esac
+  done < <(git worktree list --porcelain)
+  flush
+  return "$unknown"
+}
+
 prune() {
   local active nb wt orphans=0
-  # --porcelain, not the human format. `git worktree list` appends annotations *after* the
-  # bracketed branch ("[branch] locked", "[branch] prunable"), which a bracket-stripping sed
-  # leaves on the line — so an exact-line match against the branch name fails and the worktree
-  # reads as an orphan. That deleted a live locked worktree's database once; the porcelain form
-  # emits one "branch refs/heads/<name>" line with nothing appended.
-  active="$(git worktree list --porcelain | sed -n 's|^branch refs/heads/||p')"
+  if ! active="$(active_names)"; then
+    echo "worktree-db-cleanup: deleting nothing this run, so that worktree's database survives." >&2
+    echo "worktree-db-cleanup: check it out on its branch (or finish its rebase/bisect), then prune again." >&2
+    return 0
+  fi
   while IFS= read -r nb; do
     [ -z "$nb" ] && continue
     wt="${nb#wt/}"
