@@ -49,7 +49,7 @@
         <caffeine.version>3.3.1</caffeine.version>
         <bcrypt.version>0.10.2</bcrypt.version>
         <hikari.version>7.1.0</hikari.version>
-        <postgresql.version>42.7.14</postgresql.version>
+        <postgresql.version>42.7.15</postgresql.version>
         <flyway.version>13.13.0</flyway.version>
         <wiremock.version>3.13.2</wiremock.version>
         <mockk.version>1.14.11</mockk.version>
@@ -57,8 +57,8 @@
              which cannot instrument classes on JVM 21 — mockk then mocked Ktor calls as
              null). Force a current ByteBuddy. 1.18.10 covers Java 8-25, so the eventual
              JDK 25 move needs no further bump. -->
-        <bytebuddy.version>1.18.16</bytebuddy.version>
-        <jackson.version>2.22</jackson.version>
+        <bytebuddy.version>1.18.17</bytebuddy.version>
+        <jackson.version>2.23</jackson.version>
     </properties>
 
     <dependencyManagement>
