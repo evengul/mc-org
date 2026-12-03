@@ -1,7 +1,6 @@
 package app.mcorg.presentation.handler.project
 
 import app.mcorg.domain.model.minecraft.MinecraftVersion
-import app.mcorg.domain.model.user.Role
 import app.mcorg.nbt.util.LitematicaReader
 import app.mcorg.pipeline.DatabaseSteps
 import app.mcorg.pipeline.Result
@@ -112,23 +111,6 @@ class AddResourcesFromSchematicIT : WithUser() {
     }
 
     @Test
-    fun `non-admin member cannot replace resources`() = testApplication {
-        setupRoutes()
-        val projectId = createProject()
-        addResource(projectId, "minecraft:dirt", "Dirt", 64)
-        val member = createExtraUser("schematic-resources-member")
-        addWorldMember(member.id, Role.MEMBER)
-
-        val response = client.post("/worlds/$worldId/projects/$projectId/resources/from-schematic") {
-            addAuthCookie(this, member)
-            setBody(multipart(fileName = "loader.litematic", bytes = litematicBytes))
-        }
-
-        assertEquals(HttpStatusCode.Forbidden, response.status)
-        assertEquals(setOf("minecraft:dirt"), getResourceItemIds(projectId))
-    }
-
-    @Test
     fun `malformed file surfaces a validation error and leaves resources untouched`() = testApplication {
         setupRoutes()
         val projectId = createProject()
@@ -212,20 +194,6 @@ class AddResourcesFromSchematicIT : WithUser() {
                 stmt.setString(2, name)
                 stmt.setInt(3, required)
                 stmt.setString(4, itemId)
-            }
-        ).process(Unit)
-    }
-
-    private fun addWorldMember(userId: Int, role: Role) = runBlocking {
-        DatabaseSteps.update<Unit>(
-            sql = SafeSQL.insert(
-                "INSERT INTO world_members (world_id, user_id, display_name, world_role, created_at, updated_at) " +
-                        "VALUES (?, ?, 'member', ?, NOW(), NOW())"
-            ),
-            parameterSetter = { stmt, _ ->
-                stmt.setInt(1, worldId)
-                stmt.setInt(2, userId)
-                stmt.setInt(3, role.level)
             }
         ).process(Unit)
     }

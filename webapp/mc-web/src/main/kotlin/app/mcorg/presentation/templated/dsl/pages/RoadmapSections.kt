@@ -37,7 +37,7 @@ import kotlinx.html.strong
  * What an answer records is a *subtraction* — "set this edge aside" — never an ordering someone
  * typed in. Asserting an order is `project_dependencies`, and that is MCO-302's editor.
  */
-internal fun FlowContent.cycleSection(roadmap: Roadmap) {
+internal fun FlowContent.cycleSection(roadmap: Roadmap, canEdit: Boolean) {
     // Only an open question earns the space above the card. A loop somebody already answered is a
     // hand-made ordering like any other, and lives beside them — see [settledLoopsSection].
     if (roadmap.cycles.isEmpty()) return
@@ -46,7 +46,7 @@ internal fun FlowContent.cycleSection(roadmap: Roadmap) {
         id = "roadmap-cycles"
         sectionHeading("Circular supply")
 
-        roadmap.cycles.forEach { cycle -> cyclePrompt(roadmap.worldId, cycle) }
+        roadmap.cycles.forEach { cycle -> cyclePrompt(roadmap.worldId, cycle, canEdit) }
     }
 }
 
@@ -72,12 +72,18 @@ internal fun FlowContent.settledLoopsSection(roadmap: Roadmap, canEdit: Boolean)
     }
 }
 
-/** One unanswered loop: what it is, what was assumed, and the alternatives. */
-private fun FlowContent.cyclePrompt(worldId: Int, cycle: RoadmapCycle) {
+/**
+ * One unanswered loop: what it is, what was assumed, and the alternatives.
+ *
+ * Answering is admin-only (the route is), so a member is told the loop and the assumption, and
+ * is neither asked the question nor shown buttons that can only refuse (MCO-626).
+ */
+private fun FlowContent.cyclePrompt(worldId: Int, cycle: RoadmapCycle, canEdit: Boolean) {
     div("roadmap-cycles__item") {
         p("roadmap-cycles__lead") {
             +cycle.projectNames.joinToString(" and ")
-            +" each supply the other. Which comes first?"
+            +" each supply the other."
+            if (canEdit) +" Which comes first?"
         }
         p("roadmap-cycles__assumed") {
             +"Assuming "
@@ -86,7 +92,7 @@ private fun FlowContent.cyclePrompt(worldId: Int, cycle: RoadmapCycle) {
             +cycle.breaking.claimText()
             +" is the smaller claim, so it is the easier one to cover by hand."
         }
-        div("roadmap-cycles__options") {
+        if (canEdit) div("roadmap-cycles__options") {
             cycle.options.forEach { option ->
                 form(classes = "roadmap-cycles__option") {
                     method = FormMethod.post

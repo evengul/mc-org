@@ -4,7 +4,6 @@ import app.mcorg.config.CacheManager
 import app.mcorg.domain.model.minecraft.Item
 import app.mcorg.domain.model.minecraft.Litematica
 import app.mcorg.domain.model.project.ProjectType
-import app.mcorg.domain.model.user.Role
 import app.mcorg.event.ProjectCreated
 import app.mcorg.event.actorDisplayName
 import app.mcorg.event.eventBus
@@ -15,7 +14,6 @@ import app.mcorg.pipeline.SafeSQL
 import app.mcorg.pipeline.failure.AppFailure
 import app.mcorg.pipeline.failure.ValidationFailure
 import app.mcorg.pipeline.project.resources.GetItemsInWorldVersionStep
-import app.mcorg.pipeline.world.ValidateWorldMemberRole
 import app.mcorg.presentation.handler.handlePipeline
 import app.mcorg.presentation.plugins.MAX_SCHEMATIC_UPLOAD_BYTES
 import app.mcorg.presentation.plugins.UPLOAD_TOO_LARGE_MESSAGE
@@ -155,7 +153,6 @@ suspend fun ApplicationCall.handleReviewSchematic() {
         }
     ) {
         val upload = ReceiveSchematicStep.run(multipart)
-        ValidateWorldMemberRole<SchematicUpload>(user, Role.ADMIN, worldId).run(upload)
         val litematica = ParseSchematicStep.run(upload)
         MapSchematicToProjectStep(items, upload).run(litematica)
     }
@@ -191,7 +188,6 @@ suspend fun ApplicationCall.handleCreateProjectFromSchematic() {
         }
     ) {
         val project = ValidateReviewedMaterialsStep(items).run(parameters)
-        ValidateWorldMemberRole<SchematicProject>(user, Role.ADMIN, worldId).run(project)
         val projectId = CreateProjectFromSchematicStep(worldId).run(project)
         CacheManager.onProjectCreated(worldId, projectId)
         // A schematic import is a new project like any other, and subscribers hear of it the

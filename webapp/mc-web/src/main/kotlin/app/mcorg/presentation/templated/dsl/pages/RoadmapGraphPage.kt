@@ -146,7 +146,9 @@ fun roadmapGraphPage(
     main {
         container {
             worldBar(view.roadmap.worldId, WorldTab.ROADMAP, isWorldAdmin) {
-                newProjectAffordance(view.roadmap.worldId, showMenu = !view.roadmap.isEmpty())
+                // Creating a project is admin-only (MCO-626): a member gets neither the menu nor
+                // the dialogs its doors open, which travel together.
+                if (isWorldAdmin) newProjectAffordance(view.roadmap.worldId, showMenu = !view.roadmap.isEmpty())
             }
             // The title sits outside the card, as on every other page
             // (MCO-505). It used to be an `.rmg-section` within it. It heads an empty world
@@ -157,12 +159,12 @@ fun roadmapGraphPage(
                 // This is the view a world opens on, so it is the first thing a new world
                 // shows — and it used to be an empty card with four empty sections in it.
                 // The world's one empty state answers it instead (see [worldEmptyState]).
-                worldEmptyState(view.roadmap.worldId)
+                worldEmptyState(view.roadmap.worldId, canCreate = isWorldAdmin)
             } else {
                 // Above the card: a loop makes any order on the page an assumption, so the page
                 // asks before it draws. It used to draw the assumed order as settled and leave the
                 // question to the old table view alone.
-                cycleSection(view.roadmap)
+                cycleSection(view.roadmap, canEdit = isWorldAdmin)
                 div("rmg-card") {
                     id = "roadmap-graph"
                     startHereSection(view)

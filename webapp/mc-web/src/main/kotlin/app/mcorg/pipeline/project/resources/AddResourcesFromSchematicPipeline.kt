@@ -2,7 +2,6 @@ package app.mcorg.pipeline.project.resources
 
 import app.mcorg.config.CacheManager
 import app.mcorg.domain.model.minecraft.Item
-import app.mcorg.domain.model.user.Role
 import app.mcorg.pipeline.Step
 import app.mcorg.pipeline.DatabaseSteps
 import app.mcorg.pipeline.Result
@@ -13,7 +12,6 @@ import app.mcorg.pipeline.project.ParseSchematicStep
 import app.mcorg.pipeline.project.ReceiveSchematicStep
 import app.mcorg.pipeline.project.SchematicUpload
 import app.mcorg.pipeline.resources.commonsteps.GetAllResourceGatheringItemsStep
-import app.mcorg.pipeline.world.ValidateWorldMemberRole
 import app.mcorg.pipeline.resources.FollowMeasurementStep
 import app.mcorg.pipeline.resources.GetProjectMeasurementsStep
 import app.mcorg.pipeline.resources.ProjectMeasurements
@@ -21,7 +19,6 @@ import app.mcorg.presentation.handler.handlePipeline
 import app.mcorg.presentation.hxOutOfBands
 import app.mcorg.presentation.templated.dsl.pages.planResourceTableFragment
 import app.mcorg.presentation.utils.getProjectId
-import app.mcorg.presentation.utils.getUser
 import app.mcorg.presentation.utils.getWorldId
 import app.mcorg.presentation.utils.respondHtml
 import io.ktor.server.application.ApplicationCall
@@ -38,7 +35,6 @@ import kotlinx.html.stream.createHTML
  * [app.mcorg.pipeline.project.handleCreateProjectFromSchematic].
  */
 suspend fun ApplicationCall.handleAddResourcesFromSchematic() {
-    val user = this.getUser()
     val worldId = this.getWorldId()
     val projectId = this.getProjectId()
     val multipart = receiveMultipart()
@@ -58,7 +54,6 @@ suspend fun ApplicationCall.handleAddResourcesFromSchematic() {
         }
     ) {
         val upload = ReceiveSchematicStep.run(multipart)
-        ValidateWorldMemberRole<SchematicUpload>(user, Role.ADMIN, worldId).run(upload)
         val parsed = ParseSchematicStep.run(upload)
         // Multi-file here too (MCO-414): replacing a project's resource list from its schematics
         // has the same problem as creating it from them — a build with a nether side would

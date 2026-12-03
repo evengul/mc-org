@@ -2,7 +2,6 @@ package app.mcorg.pipeline.world.settings.invitations
 
 import app.mcorg.domain.model.invite.Invite
 import app.mcorg.domain.model.user.Role
-import app.mcorg.domain.model.user.TokenProfile
 import app.mcorg.pipeline.Result
 import app.mcorg.pipeline.Step
 import app.mcorg.pipeline.DatabaseSteps
@@ -85,8 +84,7 @@ suspend fun ApplicationCall.handleCreateInvitation() {
         },
     ) {
         val input = ValidateInvitationInputStep.run(parameters)
-        val validatedInput = ValidateInviterPermissionsStep(user, worldId).run(input)
-        val (invInput, targetUserId) = ValidateTargetUserStep.run(validatedInput)
+        val (invInput, targetUserId) = ValidateTargetUserStep.run(input)
         ValidateNotSelfInviteStep(user.id).run(invInput to targetUserId)
         val creationResult = CreateInvitationStep(user.id, worldId).run(invInput to targetUserId)
         val notifiedResult = SendInvitationNotificationStep(user.minecraftUsername).run(creationResult)
@@ -134,43 +132,7 @@ object ValidateInvitationInputStep : Step<Parameters, AppFailure.ValidationError
     }
 }
 
-// Step 2: Validate inviter has admin+ permissions
-class ValidateInviterPermissionsStep(
-    private val user: TokenProfile,
-    private val worldId: Int
-) : Step<CreateInvitationInput, AppFailure, CreateInvitationInput> {
-    override suspend fun process(input: CreateInvitationInput): Result<AppFailure, CreateInvitationInput> {
-        val result = DatabaseSteps.query<CreateInvitationInput, Role?>(
-            sql = SafeSQL.select("SELECT world_role FROM world_members WHERE world_id = ? AND user_id = ?"),
-            parameterSetter = { stmt, _ ->
-                stmt.setInt(1, worldId)
-                stmt.setInt(2, user.id)
-            },
-            resultMapper = { rs ->
-                if (rs.next()) {
-                    val userRole = Role.fromLevel(rs.getInt("world_role"))
-                    userRole
-                } else {
-                    null
-                }
-            }
-        ).process(input)
-
-        return when (result) {
-            is Result.Success -> {
-                val userRole = result.value
-                if (userRole == null || userRole.level > Role.ADMIN.level) {
-                    Result.failure(AppFailure.AuthError.NotAuthorized)
-                } else {
-                    Result.success(input)
-                }
-            }
-            is Result.Failure -> result
-        }
-    }
-}
-
-// Step 3: Validate target user exists
+// Step 2: Validate target user exists
 object ValidateTargetUserStep : Step<CreateInvitationInput, AppFailure, Pair<CreateInvitationInput, Int>> {
     override suspend fun process(input: CreateInvitationInput): Result<AppFailure, Pair<CreateInvitationInput, Int>> {
         return DatabaseSteps.query<CreateInvitationInput, Int?>(
@@ -201,7 +163,7 @@ object ValidateTargetUserStep : Step<CreateInvitationInput, AppFailure, Pair<Cre
     }
 }
 
-// Step 4: Validate not inviting self
+// Step 3: Validate not inviting self
 class ValidateNotSelfInviteStep(
     private val inviterUserId: Int
 ) : Step<Pair<CreateInvitationInput, Int>, AppFailure.ValidationError, Pair<CreateInvitationInput, Int>> {
@@ -215,7 +177,7 @@ class ValidateNotSelfInviteStep(
     }
 }
 
-// Step 5: Create invitation in database
+// Step 4: Create invitation in database
 class CreateInvitationStep(
     private val fromUserId: Int,
     private val worldId: Int
@@ -269,7 +231,7 @@ class CreateInvitationStep(
     }
 }
 
-// Step 6: Send invitation notification
+// Step 5: Send invitation notification
 class SendInvitationNotificationStep(
     private val inviterUsername: String
 ) : Step<CreateInvitationResult, AppFailure.DatabaseError, CreateInvitationResult> {

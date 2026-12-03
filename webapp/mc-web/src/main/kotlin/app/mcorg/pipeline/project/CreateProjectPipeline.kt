@@ -6,7 +6,6 @@ import app.mcorg.event.ProjectCreated
 import app.mcorg.event.actorDisplayName
 import app.mcorg.event.eventBus
 import java.time.Instant
-import app.mcorg.domain.model.user.Role
 import app.mcorg.pipeline.Result
 import app.mcorg.pipeline.Step
 import app.mcorg.pipeline.DatabaseSteps
@@ -14,7 +13,6 @@ import app.mcorg.pipeline.SafeSQL
 import app.mcorg.pipeline.ValidationSteps
 import app.mcorg.pipeline.failure.AppFailure
 import app.mcorg.pipeline.failure.ValidationFailure
-import app.mcorg.pipeline.world.ValidateWorldMemberRole
 import app.mcorg.presentation.handler.handlePipeline
 import app.mcorg.presentation.templated.dsl.Link
 import app.mcorg.presentation.utils.getUser
@@ -57,7 +55,6 @@ suspend fun ApplicationCall.handleCreateProject() {
         }
     ) {
         val input = ValidateProjectInputStep.run(parameters)
-        ValidateWorldMemberRole<CreateProjectInput>(user, Role.ADMIN, worldId).run(input)
         val projectId = CreateProjectStep(worldId).run(input)
         CacheManager.onProjectCreated(worldId, projectId)
         bus.publish(ProjectCreated(worldId, user.id, Instant.now(), projectId, input.name, input.type, actorName = user.actorDisplayName()))

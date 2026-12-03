@@ -141,10 +141,10 @@ fun projectDetailPage(
             // Desktop header
             div("project-detail__header") {
                 div("project-detail__header-left") {
-                    projectNameField(project, isWorldAdmin)
+                    projectNameField(project)
                     div("project-detail__meta") {
-                        projectStateField(project, isWorldAdmin)
-                        projectLocationField(project, isWorldAdmin)
+                        projectStateField(project)
+                        projectLocationField(project)
                         projectProductionsField(project, productions)
                         projectImportedFromIdea(project, user)
                     }
@@ -950,7 +950,15 @@ private fun FlowContent.farmScaleSection(
         // Guarded on there being designs at all: this section also renders for a plan whose
         // farm-scale demand nothing in the bank answers, and an empty form with a live submit
         // is a button that does nothing.
-        if (suggestions.isNotEmpty()) form(classes = "plan-farm-scale__batch") {
+        //
+        // Importing is admin-only (MCO-626), so a member sees the same designs as a list, with
+        // nothing to tick and no submit.
+        if (suggestions.isNotEmpty() && !isWorldAdmin) div("plan-farm-scale__batch") {
+            FarmSuggestionChoices.of(suggestions).forEach { choice ->
+                designChoice(choice, worldId, projectId, isWorldAdmin = false)
+            }
+        }
+        if (suggestions.isNotEmpty() && isWorldAdmin) form(classes = "plan-farm-scale__batch") {
             method = FormMethod.post
             action = "/worlds/$worldId/projects/$projectId/farm-suggestions/import"
 
@@ -1205,7 +1213,7 @@ private fun FlowContent.designChoice(
         attributes["data-farm-choice"] = choice.key
 
         div("plan-farm-scale__design-head") {
-            designSelect(recommended)
+            designSelect(recommended, selectable = isWorldAdmin)
             a(classes = "plan-farm-scale__design-link") {
                 href = Link.Ideas.single(recommended.ideaId)
                 title = "Open ${recommended.ideaName}"
@@ -1264,7 +1272,7 @@ private fun FlowContent.designChoice(
                     }
                 }
                 div("plan-farm-scale__alternative-list") {
-                    choice.alternatives.forEach { alternative -> alternativeDesign(alternative) }
+                    choice.alternatives.forEach { alternative -> alternativeDesign(alternative, selectable = isWorldAdmin) }
                 }
             }
         }
@@ -1278,9 +1286,9 @@ private fun FlowContent.designChoice(
  * construction — that is what put these designs in one group — and printing them again is the
  * duplication MCO-483 is removing, one level further in.
  */
-private fun FlowContent.alternativeDesign(suggestion: FarmSuggestion) {
+private fun FlowContent.alternativeDesign(suggestion: FarmSuggestion, selectable: Boolean) {
     div("plan-farm-scale__alternative") {
-        designSelect(suggestion)
+        designSelect(suggestion, selectable)
         suggestion.coverageHours?.let { hours ->
             span("plan-farm-scale__rate") { +hoursOfRunning(hours) }
         }
@@ -1306,7 +1314,12 @@ private fun FlowContent.alternativeDesign(suggestion: FarmSuggestion) {
  * attribute. Exclusivity within a group is enforced in `farm-suggestions.js`, and the fold means
  * the second tick is not even reachable without opening it.
  */
-private fun FlowContent.designSelect(suggestion: FarmSuggestion) {
+/** The design's name, with the box that puts it in the batch for someone who may import it (MCO-626). */
+private fun FlowContent.designSelect(suggestion: FarmSuggestion, selectable: Boolean) {
+    if (!selectable) {
+        span("plan-farm-scale__design-name") { +suggestion.ideaName }
+        return
+    }
     label("plan-farm-scale__select") {
         htmlFor = "design-select-${suggestion.ideaId}"
         checkBoxInput(classes = "plan-farm-scale__select-box") {

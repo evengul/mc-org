@@ -2,7 +2,6 @@ package app.mcorg.pipeline.project
 
 import app.mcorg.domain.model.project.Project
 import app.mcorg.domain.model.project.ProjectState
-import app.mcorg.domain.model.user.Role
 import app.mcorg.event.ProjectStatusChanged
 import app.mcorg.event.actorDisplayName
 import app.mcorg.event.eventBus
@@ -16,7 +15,6 @@ import app.mcorg.pipeline.resources.invalidateDemandOnStateChange
 import app.mcorg.pipeline.failure.AppFailure
 import app.mcorg.pipeline.failure.ValidationFailure
 import app.mcorg.pipeline.project.commonsteps.GetProjectByIdStep
-import app.mcorg.pipeline.world.ValidateWorldMemberRole
 import app.mcorg.presentation.handler.defaultHandleError
 import app.mcorg.presentation.handler.handlePipeline
 import app.mcorg.presentation.templated.dsl.projectLocationEditFragment
@@ -37,33 +35,32 @@ import io.ktor.server.request.receiveParameters
 // GET field fragments (view / edit toggle)
 // ---------------------------------------------------------------------------
 
+/**
+ * A meta field, viewed or being edited. Any member of the world may edit a project's name, state
+ * and location (docs-business, "Admin is for the real hard stuff"); the route admits members and
+ * nobody else, so there is no role to check here (MCO-626).
+ */
 private suspend fun ApplicationCall.renderMetaField(
-    render: (project: Project, isAdmin: Boolean, edit: Boolean) -> String
+    render: (project: Project, edit: Boolean) -> String
 ) {
-    val user = getUser()
-    val worldId = getWorldId()
     val projectId = getProjectId()
-    val isAdmin = ValidateWorldMemberRole<Unit>(user, Role.ADMIN, worldId).process(Unit) is Result.Success
 
     when (val result = GetProjectByIdStep.process(projectId)) {
-        is Result.Success -> {
-            val edit = request.queryParameters["mode"] == "edit" && isAdmin
-            respondHtml(render(result.value, isAdmin, edit))
-        }
+        is Result.Success -> respondHtml(render(result.value, request.queryParameters["mode"] == "edit"))
         is Result.Failure -> defaultHandleError(result.error)
     }
 }
 
-suspend fun ApplicationCall.handleGetProjectNameField() = renderMetaField { project, isAdmin, edit ->
-    if (edit) projectNameEditFragment(project) else projectNameViewFragment(project, isAdmin)
+suspend fun ApplicationCall.handleGetProjectNameField() = renderMetaField { project, edit ->
+    if (edit) projectNameEditFragment(project) else projectNameViewFragment(project)
 }
 
-suspend fun ApplicationCall.handleGetProjectStateField() = renderMetaField { project, isAdmin, edit ->
-    if (edit) projectStateEditFragment(project) else projectStateViewFragment(project, isAdmin)
+suspend fun ApplicationCall.handleGetProjectStateField() = renderMetaField { project, edit ->
+    if (edit) projectStateEditFragment(project) else projectStateViewFragment(project)
 }
 
-suspend fun ApplicationCall.handleGetProjectLocationField() = renderMetaField { project, isAdmin, edit ->
-    if (edit) projectLocationEditFragment(project) else projectLocationViewFragment(project, isAdmin)
+suspend fun ApplicationCall.handleGetProjectLocationField() = renderMetaField { project, edit ->
+    if (edit) projectLocationEditFragment(project) else projectLocationViewFragment(project)
 }
 
 // ---------------------------------------------------------------------------
@@ -72,15 +69,12 @@ suspend fun ApplicationCall.handleGetProjectLocationField() = renderMetaField { 
 
 suspend fun ApplicationCall.handleUpdateProjectName() {
     val parameters = receiveParameters()
-    val user = getUser()
-    val worldId = getWorldId()
     val projectId = getProjectId()
 
     handlePipeline<Project>(
-        onSuccess = { respondHtml(projectNameViewFragment(it, isAdmin = true)) }
+        onSuccess = { respondHtml(projectNameViewFragment(it)) }
     ) {
         val name = ValidateProjectNameInputStep.run(parameters)
-        ValidateWorldMemberRole<String>(user, Role.ADMIN, worldId).run(name)
         UpdateProjectNameStep(projectId).run(name)
         GetProjectByIdStep.run(projectId)
     }
@@ -118,11 +112,10 @@ suspend fun ApplicationCall.handleUpdateProjectStateInline() {
     val bus = eventBus
 
     handlePipeline<Project>(
-        onSuccess = { respondHtml(projectStateViewFragment(it, isAdmin = true)) }
+        onSuccess = { respondHtml(projectStateViewFragment(it)) }
     ) {
         val target = ValidateProjectStateInputStep.run(parameters)
         val reason = ValidateStateReasonInputStep.run(parameters)
-        ValidateWorldMemberRole<ProjectState>(user, Role.ADMIN, worldId).run(target)
         val current = GetProjectStateStep.run(projectId)
         ValidateStateTransitionStep(current).run(target)
         val newState = UpdateProjectStateStep(projectId, reason).run(target)
@@ -149,15 +142,12 @@ suspend fun ApplicationCall.handleUpdateProjectStateInline() {
 
 suspend fun ApplicationCall.handleUpdateProjectLocation() {
     val parameters = receiveParameters()
-    val user = getUser()
-    val worldId = getWorldId()
     val projectId = getProjectId()
 
     handlePipeline<Project>(
-        onSuccess = { respondHtml(projectLocationViewFragment(it, isAdmin = true)) }
+        onSuccess = { respondHtml(projectLocationViewFragment(it)) }
     ) {
         val coords = ValidateProjectLocationInputStep.run(parameters)
-        ValidateWorldMemberRole<Pair<Int, Int>>(user, Role.ADMIN, worldId).run(coords)
         UpdateProjectLocationStep(projectId).run(coords)
         GetProjectByIdStep.run(projectId)
     }
