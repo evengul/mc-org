@@ -50,6 +50,9 @@ class ItemSearchGlyphIT {
     /** Matched by no rule at all, so it must draw the crossed-box unmapped mark. */
     private val unmappedId = "minecraft:glyphit_no_rule_covers_this"
 
+    /** Exact match for "rankit", behind 25 variants that sort above it Z→A (MCO-451). */
+    private val rankitId = "minecraft:rankit"
+
     @BeforeAll
     fun setup() {
         runBlocking {
@@ -58,7 +61,22 @@ class ItemSearchGlyphIT {
             version()
             item(woolId, "Glyphit Cyan Wool")
             item(unmappedId, "Glyphit Unmappable Thing")
+            // MCO-451: 25 variants that sort above the plain block in a Z→A catalog, so a
+            // truncate-then-rank search never shows the exact match at all.
+            (1..25).forEach { item("minecraft:rankit_variant_$it", "Rankit Variant $it (Block)") }
+            item(rankitId, "Rankit (Block)")
         }
+    }
+
+    @Test
+    fun `the exact match ranks first and survives the twenty-result limit`() = testApplication {
+        setupRoutes()
+
+        val body = client.get("/items/search?q=rankit&versionRangeType=unbounded").bodyAsText()
+
+        val ids = Regex("data-item-id=\"([^\"]+)\"").findAll(body).map { it.groupValues[1] }.toList()
+        assertEquals(20, ids.size)
+        assertEquals(rankitId, ids.first())
     }
 
     @Test
