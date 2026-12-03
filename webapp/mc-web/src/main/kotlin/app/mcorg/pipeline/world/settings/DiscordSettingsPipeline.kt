@@ -44,7 +44,8 @@ private fun validationError(failure: ValidationFailure) = AppFailure.ValidationE
  *
  * **This list is coupled to `seam-discord/src/render.ts` by hand.** When the Worker learns a new
  * type, widen this — and note that existing subscriptions keep their stored filter, so they must
- * be reconnected to pick it up. See `documentation/webhook-contract.md`.
+ * be reconnected to pick it up, or widened by a migration as `V2_83_0` did for `idea_imported`.
+ * See `documentation/webhook-contract.md`.
  */
 private val DISCORD_RENDERED_EVENTS = listOf(
     "project_created",

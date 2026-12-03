@@ -244,7 +244,9 @@ Other consumers are unaffected and may still subscribe with `["*"]`.
 
 `idea_imported` was the first type added after that decision (MCO-701). Rather than ask every
 connected world to reconnect, `V2_83_0` appended it to the stored filter of every Discord
-subscription that has an explicit list. A future widening can do the same.
+subscription whose explicit list already holds `project_created`: an import is a new project, so
+a channel that asked for new projects gets these too, and a hand-narrowed filter that left
+`project_created` out is left alone. A future widening can do the same.
 
 Reconnecting is safe: a world has at most one **active** subscription per Discord channel (a
 partial unique index on `(world_id, metadata->>'discord_channel_id')`), and connecting a channel
