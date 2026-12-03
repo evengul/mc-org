@@ -50,6 +50,9 @@ class ItemSearchGlyphIT {
     /** Matched by no rule at all, so it must draw the crossed-box unmapped mark. */
     private val unmappedId = "minecraft:glyphit_no_rule_covers_this"
 
+    /** Exact match for "rankit", behind 25 variants that sort above it Z→A (MCO-451). */
+    private val rankitId = "minecraft:rankit"
+
     @BeforeAll
     fun setup() {
         runBlocking {
@@ -64,8 +67,6 @@ class ItemSearchGlyphIT {
             item(rankitId, "Rankit (Block)")
         }
     }
-
-    private val rankitId = "minecraft:rankit"
 
     @Test
     fun `the exact match ranks first and survives the twenty-result limit`() = testApplication {
