@@ -781,6 +781,38 @@ class ImportIdeaReviewIT : WithUser() {
         assertEquals(before, countProjects())
     }
 
+    // The world is a form field here, not a path segment, so no route plugin can gate it: the
+    // pipeline's admin check is the only thing between a plain member and a new project (MCO-626).
+    @Test
+    fun `a plain member cannot review an import into their world`() = testApplication {
+        setupRoutes()
+        val member = createExtraUser("idea-review-member")
+        addWorldMember(member.id, worldId, Role.MEMBER)
+
+        val response = client.get("/ideas/$ideaId/import/review?worldId=$worldId") {
+            addAuthCookie(this, member)
+        }
+
+        assertEquals(HttpStatusCode.Forbidden, response.status)
+    }
+
+    @Test
+    fun `a plain member cannot import into their world`() = testApplication {
+        setupRoutes()
+        val member = createExtraUser("idea-import-member")
+        addWorldMember(member.id, worldId, Role.MEMBER)
+        val before = countProjects()
+
+        val response = client.post("/ideas/$ideaId/import") {
+            addAuthCookie(this, member)
+            contentType(ContentType.Application.FormUrlEncoded)
+            setBody("worldId=$worldId&" + materials("minecraft:iron_ingot" to 1))
+        }
+
+        assertEquals(HttpStatusCode.Forbidden, response.status)
+        assertEquals(before, countProjects())
+    }
+
     // ---- MCO-315 — a list wider than the old request-parameter cap -------------------
 
     @Test
@@ -1048,6 +1080,22 @@ class ImportIdeaReviewIT : WithUser() {
                 stmt.setInt(3, quantity)
             }
         ).process(Unit)
+    }
+
+    private fun addWorldMember(userId: Int, worldId: Int, role: Role) = runBlocking {
+        DatabaseSteps.update<Unit>(
+            SafeSQL.insert("INSERT INTO world_members (user_id, world_id, display_name, world_role) VALUES (?, ?, ?, ?)"),
+            parameterSetter = { stmt, _ ->
+                stmt.setInt(1, userId)
+                stmt.setInt(2, worldId)
+                stmt.setString(3, "member-$userId")
+                stmt.setInt(4, role.level)
+            }
+        ).process(Unit)
+        CacheManager.onMemberAdded(userId, worldId)
+        CacheManager.worldMemberRole.asMap().keys
+            .filter { it.startsWith("$userId:$worldId:") }
+            .forEach { CacheManager.worldMemberRole.invalidate(it) }
     }
 
     private fun countProjects(): Int = runBlocking {

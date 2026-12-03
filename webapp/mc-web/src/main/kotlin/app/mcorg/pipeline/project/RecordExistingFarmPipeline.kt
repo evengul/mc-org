@@ -6,7 +6,6 @@ import app.mcorg.domain.model.minecraft.Dimension
 import app.mcorg.domain.model.minecraft.Item
 import app.mcorg.domain.model.minecraft.MinecraftLocation
 import app.mcorg.domain.model.project.ProjectType
-import app.mcorg.domain.model.user.Role
 import app.mcorg.pipeline.Step
 import app.mcorg.event.ProjectCreated
 import app.mcorg.event.actorDisplayName
@@ -17,7 +16,6 @@ import app.mcorg.pipeline.SafeSQL
 import app.mcorg.pipeline.failure.AppFailure
 import app.mcorg.pipeline.failure.ValidationFailure
 import app.mcorg.pipeline.project.resources.GetItemsInWorldVersionStep
-import app.mcorg.pipeline.world.ValidateWorldMemberRole
 import app.mcorg.presentation.handler.handlePipeline
 import app.mcorg.presentation.templated.dsl.Link
 import app.mcorg.presentation.utils.getUser
@@ -80,7 +78,6 @@ suspend fun ApplicationCall.handleRecordExistingFarm() {
         }
     ) {
         val input = ValidateRecordExistingFarmInputStep(validItems).run(parameters)
-        ValidateWorldMemberRole<RecordExistingFarmInput>(user, Role.ADMIN, worldId).run(input)
         val projectId = CreateExistingFarmStep(worldId).run(input)
         // A farm recorded straight into DONE is new world supply the moment it exists, so every
         // stored plan that gathers what it makes is now wrong (MCO-404).

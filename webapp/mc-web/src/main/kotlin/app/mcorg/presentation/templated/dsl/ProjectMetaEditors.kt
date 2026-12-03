@@ -56,17 +56,17 @@ private fun FlowContent.editActions(cancelViewUrl: String, targetId: String) {
 // Name
 // ---------------------------------------------------------------------------
 
-fun FlowContent.projectNameField(project: Project, isAdmin: Boolean) {
+fun FlowContent.projectNameField(project: Project) {
     div("project-meta-field project-meta-field--name") {
         id = nameFieldId(project.id)
-        nameViewInner(project, isAdmin)
+        nameViewInner(project)
     }
 }
 
-fun projectNameViewFragment(project: Project, isAdmin: Boolean): String =
+fun projectNameViewFragment(project: Project): String =
     createHTML().div("project-meta-field project-meta-field--name") {
         id = nameFieldId(project.id)
-        nameViewInner(project, isAdmin)
+        nameViewInner(project)
     }
 
 fun projectNameEditFragment(project: Project): String =
@@ -75,9 +75,9 @@ fun projectNameEditFragment(project: Project): String =
         nameEditInner(project)
     }
 
-private fun DIV.nameViewInner(project: Project, isAdmin: Boolean) {
+private fun DIV.nameViewInner(project: Project) {
     h1("project-detail__name") { +project.name }
-    if (isAdmin) editTrigger("${metaBase(project)}/name?mode=edit", nameFieldId(project.id), "Edit project name")
+    editTrigger("${metaBase(project)}/name?mode=edit", nameFieldId(project.id), "Edit project name")
 }
 
 private fun DIV.nameEditInner(project: Project) {
@@ -101,17 +101,17 @@ private fun DIV.nameEditInner(project: Project) {
 // State
 // ---------------------------------------------------------------------------
 
-fun FlowContent.projectStateField(project: Project, isAdmin: Boolean) {
+fun FlowContent.projectStateField(project: Project) {
     div("project-meta-field") {
         id = stateFieldId(project.id)
-        stateViewInner(project, isAdmin)
+        stateViewInner(project)
     }
 }
 
-fun projectStateViewFragment(project: Project, isAdmin: Boolean): String =
+fun projectStateViewFragment(project: Project): String =
     createHTML().div("project-meta-field") {
         id = stateFieldId(project.id)
-        stateViewInner(project, isAdmin)
+        stateViewInner(project)
     }
 
 fun projectStateEditFragment(project: Project): String =
@@ -120,10 +120,10 @@ fun projectStateEditFragment(project: Project): String =
         stateEditInner(project)
     }
 
-private fun DIV.stateViewInner(project: Project, isAdmin: Boolean) {
+private fun DIV.stateViewInner(project: Project) {
     projectStateBadge(project.state)
     if (project.state == ProjectState.DECOMMISSIONED) decommissionNote(project)
-    if (isAdmin) editTrigger("${metaBase(project)}/state?mode=edit", stateFieldId(project.id), "Change project state")
+    editTrigger("${metaBase(project)}/state?mode=edit", stateFieldId(project.id), "Change project state")
 }
 
 /**
@@ -174,17 +174,17 @@ private fun DIV.stateEditInner(project: Project) {
 // Location (X/Z — "where is the build")
 // ---------------------------------------------------------------------------
 
-fun FlowContent.projectLocationField(project: Project, isAdmin: Boolean) {
+fun FlowContent.projectLocationField(project: Project) {
     div("project-meta-field") {
         id = locationFieldId(project.id)
-        locationViewInner(project, isAdmin)
+        locationViewInner(project)
     }
 }
 
-fun projectLocationViewFragment(project: Project, isAdmin: Boolean): String =
+fun projectLocationViewFragment(project: Project): String =
     createHTML().div("project-meta-field") {
         id = locationFieldId(project.id)
-        locationViewInner(project, isAdmin)
+        locationViewInner(project)
     }
 
 fun projectLocationEditFragment(project: Project): String =
@@ -193,14 +193,14 @@ fun projectLocationEditFragment(project: Project): String =
         locationEditInner(project)
     }
 
-private fun DIV.locationViewInner(project: Project, isAdmin: Boolean) {
+private fun DIV.locationViewInner(project: Project) {
     val loc = project.location
     if (loc != null) {
         span("project-detail__location") { +"X: ${loc.x}, Z: ${loc.z}" }
-        if (isAdmin) editTrigger("${metaBase(project)}/location?mode=edit", locationFieldId(project.id), "Edit location")
+        editTrigger("${metaBase(project)}/location?mode=edit", locationFieldId(project.id), "Edit location")
     } else {
         span("project-detail__location project-detail__location--unset") { +"No location set" }
-        if (isAdmin) editTrigger("${metaBase(project)}/location?mode=edit", locationFieldId(project.id), "Set location")
+        editTrigger("${metaBase(project)}/location?mode=edit", locationFieldId(project.id), "Set location")
     }
 }
 

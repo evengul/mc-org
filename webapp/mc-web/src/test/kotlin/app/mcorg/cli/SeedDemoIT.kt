@@ -2,6 +2,7 @@ package app.mcorg.cli
 
 import app.mcorg.test.postgres.DatabaseTestExtension
 import kotlinx.coroutines.runBlocking
+import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
@@ -31,6 +32,18 @@ class SeedDemoIT {
         insertVersion(fullVersion, SEED_ITEM_IDS)
         // Everything but stone bricks, so a seed against it has to refuse rather than half-write.
         insertVersion(partialVersion, SEED_ITEM_IDS - "minecraft:stone_bricks")
+    }
+
+    /**
+     * The seeded designs are public, and the bank is shared by every IT class in the container:
+     * left behind, "Oak Tree Farm" answered FarmSuggestionIT's oak-log demand whenever this class
+     * happened to run first, which is down to the order the filesystem lists the test files in.
+     */
+    @AfterAll
+    fun removeWhatWasSeeded() {
+        val seeded = "SELECT user_id FROM minecraft_profiles WHERE uuid LIKE 'seed-%-uuid'"
+        DatabaseTestExtension.executeSQL("DELETE FROM world WHERE id IN (SELECT world_id FROM world_members WHERE user_id IN ($seeded))")
+        DatabaseTestExtension.executeSQL("DELETE FROM ideas WHERE created_by IN ($seeded)")
     }
 
     @Test

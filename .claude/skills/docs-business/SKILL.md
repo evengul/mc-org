@@ -42,8 +42,13 @@ Lower level number = higher authority. Check: `role.isHigherThanOrEqualTo(Role.A
 `WorldAdminPlugin` only when the action is world-level and hard to reverse; inside a project,
 members can do what admins can. Don't hide a project control from members either — a route that
 lets members through behind a panel that only draws its controls for admins is the same gate.
-*(The MEMBER row said "Create/edit own projects" until 2026-10-07. Several project-page controls
-are still drawn for admins only (`isWorldAdmin` in `ProjectDetailPage`); they predate this rule.)*
+*(The MEMBER row said "Create/edit own projects" until 2026-10-07. The name, state and location
+editors and the schematic upload were admin-only until MCO-626, 2026-12-03.)* What
+`isWorldAdmin` still decides on the project page is world-level: a farm-suggestion dismissal
+overrides the world's farm-scale threshold, and importing a design creates a project.
+**Creating a project** stays admin-only (the create, schematic, farm and design-import routes),
+gated by `WorldAdminPlugin` at the route; `WorldAdminGatesIT` mounts the real routing to pin both
+sides of the line.
 
 ---
 

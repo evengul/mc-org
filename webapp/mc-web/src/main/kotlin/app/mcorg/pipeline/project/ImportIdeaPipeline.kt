@@ -216,6 +216,9 @@ suspend fun ApplicationCall.handleReviewIdeaImport() {
             )
         }
     ) {
+        // The one admin check that stays in a pipeline (MCO-626): the target world is a query
+        // parameter here and a form field on the POST, not a path segment, so no world route
+        // plugin sees it. It is the only gate on this route; the import ITs pin it.
         ValidateWorldMemberRole<Pair<Int, Int>>(user, Role.ADMIN, worldId).run(worldId to ideaId)
         ValidateVersionRangeStep.run(worldId to ideaId)
         val ideaData = GetIdeaForImportStep.run(ImportSelection(ideaId, chosenBuildTimeMode))
@@ -274,6 +277,7 @@ suspend fun ApplicationCall.handleImportIdea() {
             }
         }
     ) {
+        // In the pipeline for the same reason as the review above: the world is in the body.
         ValidateWorldMemberRole<Pair<Int, Int>>(user, Role.ADMIN, worldId).run(worldId to ideaId)
         ValidateVersionRangeStep.run(worldId to ideaId)
         // The variant the user was looking at when they submitted. Re-read rather than trusted

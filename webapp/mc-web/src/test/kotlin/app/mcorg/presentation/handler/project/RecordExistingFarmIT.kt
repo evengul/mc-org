@@ -1,6 +1,5 @@
 package app.mcorg.presentation.handler.project
 
-import app.mcorg.config.CacheManager
 import app.mcorg.domain.model.minecraft.Item
 import app.mcorg.domain.model.minecraft.MinecraftVersion
 import app.mcorg.domain.model.minecraft.ServerData
@@ -8,7 +7,6 @@ import app.mcorg.domain.model.project.ProjectStage
 import app.mcorg.domain.model.project.ProjectState
 import app.mcorg.domain.model.resources.ResourceQuantity
 import app.mcorg.domain.model.resources.ResourceSource
-import app.mcorg.domain.model.user.Role
 import app.mcorg.pipeline.DatabaseSteps
 import app.mcorg.pipeline.Result
 import app.mcorg.pipeline.SafeSQL
@@ -204,22 +202,8 @@ class RecordExistingFarmIT : WithUser() {
     }
 
     // ---- auth -----------------------------------------------------------------
-
-    @Test
-    fun `a world member without admin role cannot record a farm`() = testApplication {
-        setupRoutes()
-        val member = createExtraUser("member-cannot-record-farm")
-        addWorldMember(member.id, worldId, Role.MEMBER, "member-${member.id}")
-
-        val response = client.post("/worlds/$worldId/projects/farm") {
-            addAuthCookie(this, member)
-            contentType(ContentType.Application.FormUrlEncoded)
-            setBody("farmName=Member Farm&productions[minecraft:bamboo]=10")
-        }
-
-        assertEquals(HttpStatusCode.Forbidden, response.status)
-        assertNull(readProject(worldId, "Member Farm"))
-    }
+    // A plain member is refused by the route's WorldAdminPlugin, which this file's copy of the
+    // routing leaves out: WorldAdminGatesIT tests that against WorldHandler itself (MCO-626).
 
     @Test
     fun `unauthenticated requests redirect`() = testApplication {
@@ -316,21 +300,5 @@ class RecordExistingFarmIT : WithUser() {
             sql = SafeSQL.delete("DELETE FROM projects WHERE id = ?"),
             parameterSetter = { stmt, id -> stmt.setInt(1, id) }
         ).process(projectId)
-    }
-
-    private fun addWorldMember(userId: Int, worldId: Int, role: Role, displayName: String) = runBlocking {
-        DatabaseSteps.update<Unit>(
-            SafeSQL.insert("INSERT INTO world_members (user_id, world_id, display_name, world_role) VALUES (?, ?, ?, ?)"),
-            parameterSetter = { stmt, _ ->
-                stmt.setInt(1, userId)
-                stmt.setInt(2, worldId)
-                stmt.setString(3, displayName)
-                stmt.setInt(4, role.level)
-            }
-        ).process(Unit)
-        CacheManager.onMemberAdded(userId, worldId)
-        CacheManager.worldMemberRole.asMap().keys
-            .filter { it.startsWith("$userId:$worldId:") }
-            .forEach { CacheManager.worldMemberRole.invalidate(it) }
     }
 }

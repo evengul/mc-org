@@ -207,14 +207,19 @@ class WorldHandler {
                     }
                 }
                 route("/projects") {
-                    post {
-                        call.handleCreateProject()
+                    // Creating a project is an admin's call (MCO-626). On the method node only:
+                    // a plugin on `/projects` itself would gate every member route beneath it.
+                    method(HttpMethod.Post) {
+                        install(WorldAdminPlugin)
+                        handle {
+                            call.handleCreateProject()
+                        }
                     }
-                    // Grouped so the upload cap runs as a plugin, ahead of the body read and
-                    // ahead of the Role.ADMIN check these two do inside their pipelines — an
-                    // unauthorized member could otherwise make the server buffer the file first
-                    // and only then be refused (MCO-345). The URLs are unchanged.
+                    // Grouped so the role gate and the upload cap both run as plugins, ahead of
+                    // the body read: a member is refused before the server buffers the file
+                    // (MCO-345, MCO-626). The URLs are unchanged.
                     route("/from-schematic") {
+                        install(WorldAdminPlugin)
                         limitSchematicUploads()
                         post("/review") {
                             call.handleReviewSchematic()
@@ -223,8 +228,11 @@ class WorldHandler {
                             call.handleCreateProjectFromSchematic()
                         }
                     }
-                    post("/farm") {
-                        call.handleRecordExistingFarm()
+                    route("/farm") {
+                        install(WorldAdminPlugin)
+                        post {
+                            call.handleRecordExistingFarm()
+                        }
                     }
                     route("/{projectId}") {
                         install(ProjectParamPlugin)
@@ -241,9 +249,13 @@ class WorldHandler {
                             }
                         }
                         // Opens the batch review wizard for the designs ticked on the plan
-                        // (MCO-459). Creates nothing itself — see the handler.
-                        post("/farm-suggestions/import") {
-                            call.handleStartFarmSuggestionImport()
+                        // (MCO-459). Creates nothing itself, but every step of the wizard is an
+                        // import, which is admin-only, so the way in is too (MCO-626).
+                        route("/farm-suggestions/import") {
+                            install(WorldAdminPlugin)
+                            post {
+                                call.handleStartFarmSuggestionImport()
+                            }
                         }
                         // Taking an item out of the "Worth a farm" panel for the whole world
                         // (MCO-407). Admin-gated here rather than in the handler, and admin
@@ -265,6 +277,8 @@ class WorldHandler {
                             get { call.handleGetProjectSettings() }
                             patch("/storage-tracked") { call.handleSetStorageTracked() }
                         }
+                        // Participant-level: inside a project, members can do what admins can
+                        // (docs-business, "Admin is for the real hard stuff"; MCO-626).
                         route("/meta") {
                             get("/name") { call.handleGetProjectNameField() }
                             patch("/name") { call.handleUpdateProjectName() }
@@ -290,6 +304,8 @@ class WorldHandler {
                         route("/resources") {
                             // World-membership gate (MCO-247) now lives at the /{worldId}
                             // level above, covering this whole resource-mutation family too.
+                            // Participant-level like the rest of a project's list: replacing it is
+                            // project work, and the old list is one upload away (MCO-626).
                             route("/from-schematic") {
                                 limitSchematicUploads()
                                 post {

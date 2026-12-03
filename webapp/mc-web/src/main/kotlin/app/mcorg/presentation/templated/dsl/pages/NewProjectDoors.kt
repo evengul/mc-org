@@ -15,6 +15,7 @@ import app.mcorg.presentation.hxOnSuccess
 import app.mcorg.presentation.hxPost
 import app.mcorg.presentation.hxSwap
 import app.mcorg.presentation.hxTarget
+import app.mcorg.presentation.templated.dsl.emptyState
 import app.mcorg.presentation.templated.dsl.emptyStateCards
 import app.mcorg.presentation.templated.dsl.newProjectMenu
 import kotlinx.html.ButtonType
@@ -43,7 +44,17 @@ import kotlinx.html.textArea
  * so a page rendering one must render the other. This file used to be the Projects tab, which
  * rendered the same block; MCO-692 removed the tab and kept the doors.
  */
-fun kotlinx.html.FlowContent.worldEmptyState(worldId: Int) {
+fun kotlinx.html.FlowContent.worldEmptyState(worldId: Int, canCreate: Boolean) {
+    // A member can neither create a project nor import one (MCO-626), so both cards below would
+    // offer what the server refuses. The member is told who adds projects instead.
+    if (!canCreate) {
+        emptyState(
+            id = "projects-empty-state",
+            heading = "No projects yet",
+            body = "The admins of this world add its projects.",
+        )
+        return
+    }
     emptyStateCards(id = "projects-empty-state") {
         div("empty-state-card") {
             h2("empty-state-card__heading") { +"Plan your own project" }
