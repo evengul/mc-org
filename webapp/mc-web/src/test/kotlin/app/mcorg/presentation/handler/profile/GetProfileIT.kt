@@ -17,6 +17,7 @@ import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.extension.ExtendWith
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @ExtendWith(DatabaseTestExtension::class)
@@ -33,6 +34,25 @@ class GetProfileIT : WithUser() {
 
         assertEquals(HttpStatusCode.OK, response.status)
         assertContains(response.bodyAsText(), user.minecraftUsername)
+    }
+
+    @Test
+    fun `Profile links the admin page for a superadmin`() = testApplication {
+        val client = setup()
+        val admin = createExtraUser("superadmin")
+
+        val body = client.get("/profile") { addAuthCookie(this, admin) }.bodyAsText()
+
+        assertContains(body, "href=\"/admin\"")
+    }
+
+    @Test
+    fun `Profile does not link the admin page for anyone else`() = testApplication {
+        val client = setup()
+
+        val body = client.get("/profile") { addAuthCookie(this) }.bodyAsText()
+
+        assertFalse(body.contains("href=\"/admin\""), "a plain user's profile links /admin")
     }
 
     private fun ApplicationTestBuilder.setup(): HttpClient {
