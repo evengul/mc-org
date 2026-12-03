@@ -37,10 +37,30 @@ class EventEnvelopeTest {
     @Test
     fun `system-originated event serializes actor as null`() {
         val json = EventEnvelope.serialize(
-            IdeaImported(worldId = 1, actorId = null, timestamp = ts, ideaId = 5, name = "Auto-sorter")
+            IdeaImported(
+                worldId = 1, actorId = null, timestamp = ts, ideaId = 5, projectId = 9,
+                name = "Auto-sorter", type = ProjectType.TECHNICAL, alreadyBuilt = false,
+            )
         )
         val obj = Json.parseToJsonElement(json).jsonObject
         assertEquals(JsonNull, obj["actor"])
+    }
+
+    @Test
+    fun `idea_imported data carries project_created's keys plus its origin (MCO-701)`() {
+        val json = EventEnvelope.serialize(
+            IdeaImported(
+                worldId = 1, actorId = 42, timestamp = ts, ideaId = 5, projectId = 9,
+                name = "Iron Farm", type = ProjectType.FARMING, alreadyBuilt = true, actorName = "even",
+            )
+        )
+        val data = Json.parseToJsonElement(json).jsonObject["data"]!!.jsonObject
+        assertEquals(setOf("idea_id", "project_id", "name", "type", "already_built"), data.keys)
+        assertEquals(5, data["idea_id"]!!.jsonPrimitive.content.toInt())
+        assertEquals(9, data["project_id"]!!.jsonPrimitive.content.toInt())
+        assertEquals("Iron Farm", data["name"]!!.jsonPrimitive.content)
+        assertEquals("FARMING", data["type"]!!.jsonPrimitive.content)
+        assertEquals("true", data["already_built"]!!.jsonPrimitive.content)
     }
 
     @Test
@@ -58,7 +78,10 @@ class EventEnvelopeTest {
     @Test
     fun `actor_name serializes as null when absent (MCO-239)`() {
         val json = EventEnvelope.serialize(
-            IdeaImported(worldId = 1, actorId = null, timestamp = ts, ideaId = 5, name = "Auto-sorter")
+            IdeaImported(
+                worldId = 1, actorId = null, timestamp = ts, ideaId = 5, projectId = 9,
+                name = "Auto-sorter", type = ProjectType.TECHNICAL, alreadyBuilt = false,
+            )
         )
         val obj = Json.parseToJsonElement(json).jsonObject
         assertEquals(JsonNull, obj["actor_name"])

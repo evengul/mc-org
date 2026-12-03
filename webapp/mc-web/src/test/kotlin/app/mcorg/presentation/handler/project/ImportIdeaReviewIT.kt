@@ -2,6 +2,10 @@ package app.mcorg.presentation.handler.project
 
 import app.mcorg.domain.model.minecraft.MinecraftVersion
 import app.mcorg.domain.model.project.ProjectStage
+import app.mcorg.domain.model.project.ProjectType
+import app.mcorg.event.IdeaImported
+import app.mcorg.event.ProjectCreated
+import app.mcorg.event.actorDisplayName
 import app.mcorg.domain.model.project.ProjectState
 import app.mcorg.domain.model.user.Role
 import app.mcorg.config.CacheManager
@@ -18,6 +22,7 @@ import app.mcorg.pipeline.world.CreateWorldInput
 import app.mcorg.pipeline.world.CreateWorldStep
 import app.mcorg.presentation.plugins.AuthPlugin
 import app.mcorg.presentation.plugins.IdeaParamPlugin
+import app.mcorg.test.RecordedEvents
 import app.mcorg.test.WithUser
 import app.mcorg.test.postgres.DatabaseTestExtension
 import io.ktor.client.request.get
@@ -586,6 +591,56 @@ class ImportIdeaReviewIT : WithUser() {
             "no invented gathering work for a build that already exists",
         )
         assertEquals(ideaId, getProjectIdeaId(projectId), "and the link back to the idea survives")
+    }
+
+    @Test
+    fun `an import is announced by one IdeaImported and no ProjectCreated (MCO-701)`() = testApplication {
+        setupRoutes()
+        RecordedEvents.start()
+        val client = createClient { followRedirects = false }
+
+        val response = client.post("/ideas/$ideaId/import") {
+            addAuthCookie(this)
+            contentType(ContentType.Application.FormUrlEncoded)
+            setBody("worldId=$worldId&name=Announced Iron Farm&" + materials("minecraft:iron_ingot" to 64))
+        }
+
+        assertEquals(HttpStatusCode.SeeOther, response.status, response.bodyAsText())
+        val projectId = response.headers["Location"]!!.substringAfterLast("/").toInt()
+
+        // The owner's decision: one event per action. The bot renders idea_imported as the new
+        // project, so a ProjectCreated as well would post the same project twice.
+        assertEquals(emptyList(), RecordedEvents.of<ProjectCreated> { it.projectId == projectId })
+        val published = RecordedEvents.of<IdeaImported> { it.projectId == projectId }
+        assertEquals(1, published.size, "events published for project $projectId: $published")
+        val event = published.single()
+        assertEquals(worldId, event.worldId)
+        assertEquals(user.id, event.actorId)
+        assertEquals(user.actorDisplayName(), event.actorName)
+        assertEquals(ideaId, event.ideaId)
+        assertEquals("Announced Iron Farm", event.name, "the name the review screen gave the project")
+        assertEquals(ProjectType.FARMING, event.type, "a FARM idea becomes a FARMING project")
+        assertFalse(event.alreadyBuilt)
+    }
+
+    @Test
+    fun `an already-built import says so in its announcement (MCO-701)`() = testApplication {
+        setupRoutes()
+        RecordedEvents.start()
+        val client = createClient { followRedirects = false }
+
+        val response = client.post("/ideas/$ideaId/import") {
+            addAuthCookie(this)
+            contentType(ContentType.Application.FormUrlEncoded)
+            setBody("worldId=$worldId&name=Announced Standing Farm&alreadyBuilt=on&" + materials("minecraft:iron_ingot" to 64))
+        }
+
+        assertEquals(HttpStatusCode.SeeOther, response.status, response.bodyAsText())
+        val projectId = response.headers["Location"]!!.substringAfterLast("/").toInt()
+
+        assertEquals(emptyList(), RecordedEvents.of<ProjectCreated> { it.projectId == projectId })
+        val event = RecordedEvents.of<IdeaImported> { it.projectId == projectId }.single()
+        assertTrue(event.alreadyBuilt, "the project is DONE at creation, and the announcement must not read as a plan")
     }
 
     @Test
