@@ -111,7 +111,7 @@ class ImportIdeaReviewIT : WithUser() {
 
         // MCO-321, from a real world-eater schematic: 55 dragon eggs, one per TNT duper. A
         // dragon egg has an ordinary block loot table, so the graph produced a source and the
-        // review screen said nothing — the plan then read "0 / 55 — Break Block".
+        // review screen said nothing — the plan then read "0 / 55 — Break block".
         seedItem("minecraft:dragon_egg", "Dragon Egg")
         cappedIdeaId = createIdea("World Eater")
         addRequirement(cappedIdeaId, "minecraft:dragon_egg", 55)

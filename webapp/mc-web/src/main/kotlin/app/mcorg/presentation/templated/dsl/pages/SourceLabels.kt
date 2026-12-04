@@ -86,10 +86,12 @@ internal fun trySourceMethodLabel(sourceKey: String): String = try {
     sourceKey.substringAfterLast(':').replace('_', ' ').replaceFirstChar { it.uppercaseChar() }
 }
 
-private fun namesItsTarget(type: SourceType): Boolean = type in setOf(
+private val NAMED_BY_TARGET = setOf(
     SourceType.LootTypes.BLOCK, SourceType.LootTypes.BLOCK_INTERACT,
     SourceType.LootTypes.ENTITY, SourceType.LootTypes.ENTITY_INTERACT,
 )
+
+private fun namesItsTarget(type: SourceType): Boolean = type in NAMED_BY_TARGET
 
 private fun prettyFilename(filename: String): String =
     filename.substringAfterLast('/').substringBeforeLast('.').replace('_', ' ')

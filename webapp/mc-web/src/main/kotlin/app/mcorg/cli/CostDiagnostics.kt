@@ -425,7 +425,7 @@ private suspend fun run(args: List<String>): Int {
                 .minOfOrNull { model.costOf(it, item) } ?: UnitCostModel.UNREACHABLE
             n++
             println(
-                "  %-34s %-18s %8s   next %s".format(
+                "  %-34s %-22s %8s   next %s".format(
                     item.id.substringAfter(':'), method(pick), fmt(mine),
                     if (runnerUp >= UnitCostModel.UNREACHABLE) "only route" else fmt(runnerUp)
                 )

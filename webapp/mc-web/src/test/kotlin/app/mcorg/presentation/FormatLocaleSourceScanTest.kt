@@ -17,7 +17,12 @@ import kotlin.test.fail
  */
 class FormatLocaleSourceScanTest {
 
-    private val formatCall = Regex(""""[^"\r\n]*%[^"\r\n]*"\.format\(\s*([^\s,)]*)""")
+    /**
+     * A one-line string literal followed by `.format(`. It does not see raw `"""…"""` strings, a
+     * literal and `.format(` split across lines, a pattern held in a val, or `String.format`; none
+     * exists in `src/main` today, and a new one should be written in the form this sees.
+     */
+    private val formatCall =Regex(""""[^"\r\n]*%[^"\r\n]*"\.format\(\s*([^\s,)]*)""")
 
     @Test
     fun `every format call in src main names its locale`() {
