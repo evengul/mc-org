@@ -103,5 +103,5 @@ internal fun carriedText(carried: List<CarriedBoxes>): String {
 private fun driftTitle(measured: MeasuredStock): String {
     val seen = measured.oldestSeenAt ?: return "Measured in ${measured.containerCount} tagged container(s)."
     return "Measured in ${measured.containerCount} tagged container(s). " +
-        "Oldest reading ${seen.formatAsRelative()} — a container nobody has been near is not re-read."
+        "Oldest reading ${seen.formatAsRelative()} . A container nobody has been near is not re-read."
 }

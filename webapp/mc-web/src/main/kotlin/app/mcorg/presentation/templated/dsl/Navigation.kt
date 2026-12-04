@@ -92,7 +92,7 @@ fun FlowContent.appHeader(
         div("app-header__desktop") {
             a(classes = "app-header__logo") {
                 href = "/"
-                attributes["aria-label"] = "Seam — home"
+                attributes["aria-label"] = "Seam home"
                 img(alt = "Seam", src = "/static/seam-lockup-horizontal.svg", classes = "app-header__logo-img") {
                     attributes["width"] = "111"
                     attributes["height"] = "40"

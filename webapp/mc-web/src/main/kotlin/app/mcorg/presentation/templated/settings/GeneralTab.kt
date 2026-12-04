@@ -135,7 +135,7 @@ private fun FlowContent.versionImpactBody(worldId: Int, impact: WorldVersionImpa
                     +countPhrase(impact.itemCount, "item")
                     +" this world still refers to, across "
                     +countPhrase(impact.projectCount, "project")
-                    +". They are kept, not deleted — the plan will show them as missing so you can swap them."
+                    +". They are kept, and the plan shows them as missing so you can swap them."
                 }
                 impact.projects.forEach { project ->
                     div("version-impact__project") {
@@ -145,7 +145,7 @@ private fun FlowContent.versionImpactBody(worldId: Int, impact: WorldVersionImpa
                                 li {
                                     span("version-impact__item-name") { +item.name }
                                     span("subtle") {
-                                        +" — ${item.usages.joinToString(", ") { it.label }}"
+                                        +" · ${item.usages.joinToString(", ") { it.label }}"
                                     }
                                 }
                             }
@@ -283,7 +283,6 @@ fun FORM.preferredWoodSpeciesForm(world: World) {
 fun DIV.generalSection(data: SettingsPageData) {
     section(
         title = "General",
-        subtitle = "Configure basic settings for your world",
         card = true,
     ) {
         form { worldNameForm(data.world) }

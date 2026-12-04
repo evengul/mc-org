@@ -73,10 +73,10 @@ fun FlowContent.manualOrderingSection(
             if (orderings.isNotEmpty()) {
                 span("section-note") {
                     +if (generatedEdgeCount == 1) {
-                        "1 edge is generated from farm output — these are the ones you added by hand"
+                        "1 edge is generated from farm output. These are the ones you added by hand"
                     } else {
-                        "$generatedEdgeCount edges are generated from farm output — " +
-                            "these are the ones you added by hand"
+                        "$generatedEdgeCount edges are generated from farm output. " +
+                            "These are the ones you added by hand"
                     }
                 }
             }
@@ -105,7 +105,7 @@ fun FlowContent.manualOrderingSection(
         // Load-bearing. Without it people try to delete the generated supply edges from this
         // roster, and the real levers are somewhere else entirely.
         p("rmg-ordering__footer") {
-            +"Removing a generated edge isn't possible here — change what the farm produces, "
+            +"A generated edge can't be removed here. Change what the farm produces, "
             +"or what the project needs."
         }
     }
@@ -123,10 +123,10 @@ private fun emptyLine(generatedEdgeCount: Int, canEdit: Boolean): String = when 
     } else {
         "Nothing ordered by hand."
     }
-    1 -> "Nothing ordered by hand. The 1 generated edge comes from farm output — change what the farm " +
+    1 -> "Nothing ordered by hand. The 1 generated edge comes from farm output. Change what the farm " +
         "produces, or what the project needs."
-    else -> "Nothing ordered by hand. The $generatedEdgeCount generated edges come from farm output — " +
-        "change what the farm produces, or what the project needs."
+    else -> "Nothing ordered by hand. The $generatedEdgeCount generated edges come from farm output. " +
+        "Change what the farm produces, or what the project needs."
 }
 
 /** The form is addressed from three other files, so its id is the one worth naming. */
@@ -213,13 +213,13 @@ private fun FORM.orderingFormFields(state: OrderingFormState) {
     }
 
     div("rmg-ordering__col") {
-        span("rmg-ordering__field-label") { +"WHY — REQUIRED" }
+        span("rmg-ordering__field-label") { +"WHY (REQUIRED)" }
         textArea(classes = "form-control rmg-ordering__reason") {
             name = "reason"
             attributes["required"] = "required"
             // The placeholder is --text-muted, not --text-disabled: required-field guidance is
             // substantive content, and the disabled ink fails contrast at 2.42:1.
-            placeholder = "No material passes between these — say what does."
+            placeholder = "No material passes between these. Say what does."
             +state.reason
         }
         if (state.editingId == null) {
@@ -363,7 +363,7 @@ private fun FlowContent.orderingList(
                         // as an explanation somebody forgot to type.
                         span("rmg-tone-disabled") {
                             +if (ordering.declaredBy == OrderingSource.IDEA_IMPORT) {
-                                "Came in with an imported design — no reason recorded."
+                                "Came in with an imported design. No reason recorded."
                             } else {
                                 "No reason recorded."
                             }

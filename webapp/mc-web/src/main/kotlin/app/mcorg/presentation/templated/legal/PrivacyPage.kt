@@ -71,7 +71,7 @@ private fun FlowContent.legalSection(title: String, block: FlowContent.() -> Uni
 private fun FlowContent.shortVersion() = legalSection("The short version") {
     ul {
         li { +"Seam knows your Minecraft username and UUID. It never sees your email address or your Microsoft password." }
-        li { +"What you put in a world — projects, tasks, tagged chests — is visible to that world's members, and to nobody else." }
+        li { +"What you put in a world (projects, tasks, tagged chests) is visible to that world's members, and to nobody else." }
         li { +"No adverts, no analytics, no tracking. Seam is a free hobby project and sells nothing." }
         li { +"You can delete your account from your profile page at any time." }
     }

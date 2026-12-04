@@ -123,7 +123,7 @@ class ManualOrderingIT : WithUser() {
         assertContains(section, "Walls")
         // With a roster, the note and the footer say what it is not.
         assertContains(section, "0 edges are generated from farm output")
-        assertContains(section, "Removing a generated edge isn't possible here")
+        assertContains(section, "A generated edge can't be removed here")
         assertFalse(section.contains("Nothing ordered by hand"))
     }
 
@@ -236,7 +236,7 @@ class ManualOrderingIT : WithUser() {
         val id = orderings(world).single().id
 
         val body = client.get("/worlds/$world/roadmap") { addAuthCookie(this) }.bodyAsText()
-        assertContains(body, "Came in with an imported design — no reason recorded.")
+        assertContains(body, "Came in with an imported design. No reason recorded.")
 
         val response = client.delete("/worlds/$world/roadmap/ordering/$id") {
             addAuthCookie(this)
@@ -383,7 +383,7 @@ class ManualOrderingIT : WithUser() {
         val open = client.get("/worlds/$world/roadmap/ordering/form") { addAuthCookie(this) }.bodyAsText()
         assertContains(open, "DO THIS FIRST")
         assertContains(open, "BEFORE THIS")
-        assertContains(open, "WHY — REQUIRED")
+        assertContains(open, "WHY (REQUIRED)")
 
         val closed = client.get("/worlds/$world/roadmap/ordering/form?close=true") {
             addAuthCookie(this)

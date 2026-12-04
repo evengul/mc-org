@@ -566,7 +566,7 @@ private fun FlowContent.listLensContent(
             id = "plan-tasks-header"
             sectionHeading {
                 val done = tasks.count { it.completed }
-                +"Tasks — $done / ${tasks.size}"
+                +"Tasks · $done / ${tasks.size}"
             }
             ghostButton(small = true, classes = "plan-tasks-toggle") {
                 id = "plan-tasks-toggle"
@@ -686,7 +686,7 @@ fun FlowContent.gatheringPlanSections(
             // explanation is a title, and titles do not show without a pointer (MCO-540).
             p("work-panel__provenance work-panel__provenance--followed") {
                 +"Counted from ${if (followed.containerCount == 1) "1 tagged chest" else "${followed.containerCount} tagged chests"}"
-                +" — counts can't be typed here. "
+                +". Counts can't be typed here. "
                 a(href = Link.Worlds.world(project.worldId).project(project.id).settings().to) {
                     +"Change in settings"
                 }
@@ -936,11 +936,11 @@ private fun FlowContent.farmScaleSection(
             val byDesigns = demands.count { it.itemId in answered }
             when {
                 demands.isEmpty() && suggestions.isEmpty() -> +"."
-                suggestions.isEmpty() && planned.isEmpty() -> +" — each is a candidate for its own farm project."
-                planned.isEmpty() -> +" — your designs cover $byDesigns of them."
-                suggestions.isEmpty() -> +" — farm projects in this world cover $byFarms of them."
+                suggestions.isEmpty() && planned.isEmpty() -> +". Each is a candidate for its own farm project."
+                planned.isEmpty() -> +". Your designs cover $byDesigns of them."
+                suggestions.isEmpty() -> +". Farm projects in this world cover $byFarms of them."
                 // Designs first, in the order the panel shows them.
-                else -> +" — your designs cover $byDesigns of them; farm projects in this world cover $byFarms."
+                else -> +". Your designs cover $byDesigns of them; farm projects in this world cover $byFarms."
             }
         }
 
@@ -1229,7 +1229,7 @@ private fun FlowContent.designChoice(
         // Rendered always, revealed by CSS when anything in this group is ticked (:has). Ticking
         // a design has to *settle* the demand visibly, or the alternatives keep inviting a
         // second tick for a job that is already answered.
-        span("plan-farm-scale__chosen") { +"Chosen — this demand is settled." }
+        span("plan-farm-scale__chosen") { +"Chosen. This demand is settled." }
 
         div("plan-farm-scale__list") {
             recommended.produces.forEach { covered ->
@@ -1254,7 +1254,7 @@ private fun FlowContent.designChoice(
                 +recommended.alsoRemoves.joinToString(", ") {
                     "${"%,d".format(it.quantity)} ${it.itemName}"
                 }
-                +" — work that only exists to feed the above."
+                +": work that only exists to feed the above."
             }
         }
 
@@ -1348,14 +1348,14 @@ private fun recommendationNote(choice: FarmSuggestionChoice): String? {
             // The ice farms differ by 1.4%, which at this precision is no difference at all:
             // "~17 min against ~17 min for the next" states a gap the reader cannot see and
             // reads as a bug. Say that it is a hair rather than printing the same figure twice.
-            if (mine == next) "Fastest of $total designs that cover this, though only just — both cover it in about $mine."
-            else "Fastest of $total designs that cover this — $mine against $next for the next."
+            if (mine == next) "Fastest of $total designs that cover this, though only just: both cover it in about $mine."
+            else "Fastest of $total designs that cover this: $mine against $next for the next."
         }
         is RecommendationReason.OnlyMeasured ->
-            "The only one of $total designs here with a measured rate — ${runningTime(reason.hours)}."
+            "The only one of $total designs here with a measured rate: ${runningTime(reason.hours)}."
         is RecommendationReason.NoFasterOption -> when (val hours = reason.hours) {
-            null -> "$total designs cover this, none with a measured rate — listed by name."
-            else -> "$total designs cover this in the same ${runningTime(hours)} — listed by name."
+            null -> "$total designs cover this, none with a measured rate. Listed by name."
+            else -> "$total designs cover this in the same ${runningTime(hours)}. Listed by name."
         }
     }
 }
@@ -1415,7 +1415,7 @@ private fun FlowContent.pendingFarmNotice(worldId: Int, pendingFarms: List<Pendi
                     href = "/worlds/$worldId/projects/${farm.projectId}"
                     +farm.projectName
                 }
-                +" comes first — it makes "
+                +" comes first. It makes "
                 +itemsPhrase(farm.items)
                 +" this build needs. Gather "
                 +(if (farm.items.size == 1) "it" else "them")
@@ -1554,7 +1554,7 @@ private fun FlowContent.assumedChoices(project: Project, assumptions: List<TagAs
 
     div("assumed-choices") {
         span("assumed-choices__label") {
-            +("Answered for you — ${assumptions.size} " +
+            +("Answered for you: ${assumptions.size} " +
                 (if (assumptions.size == 1) "choice" else "choices") + " too small to ask about")
         }
         ul("assumed-choices__list") {
@@ -1661,7 +1661,7 @@ private fun attentionLead(questions: List<Activity>, leadCount: Int): String {
     val covered = questions.take(leadCount).sumOf { it.quantity }
     val percent = (covered * 100.0 / total).roundToInt()
     val these = if (leadCount == 1) "the first decides" else "these $leadCount decide"
-    return "${questions.size} $noun to answer — $these $percent% of the material behind them. " +
+    return "${questions.size} $noun to answer. ${these.replaceFirstChar { it.uppercase() }} $percent% of the material behind them. " +
         provisional
 }
 
@@ -1752,9 +1752,9 @@ private fun FlowContent.blockedActivityRow(
             +" "
             itemName(activity.item.id, activity.item.name)
             if (missingFromVersion) {
-                +" — not in this world's Minecraft version"
+                +" is not in this world's Minecraft version"
             } else {
-                +" — no feasible source found"
+                +" has no source Seam can find"
             }
         }
         drillButton(worldId, projectId, encodedItemId)

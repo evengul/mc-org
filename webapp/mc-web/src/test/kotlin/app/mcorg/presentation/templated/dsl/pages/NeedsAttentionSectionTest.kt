@@ -124,7 +124,7 @@ class NeedsAttentionSectionTest {
 
         assertContains(
             html,
-            "5 questions to answer — the first decides 97% of the material behind them. " +
+            "5 questions to answer. The first decides 97% of the material behind them. " +
                 "The plan below is provisional until they are answered.",
         )
     }

@@ -112,7 +112,7 @@ object ReviewedMaterialsCodec {
         val encodedRows = parts.drop(2)
         if (encodedRows.size != declared) {
             return failure(
-                "The material list arrived incomplete — ${encodedRows.size} of $declared materials reached the " +
+                "The material list arrived incomplete: ${encodedRows.size} of $declared materials reached the " +
                     "server. Nothing was imported. Reload the review page and try again."
             )
         }

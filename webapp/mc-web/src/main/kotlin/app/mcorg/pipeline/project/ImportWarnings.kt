@@ -27,7 +27,7 @@ enum class ImportWarningKind(val chip: String, val heading: String, val explanat
     UNOBTAINABLE(
         chip = "Creative only",
         heading = "Not obtainable in survival",
-        explanation = "Nothing in this Minecraft version produces these — they need creative mode or an operator command. The plan will show them as blocked."
+        explanation = "Nothing in this Minecraft version produces these. They need creative mode or an operator command. The plan will show them as blocked."
     ),
 
     /**
@@ -56,7 +56,7 @@ enum class ImportWarningKind(val chip: String, val heading: String, val explanat
     EXPENSIVE(
         chip = "Slow to gather",
         heading = "Expensive to gather",
-        explanation = "Obtainable, but each one is a real expedition. Worth knowing the quantity now rather than after the plan is built."
+        explanation = "Obtainable, but each one is a real expedition. Worth knowing the quantity now, before the plan is built."
     ),
 }
 

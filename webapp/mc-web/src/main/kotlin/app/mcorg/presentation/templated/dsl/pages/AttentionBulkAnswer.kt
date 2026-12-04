@@ -86,7 +86,7 @@ fun bulkAnswerControl(worldId: Int, projectId: Int, picks: List<RecommendedAnswe
             }
         }
         p("plan-attention__bulk-note") {
-            +"These become your answers — each one shows as answered and can be changed on its own."
+            +"These become your answers. Each one shows as answered and can be changed on its own."
         }
         secondaryButton(small = true) {
             id = "plan-attention-bulk-submit"
@@ -110,7 +110,7 @@ fun bulkAnswerUndoToast(worldId: Int, projectId: Int, createdIds: List<Int>): St
     undoToast(
         id = BULK_ANSWER_TOAST_ID,
         title = "Answered ${createdIds.size} ${if (createdIds.size == 1) "question" else "questions"}",
-        message = "Recorded as your choices — change any of them from the picker.",
+        message = "Recorded as your choices. Change any of them from the picker.",
         label = "Revert those ${createdIds.size}",
         expires = false,
     ) {

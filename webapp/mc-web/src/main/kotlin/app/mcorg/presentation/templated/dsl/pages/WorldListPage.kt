@@ -133,7 +133,7 @@ private fun FlowContent.worldsEmptyState(
         richBody = {
             +"A "
             b { +"world" }
-            +" in Seam mirrors one of your Minecraft worlds — a singleplayer save or a server."
+            +" in Seam mirrors one of your Minecraft worlds: a singleplayer save or a server."
         },
     ) {
         newWorldButton(user, primary = true, label = "Create world")
@@ -190,7 +190,7 @@ private fun FlowContent.worldHero(world: World, peek: List<WorldProjectPeek>, fr
                 div("world-meta world-hero__submeta") { +"created just now" }
                 div("world-hero__empty") {
                     lucide("clock", 15)
-                    span { +"No projects yet — plan your first build." }
+                    span { +"No projects yet. Plan your first build." }
                 }
             } else {
                 val opened = world.lastOpenedAt?.formatAsRelative()
@@ -201,7 +201,7 @@ private fun FlowContent.worldHero(world: World, peek: List<WorldProjectPeek>, fr
                     if (world.projectTally.isEmpty) {
                         div("world-hero__empty") {
                             lucide("clock", 15)
-                            span { +"No projects yet — plan your first build." }
+                            span { +"No projects yet. Plan your first build." }
                         }
                         div("world-hero__cta") {
                             openWorldButton(world)
@@ -406,6 +406,6 @@ private fun FlowContent.versionField(supportedVersions: List<MinecraftVersion.Re
             value = default
             attributes["data-version-input"] = ""
         }
-        p("form-help-text") { +"Required — the path generator uses this to pick valid recipes." }
+        p("form-help-text") { +"Required. The planner uses it to pick recipes that exist in your version." }
     }
 }

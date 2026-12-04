@@ -32,7 +32,7 @@ val validInitialRoles = listOf(
 fun DIV.invitationsSection(data: SettingsPageData) {
     section(
         title = "Invitations",
-        subtitle = "Invite players to this world and review their status.",
+        subtitle = "An invited player sees the invitation on their Worlds page.",
     ) {
         div("section__card") {
             sendInvitationForm(data.world.id)

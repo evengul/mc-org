@@ -249,7 +249,7 @@ internal suspend fun graphViewOf(roadmap: Roadmap): RoadmapGraphView {
             .map {
                 RoadmapGraphView.DataGap(
                     projectId = it.projectId,
-                    message = "${it.projectName} is done but declares no productions — " +
+                    message = "${it.projectName} is done but declares no productions, so " +
                         "it supplies nothing, and its output is still on the hand-gathering list",
                 )
             },
@@ -291,7 +291,7 @@ internal fun gatheredText(progress: GatherProgress): String =
 
 private fun taskNoteFor(node: RoadmapNode): String = when {
     node.tasksTotal == 0 -> "no tasks"
-    node.tasksCompleted >= node.tasksTotal -> "✓ ${node.tasksCompleted} / ${node.tasksTotal} tasks — ready to close"
+    node.tasksCompleted >= node.tasksTotal -> "✓ ${node.tasksCompleted} / ${node.tasksTotal} tasks · ready to close"
     else -> "${node.tasksCompleted} / ${node.tasksTotal} tasks"
 }
 

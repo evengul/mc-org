@@ -471,9 +471,9 @@ object RoadmapToBuild {
         val lead = when {
             active == 0 && total == 1 -> "The one farm left to build is not started yet."
             active == 0 -> "${if (total == 2) "Neither of the two" else "None of the $of"} is started yet. $prices, " +
-                "so the table does not rank them — any of them is a fine place to start."
+                "so the table does not rank them. Any of them is a fine place to start."
             active == total && total == 1 -> "The only farm left to build is already in progress."
-            active == total -> "All $of farms left to build are already in progress. $prices — but finishing " +
+            active == total -> "All $of farms left to build are already in progress. $prices, but finishing " +
                 "what is open before starting another needs no prices at all."
             else -> {
                 val rest = toBuild.rows - toBuild.inProgress.toSet()
@@ -483,7 +483,7 @@ object RoadmapToBuild {
                     else -> "planned or paused"
                 }
                 "${countWord(active).replaceFirstChar { it.uppercase() }} of the $of " +
-                    "${if (active == 1) "is" else "are"} already in progress. $prices — but finishing what is " +
+                    "${if (active == 1) "is" else "are"} already in progress. $prices, but finishing what is " +
                     "open before starting another needs no prices at all. The other ${countWord(rest.size)} " +
                     "${if (rest.size == 1) "is" else "are"} $what."
             }
@@ -497,7 +497,7 @@ object RoadmapToBuild {
                 } else {
                     "${countWord(toBuild.unsettled).replaceFirstChar { it.uppercase() }} of them need each other"
                 }
-                "$who, and which comes first is the question above — until it is answered, nothing here has an order."
+                "$who, and which comes first is the question above. Until it is answered, nothing here has an order."
             }
             waiting > 0 -> {
                 val rest = if (toBuild.ordered.size < total) ", and nothing orders the rest" else ""
@@ -505,8 +505,8 @@ object RoadmapToBuild {
                 "${countWord(waiting).replaceFirstChar { it.uppercase() }} of them " +
                     "${if (waiting == 1) "waits" else "wait"} on another farm still to build; $where$rest."
             }
-            total == 1 -> "It waits on nothing, so this is not a dependency — only where to spend the next session."
-            else -> "None of them waits on another, so none of this is a dependency — it is only where to " +
+            total == 1 -> "It waits on nothing, so this is only where to spend the next session."
+            else -> "None of them waits on another, so this is only where to " +
                 "spend the next session."
         }
         return listOf(lead, order)

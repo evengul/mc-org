@@ -88,7 +88,7 @@ private fun FlowContent.cyclePrompt(worldId: Int, cycle: RoadmapCycle, canEdit: 
         p("roadmap-cycles__assumed") {
             +"Assuming "
             strong { +cycle.breaking.firstProjectName }
-            +" for now — its "
+            +" for now. Its "
             +cycle.breaking.claimText()
             +" is the smaller claim, so it is the easier one to cover by hand."
         }

@@ -73,7 +73,7 @@ private fun FlowContent.mintedTokenReveal(worldId: Int, minted: MintedReporterTo
         attributes["role"] = "note"
         div("callout__body") {
             span("callout__lead") { +"Copy this token now." }
-            +" It is shown once and is not stored — if you lose it, revoke it and generate another."
+            +" It is shown once and is not stored. If you lose it, revoke it and generate another."
             code("reporter-reveal__token") { +minted.token }
             p("settings-form__helper subtle") {
                 // The command, not the file. Seam Notebook 0.3.0 ships `/seam connect`, which
@@ -82,7 +82,7 @@ private fun FlowContent.mintedTokenReveal(worldId: Int, minted: MintedReporterTo
                 // for the same outcome.
                 +"On the server, run "
                 code("reporter-reveal__command") { +"/seam connect $worldId <token>" }
-                +" from the console — a command typed in-game lands in the server log."
+                +" from the console. A command typed in-game lands in the server log."
             }
         }
     }
@@ -102,7 +102,7 @@ private fun FlowContent.reporterStatus(tokens: List<ReporterTokenRow>?) {
             div("callout__body") {
                 span("callout__lead") { +"Couldn't load this world's server connection." }
                 +(
-                    " This says nothing about whether a server is connected — try reloading before " +
+                    " This says nothing about whether a server is connected. Try reloading before " +
                         "generating a token."
                     )
             }
@@ -116,7 +116,7 @@ private fun FlowContent.reporterStatus(tokens: List<ReporterTokenRow>?) {
             div("callout__body") {
                 span("callout__lead") { +"No server is connected to this world." }
                 +(
-                    " Containers can still be tagged, but nothing is reading them — every measured " +
+                    " Containers can still be tagged, but nothing is reading them. Every measured " +
                         "count will stay at zero until a server is connected."
                     )
             }

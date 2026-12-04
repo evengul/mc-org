@@ -177,8 +177,8 @@ suspend fun ApplicationCall.handleAddManualOrdering() {
         firstId == thenId -> "A project cannot come before itself."
         candidates.none { it.projectId == firstId } || candidates.none { it.projectId == thenId } ->
             "Both projects have to belong to this world."
-        reason.isEmpty() -> "Say why this ordering exists — nothing in the data can explain it later."
-        reason.length > REASON_MAX_LENGTH -> "That reason is too long — keep it under $REASON_MAX_LENGTH characters."
+        reason.isEmpty() -> "Say why this ordering exists. Nothing in the data can explain it later."
+        reason.length > REASON_MAX_LENGTH -> "That reason is too long. Keep it under $REASON_MAX_LENGTH characters."
         else -> null
     }
     if (complaint != null) return respondWithFormError(state, complaint)
@@ -189,7 +189,7 @@ suspend fun ApplicationCall.handleAddManualOrdering() {
     if (forward.firstOrNull { it.projectId == thenId }?.wouldCycle == true) {
         return respondWithFormError(
             state,
-            "That would make a loop — ${state.thenQuery} already has to happen before ${state.firstQuery}."
+            "That would make a loop: ${state.thenQuery} already has to happen before ${state.firstQuery}."
         )
     }
 
@@ -237,8 +237,8 @@ suspend fun ApplicationCall.handleUpdateManualOrdering() {
     )
 
     val complaint = when {
-        reason.isEmpty() -> "Say why this ordering exists — nothing in the data can explain it later."
-        reason.length > REASON_MAX_LENGTH -> "That reason is too long — keep it under $REASON_MAX_LENGTH characters."
+        reason.isEmpty() -> "Say why this ordering exists. Nothing in the data can explain it later."
+        reason.length > REASON_MAX_LENGTH -> "That reason is too long. Keep it under $REASON_MAX_LENGTH characters."
         else -> null
     }
     if (complaint != null) return respondWithFormError(state, complaint)

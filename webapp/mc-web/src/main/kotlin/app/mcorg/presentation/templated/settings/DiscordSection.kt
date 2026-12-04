@@ -110,7 +110,7 @@ private fun FlowContent.connectDiscordForm(worldId: Int) {
                         attributes["pattern"] = """\d{15,21}"""
                     }
                     p("settings-form__helper subtle") {
-                        +"Right-click a channel in Discord (with Developer Mode on) and choose “Copy Channel ID”."
+                        +"Right-click a channel in Discord (with Developer Mode on) and choose \"Copy Channel ID\"."
                     }
                 }
                 div("input-group input-group--checkbox") {

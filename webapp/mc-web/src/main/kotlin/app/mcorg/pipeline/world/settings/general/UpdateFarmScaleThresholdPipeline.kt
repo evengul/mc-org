@@ -60,7 +60,7 @@ object ValidateFarmScaleThresholdStep : Step<Parameters, AppFailure.ValidationEr
         val failure = when {
             raw.isNullOrEmpty() -> "A threshold is required"
             parsed == null -> "The threshold must be a whole number"
-            parsed < 1 -> "The threshold must be at least 1 — zero would mark everything"
+            parsed < 1 -> "The threshold must be at least 1. Zero would mark everything"
             parsed > MAX_FARM_SCALE_THRESHOLD -> "The threshold must be at most ${"%,d".format(MAX_FARM_SCALE_THRESHOLD)}"
             else -> null
         }

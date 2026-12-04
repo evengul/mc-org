@@ -64,7 +64,6 @@ fun worldSettingsPage(user: TokenProfile, data: SettingsPageData): String = page
             worldBar(data.world.id, WorldTab.SETTINGS, isWorldAdmin = true)
             pageHeading(
                 title = "World settings",
-                subtitle = "Manage your world settings, members, and invitations",
             )
             div("settings-page__sections") {
                 id = "world-settings-content"

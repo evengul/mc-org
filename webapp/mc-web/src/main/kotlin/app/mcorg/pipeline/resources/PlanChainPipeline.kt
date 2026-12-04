@@ -50,7 +50,7 @@ import java.nio.charset.StandardCharsets
  * (`#minecraft:coals`), and that is not something to show a player (MCO-699).
  */
 private const val DRILL_NOT_IN_PLAN = "That item isn't part of this plan any more."
-private const val PICKER_NOT_IN_PLAN = "That choice isn't part of this plan any more — try refreshing."
+private const val PICKER_NOT_IN_PLAN = "That choice isn't part of this plan any more. Try refreshing."
 
 /**
  * GET /worlds/{worldId}/projects/{projectId}/plan/chain/{itemId}
@@ -88,7 +88,7 @@ suspend fun ApplicationCall.handleGetDrillChain() {
         is Result.Failure -> {
             val reason = when (result.error) {
                 is AppFailure.ValidationError ->
-                    "No gathering plan yet — add resources or there may be nothing left to gather."
+                    "No gathering plan yet. Add resources, or there may be nothing left to gather."
                 is AppFailure.DatabaseError.NotFound ->
                     "No Minecraft data found for this world's version. Try again after data ingestion."
                 else -> "Could not derive the gathering plan."
@@ -179,7 +179,7 @@ suspend fun ApplicationCall.handleGetNodePicker() {
 
     // Re-derive plan
     val plan = deriveOrNull(projectId, worldId) ?: run {
-        respondHtml(pickerNotFoundFragment("Plan not available — try refreshing."))
+        respondHtml(pickerNotFoundFragment("Plan not available. Try refreshing."))
         return
     }
 

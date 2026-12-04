@@ -99,7 +99,7 @@ fun kotlinx.html.FlowContent.worldEmptyState(worldId: Int, canCreate: Boolean) {
         }
         div("empty-state-card") {
             h2("empty-state-card__heading") { +"Browse community designs" }
-            p("empty-state-card__body") { +"Explore designs shared by the community and import one to get started quickly." }
+            p("empty-state-card__body") { +"Other players share the farms and builds they made. Import one and its materials come with it." }
             div("empty-state-card__actions") {
                 linkButton(ButtonVariant.SECONDARY) {
                     href = "/ideas"
@@ -138,7 +138,7 @@ private fun kotlinx.html.FlowContent.schematicProjectModal(worldId: Int) {
                 multiple = true
             }
             p("form-help-text") {
-                +"Pick several if the build spans dimensions — they become one project."
+                +"Pick several if the build spans dimensions. They become one project."
             }
 
             label {
@@ -225,7 +225,7 @@ private fun kotlinx.html.FlowContent.recordFarmModal(worldId: Int) {
                 id = "record-farm-description"
                 name = "farmDescription"
                 maxLength = "500"
-                placeholder = "Anything worth remembering — design, quirks, who built it"
+                placeholder = "Anything worth remembering: design, quirks, who built it"
             }
             fieldError("farmDescription")
 
@@ -264,7 +264,7 @@ private fun kotlinx.html.FlowContent.recordFarmModal(worldId: Int) {
                     }
                 }
             }
-            p("form-help-text") { +"Optional — leave empty if you would rather not pin it down." }
+            p("form-help-text") { +"Optional." }
             fieldError("farmLocation")
 
             label {
