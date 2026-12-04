@@ -61,7 +61,7 @@ class RespondRefusalTest {
 
         val response = client.get("/conflict")
 
-        assertPage(response, HttpStatusCode.Conflict, "409 — Conflict")
+        assertPage(response, HttpStatusCode.Conflict, "Conflict")
         assertTrue(response.bodyAsText().contains("Someone got there first."), "should carry the reason")
     }
 

@@ -301,7 +301,7 @@ class CreateProjectFromSchematicIT : WithUser() {
         assertTrue(body.contains("in containers"), "the stocked rows are marked")
         assertTrue(body.contains("import-review__stocked-lead"), "and the share is stated above the list")
         assertTrue(
-            body.contains("rather than blocks it places"),
+            body.contains("and not blocks it places"),
             "phrased as what the build carries, not as a problem with the file",
         )
     }

@@ -167,7 +167,7 @@ class RateLimitsTest {
             assertEquals(HttpStatusCode.TooManyRequests, response.status)
             val body = response.bodyAsText()
             assertTrue(body.contains("<html"), "a whole page")
-            assertTrue(body.contains("429"), body)
+            assertTrue(body.contains("Too many requests"), body)
         }
 
         @Test

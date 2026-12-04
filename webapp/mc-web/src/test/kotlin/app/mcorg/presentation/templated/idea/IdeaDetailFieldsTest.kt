@@ -126,7 +126,7 @@ class IdeaDetailFieldsTest {
         }
 
         assertFalse(html.contains("12 ×"))
-        assertTrue(html.contains("X Dimension"))
+        assertTrue(html.contains("X dimension"))
         assertTrue(html.contains("12"))
     }
 

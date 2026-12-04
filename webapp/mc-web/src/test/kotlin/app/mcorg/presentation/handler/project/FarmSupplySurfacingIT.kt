@@ -158,7 +158,7 @@ class FarmSupplySurfacingIT : WithUser() {
             val body = client.get("/worlds/$worldId/projects/$hall") { addAuthCookie(this) }.bodyAsText()
 
             assertContains(body, "Worth a farm")
-            assertContains(body, "farm projects in this world cover 1 of them.")
+            assertContains(body, "Farm projects in this world cover 1 of them.")
             assertContains(body, "plan-farm-scale__planned")
             assertContains(body, """href="/worlds/$worldId/projects/$farmId"""")
             assertFalse(body.contains("No design yet"), "the only farm-scale line is answered")
