@@ -67,4 +67,23 @@ class ExtractVillagerTradesUnitTest {
     fun `fails when additional_wants has no id`() {
         assertResultFailure(parse(trade(extra = """, "additional_wants": {"item": "minecraft:book", "count": 1}""")))
     }
+
+    // MCO-648, found alongside: a count the parser could not read used to become 1.
+
+    @Test
+    fun `fails when a count is not a number`() {
+        assertResultFailure(parse(trade(wants = """{"id": "minecraft:paper", "count": "lots"}""")))
+    }
+
+    @Test
+    fun `fails when a count is an object`() {
+        assertResultFailure(
+            parse(trade(wants = """{"id": "minecraft:paper", "count": {"type": "minecraft:uniform", "min": 1, "max": 3}}"""))
+        )
+    }
+
+    @Test
+    fun `fails when a count is negative`() {
+        assertResultFailure(parse(trade(wants = """{"id": "minecraft:paper", "count": -4}""")))
+    }
 }

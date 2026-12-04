@@ -165,26 +165,39 @@ data object ExtractVillagerTradesStep : Step<ExtractionContext, ExtractionFailur
             is Result.Failure -> return Result.failure(idResult.error)
         }
 
-        val quantity = parseQuantity(stack, filename)
+        val quantity = when (val q = parseQuantity(stack, filename)) {
+            is Result.Success -> q.value
+            is Result.Failure -> return Result.failure(q.error)
+        }
 
         return Result.success(MinecraftIdFactory.minecraftIdFromId(id) to quantity)
     }
 
-    private fun parseQuantity(stack: JsonObject, filename: String): ResourceQuantity {
-        val countElement = stack["count"] ?: return ResourceQuantity.ItemQuantity(1)
+    /**
+     * A missing `count` is 1, and 0 is a runtime-calculated price. Anything else that is not a
+     * non-negative number fails the file: it used to become 1, pricing the trade at one item
+     * whatever the file said (MCO-648).
+     */
+    private fun parseQuantity(stack: JsonObject, filename: String): Result<ExtractionFailure, ResourceQuantity> {
+        val countElement = stack["count"] ?: return Result.success(ResourceQuantity.ItemQuantity(1))
         val primitive = when (val p = countElement.primitiveResult(filename)) {
             is Result.Success -> p.value
-            is Result.Failure -> return ResourceQuantity.ItemQuantity(1)
+            is Result.Failure -> {
+                logger.warn("Villager trade count is not a number in $filename: $countElement")
+                return Result.failure(p.error)
+            }
         }
         // counts are stored as floats in the JSON (e.g. "count": 20.0); accept either form.
         val intValue = primitive.content.toDoubleOrNull()?.toInt()
             ?: primitive.content.toIntOrNull()
-            ?: return ResourceQuantity.ItemQuantity(1)
 
         return when {
-            intValue > 0 -> ResourceQuantity.ItemQuantity(intValue)
-            intValue == 0 -> ResourceQuantity.RuntimeCalculation
-            else -> ResourceQuantity.ItemQuantity(1)
+            intValue == null || intValue < 0 -> {
+                logger.warn("Villager trade count '${primitive.content}' is not a non-negative number in $filename")
+                Result.failure(ExtractionFailure.JsonFailure.UnknownValue(primitive.content, "count", stack, filename))
+            }
+            intValue == 0 -> Result.success(ResourceQuantity.RuntimeCalculation)
+            else -> Result.success(ResourceQuantity.ItemQuantity(intValue))
         }
     }
 
