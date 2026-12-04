@@ -85,10 +85,10 @@ class ProjectHeaderTest {
     }
 
     @Test
-    fun `done reads green, says since when, and has no state button`() {
+    fun `done reads green, says since when, and offers Reopen`() {
         val html = render(project(ProjectState.DONE))
         assertContains(html, "badge badge--done\">Done<")
-        assertEquals(emptyList(), buttons(html))
+        assertEquals(listOf("Reopen"), buttons(html))
         assertContains(html, "Done since ")
     }
 

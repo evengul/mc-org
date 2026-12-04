@@ -52,7 +52,7 @@ object ProjectHeaderActions {
             HeaderAction("Pause", ProjectState.PAUSED),
         )
         ProjectState.PAUSED -> listOf(HeaderAction("Resume", ProjectState.OPEN))
-        ProjectState.DONE -> emptyList()
+        ProjectState.DONE -> listOf(HeaderAction("Reopen", ProjectState.OPEN))
         ProjectState.DECOMMISSIONED -> listOf(HeaderAction("Back in use", ProjectState.DONE))
         ProjectState.SHELVED -> listOf(HeaderAction("Take off the shelf", ProjectState.OPEN))
     }
