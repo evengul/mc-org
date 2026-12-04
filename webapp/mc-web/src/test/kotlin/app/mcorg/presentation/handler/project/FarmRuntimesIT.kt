@@ -354,9 +354,9 @@ class FarmRuntimesIT : WithUser() {
 
         val body = page(tree)
 
-        assertContains(body, "Set it to · FarmRuntimes IT World")
+        assertContains(body, "Feeds")
         assertContains(body, "~55 min", message = "34,246 Spruce Log at 37,600/hr")
-        assertContains(body, "34,246 Spruce Log")
+        assertContains(body, "Spruce Log sets the time: 34,246 at 37,600 / hour.")
         assertContains(body, "Storage System</a> 28,191")
         assertContains(body, "Copper Library</a> 6,055")
         assertContains(body, "Every mode · 3")
@@ -370,7 +370,7 @@ class FarmRuntimesIT : WithUser() {
 
         val body = page(idleFarm)
 
-        assertFalse(body.contains("set-it-to"), "Cactus comes from the faster Cactus farm, so nobody asks the idle one")
+        assertFalse(body.contains("Run it about"), "Cactus comes from the faster Cactus farm, so nobody asks the idle one")
     }
 
     // ---- helpers ---------------------------------------------------------------

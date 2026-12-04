@@ -145,8 +145,6 @@ fun projectDetailPage(
         container {
             projectHeader(project, user, resources, tasks, plan, progressMap, productions)
 
-            farmAsks?.let { farmSetItTo(project.worldId, worldName, it) }
-
             div {
                 id = "project-content"
                 if (drillTarget != null) {
@@ -157,7 +155,7 @@ fun projectDetailPage(
                         assumptions = plan?.assumptions.orEmpty(), stackSizes = stackSizes,
                     )
                 } else {
-                    gatheringPlannerContent(project, resources, tasks, plan, progressMap, measurements, pendingFarms, farmScaleThreshold, farmSuggestions, versionGaps, isWorldAdmin, farmDismissals, farmRuns, isRenewable, stackSizes)
+                    gatheringPlannerContent(project, resources, tasks, plan, progressMap, measurements, pendingFarms, farmScaleThreshold, farmSuggestions, versionGaps, isWorldAdmin, farmDismissals, farmRuns, isRenewable, stackSizes, productions = productions, farmAsks = farmAsks)
                 }
             }
         }
@@ -258,7 +256,17 @@ fun FlowContent.gatheringPlannerContent(
     stackSizes: StackSizes,
     /** Arrange mode of the PLAN panel (MCO-736). */
     arrange: Boolean = false,
+    /** What a built project makes (MCO-738); read only for a Done or Decommissioned one. */
+    productions: ProductionsView = ProductionsView(emptyList()),
+    /** What the world's plans ask of a Done farm (MCO-605); null where nothing does. */
+    farmAsks: FarmAsks? = null,
 ) {
+    // A built project has nothing left to plan: what it makes, what it feeds, and its upkeep.
+    if (project.isBuilt) {
+        builtProjectContent(project, tasks, productions, farmAsks, stackSizes)
+        return
+    }
+
     // Next up only speaks once the questions are answered (MCO-504).
     //
     // Even's framing: "what's next is mostly relevant AFTER the questions have been answered.
@@ -1841,6 +1849,9 @@ fun gatheringPlannerFragment(
     outOfBand: Boolean = false,
     /** Arrange mode of the PLAN panel (MCO-736). */
     arrange: Boolean = false,
+    /** What a built project makes and feeds (MCO-738). */
+    productions: ProductionsView = ProductionsView(emptyList()),
+    farmAsks: FarmAsks? = null,
 ): String = createHTML().div {
     id = "project-content"
     if (outOfBand) {
@@ -1853,6 +1864,7 @@ fun gatheringPlannerFragment(
     gatheringPlannerContent(
         project, resources, tasks, plan, progressMap, measurements, pendingFarms, farmScaleThreshold, farmSuggestions,
         versionGaps, isWorldAdmin, farmDismissals, farmRuns, isRenewable, stackSizes, arrange,
+        productions = productions, farmAsks = farmAsks,
     )
 }
 

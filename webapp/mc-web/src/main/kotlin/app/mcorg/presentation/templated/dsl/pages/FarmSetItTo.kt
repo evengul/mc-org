@@ -1,91 +1,105 @@
 package app.mcorg.presentation.templated.dsl.pages
 
-import app.mcorg.presentation.templated.dsl.sectionHeading
+import app.mcorg.pipeline.minecraft.StackSizes
 import app.mcorg.pipeline.resources.FarmAsks
 import app.mcorg.pipeline.resources.ItemAsk
 import app.mcorg.pipeline.resources.ModeAsk
 import app.mcorg.pipeline.resources.PlanAsk
 import app.mcorg.presentation.templated.dsl.Link
+import app.mcorg.presentation.templated.dsl.formatPlainCount
+import app.mcorg.presentation.templated.dsl.itemKind
+import app.mcorg.presentation.templated.dsl.itemName
+import app.mcorg.presentation.templated.dsl.quantity
+import app.mcorg.presentation.templated.dsl.sectionHeading
 import java.util.Locale
 import kotlinx.html.FlowContent
 import kotlinx.html.a
+import kotlinx.html.details
 import kotlinx.html.div
+import kotlinx.html.id
 import kotlinx.html.p
 import kotlinx.html.span
+import kotlinx.html.summary
 
 /**
- * What a farm's page says to set it to (MCO-605, design frame 2a·C).
+ * FEEDS: what the world's plans ask of a built farm (MCO-605, rewritten by MCO-738 from the old
+ * "Set it to" box).
  *
- * A farm used to say what it produces and never who was asking it for what, so "what do I set it
- * to next" had to be read off every plan in the world. This answers it on the farm: each mode the
- * plans ask for, longest first, and how much each plan takes.
+ * It says how long to run the farm and which item sets that, then one row per item: how much is
+ * asked for, how long that takes, and the plans that ask, as links. What nothing asks for is one
+ * line under the rows. Rates read "N / hour".
  *
- * Nothing is drawn when no plan asks anything (decided 2026-10-13): the rates are already in the
- * Produces panel, and a section that says "nobody needs this" is not worth its space.
+ * A farm without modes is one run, so it gets one headline; with modes, one headline per mode that
+ * takes real time, longest first, and the modes that take seconds on one line.
  *
- * A farm without modes is one run, so it gets one headline and no list of modes; a list of one
- * mode would repeat the headline.
+ * On a phone the rows are cards and only the first three show, with a count of the rest. Both
+ * shapes are in the markup and the stylesheet shows one (`feeds__wide`, `feeds__narrow`).
+ *
+ * @param asks what the plans ask; null or empty when nothing does.
+ * @param made every item the farm makes, so the line for what nothing asks for can name them.
  */
-internal fun FlowContent.farmSetItTo(worldId: Int, worldName: String, asks: FarmAsks) {
-    if (asks.isEmpty) return
+internal fun FlowContent.farmFeeds(worldId: Int, asks: FarmAsks?, made: List<Pair<String, String>>, stackSizes: StackSizes) {
+    val asked = asks?.takeUnless { it.isEmpty }
+    val askedIds = asked?.asked?.flatMap { it.items }?.mapTo(mutableSetOf()) { it.itemId }.orEmpty()
+    val unasked = made.filter { (id, _) -> id !in askedIds }.map { (_, name) -> itemKind(name).first }.distinct()
 
     div("set-it-to") {
-        div("set-it-to__card") {
-            div("set-it-to__head") {
-                sectionHeading("Set it to · $worldName")
-                span("set-it-to__note") { +"Longest first. Estimates from your measured rates; supply isn't capped." }
-            }
-            if (asks.farmModeCount == 0) {
-                singleRun(worldId, asks.asked.flatMap { it.items })
-            } else {
-                modeHeadlines(worldId, asks.asked)
+        id = "farm-feeds"
+        sectionHeading("Feeds")
+        if (asked != null) {
+            div("set-it-to__card") {
+                if (asked.farmModeCount == 0) {
+                    singleRun(worldId, asked.asked.flatMap { it.items }, stackSizes)
+                } else {
+                    modeHeadlines(worldId, asked.asked, stackSizes)
+                }
             }
         }
-        if (asks.farmModeCount > 0) everyMode(asks)
+        if (unasked.isNotEmpty()) {
+            p("set-it-to__nothing") { +"Nothing asks for ${joinNames(unasked)}." }
+        }
+        if (asked != null && asked.farmModeCount > 0) everyMode(asked)
+    }
+}
+
+/** "Run it about 13.7 h. Stick sets the time: 21,573 at 1,580 / hour." */
+private fun FlowContent.runLine(setBy: ItemAsk, lead: String? = null) {
+    p("set-it-to__headline") {
+        if (lead != null) span("set-it-to__mode") { +lead }
+        span("set-it-to__time") { +"Run it about ${runningTime(setBy.hoursLeft!!).removePrefix("~")}." }
+        span("set-it-to__what") {
+            +"${itemKind(setBy.itemName).first} sets the time: ${formatPlainCount(setBy.left)} at ${formatPlainCount(setBy.ratePerHour.toLong())} / hour."
+        }
     }
 }
 
 /** A farm without modes: how long it runs, what sets that, and each line with its plans. */
-private fun FlowContent.singleRun(worldId: Int, items: List<ItemAsk>) {
+private fun FlowContent.singleRun(worldId: Int, items: List<ItemAsk>, stackSizes: StackSizes) {
     val setBy = items.filter { it.hoursLeft != null }.maxByOrNull { it.hoursLeft!! }
-    p("set-it-to__headline") {
-        if (setBy != null) {
-            span("set-it-to__mode") { +"Runs" }
-            span("set-it-to__time") { +runningTime(setBy.hoursLeft!!) }
-            span("set-it-to__what") {
-                +"set by ${splitKind(setBy.itemName).first}, ${"%,d".format(Locale.ROOT, setBy.left)} at ${"%,d".format(Locale.ROOT, setBy.ratePerHour)}/hr"
-            }
-        } else {
-            span("set-it-to__mode") { +"No time" }
-            span("set-it-to__what") { +"no item it makes for these plans has a measured rate" }
+    if (setBy != null) {
+        runLine(setBy)
+    } else {
+        p("set-it-to__headline") {
+            span("set-it-to__what") { +"No item it makes for these plans has a measured rate, so there is no time to give." }
         }
     }
-    div("set-it-to__lines") {
-        items.sortedByDescending { it.hoursLeft ?: -1.0 }.forEach { item ->
-            div("set-it-to__line") {
-                span("set-it-to__item") { +"${splitKind(item.itemName).first} ${"%,d".format(Locale.ROOT, item.left)}" }
-                span("set-it-to__plans") { planLinks(worldId, item.asks) }
-            }
-        }
-    }
+    feedRows(worldId, items.sortedByDescending { it.hoursLeft ?: -1.0 }, stackSizes)
 }
 
 /** One headline per mode that takes real time, longest first; then the modes that take seconds. */
-private fun FlowContent.modeHeadlines(worldId: Int, modes: List<ModeAsk>) {
+private fun FlowContent.modeHeadlines(worldId: Int, modes: List<ModeAsk>, stackSizes: StackSizes) {
     val (tokens, timed) = modes.partition { it.isToken }
     timed.sortedByDescending { it.hoursLeft ?: -1.0 }.forEach { mode ->
         val setBy = mode.setBy ?: mode.items.first()
-        p("set-it-to__headline") {
-            span("set-it-to__mode") { +(mode.modeName ?: "") }
-            span("set-it-to__time") { +(mode.hoursLeft?.let(::runningTime) ?: "no time") }
-            span("set-it-to__what") { +"→ ${"%,d".format(Locale.ROOT, setBy.left)} ${splitKind(setBy.itemName).first}" }
-        }
-        p("set-it-to__plans") { planLinks(worldId, setBy.asks) }
-        mode.items.filterNot { it === setBy }.forEach { other ->
-            p("set-it-to__also") {
-                +"also ${"%,d".format(Locale.ROOT, other.left)} ${splitKind(other.itemName).first} (${planCounts(other.asks)})"
+        if (setBy.hoursLeft != null) {
+            runLine(setBy, lead = mode.modeName)
+        } else {
+            p("set-it-to__headline") {
+                span("set-it-to__mode") { +(mode.modeName ?: "") }
+                span("set-it-to__what") { +"No measured rate, so no time to give." }
             }
         }
+        feedRows(worldId, mode.items.sortedByDescending { it.hoursLeft ?: -1.0 }, stackSizes)
     }
     if (tokens.isNotEmpty()) {
         div("set-it-to__tokens") {
@@ -96,10 +110,45 @@ private fun FlowContent.modeHeadlines(worldId: Int, modes: List<ModeAsk>) {
             }
             p("set-it-to__tokens-items") {
                 +tokens.flatMap { it.items }.joinToString(" · ") { item ->
-                    "${splitKind(item.itemName).first} ${"%,d".format(Locale.ROOT, item.left)} (${planCounts(item.asks)})"
+                    "${itemKind(item.itemName).first} ${formatPlainCount(item.left)} (${planCounts(item.asks)})"
                 }
             }
         }
+    }
+}
+
+/** The rows, twice: every row for a wide screen, and the first three plus a count for a phone. */
+private fun FlowContent.feedRows(worldId: Int, items: List<ItemAsk>, stackSizes: StackSizes) {
+    div("feeds__wide") {
+        items.forEach { feedRow(worldId, it, stackSizes) }
+    }
+    div("feeds__narrow") {
+        items.take(NARROW_ROWS).forEach { feedRow(worldId, it, stackSizes) }
+        val rest = items.drop(NARROW_ROWS)
+        if (rest.isNotEmpty()) {
+            details("feeds__more") {
+                summary("feeds__more-summary") { +moreItemsLabel(rest) }
+                rest.forEach { feedRow(worldId, it, stackSizes) }
+            }
+        }
+    }
+}
+
+private const val NARROW_ROWS = 3
+
+/** "3 more items, under 10 min each": the second half only when it is true of every one of them. */
+internal fun moreItemsLabel(rest: List<ItemAsk>): String {
+    val noun = if (rest.size == 1) "item" else "items"
+    val quick = rest.all { (it.hoursLeft ?: Double.MAX_VALUE) * 60 < 10 }
+    return "${rest.size} more $noun" + if (quick) ", under 10 min each" else ""
+}
+
+private fun FlowContent.feedRow(worldId: Int, item: ItemAsk, stackSizes: StackSizes) {
+    div("feeds__row") {
+        itemName(item.itemId, item.itemName, classes = "feeds__item")
+        span("feeds__asked") { quantity(stackSizes.quantityOf(item.itemId, item.left).exact()) }
+        span("feeds__time") { +(item.hoursLeft?.let(::runningTime) ?: "no time") }
+        span("set-it-to__plans") { planLinks(worldId, item.asks) }
     }
 }
 
@@ -111,12 +160,12 @@ private fun FlowContent.planLinks(worldId: Int, asks: List<PlanAsk>) {
             href = Link.Worlds.world(worldId).project(ask.projectId).to
             +ask.projectName
         }
-        +" ${"%,d".format(Locale.ROOT, ask.left)}"
+        +" ${formatPlainCount(ask.left)}"
     }
 }
 
 private fun planCounts(asks: List<PlanAsk>): String =
-    asks.joinToString(", ") { "${it.projectName} ${"%,d".format(Locale.ROOT, it.left)}" }
+    asks.joinToString(", ") { "${it.projectName} ${formatPlainCount(it.left)}" }
 
 /** "Oak, Acacia, Birch, Cherry and Jungle". */
 private fun joinNames(names: List<String>): String = when (names.size) {
@@ -147,7 +196,7 @@ private fun FlowContent.everyMode(asks: FarmAsks) {
                 div("set-it-to__mode-row") {
                     span("set-it-to__mode-name") { +(first.modeName ?: "") }
                     span("set-it-to__mode-rate") {
-                        +"${splitKind(itemLabel(shown.itemId, asks)).first} · ${"%,d".format(Locale.ROOT, shown.ratePerHour)}/hr"
+                        +"${itemKind(itemLabel(shown.itemId, asks)).first} · ${"%,d".format(Locale.ROOT, shown.ratePerHour)} / hour"
                     }
                     span("set-it-to__mode-asked") {
                         if (asked != null) {

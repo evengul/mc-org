@@ -200,3 +200,122 @@
         grid-row: 1;
     }
 }
+
+
+/* ==========================================================================
+   A BUILT PROJECT'S PAGE (MCO-738): MAKES, FEEDS, MADE, and a quiet way to add a task
+   ========================================================================== */
+
+.built {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-5);
+    margin-top: var(--space-5);
+}
+
+.built__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-3);
+}
+
+.built__empty {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-3);
+}
+
+.built__empty-text,
+.built__muted {
+    margin: 0;
+    max-width: 60ch;
+    font-size: var(--text-sm);
+    color: var(--text-muted);
+}
+
+.built__tasks {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.makes-table {
+    width: 100%;
+    margin-top: var(--space-2);
+}
+
+.makes-table__rate {
+    font-variant-numeric: tabular-nums;
+}
+
+.made-record {
+    list-style: none;
+    margin: var(--space-2) 0 var(--space-3);
+    padding: 0;
+    color: var(--text-muted);
+}
+
+.made-record__row {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding: var(--space-2) 0;
+    border-bottom: 1px solid var(--border);
+}
+
+.made-record__rate {
+    font-variant-numeric: tabular-nums;
+}
+
+.set-it-to__nothing {
+    margin: 0;
+    font-size: var(--text-sm);
+    color: var(--text-muted);
+}
+
+.feeds__row {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) auto auto minmax(0, 3fr);
+    align-items: baseline;
+    gap: var(--space-1) var(--space-4);
+    padding: var(--space-2) 0;
+    border-bottom: 1px solid var(--border);
+}
+
+.feeds__time {
+    font-variant-numeric: tabular-nums;
+    color: var(--text-muted);
+}
+
+.feeds__more-summary {
+    cursor: pointer;
+    padding: var(--space-2) 0;
+    font-size: var(--text-sm);
+    color: var(--text-muted);
+}
+
+.feeds__narrow {
+    display: none;
+}
+
+@media (max-width: 768px) {
+    .feeds__wide {
+        display: none;
+    }
+
+    .feeds__narrow {
+        display: block;
+    }
+
+    /* A card per item. */
+    .feeds__row {
+        grid-template-columns: 1fr auto;
+    }
+
+    .feeds__row .set-it-to__plans {
+        grid-column: 1 / -1;
+    }
+}

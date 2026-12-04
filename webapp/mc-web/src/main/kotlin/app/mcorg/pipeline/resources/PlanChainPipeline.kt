@@ -1,5 +1,6 @@
 package app.mcorg.pipeline.resources
 
+import app.mcorg.pipeline.project.builtExtrasFor
 import app.mcorg.pipeline.project.isFromChecklist
 import app.mcorg.pipeline.project.checklistFragmentFor
 import app.mcorg.pipeline.minecraft.stackSizesForWorld
@@ -501,6 +502,7 @@ internal suspend fun ApplicationCall.listRerenderFragment(
     )
     val isAdmin = ValidateWorldMemberRole<Unit>(user, Role.ADMIN, worldId).process(Unit) is Result.Success
 
+    val built = builtExtrasFor(project)
     return gatheringPlannerFragment(
         project, resources, tasks, plan, progressMap,
         // Same table, so the same measurements — a re-render that dropped them would blank the
@@ -512,6 +514,7 @@ internal suspend fun ApplicationCall.listRerenderFragment(
         isRenewableInWorld(worldId),
         stackSizesForWorld(worldId),
         outOfBand = outOfBand,
+        productions = built.productions, farmAsks = built.asks,
     ) + overallProgressOobFragment(resources, plan, progressMap)
 }
 
