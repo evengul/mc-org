@@ -14,6 +14,7 @@ import app.mcorg.presentation.utils.respondHtml
 import io.ktor.http.*
 import io.ktor.server.application.*
 import io.ktor.server.request.*
+import java.util.Locale
 import kotlinx.html.li
 import kotlinx.html.stream.createHTML
 
@@ -61,7 +62,7 @@ object ValidateFarmScaleThresholdStep : Step<Parameters, AppFailure.ValidationEr
             raw.isNullOrEmpty() -> "A threshold is required"
             parsed == null -> "The threshold must be a whole number"
             parsed < 1 -> "The threshold must be at least 1, since zero would mark everything"
-            parsed > MAX_FARM_SCALE_THRESHOLD -> "The threshold must be at most ${"%,d".format(MAX_FARM_SCALE_THRESHOLD)}"
+            parsed > MAX_FARM_SCALE_THRESHOLD -> "The threshold must be at most ${"%,d".format(Locale.ROOT, MAX_FARM_SCALE_THRESHOLD)}"
             else -> null
         }
 

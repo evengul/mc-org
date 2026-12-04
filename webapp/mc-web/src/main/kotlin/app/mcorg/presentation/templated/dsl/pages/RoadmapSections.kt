@@ -8,6 +8,7 @@ import app.mcorg.domain.model.world.Roadmap
 import app.mcorg.domain.model.world.RoadmapCycle
 import app.mcorg.domain.model.world.RoadmapCycleOption
 import app.mcorg.domain.model.world.RoadmapCycleOrder
+import java.util.Locale
 import kotlinx.html.ButtonType
 import kotlinx.html.FlowContent
 import kotlinx.html.FormMethod
@@ -144,7 +145,7 @@ private fun FlowContent.resolvedOrderRow(worldId: Int, order: RoadmapCycleOrder,
  * invent one — see [RoadmapCycleOption.quantity].
  */
 private fun RoadmapCycleOption.claimText(): String =
-    if (quantity != null && itemName != null) "%,d %s".format(quantity, itemName)
+    if (quantity != null && itemName != null) "%,d %s".format(Locale.ROOT, quantity, itemName)
     else "the dependency"
 
 /**

@@ -15,6 +15,7 @@ import app.mcorg.presentation.templated.dsl.emptyState
 import app.mcorg.presentation.templated.utils.formatAsRelative
 import app.mcorg.presentation.templated.utils.label
 import app.mcorg.presentation.templated.utils.toPrettyEnumName
+import java.util.Locale
 import kotlinx.html.*
 import kotlin.math.min
 import java.net.URLEncoder
@@ -63,7 +64,7 @@ fun FlowContent.ideaCard(idea: Idea) {
             div("idea-card__stats") {
                 span("idea-card__stat") { +"♥ ${idea.favouritesCount}" }
                 span("idea-card__stat") {
-                    val avg = "%.1f".format(idea.rating.average)
+                    val avg = "%.1f".format(Locale.ROOT, idea.rating.average)
                     val stars = "★".repeat(min(idea.rating.average.toInt().coerceAtLeast(0), 5))
                     +"$avg $stars (${idea.rating.total})"
                 }

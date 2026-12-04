@@ -11,6 +11,7 @@ import app.mcorg.pipeline.resources.ItemRun
 import app.mcorg.pipeline.resources.ModeRun
 import app.mcorg.presentation.hxOutOfBands
 import app.mcorg.presentation.templated.dsl.Link
+import java.util.Locale
 import kotlinx.html.ButtonType
 import kotlinx.html.DIV
 import kotlinx.html.FlowContent
@@ -95,7 +96,7 @@ internal fun FlowContent.collectSection(
                             span("collect-done__name") { +run.projectName }
                             span("collect-done__items") {
                                 +"Done · "
-                                +run.items.joinToString(", ") { "${splitKind(it.line.itemName).first} ${"%,d".format(it.line.quantity)}" }
+                                +run.items.joinToString(", ") { "${splitKind(it.line.itemName).first} ${"%,d".format(Locale.ROOT, it.line.quantity)}" }
                             }
                             showHide()
                         }
@@ -328,9 +329,9 @@ private fun DIV.modeHead(mode: ModeRun) {
     timeLeft(hoursLeft, mode.hoursNeeded, inProgress)
     span("collect-block__detail") {
         +if (inProgress) {
-            "· ${"%,d".format(setBy.line.left)} to go at ${"%,d".format(setBy.ratePerHour)}/hr"
+            "· ${"%,d".format(Locale.ROOT, setBy.line.left)} to go at ${"%,d".format(Locale.ROOT, setBy.ratePerHour)}/hr"
         } else {
-            "${"%,d".format(setBy.ratePerHour)}/hr"
+            "${"%,d".format(Locale.ROOT, setBy.ratePerHour)}/hr"
         }
     }
 }
@@ -338,8 +339,8 @@ private fun DIV.modeHead(mode: ModeRun) {
 /** "set by Iron Nugget, 296,800 at 1,000/hr" — what is left, since that is what the time is from. */
 private fun setByText(setBy: ItemRun): String {
     val name = splitKind(setBy.line.itemName).first
-    val amount = "%,d".format(setBy.line.left)
-    val rate = "%,d".format(setBy.ratePerHour)
+    val amount = "%,d".format(Locale.ROOT, setBy.line.left)
+    val rate = "%,d".format(Locale.ROOT, setBy.ratePerHour)
     return if (setBy.line.logged > 0) "set by $name, $amount to go at $rate/hr" else "set by $name, $amount at $rate/hr"
 }
 

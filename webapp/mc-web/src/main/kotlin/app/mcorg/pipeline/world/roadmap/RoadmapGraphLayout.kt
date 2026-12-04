@@ -3,6 +3,7 @@ package app.mcorg.pipeline.world.roadmap
 import app.mcorg.domain.model.project.ProjectState
 import app.mcorg.domain.model.world.Roadmap
 import app.mcorg.domain.model.world.RoadmapNode
+import java.util.Locale
 import kotlin.math.ln
 import kotlin.math.roundToInt
 
@@ -954,5 +955,5 @@ object RoadmapGraphLayout {
     private operator fun IntArray.component3() = this[2]
     private operator fun IntArray.component4() = this[3]
 
-    internal fun format(value: Long): String = "%,d".format(value)
+    internal fun format(value: Long): String = "%,d".format(Locale.ROOT, value)
 }

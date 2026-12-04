@@ -16,6 +16,7 @@ import app.mcorg.presentation.handler.handlePipeline
 import app.mcorg.presentation.hxOutOfBands
 import app.mcorg.presentation.templated.dsl.pages.feedsLine
 import app.mcorg.presentation.templated.dsl.pages.lootTableName
+import app.mcorg.presentation.templated.dsl.pages.sourceMethodLabel
 import app.mcorg.presentation.templated.dsl.pages.overallProgressInner
 import app.mcorg.presentation.templated.dsl.pages.workRowCollapsedHtml
 import app.mcorg.presentation.templated.dsl.pages.workRowStateOf
@@ -113,7 +114,7 @@ suspend fun ApplicationCall.handleUpdatePlanProgress() {
         val node = plan?.nodes?.get(input.itemId)
         val sourceLabel = node?.let {
             val detail = plan.let(::buildNodeIngredients)[input.itemId] ?: it.source?.let(::lootTableName)
-            listOfNotNull(it.source?.getMethodLabel(), detail)
+            listOfNotNull(it.source?.let(::sourceMethodLabel), detail)
                 .joinToString(" · ")
                 .ifEmpty { null }
         }

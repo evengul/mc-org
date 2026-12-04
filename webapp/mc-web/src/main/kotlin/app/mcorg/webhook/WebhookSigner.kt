@@ -1,5 +1,6 @@
 package app.mcorg.webhook
 
+import java.util.Locale
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 
@@ -18,6 +19,6 @@ object WebhookSigner {
         val mac = Mac.getInstance(ALGORITHM)
         mac.init(SecretKeySpec(secret.toByteArray(Charsets.UTF_8), ALGORITHM))
         val digest = mac.doFinal(body.toByteArray(Charsets.UTF_8))
-        return "sha256=" + digest.joinToString("") { "%02x".format(it) }
+        return "sha256=" + digest.joinToString("") { "%02x".format(Locale.ROOT, it) }
     }
 }

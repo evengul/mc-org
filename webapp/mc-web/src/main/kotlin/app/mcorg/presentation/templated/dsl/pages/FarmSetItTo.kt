@@ -6,6 +6,7 @@ import app.mcorg.pipeline.resources.ItemAsk
 import app.mcorg.pipeline.resources.ModeAsk
 import app.mcorg.pipeline.resources.PlanAsk
 import app.mcorg.presentation.templated.dsl.Link
+import java.util.Locale
 import kotlinx.html.FlowContent
 import kotlinx.html.a
 import kotlinx.html.div
@@ -52,7 +53,7 @@ private fun FlowContent.singleRun(worldId: Int, items: List<ItemAsk>) {
             span("set-it-to__mode") { +"Runs" }
             span("set-it-to__time") { +runningTime(setBy.hoursLeft!!) }
             span("set-it-to__what") {
-                +"set by ${splitKind(setBy.itemName).first}, ${"%,d".format(setBy.left)} at ${"%,d".format(setBy.ratePerHour)}/hr"
+                +"set by ${splitKind(setBy.itemName).first}, ${"%,d".format(Locale.ROOT, setBy.left)} at ${"%,d".format(Locale.ROOT, setBy.ratePerHour)}/hr"
             }
         } else {
             span("set-it-to__mode") { +"No time" }
@@ -62,7 +63,7 @@ private fun FlowContent.singleRun(worldId: Int, items: List<ItemAsk>) {
     div("set-it-to__lines") {
         items.sortedByDescending { it.hoursLeft ?: -1.0 }.forEach { item ->
             div("set-it-to__line") {
-                span("set-it-to__item") { +"${splitKind(item.itemName).first} ${"%,d".format(item.left)}" }
+                span("set-it-to__item") { +"${splitKind(item.itemName).first} ${"%,d".format(Locale.ROOT, item.left)}" }
                 span("set-it-to__plans") { planLinks(worldId, item.asks) }
             }
         }
@@ -77,12 +78,12 @@ private fun FlowContent.modeHeadlines(worldId: Int, modes: List<ModeAsk>) {
         p("set-it-to__headline") {
             span("set-it-to__mode") { +(mode.modeName ?: "") }
             span("set-it-to__time") { +(mode.hoursLeft?.let(::runningTime) ?: "no time") }
-            span("set-it-to__what") { +"→ ${"%,d".format(setBy.left)} ${splitKind(setBy.itemName).first}" }
+            span("set-it-to__what") { +"→ ${"%,d".format(Locale.ROOT, setBy.left)} ${splitKind(setBy.itemName).first}" }
         }
         p("set-it-to__plans") { planLinks(worldId, setBy.asks) }
         mode.items.filterNot { it === setBy }.forEach { other ->
             p("set-it-to__also") {
-                +"also ${"%,d".format(other.left)} ${splitKind(other.itemName).first} (${planCounts(other.asks)})"
+                +"also ${"%,d".format(Locale.ROOT, other.left)} ${splitKind(other.itemName).first} (${planCounts(other.asks)})"
             }
         }
     }
@@ -95,7 +96,7 @@ private fun FlowContent.modeHeadlines(worldId: Int, modes: List<ModeAsk>) {
             }
             p("set-it-to__tokens-items") {
                 +tokens.flatMap { it.items }.joinToString(" · ") { item ->
-                    "${splitKind(item.itemName).first} ${"%,d".format(item.left)} (${planCounts(item.asks)})"
+                    "${splitKind(item.itemName).first} ${"%,d".format(Locale.ROOT, item.left)} (${planCounts(item.asks)})"
                 }
             }
         }
@@ -110,12 +111,12 @@ private fun FlowContent.planLinks(worldId: Int, asks: List<PlanAsk>) {
             href = Link.Worlds.world(worldId).project(ask.projectId).to
             +ask.projectName
         }
-        +" ${"%,d".format(ask.left)}"
+        +" ${"%,d".format(Locale.ROOT, ask.left)}"
     }
 }
 
 private fun planCounts(asks: List<PlanAsk>): String =
-    asks.joinToString(", ") { "${it.projectName} ${"%,d".format(it.left)}" }
+    asks.joinToString(", ") { "${it.projectName} ${"%,d".format(Locale.ROOT, it.left)}" }
 
 /** "Oak, Acacia, Birch, Cherry and Jungle". */
 private fun joinNames(names: List<String>): String = when (names.size) {
@@ -146,13 +147,13 @@ private fun FlowContent.everyMode(asks: FarmAsks) {
                 div("set-it-to__mode-row") {
                     span("set-it-to__mode-name") { +(first.modeName ?: "") }
                     span("set-it-to__mode-rate") {
-                        +"${splitKind(itemLabel(shown.itemId, asks)).first} · ${"%,d".format(shown.ratePerHour)}/hr"
+                        +"${splitKind(itemLabel(shown.itemId, asks)).first} · ${"%,d".format(Locale.ROOT, shown.ratePerHour)}/hr"
                     }
                     span("set-it-to__mode-asked") {
                         if (asked != null) {
                             val setBy = asked.setBy ?: asked.items.first()
                             val plans = asked.planIds.size
-                            +"${"%,d".format(setBy.left)} for $plans ${if (plans == 1) "plan" else "plans"}"
+                            +"${"%,d".format(Locale.ROOT, setBy.left)} for $plans ${if (plans == 1) "plan" else "plans"}"
                         } else {
                             +notAskedReason(shown.itemId, shown.ratePerHour, asks)
                         }

@@ -20,6 +20,7 @@ import app.mcorg.presentation.templated.dsl.Link
 import app.mcorg.presentation.templated.dsl.appHeader
 import app.mcorg.presentation.templated.dsl.container
 import app.mcorg.presentation.templated.dsl.pageShell
+import java.util.Locale
 import kotlinx.html.ButtonType
 import kotlinx.html.FlowContent
 import kotlinx.html.InputType
@@ -380,7 +381,7 @@ private fun FlowContent.stockedLead(allRows: List<Pair<Item, Int>>, containerCou
         // "units", not "items" — [materialsSummary] renders "13 items" a line above this,
         // meaning distinct materials. Using the same word for a quantity sum would put two
         // different counts of "items" an inch apart on the same screen.
-        +"$percent% of this list (${"%,d".format(stocked)} units) is what the build is stocked "
+        +"$percent% of this list (${"%,d".format(Locale.ROOT, stocked)} units) is what the build is stocked "
         +"with (filter items, fuel, whatever it consumes) and not blocks it places. That is "
         +"normal for a farm or a sorter, but the amount is the original builder's, so it is worth "
         +"a look before you gather it."
@@ -702,7 +703,7 @@ private fun FlowContent.regionGroup(
             span("import-review__region-name") { +(group.name ?: "") }
             span("import-review__region-meta") {
                 +"${group.rows.size} ${if (group.rows.size == 1) "material" else "materials"}"
-                +" · ${"%,d".format(blocks)} blocks"
+                +" · ${"%,d".format(Locale.ROOT, blocks)} blocks"
             }
             span(buttonClasses(ButtonVariant.GHOST, small = true, classes = "import-review__region-toggle")) {
                 span("import-review__region-toggle--closed") { +"Show materials ▾" }
@@ -746,10 +747,10 @@ private fun FlowContent.containerMarker(item: Item, amount: Int, fromContainers:
                 "not a block it places. Filter items, fuel and consumables normally " +
                 "arrive this way."
         } else {
-            "${"%,d".format(fromContainers)} of these were in containers when the schematic was " +
+            "${"%,d".format(Locale.ROOT, fromContainers)} of these were in containers when the schematic was " +
                 "saved; the rest are placed blocks."
         }
-        +if (all) "in containers" else "${"%,d".format(fromContainers)} in containers"
+        +if (all) "in containers" else "${"%,d".format(Locale.ROOT, fromContainers)} in containers"
     }
 }
 
@@ -812,7 +813,7 @@ private fun FlowContent.materialsTable(
                                 span("import-review__placed") {
                                     attributes["title"] =
                                         "The schematic places $cells of these. A bucket is reusable, so you only need to carry one."
-                                    +"placed ${"%,d".format(cells)}×"
+                                    +"placed ${"%,d".format(Locale.ROOT, cells)}×"
                                 }
                             }
                             containerMarker(item, amount, containerCounts[item.id])

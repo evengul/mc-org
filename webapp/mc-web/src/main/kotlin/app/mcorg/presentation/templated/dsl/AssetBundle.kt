@@ -3,6 +3,7 @@ package app.mcorg.presentation.templated.dsl
 import app.mcorg.config.AppConfig
 import app.mcorg.domain.Local
 import java.security.MessageDigest
+import java.util.Locale
 
 /**
  * A set of static files served as one content-addressed file: `/static/seam.<hash>.<extension>`.
@@ -66,7 +67,7 @@ abstract class AssetBundle(
 
     private fun sha256Prefix(text: String): String =
         MessageDigest.getInstance("SHA-256").digest(text.toByteArray())
-            .joinToString("") { "%02x".format(it) }
+            .joinToString("") { "%02x".format(Locale.ROOT, it) }
             .take(12)
 
     companion object {

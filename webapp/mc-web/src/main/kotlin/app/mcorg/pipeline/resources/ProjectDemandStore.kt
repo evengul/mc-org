@@ -9,6 +9,7 @@ import app.mcorg.pipeline.SafeSQL
 import app.mcorg.pipeline.failure.AppFailure
 import java.security.MessageDigest
 import java.time.Instant
+import java.util.Locale
 
 /**
  * The materialised per-project demand view (MCO-316) — writing it, and knowing when it is stale.
@@ -76,7 +77,7 @@ data class DemandFingerprint(val value: String) {
                 }
             }
             val digest = MessageDigest.getInstance("SHA-256").digest(payload.toByteArray())
-            return DemandFingerprint(digest.joinToString("") { "%02x".format(it) })
+            return DemandFingerprint(digest.joinToString("") { "%02x".format(Locale.ROOT, it) })
         }
     }
 }
