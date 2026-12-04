@@ -1,6 +1,9 @@
 package app.mcorg.presentation.handler.project
 
 import app.mcorg.domain.model.minecraft.MinecraftVersion
+import app.mcorg.domain.model.project.ProjectState
+import app.mcorg.event.ProjectStatusChanged
+import app.mcorg.test.RecordedEvents
 import app.mcorg.pipeline.DatabaseSteps
 import app.mcorg.pipeline.Result
 import app.mcorg.pipeline.SafeSQL
@@ -131,6 +134,45 @@ class ProjectSettingsStateIT : WithUser() {
     }
 
     @Test
+    fun `shelving a cancelled project is refused and does not move it to archived`() = testApplication {
+        val client = setupRoutes()
+        val projectId = createProject("CANCELLED")
+        RecordedEvents.start()
+
+        val response = post(client, projectId, "shelve", "")
+
+        assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
+        assertEquals("CANCELLED", getState(projectId))
+        assertEquals(0, RecordedEvents.of<ProjectStatusChanged> { it.projectId == projectId }.size)
+    }
+
+    @Test
+    fun `a decommissioned farm cannot be shelved from settings`() = testApplication {
+        val client = setupRoutes()
+        val projectId = createProject("DECOMMISSIONED")
+
+        assertEquals(HttpStatusCode.UnprocessableEntity, post(client, projectId, "shelve", "").status)
+        assertEquals("DECOMMISSIONED", getState(projectId))
+
+        val body = client.get("/worlds/$worldId/projects/$projectId/settings") { addAuthCookie(this) }.bodyAsText()
+        assertFalse(body.contains(">Shelve project<"))
+    }
+
+    @Test
+    fun `shelving publishes one ProjectStatusChanged`() = testApplication {
+        val client = setupRoutes()
+        val projectId = createProject("ACTIVE")
+        RecordedEvents.start()
+
+        assertEquals(HttpStatusCode.OK, post(client, projectId, "shelve", "").status)
+
+        val published = RecordedEvents.of<ProjectStatusChanged> { it.projectId == projectId }
+        assertEquals(1, published.size, "events: $published")
+        assertEquals(ProjectState.ACTIVE, published.single().previousState)
+        assertEquals(ProjectState.CANCELLED, published.single().newState)
+    }
+
+    @Test
     fun `a non-member cannot shelve`() = testApplication {
         val client = setupRoutes()
         val projectId = createProject("ACTIVE")
@@ -158,6 +200,33 @@ class ProjectSettingsStateIT : WithUser() {
         assertEquals("DECOMMISSIONED", getState(projectId))
         assertEquals("Griefed", getString(projectId, "decommission_reason"))
         assertNotNull(getString(projectId, "decommissioned_at"))
+    }
+
+    @Test
+    fun `decommissioning publishes one ProjectStatusChanged`() = testApplication {
+        val client = setupRoutes()
+        val projectId = createProject("DONE")
+        RecordedEvents.start()
+
+        assertEquals(HttpStatusCode.OK, post(client, projectId, "decommission", "reason=Griefed").status)
+
+        val published = RecordedEvents.of<ProjectStatusChanged> { it.projectId == projectId }
+        assertEquals(1, published.size, "events: $published")
+        assertEquals(ProjectState.DONE, published.single().previousState)
+        assertEquals(ProjectState.DECOMMISSIONED, published.single().newState)
+    }
+
+    @Test
+    fun `a reason over 200 characters is refused with a message on the reason field`() = testApplication {
+        val client = setupRoutes()
+        val projectId = createProject("DONE")
+
+        val response = post(client, projectId, "decommission", "reason=${"x".repeat(201)}")
+
+        assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
+        assertContains(response.bodyAsText(), "data-error-for='reason'")
+        assertContains(response.bodyAsText(), "Keep the reason to 200 characters")
+        assertEquals("DONE", getState(projectId))
     }
 
     @Test
