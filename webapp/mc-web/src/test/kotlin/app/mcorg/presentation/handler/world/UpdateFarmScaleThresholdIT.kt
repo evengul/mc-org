@@ -7,7 +7,7 @@ import app.mcorg.pipeline.Result
 import app.mcorg.pipeline.SafeSQL
 import app.mcorg.pipeline.world.CreateWorldInput
 import app.mcorg.pipeline.world.CreateWorldStep
-import app.mcorg.pipeline.world.settings.general.handleUpdateFarmScaleThreshold
+import app.mcorg.pipeline.world.settings.general.handleUpdateWorldGeneral
 import app.mcorg.presentation.plugins.AuthPlugin
 import app.mcorg.presentation.plugins.WorldAdminPlugin
 import app.mcorg.presentation.plugins.WorldParamPlugin
@@ -31,7 +31,7 @@ import org.junit.jupiter.api.extension.ExtendWith
 import kotlin.test.assertEquals
 
 /**
- * `PATCH /worlds/{worldId}/settings/farm-scale-threshold` (MCO-401) — the world-level line
+ * `PATCH /worlds/{worldId}/settings/general` (MCO-401, MCO-731: the threshold is one field of the General Save) — the world-level line
  * above which raw demand is marked as worth a farm.
  */
 @Tag("database")
@@ -53,10 +53,10 @@ class UpdateFarmScaleThresholdIT : WithUser() {
         setupRoutes()
         val worldId = createWorld("Threshold Update World")
 
-        val response = client.patch("/worlds/$worldId/settings/farm-scale-threshold") {
+        val response = client.patch("/worlds/$worldId/settings/general") {
             addAuthCookie(this)
             contentType(ContentType.Application.FormUrlEncoded)
-            setBody("farmScaleThreshold=50000")
+            setBody(general("50000"))
         }
 
         assertEquals(HttpStatusCode.OK, response.status)
@@ -70,10 +70,10 @@ class UpdateFarmScaleThresholdIT : WithUser() {
         setupRoutes()
         val worldId = createWorld("Threshold Zero World")
 
-        val response = client.patch("/worlds/$worldId/settings/farm-scale-threshold") {
+        val response = client.patch("/worlds/$worldId/settings/general") {
             addAuthCookie(this)
             contentType(ContentType.Application.FormUrlEncoded)
-            setBody("farmScaleThreshold=0")
+            setBody(general("0"))
         }
 
         assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
@@ -85,10 +85,10 @@ class UpdateFarmScaleThresholdIT : WithUser() {
         setupRoutes()
         val worldId = createWorld("Threshold Text World")
 
-        val response = client.patch("/worlds/$worldId/settings/farm-scale-threshold") {
+        val response = client.patch("/worlds/$worldId/settings/general") {
             addAuthCookie(this)
             contentType(ContentType.Application.FormUrlEncoded)
-            setBody("farmScaleThreshold=a+shulker+box")
+            setBody(general("a+shulker+box"))
         }
 
         assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
@@ -100,10 +100,10 @@ class UpdateFarmScaleThresholdIT : WithUser() {
         setupRoutes()
         val worldId = createWorld("Threshold Missing World")
 
-        val response = client.patch("/worlds/$worldId/settings/farm-scale-threshold") {
+        val response = client.patch("/worlds/$worldId/settings/general") {
             addAuthCookie(this)
             contentType(ContentType.Application.FormUrlEncoded)
-            setBody("")
+            setBody("name=Threshold+World&description=&preferredWoodSpecies=")
         }
 
         assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
@@ -115,9 +115,9 @@ class UpdateFarmScaleThresholdIT : WithUser() {
         setupRoutes()
         val worldId = createWorld("Threshold Auth World")
 
-        val response = client.patch("/worlds/$worldId/settings/farm-scale-threshold") {
+        val response = client.patch("/worlds/$worldId/settings/general") {
             contentType(ContentType.Application.FormUrlEncoded)
-            setBody("farmScaleThreshold=50000")
+            setBody(general("50000"))
         }
 
         // AuthPlugin redirects rather than 401s — this is a browser surface, not an API.
@@ -127,6 +127,10 @@ class UpdateFarmScaleThresholdIT : WithUser() {
 
     // ---- fixtures ------------------------------------------------------------------
 
+    /** A whole General form, so only the threshold under test can be wrong. */
+    private fun general(threshold: String) =
+        "name=Threshold+World&description=&farmScaleThreshold=$threshold&preferredWoodSpecies="
+
     private fun ApplicationTestBuilder.setupRoutes() {
         routing {
             install(AuthPlugin)
@@ -135,7 +139,7 @@ class UpdateFarmScaleThresholdIT : WithUser() {
                 install(WorldParticipantPlugin)
                 route("/settings") {
                     install(WorldAdminPlugin)
-                    patch("/farm-scale-threshold") { call.handleUpdateFarmScaleThreshold() }
+                    patch("/general") { call.handleUpdateWorldGeneral() }
                 }
             }
         }

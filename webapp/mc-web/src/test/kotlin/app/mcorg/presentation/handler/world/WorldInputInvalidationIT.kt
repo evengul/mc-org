@@ -16,7 +16,7 @@ import app.mcorg.pipeline.world.CreateWorldInput
 import app.mcorg.pipeline.world.CreateWorldStep
 import app.mcorg.pipeline.world.roadmap.GetWorldRoadMapStep
 import app.mcorg.pipeline.world.settings.general.UpdatePreferredWoodSpeciesStep
-import app.mcorg.pipeline.world.settings.general.handleUpdatePreferredWoodSpecies
+import app.mcorg.pipeline.world.settings.general.handleUpdateWorldGeneral
 import app.mcorg.pipeline.world.settings.general.handleUpdateWorldVersion
 import app.mcorg.presentation.plugins.AuthPlugin
 import app.mcorg.presentation.plugins.WorldAdminPlugin
@@ -185,10 +185,10 @@ class WorldInputInvalidationIT : WithUser() {
             val inUntouched = createProject(untouched, "Elsewhere")
             (inChanged + inUntouched).forEach { stampState(it) }
 
-            val response = client.patch("/worlds/$changed/settings/preferred-wood-species") {
+            val response = client.patch("/worlds/$changed/settings/general") {
                 addAuthCookie(this)
                 contentType(ContentType.Application.FormUrlEncoded)
-                setBody("preferredWoodSpecies=spruce")
+                setBody(general("spruce"))
             }
 
             assertEquals(HttpStatusCode.OK, response.status, response.bodyAsText())
@@ -204,10 +204,10 @@ class WorldInputInvalidationIT : WithUser() {
         val projectId = createProject(worldId, "Cabin")
         stampState(projectId)
 
-        val response = client.patch("/worlds/$worldId/settings/preferred-wood-species") {
+        val response = client.patch("/worlds/$worldId/settings/general") {
             addAuthCookie(this)
             contentType(ContentType.Application.FormUrlEncoded)
-            setBody("preferredWoodSpecies=")
+            setBody(general(""))
         }
 
         assertEquals(HttpStatusCode.OK, response.status, response.bodyAsText())
@@ -222,10 +222,10 @@ class WorldInputInvalidationIT : WithUser() {
         val projectId = createProject(worldId, "Cabin")
         stampState(projectId)
 
-        val response = client.patch("/worlds/$worldId/settings/preferred-wood-species") {
+        val response = client.patch("/worlds/$worldId/settings/general") {
             addAuthCookie(this)
             contentType(ContentType.Application.FormUrlEncoded)
-            setBody("preferredWoodSpecies=birch")
+            setBody(general("birch"))
         }
 
         assertEquals(HttpStatusCode.OK, response.status, response.bodyAsText())
@@ -320,7 +320,7 @@ class WorldInputInvalidationIT : WithUser() {
                 route("/settings") {
                     install(WorldAdminPlugin)
                     patch("/version") { call.handleUpdateWorldVersion() }
-                    patch("/preferred-wood-species") { call.handleUpdatePreferredWoodSpecies() }
+                    patch("/general") { call.handleUpdateWorldGeneral() }
                 }
             }
         }
@@ -328,6 +328,10 @@ class WorldInputInvalidationIT : WithUser() {
     }
 
     // ---- fixtures -----------------------------------------------------------------------
+
+    /** A whole General form (MCO-731), so the wood species is the one field that varies. */
+    private fun general(species: String) =
+        "name=Wood+World&description=&farmScaleThreshold=1728&preferredWoodSpecies=$species"
 
     private fun createWorld(name: String, version: MinecraftVersion): Int = runBlocking {
         val result = CreateWorldStep(user).process(
