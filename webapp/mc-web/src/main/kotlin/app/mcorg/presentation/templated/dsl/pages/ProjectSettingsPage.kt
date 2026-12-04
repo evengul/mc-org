@@ -92,8 +92,7 @@ fun projectSettingsPage(user: TokenProfile, data: ProjectSettingsData): String =
                                 url = Link.Worlds.world(project.worldId).project(project.id).to,
                                 title = "Delete project",
                                 confirmLabel = "Delete project",
-                                description = "This action cannot be undone. All tasks, resources, and progress for this project will be permanently deleted.",
-                                warning = "Warning: This will permanently delete \"${project.name}\" and all associated data.",
+                                description = "\"${project.name}\" is deleted with its tasks, resources and progress.",
                                 confirmText = project.name,
                             )
                             +"Delete project"

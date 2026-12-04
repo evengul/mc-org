@@ -207,7 +207,7 @@ fun FlowContent.inviteRowEnd(invite: Invite) {
             title = "Cancel invitation",
             confirmLabel = "Cancel invitation",
             cancelLabel = "Keep invitation",
-            description = "Are you sure you want to cancel this invitation? You may resend it later."
+            description = "The invitation stops working. You can send a new one later."
         )
         hxTarget("#invite-${invite.id}")
         hxSwap("delete")

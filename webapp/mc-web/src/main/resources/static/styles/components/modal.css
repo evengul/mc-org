@@ -197,3 +197,9 @@ dialog.modal-backdrop::backdrop {
 @keyframes modal-progress-spin {
     to { transform: rotate(360deg); }
 }
+
+/* The type-to-confirm label quotes the name to type, which is matched case for case. */
+.modal__body label.modal__confirm-label {
+    text-transform: none;
+    letter-spacing: normal;
+}

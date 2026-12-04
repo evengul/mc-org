@@ -172,7 +172,7 @@ private fun UL.discordConnectionRow(worldId: Int, connection: DiscordConnection)
                     url = "${Link.Worlds.world(worldId).settings().to}/discord/${connection.subscriptionId}",
                     title = "Disconnect channel",
                     confirmLabel = "Disconnect",
-                    description = "Are you sure you want to disconnect this Discord channel? It will stop receiving notifications.",
+                    description = "This channel stops receiving this world's notifications.",
                 )
                 hxTarget("#discord-section")
                 hxSwap("innerHTML")

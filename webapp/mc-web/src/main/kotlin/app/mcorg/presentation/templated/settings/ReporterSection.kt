@@ -239,7 +239,7 @@ private fun UL.reporterTokenRow(worldId: Int, token: ReporterTokenRow) {
                     url = "${Link.Worlds.world(worldId).settings().to}/reporter/${token.id}",
                     title = "Revoke token",
                     confirmLabel = "Revoke",
-                    description = "Are you sure? A server using this token will stop reporting " +
+                    description = "A server using this token will stop reporting " +
                         "immediately, and the token cannot be recovered.",
                 )
                 hxTarget("#reporter-section")

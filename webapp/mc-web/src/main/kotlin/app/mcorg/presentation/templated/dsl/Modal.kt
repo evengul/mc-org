@@ -87,7 +87,9 @@ fun BODY.confirmModal() {
             id = "$CONFIRM_MODAL_ID-input-container"
             classes = setOf("is-hidden")
 
-            label {
+            // Its own class: the shared label style is upper case, and the name to type is matched
+            // exactly, so the label has to show it as it is spelled.
+            label(classes = "modal__confirm-label") {
                 htmlFor = "$CONFIRM_MODAL_ID-input"
                 id = "$CONFIRM_MODAL_ID-input-label"
             }

@@ -71,7 +71,6 @@ private fun kotlinx.html.FlowContent.deleteAccountSection(username: String) {
                 url = "/account",
                 title = "Delete account",
                 confirmLabel = "Delete account",
-                description = "Are you sure you want to delete your account? This action cannot be undone.",
                 warning = "This permanently deletes your account, your designs and comments, and any world you are the only member of. Worlds with other members are kept for them.",
                 confirmText = username
             )

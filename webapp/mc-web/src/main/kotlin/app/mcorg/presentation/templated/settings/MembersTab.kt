@@ -63,7 +63,7 @@ private fun DIV.membersList(currentUser: TokenProfile, members: List<WorldMember
                                 url = "${Link.Worlds.world(member.worldId).to}/settings/members/${member.id}",
                                 title = "Remove member",
                                 confirmLabel = "Remove",
-                                description = "Are you sure you want to remove ${member.displayName} from this world?"
+                                description = "${member.displayName} loses access to this world and its projects. You can invite them again."
                             )
                             hxTarget("#member-${member.id}")
                             hxSwap("delete")
