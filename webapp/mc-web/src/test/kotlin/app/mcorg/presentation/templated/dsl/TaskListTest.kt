@@ -8,14 +8,14 @@ import kotlin.test.assertTrue
 class TaskListTest {
 
     /**
-     * The task list loads oldest first (`GetActionTasksForProjectStep`: `ORDER BY t.id`), so a
-     * task just added belongs at the bottom. Swapping it in at the top showed it there until the
-     * next reload moved it (MCO-610).
+     * A new task goes to the bottom of the plan, and where that is depends on where the Gathering
+     * block sits, so the answer is the whole plan rather than a row appended to a list (MCO-736;
+     * before it, MCO-610 pinned `beforeend` on the list).
      */
     @Test
-    fun `a new task is appended where the reload puts it`() {
+    fun `a new task swaps in the whole plan`() {
         val html = createHTML().div { addTaskInline(worldId = 1, projectId = 2) }
-        assertTrue(html.contains("hx-target=\"#task-list\""), html)
-        assertTrue(html.contains("hx-swap=\"beforeend\""), html)
+        assertTrue(html.contains("hx-target=\"#project-content\""), html)
+        assertTrue(html.contains("hx-swap=\"outerHTML\""), html)
     }
 }

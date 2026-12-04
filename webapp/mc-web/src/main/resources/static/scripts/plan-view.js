@@ -81,35 +81,6 @@
     }
 
     // -------------------------------------------------------------------------
-    // Tasks expand/collapse
-    // -------------------------------------------------------------------------
-
-    function initTasksToggle() {
-        var btn = document.getElementById('plan-tasks-toggle');
-        var section = document.getElementById('plan-task-section');
-        if (!btn || !section) return;
-        if (btn.dataset.initialized) return;
-        btn.dataset.initialized = 'true';
-
-        // A change to the plan re-renders #project-content (MCO-585) with Tasks collapsed;
-        // put back what the reader chose, as initFoldStateKeep does for folds.
-        if (tasksExpanded) setTasksExpanded(btn, section, true);
-
-        btn.addEventListener('click', function () {
-            tasksExpanded = section.classList.contains('tasks-section--collapsed');
-            setTasksExpanded(btn, section, tasksExpanded);
-        });
-    }
-
-    var tasksExpanded = false;
-
-    function setTasksExpanded(btn, section, expanded) {
-        section.classList.toggle('tasks-section--collapsed', !expanded);
-        section.classList.toggle('tasks-section--expanded', expanded);
-        btn.textContent = expanded ? 'Hide' : 'Show';
-    }
-
-    // -------------------------------------------------------------------------
     // Add resource form show/hide
     // -------------------------------------------------------------------------
 
@@ -474,7 +445,6 @@
 
     function init() {
         initQtyEdit();
-        initTasksToggle();
         initAddResourceForm();
         initItemSearchKeyNav();
         initResolutionToggle();

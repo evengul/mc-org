@@ -23,10 +23,37 @@ suspend fun ApplicationCall.handleDeleteActionTask() {
             respondHtml(taskProgressOobFragment(completed, total))
         },
     ) {
+        KeepGatheringInPlaceStep(projectId).run(taskId)
         DeleteTaskStep.run(taskId)
         CacheManager.onTaskDeleted(projectId, taskId)
         GetTaskCountsAfterDeletionStep.run(projectId)
     }
+}
+
+/**
+ * The Gathering block is stored as the number of tasks before it, so deleting a task that sits
+ * before the block moves the block up one: it keeps its place among what is left (MCO-736).
+ */
+private data class KeepGatheringInPlaceStep(val projectId: Int) : Step<Int, AppFailure.DatabaseError, Int> {
+    override suspend fun process(input: Int): Result<AppFailure.DatabaseError, Int> =
+        DatabaseSteps.update<Int>(
+            sql = SafeSQL.update(
+                """
+                UPDATE projects p
+                SET gathering_position = GREATEST(0, p.gathering_position - 1)
+                WHERE p.id = ?
+                  AND (
+                      SELECT COUNT(*) FROM action_task o
+                      WHERE o.project_id = p.id
+                        AND (o.position, o.id) < (SELECT t.position, t.id FROM action_task t WHERE t.id = ?)
+                  ) < p.gathering_position
+                """.trimIndent()
+            ),
+            parameterSetter = { statement, taskId ->
+                statement.setInt(1, projectId)
+                statement.setInt(2, taskId)
+            }
+        ).process(input).map { input }
 }
 
 private object DeleteTaskStep : Step<Int, AppFailure.DatabaseError, Unit> {

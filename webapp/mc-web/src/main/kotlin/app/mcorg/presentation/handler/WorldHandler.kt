@@ -81,6 +81,8 @@ import app.mcorg.pipeline.world.commonsteps.GetWorldProjectPeekStep
 import app.mcorg.pipeline.world.settings.members.handleRemoveWorldMember
 import app.mcorg.pipeline.world.settings.members.handleUpdateWorldMemberRole
 import app.mcorg.presentation.plugins.ActionTaskParamPlugin
+import app.mcorg.pipeline.task.handleMoveGathering
+import app.mcorg.pipeline.task.handleMoveTask
 import app.mcorg.presentation.plugins.CountsFollowChestsPlugin
 import app.mcorg.presentation.plugins.InviteParamPlugin
 import app.mcorg.presentation.plugins.ProjectParamPlugin
@@ -369,12 +371,18 @@ class WorldHandler {
                                 patch("/complete") {
                                     call.handleCompleteActionTask()
                                 }
+                                // One step up or down the plan (MCO-736).
+                                patch("/move") {
+                                    call.handleMoveTask()
+                                }
                                 delete {
                                     call.handleDeleteActionTask()
                                 }
                             }
                         }
                         route("/plan") {
+                            // The Gathering block's own step up or down the plan (MCO-736).
+                            patch("/order/gathering") { call.handleMoveGathering() }
                             route("/progress") {
                                 install(CountsFollowChestsPlugin)
                                 patch { call.handleUpdatePlanProgress() }
