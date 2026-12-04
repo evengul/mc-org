@@ -175,7 +175,7 @@ fun FlowContent.appHeader(
             // Centre: the world name, linking to the roadmap; empty outside a world.
             if (worldId != null) {
                 a(classes = "app-header__world-name app-header__world-name--link") {
-                    href = "/worlds/$worldId/roadmap"
+                    href = Link.Worlds.world(worldId).roadmap().to
                     +(worldName ?: "Seam")
                 }
             }
@@ -227,7 +227,7 @@ private fun FlowContent.navDrawer(
                 if (worldId != null) {
                     div("nav-drawer__group") {
                         span("nav-drawer__group-label") { +(worldName ?: "World") }
-                        drawerLink("/worlds/$worldId/roadmap", "Roadmap")
+                        drawerLink(Link.Worlds.world(worldId).roadmap().to, "Roadmap")
                         if (isWorldAdmin) drawerLink("/worlds/$worldId/settings", "World settings")
                         if (projectSettingsHref != null) drawerLink(projectSettingsHref, "Project settings")
                     }
