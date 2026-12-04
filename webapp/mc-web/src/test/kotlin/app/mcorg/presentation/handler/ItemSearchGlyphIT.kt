@@ -127,7 +127,8 @@ class ItemSearchGlyphIT {
         val body = response.bodyAsText()
 
         assertContains(body, "item-glyph--unmapped")
-        assertContains(body, "aria-label=\"glyphit_no_rule_covers_this\"")
+        // Beside its name the mark is decoration (MCO-519): the option says the name once.
+        assertContains(body, "aria-hidden=\"true\"")
     }
 
     /**

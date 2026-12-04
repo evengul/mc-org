@@ -67,10 +67,8 @@
     color: var(--green);
 }
 
+/* The line itself (glyph, name, kind, farm-scale) is the item-name component's. */
 .work-row__name {
-    display: flex;
-    align-items: baseline;
-    gap: 7px;
     min-width: 0;
 }
 
@@ -87,13 +85,6 @@
 .work-row--done .work-row__item {
     color: var(--text-disabled);
     text-decoration: line-through;
-}
-
-.work-row__kind {
-    font-family: var(--font-ui);
-    font-size: 11px;
-    color: var(--text-disabled);
-    white-space: nowrap;
 }
 
 /* Demoted to a ghost chip — a fact you check, not a control you use every row. */
@@ -142,10 +133,6 @@
     color: var(--text-disabled);
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
-}
-
-.work-row__farm-scale {
-    justify-self: start;
 }
 
 .work-row__action {
@@ -439,7 +426,6 @@
     }
 
     .work-row__source,
-    .work-row__farm-scale,
     .work-row__action {
         display: none;
     }
@@ -624,4 +610,12 @@
 
 .small-job:disabled .small-job__tick {
     border-style: dashed;
+}
+
+/* At phone width the name needs the room: the flag yields, as the farm-scale pill it replaced did.
+   The 375 design moves it to the source line, which is the project page round's (MCO-611). */
+@media (max-width: 640px) {
+    .work-row__name .item-name__flag {
+        display: none;
+    }
 }

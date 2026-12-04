@@ -1,5 +1,7 @@
 package app.mcorg.presentation.templated.dsl.pages
 
+import app.mcorg.presentation.templated.dsl.itemName
+import app.mcorg.presentation.templated.dsl.ItemSize
 import app.mcorg.presentation.templated.dsl.styledButton
 import app.mcorg.presentation.templated.dsl.ButtonVariant
 import app.mcorg.presentation.templated.dsl.primaryButton
@@ -195,10 +197,15 @@ private fun DIV.collapsedBody(worldId: Int, projectId: Int, state: WorkRowState)
 
         workTickBox(worldId, projectId, state)
 
-        val (itemName, itemKind) = splitKind(state.activity.item.name)
-        span("work-row__name") {
-            span("work-row__item") { +itemName }
-            if (itemKind.isNotEmpty()) span("work-row__kind") { +itemKind }        }
+        // Farm-scale is an attribute of the line, so it is written after the name as muted text
+        // (MCO-608): the pill it replaced was louder than the number the row exists to show.
+        itemName(
+            state.activity.item.id,
+            state.activity.item.name,
+            nameClasses = "work-row__item",
+            flags = if (state.isFarmScale) listOf(FARM_SCALE_FLAG) else emptyList(),
+            classes = "work-row__name",
+        )
 
         // Demoted to a ghost chip: which method is a fact you check, not one you act on every row.
         // Inside a farm's block the heading already names the farm, so the chip keeps only the
@@ -223,13 +230,6 @@ private fun DIV.collapsedBody(worldId: Int, projectId: Int, state: WorkRowState)
         }
 
         workRowDrift(worldId, projectId, state)
-
-        if (state.isFarmScale) {
-            span("badge plan-farm-scale__badge work-row__farm-scale") {
-                attributes["title"] = "More than this world's farm-scale threshold — worth a farm"
-                +"Farm-scale"
-            }
-        }
 
         // No Log on a followed row: Log opens the strip, and the strip is counters. The action is
         // the row's last column, so leaving it out moves nothing else along.
@@ -262,9 +262,7 @@ private fun DIV.stripBody(worldId: Int, projectId: Int, state: WorkRowState) {
             div("work-strip__head") {
                 div("work-strip__identity") {
                     div("work-strip__title") {
-                        val (itemName, itemKind) = splitKind(state.activity.item.name)
-                        span("work-strip__name") { +itemName }
-                        if (itemKind.isNotEmpty()) span("work-row__kind") { +itemKind }
+                        itemName(state.activity.item.id, state.activity.item.name, nameClasses = "work-strip__name")
                         // Labelled, never colour alone — the primary user is red-green colour-blind.
                         span("badge badge--in-progress") { +"In progress" }
                     }
@@ -453,6 +451,9 @@ private fun kotlinx.html.CommonAttributeGroupFacade.workRowSwapAttributes(
     attributes["hx-swap"] = "outerHTML"
 }
 
+/** A line over the world's farm-scale threshold: more than is worth gathering by hand. */
+internal const val FARM_SCALE_FLAG = "farm-scale"
+
 /**
  * Splits "Oak Log (Block)" into its name and its kind.
  *
@@ -504,7 +505,7 @@ private fun BUTTON.chipBody(worldId: Int, projectId: Int, state: WorkRowState) {
         }
 
         span("small-job__tick") { if (state.done) +"✓" }
-        span("small-job__name") { +splitKind(state.activity.item.name).first }
+        itemName(state.activity.item.id, state.activity.item.name, ItemSize.CHIP, nameClasses = "small-job__name")
         span("small-job__count") { +"%,d".format(state.remaining) }
         state.farmRole?.modeLabel?.let { span("small-job__mode") { +it } }
     }

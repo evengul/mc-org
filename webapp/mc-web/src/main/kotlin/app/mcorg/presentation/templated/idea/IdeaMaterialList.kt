@@ -1,5 +1,6 @@
 package app.mcorg.presentation.templated.idea
 
+import app.mcorg.presentation.templated.dsl.itemName
 import app.mcorg.presentation.templated.dsl.sectionHeading
 import app.mcorg.domain.model.idea.IdeaProductionMode
 import app.mcorg.pipeline.idea.single.IdeaMaterial
@@ -88,7 +89,7 @@ private fun FlowContent.materialListBody(
     ul("idea-materials") {
         materials.forEach { material ->
             li("idea-materials__row") {
-                span("idea-materials__name") { +material.displayName() }
+                itemName(material.itemId, material.name ?: material.displayName(), nameClasses = "idea-materials__name")
                 span("idea-materials__qty") { +material.quantity.toLong().formatWithSeparators() }
             }
         }

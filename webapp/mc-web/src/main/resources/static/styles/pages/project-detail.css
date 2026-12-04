@@ -620,12 +620,6 @@
     color: var(--text-primary);
 }
 
-.plan-farm-scale__badge {
-    background: var(--accent-muted);
-    border: 1px solid var(--accent);
-    color: var(--accent);
-}
-
 /* The threshold is editable in place of being merely stated: disagreeing with the
    roll-up means disagreeing with this number, so it links to where it is set. */
 .plan-farm-scale__threshold {
@@ -1067,7 +1061,8 @@
     text-decoration: none;
 }
 
-.next-up__item:hover {
+/* On the name, not the link: an inline-flex item does not inherit its parent's decoration. */
+.next-up__item:hover .item-name__name {
     text-decoration: underline;
 }
 

@@ -2,7 +2,7 @@ package app.mcorg.presentation.templated.dsl
 
 import app.mcorg.item.ItemGlyph
 import app.mcorg.item.ItemGlyphSprites
-import kotlinx.html.FlowContent
+import kotlinx.html.FlowOrPhrasingContent
 
 /**
  * Shown when no rule covers an id. Deliberately reads as *missing* — a crossed box, in `--red` at
@@ -26,9 +26,14 @@ private const val UNMAPPED_BODY =
  * has to know which axis a glyph varies along. Colours live in
  * `static/styles/components/item-glyph.css`; nothing here sets an inline style.
  */
-fun FlowContent.itemGlyph(
+fun FlowOrPhrasingContent.itemGlyph(
     itemId: String,
     size: Int = 16,
+    /**
+     * False beside a written name ([itemName]): the glyph is then decoration, and a label on it
+     * makes a screen reader say the item twice. True where the glyph stands alone.
+     */
+    labelled: Boolean = true,
     vararg extraClasses: String,
 ) {
     val glyph = ItemGlyph.resolve(itemId)
@@ -41,14 +46,15 @@ fun FlowContent.itemGlyph(
         addAll(extraClasses)
     }.joinToString(" ")
 
-    renderGlyphSvg(classes, size, body ?: UNMAPPED_BODY, ItemGlyph.bare(itemId))
+    val a11y = if (labelled) "role=\"img\" aria-label=\"${ItemGlyph.bare(itemId)}\"" else "aria-hidden=\"true\""
+    renderGlyphSvg(classes, size, body ?: UNMAPPED_BODY, a11y)
 }
 
-private fun FlowContent.renderGlyphSvg(classes: String, size: Int, body: String, label: String) {
+private fun FlowOrPhrasingContent.renderGlyphSvg(classes: String, size: Int, body: String, a11y: String) {
     // Built before the unaryPlus: inside onTagContentUnsafe, `+"a" + "b"` parses as
     // unaryPlus("a").plus("b"), not as string concatenation.
     val svg = """<svg class="$classes" width="${size}px" height="${size}px" viewBox="0 0 48 48" """ +
         """fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" """ +
-        """stroke-linejoin="round" role="img" aria-label="$label">$body</svg>"""
+        """stroke-linejoin="round" $a11y>$body</svg>"""
     consumer.onTagContentUnsafe { +svg }
 }

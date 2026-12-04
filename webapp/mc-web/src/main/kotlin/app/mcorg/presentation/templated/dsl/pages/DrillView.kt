@@ -1,5 +1,6 @@
 package app.mcorg.presentation.templated.dsl.pages
 
+import app.mcorg.presentation.templated.dsl.itemName
 import app.mcorg.presentation.templated.dsl.sectionHeading
 import app.mcorg.presentation.templated.dsl.emptyNote
 import app.mcorg.presentation.templated.dsl.ghostButton
@@ -120,7 +121,7 @@ private fun DIV.renderTargetTree(
     div("chain-node $depthClass$highlightClass") {
         // Item name + optional method hint for RESOLVED nodes
         span("chain-node__name") {
-            +node.item.name
+            itemName(node.item.id, node.item.name)
             // Hint = method + ingredient summary ("Smelting · 1 Deepslate Iron Ore"), so the
             // node states what it consumes and the indented children read as those inputs.
             val methodHint = node.source?.getMethodLabel()

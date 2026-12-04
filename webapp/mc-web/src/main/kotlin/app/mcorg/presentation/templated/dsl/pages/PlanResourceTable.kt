@@ -1,5 +1,6 @@
 package app.mcorg.presentation.templated.dsl.pages
 
+import app.mcorg.presentation.templated.dsl.itemName
 import app.mcorg.presentation.templated.dsl.sectionHeading
 import app.mcorg.presentation.templated.dsl.ghostButton
 import app.mcorg.domain.model.resources.ResourceGatheringItem
@@ -10,7 +11,6 @@ import app.mcorg.presentation.hxSwap
 import app.mcorg.presentation.hxTarget
 import app.mcorg.presentation.hxTrigger
 import app.mcorg.presentation.templated.dsl.formatPlainCount
-import app.mcorg.presentation.templated.dsl.itemGlyph
 import kotlinx.html.ButtonType
 import kotlinx.html.FlowContent
 import kotlinx.html.InputType
@@ -68,14 +68,10 @@ fun TR.planResourceRow(
 
     td("plan-resource-table__item") {
         label(COL_ITEM)
-        // One of the two glyph surfaces chosen for MCO-499 (the other is the /items/search
-        // option). Row level, not group level: a group header names an ActivityGroup —
-        // "Craft", "Loot" — which is not an item and has no glyph to draw.
-        // One span, so the mobile card's flex row keeps glyph and name together beside the label.
-        span("plan-resource-table__item-name") {
-            itemGlyph(item.itemId)
-            +item.name
-        }
+        // Row level, not group level: a group header names an ActivityGroup ("Craft", "Loot"),
+        // which is not an item and has no glyph to draw. One span, so the mobile card's flex row
+        // keeps glyph and name together beside the label.
+        itemName(item.itemId, item.name, classes = "plan-resource-table__item-name")
     }
     td("plan-resource-table__qty") {
         label(COL_QTY)
@@ -137,10 +133,7 @@ fun TR.ignoredResourceRow(worldId: Int, projectId: Int, item: ResourceGatheringI
     td("plan-resource-table__item") {
         label(COL_ITEM)
         // One span, so the mobile card's flex row keeps glyph and name together beside the label.
-        span("plan-resource-table__item-name") {
-            itemGlyph(item.itemId)
-            +item.name
-        }
+        itemName(item.itemId, item.name, classes = "plan-resource-table__item-name")
     }
     td("plan-resource-table__qty") {
         label(COL_QTY)
