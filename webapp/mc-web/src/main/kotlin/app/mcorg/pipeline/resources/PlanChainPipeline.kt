@@ -1,5 +1,7 @@
 package app.mcorg.pipeline.resources
 
+import app.mcorg.pipeline.project.isFromChecklist
+import app.mcorg.pipeline.project.checklistFragmentFor
 import app.mcorg.pipeline.minecraft.stackSizesForWorld
 import app.mcorg.presentation.templated.dsl.pages.ClearedOverride
 import app.mcorg.presentation.templated.dsl.pages.overrideClearedUndoToast
@@ -441,6 +443,8 @@ internal suspend fun ApplicationCall.listRerenderFragment(
     projectId: Int,
     outOfBand: Boolean = false,
 ): String? {
+    // The checklist page is also built from resources, and answers its own changes (MCO-740).
+    if (isFromChecklist()) return checklistFragmentFor(worldId, projectId, outOfBand = outOfBand)
     val project = when (val r = GetProjectByIdStep.process(projectId)) {
         is Result.Success -> r.value
         is Result.Failure -> {

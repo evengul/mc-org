@@ -129,7 +129,7 @@ class DrillViewTest {
         )
         val html = drillChainFragment(testProject(worldId = 3, projectId = 7), tree, emptyMap(), stackSizes = StackSizes.UNKNOWN)
 
-        assertContains(html, "detail-content?lens=list")
+        assertContains(html, "detail-content")
         assertContains(html, "Back to the plan")
     }
 
@@ -332,7 +332,7 @@ class DrillViewTest {
         assertContains(html, "Back to the plan")
         assertContains(html, "Iron Ingot")
         // Back-to-plan returns to the list lens of this project.
-        assertContains(html, "/worlds/3/projects/7?lens=list")
+        assertContains(html, "/worlds/3/projects/7")
     }
 
     @Test

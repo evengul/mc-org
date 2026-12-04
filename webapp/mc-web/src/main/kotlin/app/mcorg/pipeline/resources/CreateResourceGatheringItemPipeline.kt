@@ -1,5 +1,7 @@
 package app.mcorg.pipeline.resources
 
+import app.mcorg.pipeline.project.isFromChecklist
+import app.mcorg.pipeline.project.checklistFragmentFor
 import app.mcorg.config.CacheManager
 import app.mcorg.domain.model.minecraft.Item
 import app.mcorg.pipeline.Result
@@ -40,6 +42,11 @@ suspend fun ApplicationCall.handleCreateResourceGatheringItem() {
 
     handlePipeline(
         onSuccess = { (item, measured, followed) ->
+            // From the checklist page the whole checklist is redrawn (MCO-740).
+            if (isFromChecklist()) {
+                respondHtml(checklistFragmentFor(worldId, projectId) ?: return@handlePipeline)
+                return@handlePipeline
+            }
             respondHtml(createHTML().tr {
                 planResourceRow(worldId, projectId, item, measured, followed)
             } + createHTML().div {

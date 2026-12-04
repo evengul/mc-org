@@ -245,16 +245,16 @@ class FarmRuntimesIT : WithUser() {
         val body = page(storage)
         // Collect listens for the production endpoints' announcement...
         assertContains(body, "hx-trigger=\"productionsChanged from:body\"")
-        assertContains(body, "/worlds/$worldId/projects/$storage/detail-content?lens=list&amp;oob=true")
+        assertContains(body, "/worlds/$worldId/projects/$storage/detail-content?oob=true")
 
         // ...and the plan it fetches is marked out of band, which is what keeps the panel open.
-        val refreshed = client.get("/worlds/$worldId/projects/$storage/detail-content?lens=list&oob=true") {
+        val refreshed = client.get("/worlds/$worldId/projects/$storage/detail-content?oob=true") {
             addAuthCookie(this)
         }
         assertEquals(HttpStatusCode.OK, refreshed.status)
         assertContains(refreshed.bodyAsText(), """id="project-content" hx-swap-oob="true" data-out-of-band="true"""")
 
-        val plain = client.get("/worlds/$worldId/projects/$storage/detail-content?lens=list") { addAuthCookie(this) }
+        val plain = client.get("/worlds/$worldId/projects/$storage/detail-content") { addAuthCookie(this) }
         assertFalse(plain.bodyAsText().contains("data-out-of-band"), "a view switch still replaces the plan")
     }
 

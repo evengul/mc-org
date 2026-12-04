@@ -6,7 +6,7 @@
  * - Different row click swaps the panel's inner content in place
  * - Panel closes on: Escape (native <dialog> cancel), backdrop click, back/X button,
  *   view toggle (#project-content swap, unless the panel itself asked for it), row delete
- * - Inline qty edit inside the panel mirrors plan-view.js behaviour
+ * - Inline qty edit inside the panel mirrors checklist.js behaviour
  */
 (function () {
     'use strict';
@@ -68,7 +68,7 @@
         table.dataset.panelInitialized = 'true';
 
         table.addEventListener('click', function (e) {
-            // The action cell (ignore, delete) and the qty cell (plan-view.js) are controls of
+            // The action cell (ignore, delete) and the qty cell (checklist.js) are controls of
             // their own. A click on ⊘ that also opened the panel had it open and then shut as
             // the ignore's re-render landed.
             if (e.target.closest('.plan-resource-table__action')) return;
@@ -153,7 +153,7 @@
     }
 
     // -------------------------------------------------------------------------
-    // Inline qty edit inside the panel (mirrors plan-view.js)
+    // Inline qty edit inside the panel (mirrors checklist.js)
     // -------------------------------------------------------------------------
 
     function initPanelQtyEdit() {
@@ -269,7 +269,7 @@
     //
     // The /items/search results reused in the panel's "Replace item" section carry a
     // hardcoded inline onclick="selectSearchedItem(this)" — but the page-global
-    // selectSearchedItem (plan-view.js) targets the ADD-resource form's fields, which is
+    // selectSearchedItem (checklist.js) targets the ADD-resource form's fields, which is
     // wrong here. We intercept clicks on options inside #resource-panel-variant-results in
     // the CAPTURE phase and stopPropagation, which prevents the event from reaching the
     // option's own inline onclick, then perform the swap PATCH ourselves. The swap URL is
@@ -288,7 +288,7 @@
             var option = e.target.closest('.item-search-option');
             if (!option) return;
 
-            // Stop the option's inline onclick (plan-view's selectSearchedItem) from firing.
+            // Stop the option's inline onclick (checklist.js's selectSearchedItem) from firing.
             e.stopPropagation();
             e.preventDefault();
 

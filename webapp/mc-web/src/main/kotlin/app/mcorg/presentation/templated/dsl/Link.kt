@@ -43,6 +43,17 @@ sealed interface Link {
                     return Settings(worldId, projectId)
                 }
 
+                fun checklist(): Checklist {
+                    return Checklist(worldId, projectId)
+                }
+
+                /** The checklist page (MCO-740); `?edit=1` is its edit mode. */
+                data class Checklist(val worldId: Int, val projectId: Int) : Link {
+                    override val to: String = "/worlds/$worldId/projects/$projectId/checklist"
+
+                    fun tick(): String = "$to/tick"
+                }
+
                 data class Settings(val worldId: Int, val projectId: Int) : Link {
                     override val to: String = "/worlds/$worldId/projects/$projectId/settings"
                 }

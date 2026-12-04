@@ -83,22 +83,74 @@
     }
 }
 
-/* List resolution toggle (MCO-226): the work list <-> What I need.
-   One quiet button, right-aligned: the work list leads and "What I need" is a door off it. The
-   bottom margin is the gap to whatever the view opens with (the "Worth a farm" panel, often),
-   which used to sit flush against the old segmented toggle. */
-.list-resolution {
+/* The door from the work list to the checklist page (MCO-740), right-aligned like the toggle it replaced. */
+.checklist-door {
     display: flex;
     justify-content: flex-end;
     margin: var(--space-4) 0 var(--space-3);
 }
 
-/* `.btn` sets its own display, which beats the `hidden` attribute's UA rule. */
-.list-resolution__option[hidden] { display: none; }
+/* The checklist page (MCO-740) */
+.checklist__list {
+    list-style: none;
+    margin: var(--space-4) 0 0;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+}
 
-/* Only one resolution view is shown at a time (toggled by plan-view.js). */
-.list-resolution-view--hidden {
+.checklist__row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-3) var(--space-4);
+    border-bottom: 1px solid var(--border);
+}
+
+.checklist__row:last-child {
+    border-bottom: none;
+}
+
+.checklist__tick {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    accent-color: var(--accent);
+}
+
+.checklist__item {
+    flex: 1;
+    min-width: 0;
+    cursor: pointer;
+}
+
+.checklist__row--done .checklist__item {
+    color: var(--text-muted);
+    text-decoration: line-through;
+}
+
+.checklist__qty {
+    flex: none;
+    text-align: right;
+    font-size: var(--text-sm);
+}
+
+.checklist__note {
+    margin-left: var(--space-2);
+    color: var(--text-muted);
+}
+
+/* Edit mode: every row's quantity is an input from the start, not behind a click. */
+.checklist--editing .plan-resource-table__qty-display {
     display: none;
+}
+
+.checklist--editing .plan-resource-table__qty-input {
+    display: inline;
+}
+
+.checklist--editing .plan-resource-table__col-action {
+    width: 140px;
 }
 
 /* Plan resource table */

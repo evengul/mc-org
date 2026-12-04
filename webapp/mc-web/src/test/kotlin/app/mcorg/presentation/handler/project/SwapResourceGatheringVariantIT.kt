@@ -1,5 +1,6 @@
 package app.mcorg.presentation.handler.project
 
+import io.ktor.client.request.header
 import app.mcorg.domain.model.minecraft.MinecraftVersion
 import app.mcorg.pipeline.DatabaseSteps
 import app.mcorg.pipeline.Result
@@ -88,6 +89,7 @@ class SwapResourceGatheringVariantIT : WithUser() {
             "/worlds/$worldId/projects/$pid/resources/gathering/$rgId/variant"
         ) {
             addAuthCookie(this)
+            header("HX-Current-URL", "http://localhost/worlds/$worldId/projects/$pid/checklist?edit=1")
             contentType(ContentType.Application.FormUrlEncoded)
             setBody("itemId=minecraft:spruce_planks")
         }
@@ -182,6 +184,7 @@ class SwapResourceGatheringVariantIT : WithUser() {
 
         val response = client.patch("/worlds/$worldId/projects/$pid/resources/gathering/$rgId/variant") {
             addAuthCookie(this)
+            header("HX-Current-URL", "http://localhost/worlds/$worldId/projects/$pid/checklist?edit=1")
             contentType(ContentType.Application.FormUrlEncoded)
             setBody("itemId=minecraft:spruce_planks")
         }

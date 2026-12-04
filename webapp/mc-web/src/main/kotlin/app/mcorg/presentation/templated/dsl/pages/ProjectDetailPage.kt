@@ -438,12 +438,9 @@ internal fun planHasGathering(plan: GatheringPlan?, resources: List<ResourceGath
     plan != null || resources.isNotEmpty() || tasks.isEmpty()
 
 /**
- * The List lens. Renders two resolutions of the same plan behind a client-side toggle
- * (MCO-226): the work list (the engine's full breakdown — what you actually work from) and
- * "What I need" (the targets the user defined, where demand is added and edited). Both bodies
- * are rendered; the toggle shows one at a time and its choice is persisted in sessionStorage so
- * it survives #project-content re-renders (e.g. the inline variant pick, which re-renders the
- * whole list via origin=list). The Tasks section sits below both and is always visible.
+ * The List lens: the work list (the engine's full breakdown, what you actually work from), with a
+ * door to the checklist page where the targets are listed and edited (MCO-740). The Tasks
+ * section sits below it.
  */
 private fun FlowContent.listLensContent(
     project: Project,
@@ -469,108 +466,13 @@ private fun FlowContent.listLensContent(
     /** The plan is in Arrange mode: every task and the Gathering block carry up and down buttons (MCO-736). */
     arrange: Boolean = false,
 ) {
-    // Resolution toggle (client-side; plan-view.js applies the persisted choice, "breakdown" by default).
-    listResolutionToggle()
-
-    // "What I need" — the defined targets, with the add/upload definition controls.
-    // Hidden until asked for; the server renders the default so the page does not flash.
-    div("list-resolution-view list-resolution-view--hidden") {
-        id = "list-targets-view"
-        attributes["data-resolution-view"] = "targets"
-
-        div("project-detail__section") {
-            div("project-detail__section-header") {
-                sectionHeading("Resources")
-                div("project-detail__section-actions") {
-                    ghostButton(small = true) {
-                        id = "plan-upload-schematic-btn"
-                        type = ButtonType.button
-                        attributes["onclick"] =
-                            "document.getElementById('resource-schematic-modal')?.showModal()"
-                        +"Upload schematic"
-                    }
-                    secondaryButton(small = true, classes = "plan-add-resource-btn") {
-                        id = "plan-add-resource-btn"
-                        type = ButtonType.button
-                        +"+ Add resource"
-                    }
-                }
-            }
-
-            // Add resource form (hidden by default via JS)
-            div("plan-add-resource-form") {
-                id = "plan-add-resource-form"
-                form {
-                    id = "plan-resource-form"
-                    div("plan-add-resource-form__fields") {
-                        div("plan-add-resource-form__field plan-add-resource-form__field--item item-search-combo") {
-                            label("plan-add-resource-form__label") {
-                                htmlFor = "plan-item-search"
-                                +"Item"
-                            }
-                            div("item-search-field") {
-                                input(type = InputType.text, classes = "form-control item-search-input") {
-                                    id = "plan-item-search"
-                                    placeholder = "Search items by name..."
-                                    autoComplete = "off"
-                                    hxGet("/items/search")
-                                    hxTrigger("input changed delay:300ms")
-                                    hxTarget("#plan-item-search-results")
-                                    hxSwap("innerHTML")
-                                    attributes["hx-vals"] = "js:{q: this.value}"
-                                }
-                                div("item-search-results") {
-                                    id = "plan-item-search-results"
-                                }
-                            }
-                            hiddenInput(classes = "item-search-selected-id") {
-                                id = "plan-selected-item-id"
-                                name = "requiredItemId"
-                            }
-                        }
-                        div("plan-add-resource-form__field plan-add-resource-form__field--qty") {
-                            label("plan-add-resource-form__label") {
-                                htmlFor = "plan-item-amount"
-                                +"Quantity"
-                            }
-                            input(type = InputType.number, classes = "form-control") {
-                                id = "plan-item-amount"
-                                name = "requiredAmount"
-                                min = "1"
-                                max = "2000000000"
-                                value = "1"
-                            }
-                        }
-                        div("plan-add-resource-form__actions") {
-                            primaryButton(small = true) {
-                                id = "plan-add-resource-submit"
-                                type = ButtonType.button
-                                +"Add"
-                            }
-                            ghostButton(small = true) {
-                                id = "plan-add-resource-cancel"
-                                type = ButtonType.button
-                                +"Cancel"
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Resource table + ignored section — always rendered as HTMX swap target
-            planResourcesArea(project.worldId, project.id, resources, plan, measurements)
-
-            // Schematic upload modal
-            resourceSchematicModal(project.worldId, project.id, resources.count { it.required > 0 && !it.ignored })
-        }
-    }
-
     planPanel(project, resources, tasks, plan, arrange) {
         // The work list — the engine's full dependency breakdown (grouped activities). It is the
         // Gathering block of the plan (MCO-736), and the default since MCO-481.
-        div("list-resolution-view") {
+        // The defined targets (add, quantity, ignore, remove, schematic) live on the checklist page.
+        div("checklist-door") { checklistLink(project) }
+        div {
             id = "list-breakdown-view"
-            attributes["data-resolution-view"] = "breakdown"
 
             gatheringPlanSections(
                 project, plan, progressMap,
@@ -672,31 +574,6 @@ private fun FlowContent.arrangeButtons(url: String, index: Int, last: Int, what:
 }
 
 /**
- * The door between the two List-lens resolutions (MCO-226). Plain buttons wired by
- * plan-view.js (no server round-trip — both views are already in the DOM); the choice is
- * persisted per project in sessionStorage, so it survives #project-content re-renders.
- *
- * Not a pair of tabs any more. Two equal tabs said the lists were equal, and they are not: the
- * work list is what you work from, and "What I need" is where you go to change what it is made
- * of. So the toggle is one quiet button, offering whichever view is not showing.
- */
-private fun FlowContent.listResolutionToggle() {
-    div("list-resolution") {
-        ghostButton(small = true, classes = "list-resolution__option") {
-            type = ButtonType.button
-            attributes["data-resolution"] = "targets"
-            +"What I need · edit the list"
-        }
-        ghostButton(small = true, classes = "list-resolution__option") {
-            type = ButtonType.button
-            attributes["data-resolution"] = "breakdown"
-            hidden = true
-            +"← Back to the work list"
-        }
-    }
-}
-
-/**
  * Renders the grouped activity list from the plan, or a fallback when the plan
  * could not be derived.
  *
@@ -731,11 +608,9 @@ fun FlowContent.gatheringPlanSections(
             body = "Add what the build needs, and the plan is worked out from it.",
             id = "plan-empty-state",
         ) {
-            // The work list opens first and has no add controls of its own, so an empty one is the
-            // place a new project starts from: this is the same door as the toggle's (plan-view.js).
-            secondaryButton(small = true, classes = "list-resolution__option") {
-                type = ButtonType.button
-                attributes["data-resolution"] = "targets"
+            // The work list has no add controls of its own; a new project starts on the checklist.
+            linkButton(ButtonVariant.SECONDARY, small = true) {
+                href = checklistUrl(project.worldId, project.id, editing = true)
                 +"Add resources"
             }
         }
@@ -1857,7 +1732,7 @@ private fun FlowContent.drillButton(worldId: Int, projectId: Int, encodedItemId:
         attributes["hx-swap"] = "outerHTML"
         attributes["hx-push-url"] = pushUrl
         attributes["aria-label"] = "View source chain"
-        // Marks the drill entry point so plan-view.js can remember the page's scroll
+        // Marks the drill entry point so project-plan.js can remember the page's scroll
         // position and restore it when "< Back to plan" (DrillView.kt) returns here.
         attributes["data-drill-nav"] = "in"
         +"⇄"

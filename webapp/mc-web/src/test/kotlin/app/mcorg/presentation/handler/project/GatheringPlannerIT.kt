@@ -23,6 +23,7 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
+import app.mcorg.pipeline.project.handleGetChecklist
 import io.ktor.server.routing.get
 import io.ktor.server.routing.patch
 import io.ktor.server.routing.route
@@ -69,8 +70,8 @@ class GatheringPlannerIT : WithUser() {
 
         assertEquals(HttpStatusCode.OK, response.status)
         val body = response.bodyAsText()
-        // Unified surface: definition table always rendered
-        assertContains(body, "plan-resource-table")
+        // The targets live on the checklist page now (MCO-740): the planner only links to it
+        assertContains(body, "checklist-door")
         // The pills are gone (MCO-481): two of the three were "coming soon" stubs, so the
         // strip was a level of navigation carrying one real destination.
         assertFalse(body.contains("lens=next"), "the Next up pill is a widget now")
@@ -91,7 +92,7 @@ class GatheringPlannerIT : WithUser() {
 
         assertEquals(HttpStatusCode.OK, response.status)
         val body = response.bodyAsText()
-        assertContains(body, "plan-resource-table")
+        assertContains(body, "checklist-door")
     }
 
     @Test
@@ -109,35 +110,27 @@ class GatheringPlannerIT : WithUser() {
     }
 
     @Test
-    fun `list lens renders the resolution toggle and both resolution views (MCO-226)`() = testApplication {
+    fun `list lens has no resolution toggle and links to the checklist (MCO-740)`() = testApplication {
         setupRoutes()
 
-        val response = client.get(
-            "/worlds/$worldId/projects/$projectId/detail-content?lens=list"
-        ) {
+        val response = client.get("/worlds/$worldId/projects/$projectId/detail-content") {
             addAuthCookie(this)
         }
 
         assertEquals(HttpStatusCode.OK, response.status)
         val body = response.bodyAsText()
-        assertContains(body, "list-resolution")
-        assertContains(body, "What I need")
-        // Both resolution view containers are present (toggled client-side)
-        assertContains(body, "id=\"list-targets-view\"")
         assertContains(body, "id=\"list-breakdown-view\"")
-        // The work list is the default, so the server hides the targets view and not the other way
-        // round — the reverse made the page open on the wrong list until plan-view.js ran.
-        assertContains(body, "class=\"list-resolution-view list-resolution-view--hidden\" id=\"list-targets-view\"")
-        assertContains(body, "class=\"list-resolution-view\" id=\"list-breakdown-view\"")
+        assertContains(body, "/worlds/$worldId/projects/$projectId/checklist")
+        assertFalse(body.contains("list-resolution"), "the toggle is gone")
+        assertFalse(body.contains("list-targets-view"), "the What I need view is gone")
+        assertFalse(body.contains("plan-resource-table"), "the targets table moved to the checklist")
     }
 
     @Test
     fun `targets table no longer renders the stale Source column (MCO-244 #4)`() = testApplication {
         setupRoutes()
 
-        val response = client.get(
-            "/worlds/$worldId/projects/$projectId/detail-content?lens=list"
-        ) {
+        val response = client.get("/worlds/$worldId/projects/$projectId/checklist?edit=1") {
             addAuthCookie(this)
         }
 
@@ -167,7 +160,7 @@ class GatheringPlannerIT : WithUser() {
 
             assertEquals(HttpStatusCode.OK, response.status)
             val body = response.bodyAsText()
-            assertContains(body, "plan-resource-table")
+            assertContains(body, "checklist-door")
             assertFalse(body.contains("coming soon"), "the stub is gone, not resurrected")
         }
     }
@@ -183,7 +176,7 @@ class GatheringPlannerIT : WithUser() {
         }
 
         assertEquals(HttpStatusCode.OK, response.status)
-        assertContains(response.bodyAsText(), "plan-resource-table")
+        assertContains(response.bodyAsText(), "checklist-door")
     }
 
     @Test
@@ -197,7 +190,7 @@ class GatheringPlannerIT : WithUser() {
         }
 
         assertEquals(HttpStatusCode.OK, response.status)
-        assertContains(response.bodyAsText(), "plan-resource-table")
+        assertContains(response.bodyAsText(), "checklist-door")
     }
 
     // -------------------------------------------------------------------------
@@ -217,7 +210,7 @@ class GatheringPlannerIT : WithUser() {
 
         assertEquals(HttpStatusCode.OK, response.status)
         // Page renders OK — definition controls + empty plan state
-        assertContains(response.bodyAsText(), "plan-resource-table")
+        assertContains(response.bodyAsText(), "checklist-door")
     }
 
     // -------------------------------------------------------------------------
@@ -465,6 +458,7 @@ class GatheringPlannerIT : WithUser() {
                     install(ProjectParamPlugin)
                     get { call.handleGetProject() }
                     get("/detail-content") { call.handleGetDetailContent() }
+                    get("/checklist") { call.handleGetChecklist() }
                 }
             }
         }

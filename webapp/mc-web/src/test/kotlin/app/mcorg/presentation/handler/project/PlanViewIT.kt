@@ -1,5 +1,6 @@
 package app.mcorg.presentation.handler.project
 
+import io.ktor.client.request.header
 import app.mcorg.domain.model.minecraft.MinecraftVersion
 import app.mcorg.pipeline.DatabaseSteps
 import app.mcorg.pipeline.Result
@@ -28,6 +29,7 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
+import app.mcorg.pipeline.project.handleGetChecklist
 import io.ktor.server.routing.get
 import io.ktor.server.routing.patch
 import io.ktor.server.routing.post
@@ -69,7 +71,7 @@ class PlanViewIT : WithUser() {
     fun `returns plan view content`() = testApplication {
         setupRoutes()
 
-        val response = client.get("/worlds/$worldId/projects/$projectId") {
+        val response = client.get("/worlds/$worldId/projects/$projectId/checklist?edit=1") {
             addAuthCookie(this)
         }
 
@@ -90,7 +92,7 @@ class PlanViewIT : WithUser() {
     fun `detail-content returns plan view content`() = testApplication {
         setupRoutes()
 
-        val response = client.get("/worlds/$worldId/projects/$projectId/detail-content?view=plan") {
+        val response = client.get("/worlds/$worldId/projects/$projectId/checklist?edit=1") {
             addAuthCookie(this)
         }
 
@@ -111,6 +113,7 @@ class PlanViewIT : WithUser() {
             "/worlds/$worldId/projects/$projectId/resources/gathering/$resourceGatheringId/required"
         ) {
             addAuthCookie(this)
+            header("HX-Current-URL", "http://localhost/worlds/$worldId/projects/$projectId/checklist?edit=1")
             contentType(ContentType.Application.FormUrlEncoded)
             setBody("required=25")
         }
@@ -133,6 +136,7 @@ class PlanViewIT : WithUser() {
             "/worlds/$worldId/projects/$measuredProjectId/resources/gathering/$rgId/required"
         ) {
             addAuthCookie(this)
+            header("HX-Current-URL", "http://localhost/worlds/$worldId/projects/$measuredProjectId/checklist?edit=1")
             contentType(ContentType.Application.FormUrlEncoded)
             setBody("required=80")
         }
@@ -213,6 +217,7 @@ class PlanViewIT : WithUser() {
             "/worlds/$worldId/projects/$projectId/resources/gathering/$rgId/ignore"
         ) {
             addAuthCookie(this)
+            header("HX-Current-URL", "http://localhost/worlds/$worldId/projects/$projectId/checklist?edit=1")
         }
 
         assertEquals(HttpStatusCode.OK, response.status)
@@ -237,6 +242,7 @@ class PlanViewIT : WithUser() {
             "/worlds/$worldId/projects/$projectId/resources/gathering/$rgId/ignore"
         ) {
             addAuthCookie(this)
+            header("HX-Current-URL", "http://localhost/worlds/$worldId/projects/$projectId/checklist?edit=1")
         }
 
         assertEquals(HttpStatusCode.OK, response.status)
@@ -310,6 +316,7 @@ class PlanViewIT : WithUser() {
                     install(ProjectParamPlugin)
                     get { call.handleGetProject() }
                     get("/detail-content") { call.handleGetDetailContent() }
+                    get("/checklist") { call.handleGetChecklist() }
                     post("/resources/gathering") { call.handleCreateResourceGatheringItem() }
                     route("/resources/gathering/{resourceGatheringId}") {
                         install(ResourceGatheringIdParamPlugin)

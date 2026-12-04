@@ -30,6 +30,8 @@ import app.mcorg.pipeline.project.resources.handleAddResourcesFromSchematic
 import app.mcorg.pipeline.project.resources.handleDeleteProjectProduction
 import app.mcorg.pipeline.project.resources.handleGetProductionsPanel
 import app.mcorg.pipeline.project.resources.handleUpsertProjectProduction
+import app.mcorg.pipeline.project.handleGetChecklist
+import app.mcorg.pipeline.project.handleTickChecklistLine
 import app.mcorg.pipeline.resources.handleAdoptMeasurement
 import app.mcorg.pipeline.resources.handleClearOverride
 import app.mcorg.pipeline.resources.handleGetDrillChain
@@ -245,6 +247,13 @@ class WorldHandler {
                         install(ProjectParamPlugin)
                         get {
                             call.handleGetProject()
+                        }
+                        route("/checklist") {
+                            get { call.handleGetChecklist() }
+                            route("/tick") {
+                                install(CountsFollowChestsPlugin)
+                                patch { call.handleTickChecklistLine() }
+                            }
                         }
                         get("/detail-content") {
                             call.handleGetDetailContent()
