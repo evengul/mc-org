@@ -81,11 +81,11 @@ class GatheringPlannerIT : WithUser() {
     }
 
     @Test
-    fun `GET detail-content with lens=list returns list lens`() = testApplication {
+    fun `GET detail-content returns the planner`() = testApplication {
         setupRoutes()
 
         val response = client.get(
-            "/worlds/$worldId/projects/$projectId/detail-content?lens=list"
+            "/worlds/$worldId/projects/$projectId/detail-content"
         ) {
             addAuthCookie(this)
         }
@@ -101,7 +101,7 @@ class GatheringPlannerIT : WithUser() {
         val nonMember = createExtraUser()
 
         val response = client.get(
-            "/worlds/$worldId/projects/$projectId/detail-content?lens=list"
+            "/worlds/$worldId/projects/$projectId/detail-content"
         ) {
             addAuthCookie(this, nonMember)
         }
@@ -203,7 +203,7 @@ class GatheringPlannerIT : WithUser() {
         setupRoutes()
 
         val response = client.get(
-            "/worlds/$worldId/projects/$emptyProjectId/detail-content?lens=list"
+            "/worlds/$worldId/projects/$emptyProjectId/detail-content"
         ) {
             addAuthCookie(this)
         }

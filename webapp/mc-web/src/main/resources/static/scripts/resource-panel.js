@@ -269,7 +269,7 @@
     //
     // The /items/search results reused in the panel's "Replace item" section carry a
     // hardcoded inline onclick="selectSearchedItem(this)" — but the page-global
-    // selectSearchedItem (checklist.js) targets the ADD-resource form's fields, which is
+    // selectSearchedItem (item-search.js) targets the ADD-resource form's fields, which is
     // wrong here. We intercept clicks on options inside #resource-panel-variant-results in
     // the CAPTURE phase and stopPropagation, which prevents the event from reaching the
     // option's own inline onclick, then perform the swap PATCH ourselves. The swap URL is
@@ -288,7 +288,7 @@
             var option = e.target.closest('.item-search-option');
             if (!option) return;
 
-            // Stop the option's inline onclick (checklist.js's selectSearchedItem) from firing.
+            // Stop the option's inline onclick (item-search.js's selectSearchedItem) from firing.
             e.stopPropagation();
             e.preventDefault();
 

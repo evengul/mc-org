@@ -10,8 +10,6 @@
     'use strict';
 
     // -------------------------------------------------------------------------
-
-    // -------------------------------------------------------------------------
     // Drill scroll restoration (MCO-244): drilling into a target's source chain
     // (DrillView.kt) and "< Back to plan" both outerHTML-swap #project-content, which
     // otherwise leaves the page scrolled wherever the new (usually shorter) content
@@ -58,11 +56,6 @@
     // -------------------------------------------------------------------------
     // URL parsing helpers
     // -------------------------------------------------------------------------
-
-    function getWorldIdFromUrl() {
-        var match = window.location.pathname.match(/\/worlds\/(\d+)/);
-        return match ? match[1] : null;
-    }
 
     function getProjectIdFromUrl() {
         var match = window.location.pathname.match(/\/projects\/(\d+)/);
