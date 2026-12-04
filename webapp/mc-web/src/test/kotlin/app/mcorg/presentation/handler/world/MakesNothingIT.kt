@@ -248,7 +248,7 @@ class MakesNothingIT : WithUser() {
         ).process(worldId)
     }
 
-    private fun createProject(worldId: Int, name: String, state: String = "PENDING"): Int = runBlocking {
+    private fun createProject(worldId: Int, name: String, state: String = "OPEN"): Int = runBlocking {
         val result = DatabaseSteps.update<Unit>(
             SafeSQL.insert(
                 "INSERT INTO projects (name, world_id, description, stage, state, location_x, location_y, location_z, location_dimension) " +
