@@ -31,6 +31,9 @@ import io.ktor.server.routing.post
 import io.ktor.server.routing.route
 import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Tag
@@ -117,6 +120,21 @@ class RestoreResourceGatheringItemIT : WithUser() {
 
         val undone = client.sendUndo(undoRequest(removed.bodyAsText())) { addAuthCookie(this) }
         assertNotEquals(HttpStatusCode.OK, undone.status)
+        assertEquals(1, rows(projectId).size)
+    }
+
+    @Test
+    fun `two undos of one removal sent together restore it once`() = testApplication {
+        setupRoutes()
+        val projectId = createProject(worldId, "Double-click build")
+        val id = createResource(projectId, "minecraft:oak_log", "Oak Log", 64)
+
+        val removed = client.delete("/worlds/$worldId/projects/$projectId/resources/gathering/$id?context=plan") { addAuthCookie(this) }
+        val undo = undoRequest(removed.bodyAsText())
+        coroutineScope {
+            (1..4).map { async { client.sendUndo(undo) { addAuthCookie(this) } } }.awaitAll()
+        }
+
         assertEquals(1, rows(projectId).size)
     }
 

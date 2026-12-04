@@ -18,6 +18,7 @@ import app.mcorg.presentation.utils.respondHtml
 import io.ktor.http.Parameters
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.request.receiveParameters
+import java.sql.PreparedStatement
 import java.sql.Types
 
 /**
@@ -44,7 +45,6 @@ suspend fun ApplicationCall.handleRestoreResourceGatheringItem() {
         val target = ValidateCreateResourceGatheringItemInputStep(validItems).run(parameters)
         val source = ValidateRestoredSourceStep(GetProjectsInWorldStep(projectId).run(worldId)).run(parameters)
         val restore = RestoredResource(target, source, ignored = parameters["ignored"]?.toBooleanStrictOrNull() ?: false)
-        RefuseDuplicateTargetStep(projectId).run(restore)
         val id = InsertRestoredResourceStep(projectId).run(restore)
         CacheManager.onResourceGatheringCreated(projectId, id)
         FollowMeasurementStep.afterTargetsChanged(projectId)
@@ -66,21 +66,42 @@ private class ValidateRestoredSourceStep(
         else ValidateResourceSourceInputStep(projectsInWorld).process(input)
 }
 
-private class RefuseDuplicateTargetStep(
+/**
+ * Inserts the row unless the project already has a target for the item: a second Undo of the same
+ * removal (a double click, another tab) is refused, not doubled. The check is inside the insert,
+ * and the project row is locked first, so two restores of one project run one after the other.
+ */
+private class InsertRestoredResourceStep(
     private val projectId: Int,
-) : Step<RestoredResource, AppFailure, Unit> {
-    override suspend fun process(input: RestoredResource): Result<AppFailure, Unit> {
-        val exists = DatabaseSteps.query<String, Boolean>(
-            sql = SafeSQL.select("SELECT EXISTS (SELECT 1 FROM resource_gathering WHERE project_id = ? AND item_id = ?)"),
-            parameterSetter = { st, itemId ->
-                st.setInt(1, projectId)
-                st.setString(2, itemId)
-            },
-            resultMapper = { rs -> rs.next() && rs.getBoolean(1) },
-        ).process(input.target.itemId)
-        return when (exists) {
-            is Result.Failure -> exists
-            is Result.Success -> if (!exists.value) Result.success(Unit) else Result.failure(
+) : Step<RestoredResource, AppFailure, Int> {
+    override suspend fun process(input: RestoredResource): Result<AppFailure, Int> {
+        val inserted = DatabaseSteps.transaction<RestoredResource, Int?> { tx ->
+            Step { r ->
+                val locked = DatabaseSteps.query<Int, Unit>(
+                    sql = SafeSQL.select("SELECT id FROM projects WHERE id = ? FOR UPDATE"),
+                    parameterSetter = { st, id -> st.setInt(1, id) },
+                    resultMapper = { },
+                    transactionConnection = tx,
+                ).process(projectId)
+                if (locked is Result.Failure) return@Step locked
+                DatabaseSteps.query<RestoredResource, Int?>(
+                    sql = SafeSQL.insert(
+                        """
+                        INSERT INTO resource_gathering (project_id, name, item_id, required, ignored, source_type, solved_by_project_id)
+                        SELECT ?, ?, ?, ?, ?, ?, ?
+                        WHERE NOT EXISTS (SELECT 1 FROM resource_gathering WHERE project_id = ? AND item_id = ?)
+                        RETURNING id
+                        """.trimIndent()
+                    ),
+                    parameterSetter = { st, row -> bind(st, row) },
+                    resultMapper = { rs -> if (rs.next()) rs.getInt(1) else null },
+                    transactionConnection = tx,
+                ).process(r)
+            }
+        }.process(input)
+        return when (inserted) {
+            is Result.Failure -> inserted
+            is Result.Success -> inserted.value?.let { Result.success(it) } ?: Result.failure(
                 AppFailure.ValidationError(
                     listOf(
                         ValidationFailure.CustomValidation(
@@ -92,40 +113,28 @@ private class RefuseDuplicateTargetStep(
             )
         }
     }
-}
 
-private class InsertRestoredResourceStep(
-    private val projectId: Int,
-) : Step<RestoredResource, AppFailure.DatabaseError, Int> {
-    override suspend fun process(input: RestoredResource): Result<AppFailure.DatabaseError, Int> =
-        DatabaseSteps.update<RestoredResource>(
-            sql = SafeSQL.insert(
-                """
-                INSERT INTO resource_gathering (project_id, name, item_id, required, ignored, source_type, solved_by_project_id)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
-                RETURNING id
-                """.trimIndent()
-            ),
-            parameterSetter = { st, r ->
-                st.setInt(1, projectId)
-                st.setString(2, r.target.name)
-                st.setString(3, r.target.itemId)
-                st.setInt(4, r.target.requiredAmount)
-                st.setBoolean(5, r.ignored)
-                when (val source = r.source) {
-                    null -> {
-                        st.setNull(6, Types.VARCHAR)
-                        st.setNull(7, Types.INTEGER)
-                    }
-                    ResourceSourceAssignment.Manual -> {
-                        st.setString(6, ResourceSourceType.MANUAL.value)
-                        st.setNull(7, Types.INTEGER)
-                    }
-                    is ResourceSourceAssignment.LinkedProject -> {
-                        st.setString(6, ResourceSourceType.PROJECT.value)
-                        st.setInt(7, source.projectId)
-                    }
-                }
-            },
-        ).process(input)
+    private fun bind(st: PreparedStatement, r: RestoredResource) {
+        st.setInt(1, projectId)
+        st.setString(2, r.target.name)
+        st.setString(3, r.target.itemId)
+        st.setInt(4, r.target.requiredAmount)
+        st.setBoolean(5, r.ignored)
+        when (val source = r.source) {
+            null -> {
+                st.setNull(6, Types.VARCHAR)
+                st.setNull(7, Types.INTEGER)
+            }
+            ResourceSourceAssignment.Manual -> {
+                st.setString(6, ResourceSourceType.MANUAL.value)
+                st.setNull(7, Types.INTEGER)
+            }
+            is ResourceSourceAssignment.LinkedProject -> {
+                st.setString(6, ResourceSourceType.PROJECT.value)
+                st.setInt(7, source.projectId)
+            }
+        }
+        st.setInt(8, projectId)
+        st.setString(9, r.target.itemId)
+    }
 }
