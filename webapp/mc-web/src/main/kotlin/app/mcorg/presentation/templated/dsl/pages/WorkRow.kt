@@ -141,7 +141,7 @@ internal data class WorkRowState(
     val rowId: String get() = "plan-activity-$slug"
     val encodedItemId: String get() = URLEncoder.encode(activity.item.id, StandardCharsets.UTF_8)
 
-    /** "Farm · Cobble farm" / "Manual · Break Block" — where the material comes from. */
+    /** "Farm · Cobble farm" / "Manual · Break block" — where the material comes from. */
     val supplyPrefixed: String
         get() = when (val supply = activity.supply) {
             is SupplySource.Farm -> "Farm · ${supply.label}"
@@ -171,7 +171,7 @@ internal fun workRowStateOf(
     val have = (progress[activity.item.id] ?: 0).toLong().coerceIn(0, maxOf(need, 0))
     // Method plus its detail: "Smelting · 1 Raw Iron", or a pinned loot table's location.
     val detail = nodeIngredients[activity.item.id] ?: activity.source?.let { lootTableName(it) }
-    val sourceLabel = listOfNotNull(activity.source?.getMethodLabel(), detail)
+    val sourceLabel = listOfNotNull(activity.source?.let(::sourceMethodLabel), detail)
         .joinToString(" · ")
         .ifEmpty { null }
     return WorkRowState(

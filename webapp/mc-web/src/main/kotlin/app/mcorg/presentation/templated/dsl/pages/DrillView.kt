@@ -130,7 +130,7 @@ private fun DIV.renderTargetTree(
             itemName(node.item.id, node.item.name)
             // Hint = method + ingredient summary ("Smelting · 1 Deepslate Iron Ore"), so the
             // node states what it consumes and the indented children read as those inputs.
-            val methodHint = node.source?.getMethodLabel()
+            val methodHint = node.source?.let(::sourceMethodLabel)
                 ?.takeIf { node.status == PlanNodeStatus.RESOLVED || node.status == PlanNodeStatus.RAW_GATHER }
             val hint = listOfNotNull(methodHint, nodeIngredients[node.item.id]).joinToString(" · ")
             if (hint.isNotEmpty()) {
@@ -154,7 +154,7 @@ private fun DIV.renderTargetTree(
                 // Multi-source or open tag: render ⇄ chip that loads the picker
                 val nodeSource = node.source
                 val chipLabel = when {
-                    nodeSource != null -> nodeSource.getName()
+                    nodeSource != null -> sourceName(nodeSource)
                     node.status == PlanNodeStatus.OPEN_TAG -> "Choose material"
                     else -> "Choose source"
                 }
@@ -167,12 +167,12 @@ private fun DIV.renderTargetTree(
                 }
             }
             isForced -> {
-                val methodLabel = node.source?.getMethodLabel() ?: "gather"
+                val methodLabel = node.source?.let(::sourceMethodLabel) ?: "gather"
                 span("chain-node__forced") { +"$methodLabel · 1 way" }
             }
             else -> {
                 // Terminal with no source info (RAW_GATHER with no graph source)
-                val methodLabel = node.source?.getMethodLabel() ?: "gather"
+                val methodLabel = node.source?.let(::sourceMethodLabel) ?: "gather"
                 span("chain-node__forced") { +"$methodLabel · 1 way" }
             }
         }
@@ -256,7 +256,7 @@ internal const val VARIANT_QUESTION = "Which should the plan use in recipes?"
  * Rendered into `#picker-{nodeSlug}`: as its contents when a Choose or ⇄ chip opens it, or in
  * place of the `loadOnArrival` placeholder there for the top Needs attention question.
  *
- * For source nodes (multi-source items): shows all candidate sources sorted by getName(),
+ * For source nodes (multi-source items): shows all candidate sources sorted by sourceName(),
  * capped at [PICKER_MAX_OPTIONS] with a note when truncated. Each option POSTs to the
  * `/pin` endpoint on click.
  *
@@ -362,7 +362,7 @@ fun nodePickerFragment(
                             attributes["hx-target"] = "#project-content"
                             attributes["hx-swap"] = "outerHTML"
                             span("picker-opt__name") { +rm.member.name }
-                            pickerOptHint(rm.bestSource?.getMethodLabel(), isBest = rm.member.id == topId, isSelected = isSelected)
+                            pickerOptHint(rm.bestSource?.let(::sourceMethodLabel), isBest = rm.member.id == topId, isSelected = isSelected)
                         }
                     }
                 }
@@ -392,7 +392,7 @@ fun nodePickerFragment(
                             attributes["hx-target"] = "#project-content"
                             attributes["hx-swap"] = "outerHTML"
                             span("picker-opt__name") { +sourceLabel(source, graph) }
-                            pickerOptHint(source.getMethodLabel(), isBest = rs.rank == 0, isSelected = isSelected)
+                            pickerOptHint(sourceMethodLabel(source), isBest = rs.rank == 0, isSelected = isSelected)
                         }
                     }
                 }
@@ -415,29 +415,15 @@ fun nodePickerFragment(
 }
 
 /**
- * A distinguishing label for a source option. [SourceNode.getName] already carries the
+ * A distinguishing label for a source option. [sourceName] already carries the
  * pretty filename for block/entity sources, but for recipes and chest loot it collapses to
- * the bare type ("Crafting"/"Smelting"/"Chest"), making siblings indistinguishable. When the
+ * the bare type ("Crafting"/"Smelting"/"Chest loot"), making siblings indistinguishable. When the
  * graph exposes ingredients, name the source by them ("from Iron Ore", "from Block of Iron").
  */
 private fun sourceLabel(source: SourceNode, graph: ItemSourceGraph?): String {
     val inputs = graph?.getRequiredItems(source)?.map { it.item.name }?.sorted().orEmpty()
     if (inputs.isNotEmpty()) return "from ${inputs.joinToString(" + ")}"
-    return lootTableName(source) ?: source.getName()
-}
-
-/**
- * The looting location for a loot source, from its loot-table file ("Desert pyramid",
- * "Simple dungeon"), or null for non-loot sources. getName() enriches block/entity loot with
- * their file already; recipes carry ingredients — only the bare-typed loot tables (chest,
- * gift, archaeology, barter) need this, and the distinguishing info is in `filename`.
- */
-internal fun lootTableName(source: SourceNode): String? {
-    if (!source.sourceType.isLoot() || source.getName() != source.sourceType.name) return null
-    val pretty = source.filename.substringAfterLast('/').substringBeforeLast('.')
-        .replace('_', ' ').trim()
-        .replaceFirstChar { it.uppercaseChar() }
-    return pretty.ifBlank { null }
+    return lootTableName(source) ?: sourceName(source)
 }
 
 /**
@@ -622,16 +608,6 @@ internal fun resolveItemName(id: String, graph: ItemSourceGraph?): String {
     // Fallback: strip namespace prefix and prettify ("minecraft:oak_planks" → "Oak Planks")
     val bare = id.removePrefix("#").substringAfter(":")
     return bare.replace('_', ' ').trim().replaceFirstChar { it.uppercaseChar() }
-}
-
-/**
- * Returns the method label for a source key ("Break Block", "Crafting", etc.),
- * or a prettified fallback when parsing fails.
- */
-internal fun trySourceMethodLabel(sourceKey: String): String = try {
-    SourceNode.fromKey(sourceKey).getMethodLabel()
-} catch (_: Exception) {
-    sourceKey.substringAfterLast(':').replace('_', ' ').replaceFirstChar { it.uppercaseChar() }
 }
 
 // ---------------------------------------------------------------------------

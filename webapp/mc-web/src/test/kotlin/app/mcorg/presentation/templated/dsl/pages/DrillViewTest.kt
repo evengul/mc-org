@@ -255,14 +255,14 @@ class DrillViewTest {
             quantityIfAlone = 200,
             craftsIfAlone = 200,
             status = PlanNodeStatus.RESOLVED,
-            source = mine, // mine = BLOCK → getName() = "Break Block: Iron ore"
+            source = mine, // mine = BLOCK → sourceName() = "Break block · Iron ore"
         )
         val candidateCounts = mapOf("minecraft:iron_ingot" to 2)
         val html = drillChainFragment(testProject(), tree, candidateCounts, stackSizes = StackSizes.UNKNOWN)
 
         assertContains(html, "⇄")
-        // The chip label comes from getName() which includes "Break Block"
-        assertContains(html, "Break Block")
+        // The chip label comes from sourceName(): method plus the block broken
+        assertContains(html, "⇄ Break block · Iron ore")
     }
 
     @Test
@@ -494,7 +494,7 @@ class DrillViewTest {
         assertContains(html, "hx-post")
         assertContains(html, "/pin")
         // contains source names from graph
-        assertContains(html, "Break Block")
+        assertContains(html, "Break block")
     }
 
     @Test
@@ -644,7 +644,7 @@ class DrillViewTest {
     fun `lootTableName names loot sources by their file and ignores non-loot`() {
         val chest = SourceNode(ResourceSource.SourceType.LootTypes.CHEST, "chests/desert_pyramid.json")
         assertEquals("Desert pyramid", lootTableName(chest))
-        assertNull(lootTableName(mine), "block source already named by getName()")
+        assertNull(lootTableName(mine), "block source already named by sourceName()")
         assertNull(lootTableName(craft), "recipe carries ingredients, not a loot table")
     }
 

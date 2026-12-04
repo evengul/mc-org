@@ -4,7 +4,6 @@ import app.mcorg.domain.model.minecraft.MinecraftId
 import app.mcorg.domain.model.minecraft.MinecraftTag
 import app.mcorg.domain.model.resources.ResourceSource
 import kotlinx.serialization.Serializable
-import java.util.Locale.getDefault
 
 /**
  * Node representing a Minecraft item in the production graph.
@@ -34,31 +33,6 @@ data class SourceNode(
         return "${sourceType.id}:$filename"
     }
 
-    fun getName(): String {
-        return if (sourceType.id.contains("entity")) {
-            "Entity: ${getPrettyFilename()}"
-        } else if (sourceType.id.contains("block")) {
-            "Break Block: ${getPrettyFilename()}"
-        } else {
-            sourceType.name
-        }
-    }
-
-    fun getMethodLabel(): String {
-        return when (sourceType.id) {
-            "minecraft:block" -> "Break Block"
-            "minecraft:block_interact" -> "Interact"
-            "minecraft:entity" -> "Entity Drop"
-            "minecraft:entity_interact" -> "Interact"
-            "minecraft:barter" -> "Bartering"
-            "minecraft:chest" -> "Chest Loot"
-            "minecraft:gift" -> "Gift Drop"
-            "minecraft:archaeology" -> "Archaeology"
-            "minecraft:equipment" -> "Equipment"
-            else -> sourceType.name
-        }
-    }
-
     /**
      * The block a block loot table is for (`blocks/soul_campfire.json` → `minecraft:soul_campfire`),
      * or null for any other source. Breaking that block is this source's real input, which the
@@ -71,11 +45,6 @@ data class SourceNode(
         } else {
             null
         }
-
-    private fun getPrettyFilename(): String {
-        return filename.substringAfterLast('/').substringBeforeLast('.').replace('_', ' ')
-            .replaceFirstChar { if (it.isLowerCase()) it.titlecase(getDefault()) else it.toString() }
-    }
 
     companion object {
         fun fromKey(key: String): SourceNode {

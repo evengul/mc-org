@@ -294,7 +294,7 @@ private suspend fun run(args: List<String>): Int {
                     ?: graph.getProducedQuantity(source, node).coerceAtLeast(1).toDouble()
             } ?: 1.0
 
-            println("$pad${item.id.substringAfter(':')}  ${fmt(total)}  via ${source.getMethodLabel()}  ${source.filename}")
+            println("$pad${item.id.substringAfter(':')}  ${fmt(total)}  via ${method(source)}  ${source.filename}")
             val trip = model.effortTable.tripOf(source)
             val factorNote = when {
                 // A mob reached by a trip: the two halves rather than the one multiplier they fold
@@ -425,8 +425,8 @@ private suspend fun run(args: List<String>): Int {
                 .minOfOrNull { model.costOf(it, item) } ?: UnitCostModel.UNREACHABLE
             n++
             println(
-                "  %-34s %-16s %8s   next %s".format(
-                    item.id.substringAfter(':'), pick.getMethodLabel(), fmt(mine),
+                "  %-34s %-18s %8s   next %s".format(
+                    item.id.substringAfter(':'), method(pick), fmt(mine),
                     if (runnerUp >= UnitCostModel.UNREACHABLE) "only route" else fmt(runnerUp)
                 )
             )
@@ -495,28 +495,41 @@ private typealias Picks = Map<String, SourceNode>
  * ones an issue was filed about. `iron_nugget` is MCO-320's acceptance criterion; the rest
  * were fixes the sketch produced on its first run against real data.
  */
-private data class KnownGood(val name: String, val items: List<String>, val method: String)
+/**
+ * Keyed on [SourceType], never on a label (MCO-716): a reworded label on a page must not be able
+ * to turn a correct pick into a "broken" one here. Crafting is four types, so a method is a set.
+ */
+internal data class KnownGood(val name: String, val items: List<String>, val types: Set<SourceType>)
 
 private val WOOL_COLOURS = listOf(
     "white", "orange", "magenta", "light_blue", "yellow", "lime", "pink", "gray",
     "light_gray", "cyan", "purple", "blue", "brown", "green", "red", "black",
 )
 
-private val KNOWN_GOOD = listOf(
-    KnownGood("iron_nugget", listOf("minecraft:iron_nugget"), "Crafting"),
-    KnownGood("wool", WOOL_COLOURS.map { "minecraft:${it}_wool" }, "Shearing"),
-    KnownGood("bowl", listOf("minecraft:bowl"), "Crafting"),
-    KnownGood("fire_charge", listOf("minecraft:fire_charge"), "Crafting"),
-    KnownGood("susp_stew", listOf("minecraft:suspicious_stew"), "Crafting"),
-    KnownGood("copper_ingot", listOf("minecraft:copper_ingot"), "Blasting"),
-)
-
-private data class SweepGroup(val label: String, val types: List<SourceType>, val values: List<Double>)
-
-private val CRAFTING_TYPES = listOf(
+private val CRAFTING = setOf(
     SourceType.RecipeTypes.CRAFTING_SHAPED, SourceType.RecipeTypes.CRAFTING_SHAPELESS,
     SourceType.RecipeTypes.CRAFTING_TRANSMUTE, SourceType.RecipeTypes.CRAFTING_IMBUE,
 )
+
+internal val KNOWN_GOOD = listOf(
+    KnownGood("iron_nugget", listOf("minecraft:iron_nugget"), CRAFTING),
+    KnownGood("wool", WOOL_COLOURS.map { "minecraft:${it}_wool" }, setOf(SourceType.LootTypes.SHEARING)),
+    KnownGood("bowl", listOf("minecraft:bowl"), CRAFTING),
+    KnownGood("fire_charge", listOf("minecraft:fire_charge"), CRAFTING),
+    KnownGood("susp_stew", listOf("minecraft:suspicious_stew"), CRAFTING),
+    KnownGood("copper_ingot", listOf("minecraft:copper_ingot"), setOf(SourceType.RecipeTypes.BLASTING)),
+)
+
+/** The curated items whose pick left their known-good method. An item with no pick is not broken. */
+internal fun brokenKnownGood(picks: Map<String, SourceNode>, knownGood: List<KnownGood> = KNOWN_GOOD): List<KnownGood> =
+    knownGood.filter { good -> good.items.any { id -> picks[id]?.let { it.sourceType !in good.types } == true } }
+
+/** How the CLI prints a source's method: its type id without the namespace ("crafting_shaped", "block"). */
+private fun method(source: SourceNode): String = source.sourceType.id.substringAfter(':')
+
+private data class SweepGroup(val label: String, val types: List<SourceType>, val values: List<Double>)
+
+private val CRAFTING_TYPES = CRAFTING.toList()
 
 private val TRADE_PROFESSIONS = listOf(
     SourceType.TradeTypes.ARMORER, SourceType.TradeTypes.BUTCHER, SourceType.TradeTypes.CARTOGRAPHER,
@@ -688,8 +701,8 @@ private fun runSweep(
                     println(
                         "        %-30s %s -> %s".format(
                             id.substringAfter(':'),
-                            previous!!.whole.picks[id]?.getMethodLabel() ?: "none",
-                            answers.whole.picks[id]?.getMethodLabel() ?: "none",
+                            previous!!.whole.picks[id]?.let(::method) ?: "none",
+                            answers.whole.picks[id]?.let(::method) ?: "none",
                         )
                     )
                 }
@@ -759,9 +772,7 @@ private fun sweepRow(label: String, base: SweepAnswers, answers: SweepAnswers, c
     val chest = whole.picks.values.count { it.sourceType == SourceType.LootTypes.CHEST }
     val trade = whole.picks.values.count { it.sourceType.isTrade() }
 
-    val broken = KNOWN_GOOD.filter { good ->
-        good.items.any { id -> whole.picks[id]?.getMethodLabel()?.let { it != good.method } == true }
-    }.joinToString(",") { it.name }
+    val broken = brokenKnownGood(whole.picks).joinToString(",") { it.name }
 
     // Project scopes carry the same two numbers that decide anything: what moved, and whether a
     // kind of work appeared or vanished. The whole-graph rate can improve while the plan someone

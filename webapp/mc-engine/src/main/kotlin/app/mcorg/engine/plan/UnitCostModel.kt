@@ -470,7 +470,7 @@ class UnitCostModel(
      * catches the other shape, where the block and the item are different things:
      *
      * ```
-     * soul_soil  0.05 min  via Break Block  blocks/soul_campfire.json
+     * soul_soil  0.05 min  via block  blocks/soul_campfire.json
      * ```
      *
      * A loot source consumes nothing, so the model paid nothing for the soul campfire —
