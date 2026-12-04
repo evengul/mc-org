@@ -1,5 +1,7 @@
 package app.mcorg.presentation.templated.dsl.pages
 
+import app.mcorg.presentation.templated.dsl.ItemSize
+import app.mcorg.presentation.templated.dsl.itemName
 import app.mcorg.presentation.templated.dsl.sectionHeading
 import app.mcorg.presentation.templated.dsl.emptyNote
 import app.mcorg.presentation.templated.dsl.ghostButton
@@ -76,9 +78,8 @@ private fun DIV.productionsFieldInner(worldId: Int, projectId: Int, view: Produc
             attributes["data-production-panel-url"] = panelUrl
             span("production-chip__label") { +"⚙ Produces:" }
             val first = productions.first()
-            span("production-chip__item") {
-                +first.name
-                if (first.ratePerHour > 0) +" ${"%,d".format(first.ratePerHour)}/hr"
+            itemName(first.itemId, first.name, ItemSize.CHIP, classes = "production-chip__item") {
+                if (first.ratePerHour > 0) +"${"%,d".format(first.ratePerHour)}/hr"
             }
             if (productions.size > 1) {
                 span("production-chip__more") { +"+${productions.size - 1} more" }
@@ -202,7 +203,7 @@ private fun FlowContent.productionList(base: String, productions: List<ProjectPr
     div("production-list") {
         productions.forEach { production ->
             div("production-row") {
-                span("production-row__name") { +production.name }
+                itemName(production.itemId, production.name, classes = "production-row__name")
                 div("production-row__controls") {
                     input(type = InputType.number, classes = "form-control production-row__rate") {
                         value = production.ratePerHour.toString()

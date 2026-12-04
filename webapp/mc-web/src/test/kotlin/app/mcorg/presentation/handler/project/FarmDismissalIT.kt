@@ -49,7 +49,7 @@ import kotlin.test.assertIs
  * MCO-407 — a world can dismiss a farm-scale suggestion it has decided against.
  *
  * The rules live in `FarmScaleDemandsTest`; what only the real door can answer is that the
- * decision is written, survives a reload, clears the row badge as well as the roll-up line,
+ * decision is written, survives a reload, clears the row flag as well as the roll-up line,
  * can be taken back, and is not something any member can make for everybody.
  */
 @Tag("database")
@@ -121,20 +121,21 @@ class FarmDismissalIT : WithUser() {
     }
 
     @Test
-    fun `a dismissed item carries no row badge`() = testApplication {
+    fun `a dismissed item carries no farm-scale flag`() = testApplication {
         setupRoutes()
         val world = createWorld("Badge world")
         val project = createProject(world, "Badge build")
         createResourceGathering(project, ice, required = 20_611)
 
-        assertContains(planIn(world, project), "More than this world's farm-scale threshold")
+        val flag = "<span class=\"item-name__flag\">· farm-scale</span>"
+        assertContains(planIn(world, project), flag)
 
         client.post(dismissalUrl(project, ice.id, world)) { addAuthCookie(this) }
 
         val after = planIn(world, project)
         assertFalse(
-            after.contains("More than this world's farm-scale threshold"),
-            "the badge is the same rule as the roll-up, so it goes with it",
+            after.contains(flag),
+            "the flag is the same rule as the roll-up, so it goes with it",
         )
         assertContains(after, "Nothing in this plan is above", message = "and the roll-up says so")
         assertContains(after, "20,611", message = "the work itself is untouched — you still need the ice")

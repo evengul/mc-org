@@ -272,7 +272,8 @@
     opacity: 0.45;
 }
 
-.import-review__row:has(.import-review__include:not(:checked)) .import-review__item-name {
+/* On the name, not the label: the item inside it is inline-flex, which a decoration does not reach. */
+.import-review__row:has(.import-review__include:not(:checked)) .import-review__item-name .item-name__name {
     text-decoration: line-through;
 }
 
@@ -349,7 +350,7 @@
     opacity: 0.45;
 }
 
-#import-review-form:has(.import-review__already-built-box:checked) .import-review__item-name {
+#import-review-form:has(.import-review__already-built-box:checked) .import-review__item-name .item-name__name {
     text-decoration: line-through;
 }
 

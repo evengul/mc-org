@@ -1,5 +1,6 @@
 package app.mcorg.presentation.templated.idea
 
+import app.mcorg.presentation.templated.dsl.itemName
 import app.mcorg.presentation.templated.dsl.sectionHeading
 import app.mcorg.domain.model.idea.IdeaProductionMode
 import kotlinx.html.FlowContent
@@ -43,7 +44,7 @@ fun FlowContent.ideaProductionModes(modes: List<IdeaProductionMode>) {
                         .forEach { (itemId, rate) ->
                             val unmeasured = rate == null
                             li("idea-productions__rate" + if (unmeasured) " idea-productions__rate--unmeasured" else "") {
-                                span("idea-productions__item") { +itemId.prettifyId() }
+                                itemName(itemId, itemId.prettifyId(), nameClasses = "idea-productions__item")
                                 if (rate != null) {
                                     span("idea-productions__quantity") {
                                         +"${rate.toLong().formatWithSeparators()} / hour"

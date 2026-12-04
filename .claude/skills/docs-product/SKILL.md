@@ -245,8 +245,8 @@ under "Small jobs". A storage-tracked project shows "from N chests" instead of a
 **Quantities (Q5):** counts are written in shulker boxes, stacks and items
 (`formatItemCount`: "578 sb + 3 stacks + 32"); a plain "101,121" (`formatPlainCount`) is kept for
 places where the breakdown is noise, such as a group header. `formatItemCount` assumes 64 to a stack
-for every item. The item design round (MCO-608) settles where a plain count still belongs, and one
-item component that draws glyph, name and kind everywhere (MCO-519).
+for every item. The item design round (MCO-608) settles where a plain count still belongs. An item is
+drawn everywhere by one component, glyph, name and muted kind (`itemName`, MCO-519).
 
 *(A "Resource Row" with `+1 +64 +1782` counter buttons was specced here until 2026-11-27. 1782
 was a typo for 1728, which is 27 × 64. The row it described belonged to the Projects tab, which

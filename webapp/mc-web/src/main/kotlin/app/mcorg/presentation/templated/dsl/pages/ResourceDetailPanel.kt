@@ -1,5 +1,7 @@
 package app.mcorg.presentation.templated.dsl.pages
 
+import app.mcorg.presentation.templated.dsl.ItemSize
+import app.mcorg.presentation.templated.dsl.itemName
 import app.mcorg.presentation.templated.dsl.sectionHeading
 import app.mcorg.presentation.templated.dsl.emptyNote
 import app.mcorg.presentation.templated.dsl.secondaryButton
@@ -57,7 +59,7 @@ fun FlowContent.resourceDetailPanel(
         }
     }
     div("resource-panel__title") {
-        h2("resource-panel__item-name") { +resource.name }
+        h2("resource-panel__item-name") { itemName(resource.itemId, resource.name, ItemSize.FEATURE) }
         div("resource-panel__qty") {
             attributes["data-resource-id"] = resource.id.toString()
             attributes["data-current-qty"] = resource.required.toString()
@@ -225,7 +227,7 @@ fun FlowContent.resourcePanelVariantSection(
                     // The panel is the main swap; the plan comes back out of band (MCO-585).
                     attributes["hx-target"] = "#resource-panel-content"
                     attributes["hx-swap"] = "innerHTML"
-                    span("picker-opt__name") { +suggestion.name }
+                    itemName(suggestion.id, suggestion.name, nameClasses = "picker-opt__name")
                 }
             }
         }

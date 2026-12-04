@@ -236,13 +236,6 @@
     height: 40px;
 }
 
-/* MCO-499. The item cell stays `display: table-cell` — the glyph is inline-block with its own
-   baseline shift, so a gap is all it needs. `--space-2` rather than `--space-3` on purpose: at
-   the table's 40px row height the glyph reads as a prefix to the name, not as a fifth column. */
-.plan-resource-table__item .item-glyph {
-    margin-right: var(--space-2);
-}
-
 /* A mobile card labels every cell (MCO-622); a cell with nothing in it would be a bare label. */
 @media (max-width: 768px) {
     .plan-resource-table td:empty {
@@ -618,12 +611,6 @@
     font-family: var(--font-body);
     font-size: var(--text-sm);
     color: var(--text-primary);
-}
-
-.plan-farm-scale__badge {
-    background: var(--accent-muted);
-    border: 1px solid var(--accent);
-    color: var(--accent);
 }
 
 /* The threshold is editable in place of being merely stated: disagreeing with the
@@ -1067,7 +1054,8 @@
     text-decoration: none;
 }
 
-.next-up__item:hover {
+/* On the name, not the link: an inline-flex item does not inherit its parent's decoration. */
+.next-up__item:hover .item-name__name {
     text-decoration: underline;
 }
 

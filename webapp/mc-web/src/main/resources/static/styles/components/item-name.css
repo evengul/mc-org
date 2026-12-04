@@ -1,0 +1,35 @@
+/* An item: glyph, name, muted kind, muted flags (MCO-519, MCO-608 direction B).
+ *
+ * Drawn by itemName() in dsl/ItemName.kt. The name's type size is the surface's (a class it adds
+ * through nameClasses); this sheet owns only the line itself and the muted parts. The glyph's
+ * tints are item-glyph.css's, which is generated.
+ */
+
+/* Baseline, so an 11px kind sits on the name's line rather than floating at its middle; the
+   glyph alone is centred, since an svg's baseline is its bottom edge. */
+/* No min-width: 0 here or on the name. A row that never truncates would let the name shrink
+   below its text and print over the kind; a surface that truncates opts in on its own classes
+   (work-row__name sets min-width: 0, and work-row__item's overflow: hidden lets the name give). */
+.item-name {
+    display: inline-flex;
+    align-items: baseline;
+}
+
+.item-name > .item-glyph {
+    align-self: center;
+}
+
+/* The gap grows with the glyph: 6 / 8 / 10 px at 14 / 16 / 20, as on the MCO-608 boards. */
+.item-name--14 { gap: 6px; }
+.item-name--16 { gap: var(--space-2); }
+.item-name--20 { gap: 10px; }
+
+/* Muted, never --text-disabled: that token is for disabled controls, not text you are meant to read. */
+.item-name__kind,
+.item-name__flag {
+    font-family: var(--font-body);
+    font-size: var(--text-xs);
+    font-weight: 400;
+    color: var(--text-muted);
+    white-space: nowrap;
+}

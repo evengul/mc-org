@@ -1,5 +1,6 @@
 package app.mcorg.presentation.templated.dsl.pages
 
+import app.mcorg.presentation.templated.dsl.itemName
 import app.mcorg.presentation.templated.dsl.sectionHeading
 import app.mcorg.presentation.templated.dsl.primaryButton
 import app.mcorg.presentation.templated.dsl.linkButton
@@ -794,7 +795,7 @@ private fun FlowContent.materialsTable(
                             attributes["data-label"] = "Item"
                             label("import-review__item-name") {
                                 htmlFor = "include-$rowId"
-                                +item.name
+                                itemName(item.id, item.name)
                             }
                             warnings.forItem(item.id)?.let { warning ->
                                 span("import-review__flag") {

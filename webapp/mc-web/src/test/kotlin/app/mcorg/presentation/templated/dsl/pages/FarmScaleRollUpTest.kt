@@ -208,12 +208,14 @@ class FarmScaleRollUpTest {
     }
 
     @Test
-    fun `farm-scale rows carry the badge and others do not`() {
+    fun `farm-scale rows carry the flag and others do not`() {
         val html = render(plan(node(cobblestone, 74_557), node(ice, 12)))
 
-        assertContains(html, "plan-farm-scale__badge")
-        // One badge, for the one row over the line — not one per raw row.
-        assertTrue(html.split("plan-farm-scale__badge").size - 1 == 1)
+        // Muted text after the name, not a pill (MCO-519, from the MCO-608 design round).
+        val flag = "<span class=\"item-name__flag\">· farm-scale</span>"
+        assertContains(html, flag)
+        // One flag, for the one row over the line — not one per raw row.
+        assertTrue(html.split(flag).size - 1 == 1)
     }
 
     @Test

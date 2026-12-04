@@ -1,5 +1,7 @@
 package app.mcorg.presentation.templated.dsl.pages
 
+import app.mcorg.presentation.templated.dsl.itemName
+import app.mcorg.presentation.templated.dsl.ItemSize
 import app.mcorg.presentation.templated.dsl.sectionHeading
 import app.mcorg.presentation.templated.dsl.emptyState
 import app.mcorg.presentation.templated.dsl.modal
@@ -409,7 +411,7 @@ private fun FlowContent.nextUpWidget(
                     a(classes = "next-up__item") {
                         href = "/worlds/${project.worldId}/projects/${project.id}" +
                             "?drill=" + URLEncoder.encode(activity.item.id, StandardCharsets.UTF_8)
-                        +activity.item.name
+                        itemName(activity.item.id, activity.item.name, ItemSize.FEATURE)
                     }
                 }
                 div("next-up__why") { +NextUpPick.reasonFor(activity, index == 0, farmRuns) }
@@ -1074,7 +1076,7 @@ private fun FlowContent.farmScaleDemandLine(
 ) {
     div(if (note == null) "plan-farm-scale__item" else "plan-farm-scale__item plan-farm-scale__item--noted") {
         span("plan-farm-scale__quantity") { +"%,d".format(quantity) }
-        span("plan-farm-scale__name") { +itemName }
+        itemName(itemId, itemName, nameClasses = "plan-farm-scale__name")
         rateLabel?.let { label -> span("plan-farm-scale__rate") { +label } }
         note?.let { text -> span("plan-farm-scale__note") { +text } }
         if (canDismiss) {
@@ -1129,7 +1131,7 @@ private fun FlowContent.dismissedFarmDemands(
         div("plan-farm-scale__dismissed-list") {
             dismissals.forEach { dismissal ->
                 div("plan-farm-scale__dismissed-item") {
-                    span("plan-farm-scale__dismissed-name") { +dismissal.itemName }
+                    itemName(dismissal.itemId, dismissal.itemName, nameClasses = "plan-farm-scale__dismissed-name")
                     dismissalNote(dismissal, stillDemanded[dismissal.itemId])
                     if (canRestore) {
                         ghostButton(small = true, classes = "plan-farm-scale__restore") {
@@ -1696,7 +1698,7 @@ private fun FlowContent.openTagActivityRow(worldId: Int, projectId: Int, activit
             div("plan-attention__line") {
                 span("plan-attention__quantity") { +"%,d".format(activity.quantity) }
                 +" "
-                span { +activity.item.name }
+                itemName(activity.item.id, activity.item.name)
             }
             // And then the question itself (MCO-504). MCO-489 made the label name the options
             // — "Red Sand or Sand" rather than "Smelts To Glass" — but the row still never said
@@ -1749,7 +1751,7 @@ private fun FlowContent.blockedActivityRow(
         div("callout__body") {
             span("callout__lead") { +"Blocked:" }
             +" "
-            +activity.item.name
+            itemName(activity.item.id, activity.item.name)
             if (missingFromVersion) {
                 +" — not in this world's Minecraft version"
             } else {

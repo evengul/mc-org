@@ -1,13 +1,12 @@
 package app.mcorg.pipeline.items
 
+import app.mcorg.presentation.templated.dsl.itemName
 import app.mcorg.domain.model.minecraft.MinecraftVersionRange
 import app.mcorg.pipeline.idea.commonsteps.GetItemsInVersionRangeStep
 import app.mcorg.pipeline.idea.validators.ValidateIdeaMinecraftVersionStep
-import app.mcorg.presentation.templated.dsl.itemGlyph
 import app.mcorg.presentation.utils.respondHtml
 import io.ktor.server.application.ApplicationCall
 import kotlinx.html.div
-import kotlinx.html.span
 import kotlinx.html.stream.createHTML
 
 suspend fun ApplicationCall.handleSearchItems() {
@@ -32,18 +31,16 @@ suspend fun ApplicationCall.handleSearchItems() {
                     attributes["data-item-id"] = item.id
                     attributes["data-item-name"] = item.name
                     attributes["onclick"] = "selectSearchedItem(this)"
-                    // One of the two glyph surfaces chosen for MCO-499. This loop is every
-                    // consumer of /items/search at once — the idea wizard's combos, the
-                    // production and resource-detail panels, the project list, both roadmap
-                    // views and the project page — so a glyph here is a glyph on all of them,
-                    // and every one of those pages has to carry components/item-glyph.css.
+                    // This loop is every consumer of /items/search at once — the design wizard's
+                    // combos, the production and resource-detail panels and the project page — so
+                    // the item drawn here is drawn on all of them. data-item-name keeps the
+                    // catalog's full name: it is what a pick writes back into the input.
                     //
                     // The glyph is `pointer-events: none` (item-search.css) so a click always
                     // lands on this div. `selectSearchedItem(this)` would survive a child
                     // target anyway, but the two capture-phase handlers in resource-panel.js
                     // resolve from `e.target`, and this keeps them reading the option itself.
-                    itemGlyph(item.id)
-                    span("item-search-option__name") { +item.name }
+                    itemName(item.id, item.name, nameClasses = "item-search-option__name")
                 }
             }
         }
