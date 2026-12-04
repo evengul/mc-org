@@ -97,6 +97,37 @@ class RoadmapGraphLayoutTest {
         )
     }
 
+    @Test
+    fun `a farm folded into the bundle still ranks among a goal's largest suppliers`() {
+        val shared = (1..5).map { node(it, "Shared farm $it", ProjectState.DONE) }
+        val own = node(5, "Own farm", ProjectState.DONE)
+        val t = node(10, "Goal T", layer = 1)
+        val u = node(11, "Goal U", layer = 1)
+        val world = roadmap(
+            shared + own + t + u,
+            shared.flatMap { listOf(edge(t, it, "Cobblestone", 10), edge(u, it, "Cobblestone", 10)) } +
+                edge(t, own, "Cobblestone", 50),
+        )
+        // The shared run has five farms and draws three; the last two by total are bundled
+        // although it sends T far more than any drawn farm does.
+        val producers = listOf(
+            RoadmapGraphLayout.Producer(1, "Shared farm 1", 1000, 1, itemsByTerminal = mapOf(10 to 10L, 11 to 990L)),
+            RoadmapGraphLayout.Producer(2, "Shared farm 2", 900, 1, itemsByTerminal = mapOf(10 to 10L, 11 to 890L)),
+            RoadmapGraphLayout.Producer(3, "Shared farm 3", 800, 1, itemsByTerminal = mapOf(10 to 10L, 11 to 790L)),
+            RoadmapGraphLayout.Producer(4, "Shared farm 4", 700, 1, itemsByTerminal = mapOf(10 to 5L, 11 to 695L)),
+            RoadmapGraphLayout.Producer(6, "Shared farm 5", 650, 1, itemsByTerminal = mapOf(10 to 600L, 11 to 50L)),
+            RoadmapGraphLayout.Producer(5, "Own farm", 50, 1, itemsByTerminal = mapOf(10 to 50L)),
+        )
+
+        val graph = assertNotNull(RoadmapGraphLayout.of(world, producers, null))
+
+        assertTrue(graph.bundled, "the fixture must actually bundle a farm")
+        assertEquals(
+            listOf("Shared farm 5" to 600L, "Own farm" to 50L, "Shared farm 1" to 10L),
+            graph.largestSuppliers.getValue(10).map { it.name to it.items },
+        )
+    }
+
     // ---- the words (MCO-726) ---------------------------------------------------------
 
     @Test

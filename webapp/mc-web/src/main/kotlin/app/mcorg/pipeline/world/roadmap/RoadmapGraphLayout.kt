@@ -505,11 +505,14 @@ object RoadmapGraphLayout {
         }
 
         // --- edges and intake rails ----------------------------------------------------------
+        // Ranked over every producer, before the column bundles the small ones: a farm folded into
+        // "N more, all done" is still a farm that feeds the goal, and may be its largest.
         val largestSuppliers = drawnTerminals.associate { terminal ->
-            terminal.projectId to feeders
-                .filter { (node, _) -> node.kind == NodeKind.SUPPLY }
-                .mapNotNull { (node, split) ->
-                    split[terminal.projectId]?.takeIf { it > 0 }?.let { Supplier(node.projectId!!, node.title, it) }
+            terminal.projectId to producers
+                .mapNotNull { producer ->
+                    producer.itemsByTerminal.orFedAgainst(drawnTerminals, producer.items)[terminal.projectId]
+                        ?.takeIf { it > 0 }
+                        ?.let { Supplier(producer.projectId, producer.name, it) }
                 }
                 .sortedByDescending { it.items }
                 .take(LARGEST_SUPPLIERS)
