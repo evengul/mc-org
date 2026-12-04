@@ -174,6 +174,35 @@ class PlanOrderIT : WithUser() {
     }
 
     @Test
+    fun `a tasks-only project has no invisible Gathering block to swap with`() = testApplication {
+        setupRoutes()
+        val project = createProject(withResource = false)
+        val a = createTask(project, "alpha"); createTask(project, "beta")
+
+        val response = client.patch("/worlds/$worldId/projects/$project/tasks/$a/move?direction=down") { addAuthCookie(this) }
+        assertEquals(HttpStatusCode.OK, response.status)
+        assertEquals(listOf("beta", "alpha"), planOrder(page(project)), "alpha moved past beta, not past a block nobody sees")
+    }
+
+    @Test
+    fun `moving a task another tab already deleted is a refusal, not a server error`() = testApplication {
+        setupRoutes()
+        val project = createProject(withResource = false)
+        val a = createTask(project, "alpha"); createTask(project, "beta")
+        // Warms the route's existence cache, so the delete below reaches the handler as a race would.
+        client.patch("/worlds/$worldId/projects/$project/tasks/$a/move?direction=down") { addAuthCookie(this) }
+        runBlocking {
+            DatabaseSteps.update<Unit>(
+                sql = SafeSQL.delete("DELETE FROM action_task WHERE id = ?"),
+                parameterSetter = { stmt, _ -> stmt.setInt(1, a) }
+            ).process(Unit)
+        }
+
+        val response = client.patch("/worlds/$worldId/projects/$project/tasks/$a/move?direction=down") { addAuthCookie(this) }
+        assertEquals(HttpStatusCode.Conflict, response.status)
+    }
+
+    @Test
     fun `a direction that is neither up nor down is a bad request`() = testApplication {
         setupRoutes()
         val project = createProject(withResource = false)
