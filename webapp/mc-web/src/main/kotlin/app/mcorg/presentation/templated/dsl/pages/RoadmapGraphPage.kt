@@ -1079,13 +1079,15 @@ private fun FlowContent.doneSection(view: RoadmapGraphView, canEdit: Boolean) {
                         +project.name
                     }
                     span("rmg-tone-muted") { +if (project.makesNothing) "makes nothing" else "makes nothing Seam knows of" }
-                    if (canEdit && !project.makesNothing) {
+                    if (canEdit) {
                         span("rmg-done__actions") {
+                            // Kept on a row marked "makes nothing": declaring a production is the way
+                            // back out of that answer, and there is no undo route of its own.
                             a(classes = "btn btn--ghost btn--sm") {
                                 href = "/worlds/${view.roadmap.worldId}/projects/${project.projectId}#project-productions-field-${project.projectId}"
                                 +"Add what it makes"
                             }
-                            projectActionForm(
+                            if (!project.makesNothing) projectActionForm(
                                 classes = "rmg-done__makes-nothing",
                                 action = "/worlds/${view.roadmap.worldId}/roadmap/makes-nothing",
                                 projectId = project.projectId,

@@ -109,7 +109,7 @@ class MakesNothingIT : WithUser() {
     // ---- it makes nothing ----------------------------------------------------------------------
 
     @Test
-    fun `it makes nothing is kept, and the row loses both actions`() = testApplication {
+    fun `it makes nothing is kept, and the row loses that action but keeps adding what it makes`() = testApplication {
         setupRoutes()
         val w = world("Kept World")
 
@@ -122,7 +122,7 @@ class MakesNothingIT : WithUser() {
         assertContains(done, "Bamboo Build")
         assertContains(done, "makes nothing")
         assertFalse(done.contains("Seam knows of"))
-        assertFalse(done.contains("Add what it makes"))
+        assertContains(done, "Add what it makes", message = "the way out of the answer stays")
         assertFalse(done.contains("It makes nothing"))
 
         deleteWorld(w.id)

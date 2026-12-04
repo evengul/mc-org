@@ -158,7 +158,7 @@ Every project in a world is reachable from the roadmap:
 | Goal panels, "+N more goals" | What the world drains into, with a percentage |
 | ON ITS OWN | Unfinished projects with no edge; the note is "N / M gathered" when the project has resources, else its task count |
 | PRODUCING | Every finished project that declares a production, with or without an edge; one nothing needs yet reads "supplies nothing right now". Their one home (Q1) |
-| DONE | Finished projects that declare nothing and feed nothing: "makes nothing Seam knows of", with **Add what it makes** and **It makes nothing** (admins; the answer is `projects.makes_nothing`, and the row then reads "makes nothing") |
+| DONE | Finished projects that declare nothing and feed nothing: "makes nothing Seam knows of", with **Add what it makes** and **It makes nothing** (admins; the answer is `projects.makes_nothing`, and the row then reads "makes nothing" and keeps only Add what it makes) |
 | STOPPED | Decommissioned farms |
 | SHELVED (folded shut, at the foot) | Cancelled and archived projects |
 
