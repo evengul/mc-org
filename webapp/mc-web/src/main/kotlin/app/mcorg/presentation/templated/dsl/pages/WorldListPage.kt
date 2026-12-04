@@ -2,7 +2,6 @@ package app.mcorg.presentation.templated.dsl.pages
 
 import app.mcorg.presentation.templated.dsl.sectionHeading
 import app.mcorg.presentation.templated.dsl.emptyNote
-import app.mcorg.presentation.templated.dsl.emptyState
 import app.mcorg.presentation.templated.dsl.modal
 import app.mcorg.presentation.templated.dsl.modalActions
 import app.mcorg.presentation.templated.dsl.styledButton
@@ -21,7 +20,6 @@ import app.mcorg.presentation.templated.dsl.Link
 import app.mcorg.presentation.templated.dsl.appHeader
 import app.mcorg.presentation.templated.dsl.projectStateBadge
 import app.mcorg.presentation.templated.dsl.container
-import app.mcorg.presentation.templated.dsl.lucide
 import app.mcorg.presentation.templated.dsl.pageHeading
 import app.mcorg.presentation.templated.dsl.pageShell
 import app.mcorg.presentation.templated.dsl.worldTally
@@ -36,19 +34,18 @@ import kotlinx.html.form
 import kotlinx.html.FlowContent
 import kotlinx.html.InputType
 import kotlinx.html.a
-import kotlinx.html.b
 import kotlinx.html.button
 import kotlinx.html.div
 import kotlinx.html.h1
 import kotlinx.html.id
 import kotlinx.html.input
 import kotlinx.html.label
-import kotlinx.html.li
+import kotlinx.html.option
+import kotlinx.html.select
 import kotlinx.html.main
 import kotlinx.html.p
 import kotlinx.html.span
 import kotlinx.html.textArea
-import kotlinx.html.ul
 
 fun worldListPage(
     user: TokenProfile,
@@ -98,7 +95,7 @@ fun FlowContent.worldsContent(
 
             div("worlds-head") {
                 pageHeading("Worlds", "${worlds.size} world${if (worlds.size == 1) "" else "s"}") {
-                    newWorldButton(user, primary = false, label = "New world")
+                    newWorldButton(user, primary = false, label = "+ New world")
                 }
             }
 
@@ -123,33 +120,23 @@ fun FlowContent.worldsContent(
     }
 }
 
+/**
+ * No worlds yet (MCO-733): a heading, one sentence, the one action, and where an invitation will
+ * show. No glyph and no list of what the app does; the heading is the page's h1 like every other.
+ */
 private fun FlowContent.worldsEmptyState(
     user: TokenProfile,
     supportedVersions: List<MinecraftVersion.Release>,
 ) {
-    emptyState(
-        heading = "No worlds yet",
-        pageHeading = true,
-        glyph = { lucide("box", 34) },
-        richBody = {
-            +"A "
-            b { +"world" }
-            +" in Seam mirrors one of your Minecraft worlds: a singleplayer save or a server."
-        },
-    ) {
-        newWorldButton(user, primary = true, label = "Create world")
-        div("worlds-features") {
-            worldsFeature("layers", "Plan projects & tasks")
-            worldsFeature("route", "Generate resource paths")
-            worldsFeature("lightbulb", "Keep designs for later")
+    div("worlds-empty") {
+        pageHeading(title = "No worlds yet")
+        p("worlds-empty__body") {
+            +"A world in Seam mirrors one of your Minecraft worlds: a singleplayer save or a server."
         }
-    }
-}
-
-private fun FlowContent.worldsFeature(icon: String, text: String) {
-    div("worlds-feature") {
-        lucide(icon, 20)
-        span { +text }
+        div("worlds-empty__actions") {
+            newWorldButton(user, primary = true, label = "+ Create world")
+        }
+        p("worlds-empty__note") { +"An invitation to a world shows up here once it is sent." }
     }
 }
 
@@ -167,7 +154,6 @@ private fun FlowContent.newWorldButton(user: TokenProfile, primary: Boolean, lab
         styledButton(if (primary) ButtonVariant.PRIMARY else ButtonVariant.SECONDARY) {
             type = ButtonType.button
             attributes["onclick"] = "document.getElementById('create-world-modal')?.showModal()"
-            lucide("plus", 15)
             +label
         }
     }
@@ -182,15 +168,14 @@ private fun FlowContent.worldHero(world: World, peek: List<WorldProjectPeek>, fr
     div(classes) {
         div("world-hero__main") {
             div("world-identity") {
-                if (!fresh) pinButton(world)
                 span("world-name") { +world.name }
-                span("badge badge--neutral") { +world.version.toString() }
+                span("world-version") { +world.version.toString() }
+                if (!fresh) pinButton(world)
             }
 
             if (fresh) {
                 div("world-meta world-hero__submeta") { +"created just now" }
                 div("world-hero__empty") {
-                    lucide("clock", 15)
                     span { +"No projects yet. Plan your first build." }
                 }
             } else {
@@ -201,7 +186,6 @@ private fun FlowContent.worldHero(world: World, peek: List<WorldProjectPeek>, fr
                 div("world-hero__body") {
                     if (world.projectTally.isEmpty) {
                         div("world-hero__empty") {
-                            lucide("clock", 15)
                             span { +"No projects yet. Plan your first build." }
                         }
                         div("world-hero__cta") {
@@ -224,7 +208,6 @@ private fun FlowContent.worldHero(world: World, peek: List<WorldProjectPeek>, fr
             if (fresh) {
                 div("world-hero__actions") {
                     linkButton(ButtonVariant.PRIMARY, href = Link.Worlds.world(world.id).roadmap().to) {
-                        lucide("arrow-right", 15)
                         +"Open & add first project"
                     }
                     linkButton(ButtonVariant.SECONDARY, href = Link.Ideas.to) { +"Open designs" }
@@ -238,7 +221,6 @@ private fun FlowContent.worldHero(world: World, peek: List<WorldProjectPeek>, fr
                         a(href = Link.Worlds.world(world.id).project(item.id).to, classes = "world-peek__row") {
                             span("world-peek__name") { +item.name }
                             projectStateBadge(item.state)
-                            lucide("arrow-right", 14, false, "world-peek__go")
                         }
                     }
                 }
@@ -249,18 +231,17 @@ private fun FlowContent.worldHero(world: World, peek: List<WorldProjectPeek>, fr
 
 private fun FlowContent.worldRow(world: World) {
     div("world-row") {
-        pinButton(world)
-        a(href = Link.Worlds.world(world.id).roadmap().to, classes = "world-row__link") {
+        div("world-row__link") {
             div("world-row__id") {
-                div("world-name") { +world.name }
-                div("world-meta") { +world.version.toString() }
+                a(href = Link.Worlds.world(world.id).roadmap().to, classes = "world-name world-row__name") { +world.name }
+                div("world-meta world-version") { +world.version.toString() }
             }
             div("world-row__tally") {
                 worldTally(world.projectTally, compact = true)
             }
             span("world-row__time") { +(world.lastOpenedAt?.formatAsRelative() ?: "never") }
-            lucide("arrow-right", 16, false, "world-row__go")
         }
+        pinButton(world)
     }
 }
 
@@ -272,7 +253,7 @@ private fun FlowContent.pinButton(world: World) {
         attributes["hx-swap"] = "outerHTML"
         attributes["aria-pressed"] = world.pinned.toString()
         attributes["aria-label"] = if (world.pinned) "Unpin ${world.name}" else "Pin ${world.name}"
-        lucide("star", 16, filled = world.pinned)
+        +(if (world.pinned) "Pinned" else "Pin")
     }
 }
 
@@ -283,14 +264,12 @@ private fun FlowContent.pinButton(world: World) {
  */
 private fun FlowContent.newProjectLink(world: World) {
     linkButton(ButtonVariant.SECONDARY, href = "${Link.Worlds.world(world.id).roadmap().to}#new") {
-        lucide("plus", 15)
-        +"New project"
+        +"+ New project"
     }
 }
 
 private fun FlowContent.openWorldButton(world: World) {
     linkButton(ButtonVariant.PRIMARY, href = Link.Worlds.world(world.id).roadmap().to) {
-        lucide("arrow-right", 15)
         +"Open world"
     }
 }
@@ -362,50 +341,26 @@ private fun FlowContent.createWorldModal(
 }
 
 /**
- * Custom dropdown over the fixed set of supported versions. A hidden input carries the
- * value for the form POST; worlds.js toggles the menu and updates value + label. Falls
- * back to the first (latest) version as the initial selection.
+ * The fixed set of supported versions as a native select (MCO-733): it needs no script and no
+ * icon, and the first, latest, version is selected.
  */
 private fun FlowContent.versionField(supportedVersions: List<MinecraftVersion.Release>, disabled: Boolean) {
-    val default = supportedVersions.firstOrNull()?.toString() ?: ""
     div("version-field") {
         label("form-label") {
-            id = "ver-label"
+            htmlFor = "create-world-version"
             +"Minecraft version"
         }
-        div("version-control") {
-            div("form-control version-select") {
-                attributes["role"] = "button"
-                attributes["tabindex"] = if (disabled) "-1" else "0"
-                attributes["aria-haspopup"] = "listbox"
-                attributes["aria-expanded"] = "false"
-                attributes["aria-labelledby"] = "ver-label"
-                attributes["data-version-select"] = ""
-                span("version-select__value") { +default }
-                lucide("chevron-down", 16)
-            }
-            ul("version-menu") {
-                attributes["role"] = "listbox"
-                attributes["aria-labelledby"] = "ver-label"
-                attributes["hidden"] = "true"
-                supportedVersions.forEachIndexed { index, version ->
-                    val v = version.toString()
-                    li("version-menu__row${if (index == 0) " version-menu__row--selected" else ""}") {
-                        attributes["role"] = "option"
-                        attributes["tabindex"] = "-1"
-                        attributes["aria-selected"] = (index == 0).toString()
-                        attributes["data-version"] = v
-                        +v
-                        if (index == 0) lucide("check", 15)
-                    }
+        select(classes = "form-control") {
+            id = "create-world-version"
+            name = "version"
+            if (disabled) this.disabled = true
+            supportedVersions.forEachIndexed { index, version ->
+                option {
+                    value = version.toString()
+                    selected = index == 0
+                    +version.toString()
                 }
             }
-        }
-        input(classes = "version-input") {
-            type = InputType.hidden
-            name = "version"
-            value = default
-            attributes["data-version-input"] = ""
         }
         p("form-help-text") { +"Required. The planner uses it to pick recipes that exist in your version." }
     }

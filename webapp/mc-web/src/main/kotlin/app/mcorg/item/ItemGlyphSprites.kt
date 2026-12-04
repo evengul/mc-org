@@ -8,7 +8,7 @@ import org.slf4j.LoggerFactory
  * The bodies are **inlined** into the page rather than referenced as `<img src>`, because an SVG
  * loaded through `<img>` is an isolated document and cannot inherit `currentColor` — and inheriting
  * the surrounding colour is the entire tint mechanism. This is the same reason
- * [app.mcorg.presentation.templated.dsl.lucide] inlines rather than using [Icons].
+ * [app.mcorg.presentation.templated.dsl.lucideSvg] inlines rather than using [Icons].
  *
  * The files are also served as static assets, so anything that wants a plain URL still has one.
  */

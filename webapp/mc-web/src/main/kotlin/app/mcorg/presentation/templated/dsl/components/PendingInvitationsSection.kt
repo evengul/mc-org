@@ -25,9 +25,6 @@ fun FlowContent.pendingInvitationsSection(invitations: List<Invite>) {
         classes = setOf("pending-invitations")
         div("pending-invitations__header") {
             h2("pending-invitations__heading") { +"Pending invitations" }
-            p("pending-invitations__subheading") {
-                +"You've been invited to join these worlds."
-            }
         }
         div("pending-invitations__list") {
             invitations.forEach { invitationRow(it) }
@@ -40,7 +37,7 @@ fun FlowContent.pendingInvitationsSection(invitations: List<Invite>) {
  * joined world lands in the list and the section goes with its last row.
  */
 fun FlowContent.invitationRow(invitation: Invite) {
-    val role = invitation.role.toPrettyEnumName()
+    val role = invitation.role.toPrettyEnumName().lowercase()
     val rowId = "pending-invitation-${invitation.id}"
     div {
         id = rowId
@@ -48,7 +45,7 @@ fun FlowContent.invitationRow(invitation: Invite) {
         div("invitation-row__content") {
             p("invitation-row__name") { +invitation.worldName }
             p("invitation-row__meta") {
-                +"Invited by ${invitation.fromUsername} · Role: $role · Expires ${invitation.expiresAt.formatAsExpiry()}"
+                +"${invitation.fromUsername} invited you as ${article(role)} $role · runs out ${invitation.expiresAt.formatAsExpiry()}"
             }
         }
         div("invitation-row__actions") {
@@ -75,3 +72,5 @@ fun FlowContent.invitationRow(invitation: Invite) {
     }
 }
 
+
+private fun article(word: String) = if (word.firstOrNull()?.let { it in "aeiou" } == true) "an" else "a"

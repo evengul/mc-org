@@ -836,7 +836,7 @@ private fun FlowContent.graphPanel(
  * Edges as one inline SVG, painted *under* the HTML nodes.
  *
  * Emitted as raw markup because kotlinx.html has no SVG builders — the same route
- * [app.mcorg.presentation.templated.dsl.lucide] takes. Every interpolated value is either a
+ * [app.mcorg.presentation.templated.dsl.lucideSvg] takes. Every interpolated value is either a
  * number this file computed or run through [escape]; nothing user-authored reaches the markup
  * unescaped.
  */

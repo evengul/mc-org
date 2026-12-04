@@ -223,8 +223,7 @@ emptyState("No gathering plan yet", body = "Add what the build needs, and the pl
            id = "plan-empty-state") {
     secondaryButton(small = true) { +"Add resources" }       // the way out, optional
 }
-emptyState("No worlds yet", pageHeading = true, glyph = { lucide("box", 34) },
-           richBody = { +"A "; b { +"world" }; +" in Seam mirrors one of your Minecraft worlds." }) { … }
+emptyState("No gathering plan yet", glyph = { … }, richBody = { … }) { … }          // glyph and richBody are optional
 emptyNote("No source selected")                                  // p.empty-note
 emptyStateCards(id = "world-empty") { … }                        // the world's two door cards
 ```
@@ -341,10 +340,12 @@ docs-htmx → "Destructive actions: three tiers".
 ## Icons (`Lucide.kt`)
 
 ```kotlin
-lucide("search", size = 16)                          // inline Lucide <svg class="icon">, sized per call
+lucideSvg("chevron-right", 16)                       // inline Lucide <svg class="icon"> as a string
 ```
 
-The one icon helper. The app's own 48px SVG set (`Icons.kt`, `iconComponent`) went with
+The one icon helper, and it draws one icon: the breadcrumb's chevron. `lucide()`, which emitted an
+icon as a child of any element, had no caller once the Worlds page went to words (MCO-733) and was
+removed. A new icon is a new path in `lucidePath`, and a reason first. The app's own 48px SVG set (`Icons.kt`, `iconComponent`) went with
 `iconButton` in MCO-606. `/static/icons/` now holds only the item glyphs and the Microsoft logo on
 the sign-in page.
 

@@ -408,10 +408,12 @@ notices.)*
 No icon decorations on nav items. No custom icons, apart from the item glyphs, which draw
 Minecraft items rather than UI actions (`itemGlyph`).
 
-**Known violations:** the build has two icon systems besides the item glyphs: `lucide()`
-(inline Lucide) and bare Unicode glyphs (⇄, ⤓, ◐). (`iconComponent()` was the third until MCO-606
-removed it.) The rule above is the target. Which system survives is an open decision, not a
-fix to make in passing.
+**Known violations:** the build has one icon system besides the item glyphs and bare Unicode
+glyphs (⇄, ⤓, ◐): inline Lucide, now only the breadcrumb's chevron (`lucideSvg`). `lucide()` went
+with the Worlds page's icons (MCO-733), which became words: "Pin" / "Pinned", "Open world",
+"+ New project", the roster name as the link, the version as muted mono text. (`iconComponent()` was
+the other until MCO-606 removed it.) The rule above is the target. Which system survives is an open
+decision, not a fix to make in passing.
 
 ---
 

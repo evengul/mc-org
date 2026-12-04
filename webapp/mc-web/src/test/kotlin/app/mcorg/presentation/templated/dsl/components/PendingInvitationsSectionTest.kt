@@ -50,8 +50,7 @@ class PendingInvitationsSectionTest {
         assertTrue(html.contains("id=\"pending-invitations-section\""))
         assertTrue(html.contains("Pending invitations"))
         assertTrue(html.contains("Creative Base"))
-        assertTrue(html.contains("Invited by alice"))
-        assertTrue(html.contains("Role: Member"))
+        assertTrue(html.contains("alice invited you as a member · runs out in"))
         assertTrue(html.contains("id=\"pending-invitation-42\""))
     }
 
@@ -81,6 +80,13 @@ class PendingInvitationsSectionTest {
         assertEquals(1, Regex("hx-confirm=").findAll(html).count())
         assertTrue(html.contains("data-confirm-label=\"Decline\""))
         assertFalse(html.contains("Accept invitation to join"))
+    }
+
+    @Test
+    fun `an invitation is one sentence with no subtitle above the rows`() {
+        val html = render(listOf(invite(role = Role.ADMIN)))
+        assertFalse(html.contains("invited to join these worlds"))
+        assertTrue(html.contains("alice invited you as an admin · runs out in"))
     }
 
 }
