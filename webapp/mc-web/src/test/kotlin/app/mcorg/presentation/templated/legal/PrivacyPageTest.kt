@@ -44,8 +44,18 @@ class PrivacyPageTest {
 
         assertEquals(HttpStatusCode.OK, response.status, "AuthPlugin must not bounce /privacy to sign-in")
         val body = response.bodyAsText()
-        assertContains(body, "<h1 class=\"legal-page__title\">Privacy</h1>")
+        assertContains(body, "<h1 class=\"page-heading__title\">Privacy</h1>")
         assertContains(body, SeamOwner.CONTACT_EMAIL)
+    }
+
+    @Test
+    fun `The privacy page has the app header, with a drawer only for a signed-in player`() {
+        val signedOut = privacyPage()
+        assertContains(signedOut, "app-header")
+        assertFalse(signedOut.contains("landing-brand-bar"))
+        assertFalse(signedOut.contains("<dialog class=\"nav-drawer\""))
+        val signedIn = privacyPage(app.mcorg.test.fixtures.TestDataFactory.createTestTokenProfile())
+        assertContains(signedIn, "<dialog class=\"nav-drawer\"")
     }
 
     @Test

@@ -1,5 +1,7 @@
 package app.mcorg.presentation.templated.error
 
+import app.mcorg.domain.model.user.TokenProfile
+
 /**
  * @param callId this request's correlation id, rendered so the user has something to quote.
  *
@@ -8,7 +10,7 @@ package app.mcorg.presentation.templated.error
  * id is opaque and server-generated, so showing it discloses nothing (MCO-341 pins the format);
  * null only in contexts where the CallId plugin is not installed.
  */
-fun serverErrorPage(callId: String? = null): String = errorPageLayout(
+fun serverErrorPage(callId: String? = null, user: TokenProfile? = null): String = errorPageLayout(
     heading = "Something broke",
     body = buildString {
         append("An unexpected error occurred. Try again, or head back to your worlds.")
@@ -16,4 +18,5 @@ fun serverErrorPage(callId: String? = null): String = errorPageLayout(
     },
     ctaText = "Back to worlds",
     ctaHref = "/worlds",
+    user = user,
 )

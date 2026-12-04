@@ -3,7 +3,14 @@ package app.mcorg.presentation.utils
 import app.mcorg.config.AppConfig
 import app.mcorg.domain.Local
 import app.mcorg.domain.model.user.TokenProfile
+import app.mcorg.pipeline.auth.commonsteps.ConvertTokenStep
+import app.mcorg.pipeline.auth.commonsteps.GetTokenStep
+import app.mcorg.pipeline.failure.AppFailure
+import app.mcorg.pipeline.pipelineResult
 import app.mcorg.presentation.consts.AUTH_COOKIE
+import app.mcorg.presentation.consts.ISSUER
+import io.ktor.server.request.*
+import kotlinx.coroutines.CancellationException
 import io.ktor.server.application.*
 import io.ktor.server.response.*
 import io.ktor.util.*
@@ -20,6 +27,28 @@ fun signInRedirectUrl(returnTo: String) = "/auth/sign-in?redirect_to=${URLEncode
 
 fun ApplicationCall.storeUser(user: TokenProfile) = attributes.put(AttributeKey("user"), user)
 fun ApplicationCall.getUser() = attributes[AttributeKey<TokenProfile>("user")]
+
+/**
+ * The signed-in player, for a page that shows a header either way (the status pages, /privacy,
+ * MCO-719). Reads the user the auth plugin already resolved, else decodes the cookie's token
+ * here. It only reads: a missing or bad token is a signed-out header, never a redirect and never a
+ * cookie removal, so a 404 cannot turn into a sign-out loop.
+ */
+suspend fun ApplicationCall.currentUserOrNull(): TokenProfile? {
+    attributes.getOrNull(AttributeKey<TokenProfile>("user"))?.let { return it }
+    var user: TokenProfile? = null
+    try {
+        pipelineResult<AppFailure, Unit> {
+            val token = GetTokenStep(AUTH_COOKIE).run(request.cookies)
+            user = ConvertTokenStep(ISSUER).run(token)
+        }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        return null
+    }
+    return user
+}
 
 fun ResponseCookies.removeToken(host: String) {
     // Match the attributes set on the live cookie so the deletion cookie is accepted and the

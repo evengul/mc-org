@@ -1,53 +1,16 @@
 /* ==========================================================================
    ERROR / STATUS PAGES
-   Chrome-less brand bar + centered card. Used by 404, 500, banned.
+   One message under the app's header, set like any page: heading, body, button. Used by 404, 403,
+   500, 413, banned and the sign-out reasons (MCO-719).
    ========================================================================== */
 
-.error-brand-bar {
-    height: 56px;
-    background: var(--bg-surface);
-    border-bottom: 1px solid var(--border);
-    display: flex;
-    align-items: center;
-    padding-inline: var(--space-5);
-}
-
-.error-brand-bar__logo {
-    font-family: var(--font-ui);
-    font-size: var(--text-base);
-    font-weight: 600;
-    color: var(--text-primary);
-    text-decoration: none;
-    transition: color 150ms ease;
-}
-
-.error-brand-bar__logo:hover {
-    color: var(--accent);
-}
-
 .error-page {
-    /* Not the full viewport below the brand bar: pageShell's footer follows, and it has to be in
-       view without scrolling (MCO-660). */
-    min-height: 60vh;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: var(--space-5);
-}
-
-.error-page__card {
-    background: var(--bg-surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    padding: var(--space-6);
-    max-width: 480px;
-    width: 100%;
     display: flex;
     flex-direction: column;
+    align-items: flex-start;
     gap: var(--space-3);
-    text-align: center;
+    padding-block: var(--space-6);
 }
-
 
 .error-page__body {
     font-family: var(--font-body);
@@ -55,9 +18,9 @@
     color: var(--text-muted);
     margin: 0;
     line-height: 1.5;
+    max-width: 60ch;
 }
 
 .error-page__cta {
-    align-self: center;
-    margin-top: var(--space-3);
+    margin-top: var(--space-2);
 }

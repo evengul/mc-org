@@ -66,7 +66,7 @@ class NavigationTest {
 
     @Test
     fun `appHeader renders Designs link`() {
-        val html = render { appHeader() }
+        val html = render { appHeader(user = app.mcorg.test.fixtures.TestDataFactory.createTestTokenProfile()) }
         assertTrue(html.contains("app-header__actions"))
         assertTrue(html.contains(">Designs<"))
         assertFalse(html.contains("Ideas"))
@@ -97,8 +97,8 @@ class NavigationTest {
 
     @Test
     fun `mobile header outside a world has the mark on the left and no world name`() {
-        val html = render { appHeader() }
-        val mobile = html.substring(html.indexOf("app-header__mobile"), html.indexOf("nav-drawer"))
+        val html = render { appHeader(user = app.mcorg.test.fixtures.TestDataFactory.createTestTokenProfile()) }
+        val mobile = html.substring(html.indexOf("app-header__mobile"), html.indexOf("<dialog"))
         assertTrue(mobile.contains("app-header__mark"))
         assertTrue(mobile.contains("href=\"/\""))
         assertFalse(mobile.contains("app-header__world-name"))
@@ -108,7 +108,7 @@ class NavigationTest {
     @Test
     fun `mobile header on a page with a parent shows the back arrow instead of the mark`() {
         val html = render { appHeader(back = HeaderBack("/ideas", "Designs")) }
-        val mobile = html.substring(html.indexOf("app-header__mobile"), html.indexOf("nav-drawer"))
+        val mobile = html.substring(html.indexOf("app-header__mobile"))
         assertTrue(mobile.contains("app-header__back"))
         assertTrue(mobile.contains("href=\"/ideas\""))
         assertTrue(mobile.contains("Back to Designs"))
@@ -164,7 +164,7 @@ class NavigationTest {
 
     @Test
     fun `drawer is a dialog the script can open`() {
-        val html = render { appHeader() }
+        val html = render { appHeader(user = app.mcorg.test.fixtures.TestDataFactory.createTestTokenProfile()) }
         assertTrue(html.contains("<dialog class=\"nav-drawer\" id=\"$NAV_DRAWER_ID\""))
         assertTrue(html.contains("data-nav-drawer-open=\"$NAV_DRAWER_ID\""))
     }
@@ -185,5 +185,16 @@ class NavigationTest {
     fun `no breadcrumb nav rendered when breadcrumbBlock is null`() {
         val html = render { appHeader() }
         assertTrue(!html.contains("<nav class=\"breadcrumb\""))
+    }
+
+    @Test
+    fun `signed out the header is the mark alone, with no links, menu button or drawer`() {
+        val html = render { appHeader(user = null) }
+        assertTrue(html.contains("app-header__logo"))
+        assertTrue(html.contains("app-header__mark"))
+        assertFalse(html.contains("app-header__actions"))
+        assertFalse(html.contains("app-header__menu"))
+        assertFalse(html.contains("<dialog"))
+        assertFalse(html.contains("/profile"))
     }
 }

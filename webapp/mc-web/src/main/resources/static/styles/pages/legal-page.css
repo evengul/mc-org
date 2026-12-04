@@ -11,13 +11,6 @@
     gap: var(--space-5);
 }
 
-.legal-page__title {
-    font-family: var(--font-ui);
-    font-size: var(--text-xl);
-    font-weight: 600;
-    margin: 0;
-}
-
 .legal-page__updated {
     color: var(--text-muted);
     font-size: var(--text-sm);
