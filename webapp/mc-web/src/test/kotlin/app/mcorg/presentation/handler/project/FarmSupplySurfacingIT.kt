@@ -1,5 +1,6 @@
 package app.mcorg.presentation.handler.project
 
+import io.ktor.client.request.header
 import app.mcorg.domain.model.minecraft.Item
 import app.mcorg.domain.model.minecraft.MinecraftVersion
 import app.mcorg.domain.model.minecraft.ServerData
@@ -298,7 +299,6 @@ class FarmSupplySurfacingIT : WithUser() {
             assertContains(manualBody, "resource-panel__source-set", message = "the panel shows the new source")
             // The marker resource-panel.js reads to keep the panel open across this swap.
             assertContains(manualBody, """id="project-content" hx-swap-oob="true" data-out-of-band="true"""")
-            assertContains(manualBody, """id="plan-resources-area"""")
             assertContains(manualBody, """id="list-breakdown-view"""")
             assertFalse(collectsFromFarm(manualBody), "a manual item is not collected from the farm")
 
@@ -351,7 +351,10 @@ class FarmSupplySurfacingIT : WithUser() {
         val ignoreUrl = "/worlds/$worldId/projects/$consumerId/resources/gathering/$ingotsId/ignore"
 
         try {
-            val ignored = client.patch(ignoreUrl) { addAuthCookie(this) }
+            val ignored = client.patch(ignoreUrl) {
+                addAuthCookie(this)
+                header("HX-Current-URL", "http://localhost/worlds/$worldId/projects/$consumerId/checklist?edit=1")
+            }
             assertEquals(HttpStatusCode.OK, ignored.status)
             assertContains(ignored.bodyAsText(), "plan-ignored-row-$ingotsId")
 

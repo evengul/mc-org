@@ -166,7 +166,7 @@ class PlanChainIT : WithUser() {
         assertEquals(HttpStatusCode.OK, response.status)
         val body = response.bodyAsText()
         // Back button targets the list lens fragment
-        assertContains(body, "detail-content?lens=list")
+        assertContains(body, "detail-content")
     }
 
     // -------------------------------------------------------------------------

@@ -1,0 +1,141 @@
+package app.mcorg.pipeline.project
+
+import app.mcorg.domain.model.resources.ResourceGatheringItem
+import app.mcorg.pipeline.Result
+import app.mcorg.pipeline.Step
+import app.mcorg.pipeline.failure.AppFailure
+import app.mcorg.pipeline.failure.ValidationFailure
+import app.mcorg.pipeline.minecraft.stackSizesForWorld
+import app.mcorg.pipeline.project.commonsteps.GetProjectByIdStep
+import app.mcorg.pipeline.resources.GetProjectMeasurementsStep
+import app.mcorg.pipeline.resources.ProjectMeasurements
+import app.mcorg.pipeline.resources.commonsteps.GetAllResourceGatheringItemsStep
+import app.mcorg.pipeline.resources.commonsteps.UpsertProgressByItemInput
+import app.mcorg.pipeline.resources.commonsteps.UpsertProgressByItemStep
+import app.mcorg.pipeline.resources.derivePlanForPage
+import app.mcorg.presentation.handler.defaultHandleError
+import app.mcorg.presentation.handler.handlePipeline
+import app.mcorg.presentation.templated.dsl.pages.checklistFragment
+import app.mcorg.presentation.templated.dsl.pages.checklistPage
+import app.mcorg.presentation.utils.getProjectId
+import app.mcorg.presentation.utils.getUser
+import app.mcorg.presentation.utils.getWorldId
+import app.mcorg.presentation.utils.getWorldName
+import app.mcorg.presentation.utils.respondHtml
+import io.ktor.http.Parameters
+import io.ktor.server.application.ApplicationCall
+import io.ktor.server.request.receiveParameters
+
+/** Edit mode is `?edit=1` on the page's own URL, so a reload and a shared link keep it. */
+private fun String?.hasEditFlag(): Boolean =
+    this?.substringAfter('?', "")?.split('&')?.contains("edit=1") == true
+
+/**
+ * Whether the request came from the checklist page. Every resource change answers with the
+ * project page's `#project-content`; from here it has to answer with the checklist instead, and
+ * htmx names the page it is on in `HX-Current-URL`.
+ */
+internal fun ApplicationCall.isFromChecklist(): Boolean =
+    request.headers["HX-Current-URL"]?.substringBefore('?')?.trimEnd('/')?.endsWith("/checklist") == true
+
+private fun ApplicationCall.editingFromCurrentUrl(): Boolean = request.headers["HX-Current-URL"].hasEditFlag()
+
+/** The checklist as a swap response, or null when the project could not be loaded (error already sent). */
+internal suspend fun ApplicationCall.checklistFragmentFor(
+    worldId: Int,
+    projectId: Int,
+    editing: Boolean = editingFromCurrentUrl(),
+    outOfBand: Boolean = false,
+): String? {
+    val project = when (val r = GetProjectByIdStep.process(projectId)) {
+        is Result.Success -> r.value
+        is Result.Failure -> {
+            defaultHandleError(r.error)
+            return null
+        }
+    }
+    val resources = when (val r = GetAllResourceGatheringItemsStep.process(projectId)) {
+        is Result.Success -> r.value
+        is Result.Failure -> {
+            defaultHandleError(r.error)
+            return null
+        }
+    }
+    // The edit table groups by the plan; the list itself does not need it.
+    val plan = if (editing) derivePlanForPage(projectId, worldId).getOrNull() else null
+    val measurements = GetProjectMeasurementsStep.process(projectId).getOrNull() ?: ProjectMeasurements.NONE
+    return checklistFragment(project, resources, plan, measurements, stackSizesForWorld(worldId), editing, outOfBand)
+}
+
+/** GET /worlds/{w}/projects/{p}/checklist[?edit=1]: the page, or just its swap target for htmx. */
+suspend fun ApplicationCall.handleGetChecklist() {
+    val worldId = getWorldId()
+    val projectId = getProjectId()
+    val editing = request.queryParameters["edit"] == "1"
+
+    if (request.headers["HX-Request"] == "true") {
+        respondHtml(checklistFragmentFor(worldId, projectId, editing) ?: return)
+        return
+    }
+
+    val project = when (val r = GetProjectByIdStep.process(projectId)) {
+        is Result.Success -> r.value
+        is Result.Failure -> {
+            defaultHandleError(r.error)
+            return
+        }
+    }
+    val resources = GetAllResourceGatheringItemsStep.process(projectId).getOrNull() ?: emptyList()
+    val plan = if (editing) derivePlanForPage(projectId, worldId).getOrNull() else null
+    val measurements = GetProjectMeasurementsStep.process(projectId).getOrNull() ?: ProjectMeasurements.NONE
+    respondHtml(
+        checklistPage(getUser(), project, getWorldName(worldId), resources, plan, measurements, stackSizesForWorld(worldId), editing)
+    )
+}
+
+/**
+ * PATCH /worlds/{w}/projects/{p}/checklist/tick
+ *
+ * Form: `itemId`, and `ticked=true` when the box is now checked (a cleared box sends nothing).
+ * A tick is the plan's "Mark line done": the line's progress is set to its target, and an untick
+ * reopens it at zero. Nothing is stored that the plan does not already store. The target comes
+ * from the stored resource, never from the form.
+ */
+suspend fun ApplicationCall.handleTickChecklistLine() {
+    val params = receiveParameters()
+    val worldId = getWorldId()
+    val projectId = getProjectId()
+
+    handlePipeline(
+        onSuccess = { _: Unit -> respondHtml(checklistFragmentFor(worldId, projectId, editing = false) ?: return@handlePipeline) }
+    ) {
+        val input = ValidateTickInputStep.run(params)
+        val line = FindTickLineStep(projectId).run(input.itemId)
+        val delta = if (input.ticked) line.required - line.collected else -line.collected
+        if (delta != 0) {
+            UpsertProgressByItemStep.run(UpsertProgressByItemInput(projectId, line.itemId, delta, line.required.toLong()))
+        }
+    }
+}
+
+internal data class TickInput(val itemId: String, val ticked: Boolean)
+
+internal object ValidateTickInputStep : Step<Parameters, AppFailure.ValidationError, TickInput> {
+    override suspend fun process(input: Parameters): Result<AppFailure.ValidationError, TickInput> {
+        val itemId = input["itemId"]?.takeIf { it.isNotBlank() }
+            ?: return Result.failure(AppFailure.ValidationError(listOf(ValidationFailure.MissingParameter("itemId"))))
+        return Result.success(TickInput(itemId, input["ticked"] == "true"))
+    }
+}
+
+/** The line a tick is for: a resource of this project that is on the list (not ignored). */
+internal data class FindTickLineStep(val projectId: Int) : Step<String, AppFailure, ResourceGatheringItem> {
+    override suspend fun process(input: String): Result<AppFailure, ResourceGatheringItem> =
+        when (val r = GetAllResourceGatheringItemsStep.process(projectId)) {
+            is Result.Failure -> Result.failure(r.error)
+            is Result.Success ->
+                r.value.firstOrNull { it.itemId == input && !it.ignored && it.required > 0 }
+                    ?.let { Result.success(it) }
+                    ?: Result.failure(AppFailure.ValidationError(listOf(ValidationFailure.InvalidValue("itemId"))))
+        }
+}

@@ -79,8 +79,8 @@ fun FlowContent.drillChainContent(
 ) {
     val worldId = project.worldId
     val projectId = project.id
-    val listFragmentUrl = "/worlds/$worldId/projects/$projectId/detail-content?lens=list"
-    val listPageUrl = "/worlds/$worldId/projects/$projectId?lens=list"
+    val listFragmentUrl = "/worlds/$worldId/projects/$projectId/detail-content"
+    val listPageUrl = "/worlds/$worldId/projects/$projectId"
     val targetName = target.item.name
     val encodedTargetId = encodeId(target.item.id)
 
@@ -224,8 +224,8 @@ fun drillNotFoundFragment(project: Project, reason: String): String = createHTML
 
     val worldId = project.worldId
     val projectId = project.id
-    val listFragmentUrl = "/worlds/$worldId/projects/$projectId/detail-content?lens=list"
-    val listPageUrl = "/worlds/$worldId/projects/$projectId?lens=list"
+    val listFragmentUrl = "/worlds/$worldId/projects/$projectId/detail-content"
+    val listPageUrl = "/worlds/$worldId/projects/$projectId"
 
     div("drill-header") {
         ghostButton(small = true) {

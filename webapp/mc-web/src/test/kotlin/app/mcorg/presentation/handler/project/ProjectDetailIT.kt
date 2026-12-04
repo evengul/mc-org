@@ -87,8 +87,8 @@ class ProjectDetailIT : WithUser() {
 
         assertEquals(HttpStatusCode.OK, response.status)
         val body = response.bodyAsText()
-        // Unified surface: always shows plan-resource-table (definition table) + lens pills
-        assertContains(body, "plan-resource-table")
+        // The targets table moved to the checklist page (MCO-740); the plan links to it
+        assertContains(body, "checklist-door")
         assertContains(body, "plan-panel")
     }
 
@@ -158,7 +158,7 @@ class ProjectDetailIT : WithUser() {
 
         assertEquals(HttpStatusCode.OK, response.status)
         // Returns unified planner (list lens) regardless of old view= param
-        assertContains(response.bodyAsText(), "plan-resource-table")
+        assertContains(response.bodyAsText(), "checklist-door")
     }
 
     // -------------------------------------------------------------------------
@@ -176,7 +176,7 @@ class ProjectDetailIT : WithUser() {
         }
 
         assertEquals(HttpStatusCode.OK, response.status)
-        assertContains(response.bodyAsText(), "plan-resource-table")
+        assertContains(response.bodyAsText(), "checklist-door")
     }
 
     // -------------------------------------------------------------------------

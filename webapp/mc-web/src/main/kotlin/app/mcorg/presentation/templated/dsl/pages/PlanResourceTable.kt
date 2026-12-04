@@ -89,7 +89,7 @@ fun TR.planResourceRow(
             hxPatch("/worlds/$worldId/projects/$projectId/resources/gathering/${item.id}/required")
             // The response is the whole plan, out of band (the demand changed what it says).
             hxSwap("none")
-            // Sent by plan-view.js on Enter or blur, once; a native `change` would send it twice.
+            // Sent by checklist.js on Enter or blur, once; a native `change` would send it twice.
             hxTrigger("qty-commit")
         }
     }
@@ -112,7 +112,7 @@ fun TR.planResourceRow(
                 // The whole plan, not the table: ignoring changes what the plan is.
                 hxTarget("#project-content")
                 hxSwap("outerHTML")
-                +"⊘"
+                +"Ignore"
             }
             ghostButton(small = true, classes = "plan-resource-table__delete-btn") {
                 type = ButtonType.button
@@ -121,7 +121,7 @@ fun TR.planResourceRow(
                 hxDelete("/worlds/$worldId/projects/$projectId/resources/gathering/${item.id}?context=plan")
                 hxTarget("#project-content")
                 hxSwap("outerHTML")
-                +"×"
+                +"Remove"
             }
         }
     }
@@ -158,7 +158,7 @@ fun TR.ignoredResourceRow(worldId: Int, projectId: Int, item: ResourceGatheringI
 }
 
 /**
- * The plan-view resource table. Rendered both inline and as the HTMX swap target for
+ * The resource table. Rendered both inline and as the HTMX swap target for
  * the schematic-upload flow (`outerHTML` swap of `#plan-resource-table`).
  */
 /**
@@ -185,7 +185,7 @@ fun FlowContent.planResourceTable(
     planFoldedTail(worldId, projectId, layout, measurements)
 }
 
-/** Renders the full plan-view resource table as a standalone HTML fragment (HTMX swap response). */
+/** Renders the full resource table as a standalone HTML fragment (HTMX swap response). */
 fun planResourceTableFragment(
     worldId: Int,
     projectId: Int,
@@ -216,7 +216,7 @@ private fun TABLE.planResourceTableHead() {
 /**
  * A `<tbody>` per group, each with a header row naming it.
  *
- * `#plan-resource-table-body` — which plan-view.js appends a newly added resource to — lands on
+ * `#plan-resource-table-body` — which checklist.js appends a newly added resource to — lands on
  * the "not in the plan yet" group, which is exactly where a resource added by hand belongs
  * until the plan is next derived. That group's tbody is therefore rendered even when empty, so
  * the append target always exists.

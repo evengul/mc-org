@@ -63,7 +63,7 @@ internal fun FlowContent.collectSection(
     // itself again out of band: the panel stays open over a plan that already reads the new rate.
     div("collect__refresh") {
         attributes["hidden"] = ""
-        attributes["hx-get"] = "/worlds/$worldId/projects/$projectId/detail-content?lens=list&oob=true"
+        attributes["hx-get"] = "/worlds/$worldId/projects/$projectId/detail-content?oob=true"
         attributes["hx-trigger"] = "productionsChanged from:body"
         attributes["hx-swap"] = "none"
     }

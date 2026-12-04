@@ -309,9 +309,11 @@ class WorldAdminGatesIT : WithUser() {
 
         val response = client.get("/worlds/$worldId/projects/$projectId") { addAuthCookie(this, member) }
         val page = response.bodyAsText()
+        // The schematic upload is on the checklist page's edit mode (MCO-740).
+        val editor = client.get("/worlds/$worldId/projects/$projectId/checklist?edit=1") { addAuthCookie(this, member) }
 
         assertEquals(HttpStatusCode.OK, response.status)
-        assertTrue(page.contains("resource-schematic-modal"), "a member is not drawn the schematic upload")
+        assertTrue(editor.bodyAsText().contains("resource-schematic-modal"), "a member is not drawn the schematic upload")
         assertTrue(page.contains("project-heading__edit"), "a member is not drawn the Edit button")
     }
 
