@@ -176,8 +176,9 @@ internal fun overallProgressTotals(
 ): Pair<Long, Long> = if (plan != null) {
     planProgressTotals(plan, progressMap)
 } else {
-    val filtered = resources.filter { it.required > 0 }
-    filtered.sumOf { it.required }.toLong() to filtered.sumOf { it.collected }.toLong()
+    // Ignored rows are not part of the build's gathering, and a row never counts past its target.
+    val filtered = resources.filter { it.required > 0 && !it.ignored }
+    filtered.sumOf { it.required }.toLong() to filtered.sumOf { minOf(it.collected, it.required) }.toLong()
 }
 
 /**
@@ -312,7 +313,7 @@ fun FlowContent.gatheringPlannerContent(
     //
     // MCO-410 (auto-resolving questions that barely affect the plan) is still worth doing; this
     // stops the tail being a UI problem in the meantime, without pre-empting how it answers.
-    val readiness = ProjectReadiness.factsOf(resources, tasks)
+    val readiness = ProjectReadiness.factsOf(resources, tasks, plan, progressMap)
     val cards = NextUpPick.cards(plan, progressMap, tasks, project.gatheringPosition, planHasGathering(plan, resources, tasks))
     val largestQuestion = plan?.activityList
         ?.filter { it.status == PlanNodeStatus.OPEN_TAG }

@@ -79,7 +79,7 @@ fun FlowContent.projectHeader(
     productions: ProductionsView,
 ) {
     val base = "/worlds/${project.worldId}/projects/${project.id}"
-    val ready = ProjectReadiness.isReady(project.state, ProjectReadiness.factsOf(resources, tasks))
+    val ready = ProjectReadiness.isReady(project.state, ProjectReadiness.factsOf(resources, tasks, plan, progressMap))
     val actions = ProjectHeaderActions.of(project.state, ready)
     val (required, collected) = overallProgressTotals(resources, plan, progressMap)
 
