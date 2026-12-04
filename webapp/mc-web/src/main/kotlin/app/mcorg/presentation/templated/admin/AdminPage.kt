@@ -167,7 +167,7 @@ fun TBODY.userRows(users: List<ManagedUser>) {
             }
             td {
                 attributes["data-label"] = "Last active"
-                +(user.lastSeen?.formatAsRelative() ?: "Never")
+                +(user.lastSeen?.formatAsRelative() ?: "never")
             }
         }
     }

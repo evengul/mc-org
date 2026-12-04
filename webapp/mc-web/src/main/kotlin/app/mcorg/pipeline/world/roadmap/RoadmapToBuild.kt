@@ -473,7 +473,7 @@ object RoadmapToBuild {
             active == 0 -> "${if (total == 2) "Neither of the two" else "None of the $of"} is started yet. $prices, " +
                 "so the table does not rank them. Any of them is a fine place to start."
             active == total && total == 1 -> "The only farm left to build is already in progress."
-            active == total -> "All $of farms left to build are already in progress. $prices, but finishing " +
+            active == total -> "All $of farms left to build are already in progress. $prices. Finishing " +
                 "what is open before starting another needs no prices at all."
             else -> {
                 val rest = toBuild.rows - toBuild.inProgress.toSet()
@@ -483,7 +483,7 @@ object RoadmapToBuild {
                     else -> "planned or paused"
                 }
                 "${countWord(active).replaceFirstChar { it.uppercase() }} of the $of " +
-                    "${if (active == 1) "is" else "are"} already in progress. $prices, but finishing what is " +
+                    "${if (active == 1) "is" else "are"} already in progress. $prices. Finishing what is " +
                     "open before starting another needs no prices at all. The other ${countWord(rest.size)} " +
                     "${if (rest.size == 1) "is" else "are"} $what."
             }

@@ -296,9 +296,14 @@ private fun ApplicationCall.statusPage(status: HttpStatusCode, message: String):
     status == HttpStatusCode.Forbidden -> forbiddenPage(message)
     status.value >= 500 -> serverErrorPage(callId)
     else -> errorPageLayout(
-        heading = status.description.lowercase().replaceFirstChar { it.uppercase() },
+        heading = sentenceCase(status.description),
         body = message,
         ctaText = "Back to worlds",
         ctaHref = "/worlds",
     )
 }
+
+/** Ktor's "Request-URI Too Long" as "Request-URI too long": a word with two capitals is an acronym. */
+internal fun sentenceCase(title: String): String = title.split(' ').mapIndexed { i, word ->
+    if (i == 0 || word.count { it.isUpperCase() } > 1) word else word.lowercase()
+}.joinToString(" ")

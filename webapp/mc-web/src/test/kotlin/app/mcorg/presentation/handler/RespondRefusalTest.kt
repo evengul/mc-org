@@ -66,6 +66,20 @@ class RespondRefusalTest {
     }
 
     @Test
+    fun `a status page names its status in sentence case and keeps acronyms`() = testApplication {
+        routing {
+            get("/too-many") { call.respondRefusal(HttpStatusCode.TooManyRequests, "Slow down", "Try again soon.", "rate-error") }
+            get("/long-uri") { call.respondRefusal(HttpStatusCode.RequestURITooLong, "Too long", "Shorten it.", "uri-error") }
+        }
+
+        val tooMany = client.get("/too-many").bodyAsText()
+        assertTrue(tooMany.contains("<title>Too many requests | Seam</title>"), tooMany.take(400))
+
+        val longUri = client.get("/long-uri").bodyAsText()
+        assertTrue(longUri.contains("<title>Request-URI too long | Seam</title>"), longUri.take(400))
+    }
+
+    @Test
     fun `a validation failure under HTMX is field messages, not a page`() = testApplication {
         failingWith(AppFailure.ValidationError(listOf(ValidationFailure.InvalidLength("name", 3, 100))))
 

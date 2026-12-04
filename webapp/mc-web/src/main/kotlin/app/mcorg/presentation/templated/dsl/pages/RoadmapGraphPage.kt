@@ -653,7 +653,7 @@ private fun FlowContent.itemsCaveat() {
     p("rmg-tobuild__caveat") {
         span("rmg-tone-amber") { +"⚠ " }
         span("rmg-tobuild__caveat-term") { +"Items supplied" }
-        +" sums supply lines, so it mixes crafted items with the raw ones underneath them, so a farm's "
+        +" sums supply lines, so it mixes crafted items with the raw ones underneath them. A farm's "
         +"total can count ingots that were never on the hand list. It says how much of the plan a farm "
         +"carries, not what gathering it would cost you, which is why the table is not sorted by it."
     }
