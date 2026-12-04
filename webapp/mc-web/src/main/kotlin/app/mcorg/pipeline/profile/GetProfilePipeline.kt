@@ -22,7 +22,8 @@ suspend fun ApplicationCall.handleGetProfile() {
 /**
  * The worlds the player is in, with what the profile lists beside each (MCO-734) and whether anyone
  * else can still open it, for the danger zone's sentence (MCO-730). "Anyone else" is judged as the delete itself judges it
- * (`DeleteAccountPipeline`): another member who is not banned.
+ * (`DeleteAccountPipeline`): another member who is not banned. A world the player is banned from
+ * is not listed: they cannot open it, and deleting the account does not touch it.
  */
 internal val GetProfileWorldsStep = DatabaseSteps.query<Int, List<ProfileWorld>>(
     SafeSQL.select(
@@ -36,7 +37,7 @@ internal val GetProfileWorldsStep = DatabaseSteps.query<Int, List<ProfileWorld>>
                ) AS shared
         FROM world w
         JOIN world_members mine ON mine.world_id = w.id
-        WHERE mine.user_id = ?
+        WHERE mine.user_id = ? AND mine.world_role < ?
         ORDER BY w.name
         """.trimIndent()
     ),
@@ -45,6 +46,7 @@ internal val GetProfileWorldsStep = DatabaseSteps.query<Int, List<ProfileWorld>>
         statement.setInt(2, userId)
         statement.setInt(3, Role.BANNED.level)
         statement.setInt(4, userId)
+        statement.setInt(5, Role.BANNED.level)
     },
     resultMapper = { rs ->
         buildList { while (rs.next()) add(
