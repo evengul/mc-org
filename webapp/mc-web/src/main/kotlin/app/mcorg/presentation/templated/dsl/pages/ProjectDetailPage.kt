@@ -612,7 +612,8 @@ private fun FlowContent.planPanel(
                     }
                     PlanItem.Gathering -> li("plan-panel__item plan-panel__item--gathering") {
                         if (arrange) arrangeButtons("$base/plan/order/gathering", index, items.lastIndex, "Gathering")
-                        gathering()
+                        // One child, so the li's flex row (buttons beside content) never splits the block's parts.
+                        div("plan-panel__item-body") { gathering() }
                     }
                 }
             }

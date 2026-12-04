@@ -378,7 +378,7 @@
     gap: var(--space-3);
 }
 
-.plan-panel__item--gathering > :not(.plan-panel__arrange-buttons) {
+.plan-panel__item-body {
     flex: 1;
     min-width: 0;
 }
@@ -1186,4 +1186,9 @@
 .project-heading__label {
     font-size: var(--text-label);
     color: var(--text-muted);
+}
+
+/* The add-task trigger lines up with the plan's left edge, not 8px inside it. */
+.plan-panel > .add-task-inline {
+    padding-inline: 0;
 }
