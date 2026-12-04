@@ -1,6 +1,8 @@
 package app.mcorg.pipeline.project
 
+import app.mcorg.domain.model.project.Project
 import app.mcorg.domain.model.resources.ResourceGatheringItem
+import app.mcorg.engine.plan.GatheringPlan
 import app.mcorg.pipeline.Result
 import app.mcorg.pipeline.Step
 import app.mcorg.pipeline.failure.AppFailure
@@ -40,13 +42,20 @@ internal fun ApplicationCall.isFromChecklist(): Boolean =
 
 private fun ApplicationCall.editingFromCurrentUrl(): Boolean = request.headers["HX-Current-URL"].hasEditFlag()
 
-/** The checklist as a swap response, or null when the project could not be loaded (error already sent). */
-internal suspend fun ApplicationCall.checklistFragmentFor(
-    worldId: Int,
-    projectId: Int,
-    editing: Boolean = editingFromCurrentUrl(),
-    outOfBand: Boolean = false,
-): String? {
+/** What the checklist is drawn from. */
+private data class ChecklistData(
+    val project: Project,
+    val resources: List<ResourceGatheringItem>,
+    val plan: GatheringPlan?,
+    val measurements: ProjectMeasurements,
+)
+
+/**
+ * Loads the checklist's data for the page and the swap alike, or null when a read failed (the error
+ * is already sent). A failed read is an error, not an empty list. The plan is for the edit table's
+ * grouping only; a failed plan derivation just leaves it ungrouped.
+ */
+private suspend fun ApplicationCall.loadChecklist(worldId: Int, projectId: Int, editing: Boolean): ChecklistData? {
     val project = when (val r = GetProjectByIdStep.process(projectId)) {
         is Result.Success -> r.value
         is Result.Failure -> {
@@ -61,10 +70,20 @@ internal suspend fun ApplicationCall.checklistFragmentFor(
             return null
         }
     }
-    // The edit table groups by the plan; the list itself does not need it.
     val plan = if (editing) derivePlanForPage(projectId, worldId).getOrNull() else null
     val measurements = GetProjectMeasurementsStep.process(projectId).getOrNull() ?: ProjectMeasurements.NONE
-    return checklistFragment(project, resources, plan, measurements, stackSizesForWorld(worldId), editing, outOfBand)
+    return ChecklistData(project, resources, plan, measurements)
+}
+
+/** The checklist as a swap response, or null when the project could not be loaded (error already sent). */
+internal suspend fun ApplicationCall.checklistFragmentFor(
+    worldId: Int,
+    projectId: Int,
+    editing: Boolean = editingFromCurrentUrl(),
+    outOfBand: Boolean = false,
+): String? {
+    val data = loadChecklist(worldId, projectId, editing) ?: return null
+    return checklistFragment(data.project, data.resources, data.plan, data.measurements, stackSizesForWorld(worldId), editing, outOfBand)
 }
 
 /** GET /worlds/{w}/projects/{p}/checklist[?edit=1]: the page, or just its swap target for htmx. */
@@ -78,18 +97,9 @@ suspend fun ApplicationCall.handleGetChecklist() {
         return
     }
 
-    val project = when (val r = GetProjectByIdStep.process(projectId)) {
-        is Result.Success -> r.value
-        is Result.Failure -> {
-            defaultHandleError(r.error)
-            return
-        }
-    }
-    val resources = GetAllResourceGatheringItemsStep.process(projectId).getOrNull() ?: emptyList()
-    val plan = if (editing) derivePlanForPage(projectId, worldId).getOrNull() else null
-    val measurements = GetProjectMeasurementsStep.process(projectId).getOrNull() ?: ProjectMeasurements.NONE
+    val data = loadChecklist(worldId, projectId, editing) ?: return
     respondHtml(
-        checklistPage(getUser(), project, getWorldName(worldId), resources, plan, measurements, stackSizesForWorld(worldId), editing)
+        checklistPage(getUser(), data.project, getWorldName(worldId), data.resources, data.plan, data.measurements, stackSizesForWorld(worldId), editing)
     )
 }
 
