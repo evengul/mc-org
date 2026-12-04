@@ -230,6 +230,82 @@ class ShapedRecipeParserTest {
         assertResultFailure(parse(json))
     }
 
+    // MCO-648: a pattern symbol the recipe cannot resolve used to be skipped, storing the
+    // recipe with fewer ingredients than it takes. Each of these must fail the file instead.
+
+    @Test
+    fun `fails when a pattern symbol has no key entry`() {
+        val json = """
+        {
+            "result": "minecraft:piston",
+            "pattern": ["TTT", "#X#"],
+            "key": {
+                "T": "minecraft:oak_planks",
+                "#": "minecraft:cobblestone"
+            }
+        }
+        """
+        assertResultFailure(parse(json))
+    }
+
+    @Test
+    fun `fails when a key entry holds no readable item reference`() {
+        val json = """
+        {
+            "result": "minecraft:piston",
+            "pattern": ["TTT", "#X#"],
+            "key": {
+                "T": "minecraft:oak_planks",
+                "#": "minecraft:cobblestone",
+                "X": {"ingredient": "minecraft:iron_ingot"}
+            }
+        }
+        """
+        assertResultFailure(parse(json))
+    }
+
+    @Test
+    fun `fails when one alternative in a key list is unreadable`() {
+        val json = """
+        {
+            "result": "minecraft:tnt",
+            "pattern": ["X#X"],
+            "key": {
+                "#": ["minecraft:sand", {"ingredient": "minecraft:red_sand"}],
+                "X": "minecraft:gunpowder"
+            }
+        }
+        """
+        assertResultFailure(parse(json))
+    }
+
+    @Test
+    fun `fails when a key list of alternatives is empty`() {
+        val json = """
+        {
+            "result": "minecraft:tnt",
+            "pattern": ["X#X"],
+            "key": {
+                "#": [],
+                "X": "minecraft:gunpowder"
+            }
+        }
+        """
+        assertResultFailure(parse(json))
+    }
+
+    @Test
+    fun `fails when a key is more than one character`() {
+        val json = """
+        {
+            "result": "minecraft:stone",
+            "pattern": ["##"],
+            "key": {"##": "minecraft:cobblestone"}
+        }
+        """
+        assertResultFailure(parse(json))
+    }
+
     @Test
     fun `key list of alternatives becomes a synthetic choice tag - TNT sand`() {
         val json = """
