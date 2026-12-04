@@ -11,6 +11,8 @@ import app.mcorg.pipeline.project.MapSchematicFilesToMaterialsStep
 import app.mcorg.pipeline.project.ParseSchematicStep
 import app.mcorg.pipeline.project.ReceiveSchematicStep
 import app.mcorg.pipeline.project.SchematicUpload
+import app.mcorg.pipeline.project.checklistFragmentFor
+import app.mcorg.pipeline.project.isFromChecklist
 import app.mcorg.pipeline.resources.commonsteps.GetAllResourceGatheringItemsStep
 import app.mcorg.pipeline.resources.FollowMeasurementStep
 import app.mcorg.pipeline.resources.GetProjectMeasurementsStep
@@ -19,6 +21,8 @@ import app.mcorg.presentation.handler.handlePipeline
 import app.mcorg.presentation.hxOutOfBands
 import app.mcorg.presentation.templated.dsl.pages.planResourceTableFragment
 import app.mcorg.presentation.utils.getProjectId
+import app.mcorg.presentation.utils.hxSwap
+import app.mcorg.presentation.utils.hxTarget
 import app.mcorg.presentation.utils.getWorldId
 import app.mcorg.presentation.utils.respondHtml
 import io.ktor.server.application.ApplicationCall
@@ -44,6 +48,14 @@ suspend fun ApplicationCall.handleAddResourcesFromSchematic() {
 
     handlePipeline(
         onSuccess = { (resources, measurements) ->
+            // From the checklist's edit mode the whole checklist is redrawn, and the form's own
+            // target (the project page's table) is not on that page (MCO-740).
+            if (isFromChecklist()) {
+                hxTarget("#project-content")
+                hxSwap("outerHTML")
+                respondHtml(checklistFragmentFor(worldId, projectId, editing = true) ?: return@handlePipeline)
+                return@handlePipeline
+            }
             respondHtml(
                 planResourceTableFragment(worldId, projectId, resources, measurements = measurements) +
                     createHTML().div { hxOutOfBands("delete:#plan-empty-state") } +
