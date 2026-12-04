@@ -1,5 +1,7 @@
 package app.mcorg.data.minecraft.extract.loot
 
+import kotlin.test.assertIs
+import app.mcorg.data.minecraft.failure.ExtractionFailure
 import app.mcorg.data.minecraft.TestUtils.assertResultFailure
 import app.mcorg.data.minecraft.TestUtils.assertResultSuccess
 import app.mcorg.domain.model.minecraft.MinecraftVersion
@@ -192,6 +194,10 @@ class EntryParserTest {
      * The pre-26.3 spelling of the discriminator must not be read out of a `modifier` holder,
      * nor the 26.3 one out of a `functions` holder. Trying both interchangeably would make a
      * half-migrated entry parse as though it were whole.
+     *
+     * Until MCO-648 such an entry parsed with the count left at 1.0, which is the silent
+     * failure MCO-567 nearly shipped. A modifier whose discriminator is not where its holder
+     * says it is now fails the file.
      */
     @Test
     fun `a modifier holder does not read the old function discriminator`() {
@@ -202,8 +208,7 @@ class EntryParserTest {
             "modifier": [{"function": "minecraft:set_count", "count": 9}]
         }
         """
-        val entry = assertResultSuccess(parseEntry(json))
-        assertEquals(1.0, entry.drops.single().countPerSelection)
+        assertResultFailure(parseEntry(json))
     }
 
     @Test
@@ -215,8 +220,55 @@ class EntryParserTest {
             "functions": [{"type": "minecraft:set_count", "count": 9}]
         }
         """
-        val entry = assertResultSuccess(parseEntry(json))
-        assertEquals(1.0, entry.drops.single().countPerSelection)
+        assertResultFailure(parseEntry(json))
+    }
+
+    @Test
+    fun `fails when a modifier in the list is not an object`() {
+        val json = """
+        {
+            "type": "minecraft:item",
+            "name": "minecraft:emerald",
+            "functions": ["minecraft:set_count"]
+        }
+        """
+        assertResultFailure(parseEntry(json))
+    }
+
+    @Test
+    fun `fails when the modifier holder is neither a list nor an object`() {
+        val json = """
+        {
+            "type": "minecraft:item",
+            "name": "minecraft:emerald",
+            "modifier": "minecraft:set_count"
+        }
+        """
+        assertResultFailure(parseEntry(json))
+    }
+
+    @Test
+    fun `fails when a modifier's discriminator is not a string`() {
+        val json = """
+        {
+            "type": "minecraft:item",
+            "name": "minecraft:emerald",
+            "modifier": {"type": {"id": "minecraft:set_count"}, "count": 9}
+        }
+        """
+        assertResultFailure(parseEntry(json))
+    }
+
+    @Test
+    fun `a modifier on a tag entry fails the same way`() {
+        val json = """
+        {
+            "type": "minecraft:tag",
+            "name": "minecraft:creeper_drop_music_discs",
+            "functions": [{"type": "minecraft:set_count", "count": 2}]
+        }
+        """
+        assertResultFailure(parseEntry(json))
     }
 
     @Test
@@ -305,5 +357,46 @@ class EntryParserTest {
             setOf("minecraft:diamond", "minecraft:gold_ingot"),
             parsed.flatMap { it.drops }.map { it.itemId }.toSet()
         )
+    }
+
+    // MCO-648, from review.
+
+    @Test
+    fun `fails when a set_count modifier has no count`() {
+        val json = """
+        {
+            "type": "minecraft:item",
+            "name": "minecraft:emerald",
+            "functions": [{"function": "minecraft:set_count"}]
+        }
+        """
+        assertResultFailure(parseEntry(json))
+    }
+
+    @Test
+    fun `an unknown count provider does not stop later modifiers being checked`() {
+        val json = """
+        {
+            "type": "minecraft:item",
+            "name": "minecraft:emerald",
+            "functions": [
+                {"function": "minecraft:set_count", "count": {"type": "minecraft:enchantment_level"}},
+                42
+            ]
+        }
+        """
+        assertResultFailure(parseEntry(json))
+    }
+
+    @Test
+    fun `a discriminator that is present but not a string is reported as an unknown value, not a missing key`() {
+        val json = """
+        {
+            "type": "minecraft:item",
+            "name": "minecraft:emerald",
+            "modifier": {"type": 3, "count": 2}
+        }
+        """
+        assertIs<ExtractionFailure.JsonFailure.UnknownValue>(assertResultFailure(parseEntry(json)))
     }
 }

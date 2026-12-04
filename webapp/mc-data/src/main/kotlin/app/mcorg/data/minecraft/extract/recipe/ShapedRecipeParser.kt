@@ -44,26 +44,41 @@ object ShapedRecipeParser {
 
         // Parse the key to map symbols to ingredients (tags stay as tags; a list of
         // alternatives becomes a synthetic choice tag).
-        val keyResult = json.objectResult(filename)
+        val keyObjectResult = json.objectResult(filename)
             .flatMap { it.getResult("key", filename) }
             .flatMap { it.objectResult(filename) }
-            .mapSuccess { keyObject ->
-                keyObject.entries.associate { (symbol, ingredientJson) ->
-                    symbol.single() to parseKeyIngredient(ingredientJson)
-                }
-            }
 
-        if (keyResult is Result.Failure) {
+        if (keyObjectResult is Result.Failure) {
             logger.warn("Shaped recipe missing key in $filename")
-            return keyResult
+            return keyObjectResult
         }
-        val symbolToIngredient = keyResult.getOrThrow()
+        val keyObject = keyObjectResult.getOrThrow()
+
+        // Every key entry must resolve, and every pattern symbol must have one. Skipping either
+        // stores the recipe with fewer ingredients than it takes, which no test notices (MCO-648).
+        val symbolToIngredient = HashMap<Char, MinecraftId>()
+        for ((symbol, ingredientJson) in keyObject) {
+            if (symbol.length != 1) {
+                logger.warn("Shaped recipe key '$symbol' is not a single character in $filename")
+                return Result.failure(ExtractionFailure.JsonFailure.UnknownValue(symbol, "key", keyObject, filename))
+            }
+            val ingredient = parseKeyIngredient(ingredientJson)
+            if (ingredient == null) {
+                logger.warn("Shaped recipe key '$symbol' has no readable ingredient in $filename")
+                return Result.failure(ExtractionFailure.JsonFailure.UnknownValue(ingredientJson.toString(), "key.$symbol", ingredientJson, filename))
+            }
+            symbolToIngredient[symbol.single()] = ingredient
+        }
 
         // Count occurrences of each ingredient based on pattern, keyed by id so a tag and an
         // item id never collide and the MinecraftId (with any tag members) is preserved.
         val ingredientCounts = LinkedHashMap<String, Pair<MinecraftId, Int>>()
-        symbolCounts.forEach { (symbol, count) ->
-            val ingredient = symbolToIngredient[symbol] ?: return@forEach
+        for ((symbol, count) in symbolCounts) {
+            val ingredient = symbolToIngredient[symbol]
+            if (ingredient == null) {
+                logger.warn("Shaped recipe pattern symbol '$symbol' has no key entry in $filename")
+                return Result.failure(ExtractionFailure.JsonFailure.KeyNotFound(keyObject, symbol.toString(), filename))
+            }
             val existing = ingredientCounts[ingredient.id]
             ingredientCounts[ingredient.id] = ingredient to ((existing?.second ?: 0) + count)
         }
@@ -85,11 +100,16 @@ object ShapedRecipeParser {
     /**
      * Resolves a key entry to a [MinecraftId]. Usually a single item or tag ref, but Minecraft
      * allows a list of alternatives (TNT's `#` is `[sand, red_sand]`); two or more become a
-     * synthetic [choiceTag] the user resolves, a single-element list is just that item, and an
-     * unresolvable entry is dropped (null).
+     * synthetic [choiceTag] the user resolves, and a single-element list is just that item.
+     *
+     * Null when anything in it is unreadable, including one alternative of several or an empty
+     * list: dropping the alternative would quietly narrow what the recipe accepts.
      */
     private fun parseKeyIngredient(element: JsonElement): MinecraftId? = when (element) {
-        is JsonArray -> choiceFrom(element.mapNotNull { parseItemRef(it) })
+        is JsonArray -> {
+            val alternatives = element.map { parseItemRef(it) }
+            if (alternatives.any { it == null }) null else choiceFrom(alternatives.filterNotNull())
+        }
         else -> parseItemRef(element)?.let { MinecraftIdFactory.minecraftIdFromId(it) }
     }
 }

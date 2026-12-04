@@ -1,5 +1,6 @@
 package app.mcorg.data.minecraft.extract
 
+import kotlin.math.floor
 import app.mcorg.data.minecraft.ServerPathResolvers
 import app.mcorg.data.minecraft.extract.recipe.MinecraftIdFactory
 import app.mcorg.data.minecraft.failure.ExtractionFailure
@@ -37,6 +38,8 @@ import java.nio.file.Path
 data object ExtractVillagerTradesStep : Step<ExtractionContext, ExtractionFailure, List<ResourceSource>> {
     private val logger = LoggerFactory.getLogger(javaClass)
 
+    private val FIRST_DATA_DRIVEN_TRADES = MinecraftVersion.Release(26, 1, 0)
+
     private val professionToType: Map<String, ResourceSource.SourceType> = mapOf(
         "armorer" to ResourceSource.SourceType.TradeTypes.ARMORER,
         "butcher" to ResourceSource.SourceType.TradeTypes.BUTCHER,
@@ -58,8 +61,9 @@ data object ExtractVillagerTradesStep : Step<ExtractionContext, ExtractionFailur
     override suspend fun process(input: ExtractionContext): Result<ExtractionFailure, List<ResourceSource>> {
         val tradesPath = ServerPathResolvers.resolveVillagerTradesPath(input.root)
 
-        // Versions prior to 26.1 simply don't ship this directory — return an empty list.
-        if (!Files.exists(tradesPath)) {
+        // Versions prior to 26.1 simply don't ship this directory — return an empty list. From
+        // 26.1 on a missing folder is a rename, and parseJsonFilesRecursively fails on it.
+        if (input.version < FIRST_DATA_DRIVEN_TRADES && !Files.exists(tradesPath)) {
             logger.debug("No villager_trade directory for version ${input.version} at $tradesPath — skipping trades")
             return Result.success(emptyList())
         }
@@ -73,7 +77,7 @@ data object ExtractVillagerTradesStep : Step<ExtractionContext, ExtractionFailur
             }
     }
 
-    private suspend fun parseFile(
+    internal suspend fun parseFile(
         content: String,
         filename: String
     ): Result<ExtractionFailure, ResourceSource> {
@@ -108,7 +112,14 @@ data object ExtractVillagerTradesStep : Step<ExtractionContext, ExtractionFailur
             is Result.Failure -> return Result.failure(w.error)
         }
 
-        val additionalWants = parseItemStack(obj, "additional_wants", filename).getOrNull()
+        // Absent is fine; present but unreadable fails the file. `.getOrNull()` used to treat the
+        // two alike, storing a two-item trade as costing one item (MCO-648).
+        val additionalWants = if (obj["additional_wants"] == null) null else {
+            when (val a = parseItemStack(obj, "additional_wants", filename)) {
+                is Result.Success -> a.value
+                is Result.Failure -> return Result.failure(a.error)
+            }
+        }
 
         val gives = when (val g = parseItemStack(obj, "gives", filename)) {
             is Result.Success -> g.value
@@ -158,26 +169,41 @@ data object ExtractVillagerTradesStep : Step<ExtractionContext, ExtractionFailur
             is Result.Failure -> return Result.failure(idResult.error)
         }
 
-        val quantity = parseQuantity(stack, filename)
+        val quantity = when (val q = parseQuantity(stack, filename)) {
+            is Result.Success -> q.value
+            is Result.Failure -> return Result.failure(q.error)
+        }
 
         return Result.success(MinecraftIdFactory.minecraftIdFromId(id) to quantity)
     }
 
-    private fun parseQuantity(stack: JsonObject, filename: String): ResourceQuantity {
-        val countElement = stack["count"] ?: return ResourceQuantity.ItemQuantity(1)
+    /**
+     * A missing `count` is 1, and 0 is a runtime-calculated price. Anything else that is not a
+     * non-negative number fails the file: it used to become 1, pricing the trade at one item
+     * whatever the file said (MCO-648).
+     */
+    private fun parseQuantity(stack: JsonObject, filename: String): Result<ExtractionFailure, ResourceQuantity> {
+        val countElement = stack["count"] ?: return Result.success(ResourceQuantity.ItemQuantity(1))
         val primitive = when (val p = countElement.primitiveResult(filename)) {
             is Result.Success -> p.value
-            is Result.Failure -> return ResourceQuantity.ItemQuantity(1)
+            is Result.Failure -> {
+                logger.warn("Villager trade count is not a number in $filename: $countElement")
+                return Result.failure(p.error)
+            }
         }
-        // counts are stored as floats in the JSON (e.g. "count": 20.0); accept either form.
-        val intValue = primitive.content.toDoubleOrNull()?.toInt()
-            ?: primitive.content.toIntOrNull()
-            ?: return ResourceQuantity.ItemQuantity(1)
+        // counts are stored as floats in the JSON (e.g. "count": 20.0); accept either form, but
+        // only a whole number: 0.5 would truncate to 0 and read as a runtime price.
+        val intValue = primitive.content.toDoubleOrNull()
+            ?.takeIf { it.isFinite() && it == floor(it) && it <= Int.MAX_VALUE }
+            ?.toInt()
 
         return when {
-            intValue > 0 -> ResourceQuantity.ItemQuantity(intValue)
-            intValue == 0 -> ResourceQuantity.RuntimeCalculation
-            else -> ResourceQuantity.ItemQuantity(1)
+            intValue == null || intValue < 0 -> {
+                logger.warn("Villager trade count '${primitive.content}' is not a non-negative whole number in $filename")
+                Result.failure(ExtractionFailure.JsonFailure.UnknownValue(primitive.content, "count", stack, filename))
+            }
+            intValue == 0 -> Result.success(ResourceQuantity.RuntimeCalculation)
+            else -> Result.success(ResourceQuantity.ItemQuantity(intValue))
         }
     }
 

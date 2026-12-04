@@ -16,9 +16,7 @@ import kotlin.test.assertNotEquals
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class ExtractRecipesStepTest : ServerFileTest(
-    MinecraftVersionRange.LowerBounded(
-        from = MinecraftVersion.fromString("26.1")
-    )
+    MinecraftVersionRange.Unbounded
 ) {
     @ParameterizedTest
     @MethodSource("getVersions")

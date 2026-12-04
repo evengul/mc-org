@@ -35,7 +35,7 @@ class LootTableParser(
 ) {
     private val logger = LoggerFactory.getLogger(LootTableParser::class.java)
 
-    suspend fun parse(json: JsonElement, filename: String): Result<ExtractionFailure, ResourceSource> {
+    suspend fun parse(json: JsonElement, filename: String, ancestry: List<String> = emptyList()): Result<ExtractionFailure, ResourceSource> {
         val type = json.objectResult(filename)
             .flatMap { it.getResult("type", filename) }
             .flatMap { it.primitiveResult(filename) }
@@ -64,7 +64,7 @@ class LootTableParser(
         val result = json.objectResult(filename)
             .flatMap { it.getResult("pools", filename) }
             .flatMap { it.arrayResult(filename) }
-            .flatMap { parsePools(it, filename) }
+            .flatMap { parsePools(it, filename, ancestry) }
 
         if (result is Result.Failure) {
             logger.warn("Error parsing entries from loot file: $filename")
@@ -102,13 +102,13 @@ class LootTableParser(
      * across pools. Null yield = obtainable, amount unknown (unrecognized number
      * provider, conditional alternative, nested unknown).
      */
-    suspend fun parsePools(pools: JsonArray, filename: String): Result<ExtractionFailure, Map<String, Double?>> {
+    suspend fun parsePools(pools: JsonArray, filename: String, ancestry: List<String> = emptyList()): Result<ExtractionFailure, Map<String, Double?>> {
         val yields = mutableMapOf<String, Double?>()
         pools.forEach { pool ->
             val entriesResult = pool.objectResult(filename)
                 .flatMap { it.getResult("entries", filename) }
                 .flatMap { it.arrayResult(filename) }
-                .flatMap { parseEntries(it, filename) }
+                .flatMap { parseEntries(it, filename, ancestry) }
             if (entriesResult is Result.Failure) {
                 logger.warn("Error parsing pool entries from loot file: $filename")
                 return entriesResult
@@ -133,8 +133,8 @@ class LootTableParser(
         return Result.success(yields)
     }
 
-    suspend fun parseEntries(entries: JsonArray, filename: String): Result<ExtractionFailure, List<LootEntry>> {
-        val mappedEntries = entries.map { entry -> parseEntry(entry, filename) }
+    suspend fun parseEntries(entries: JsonArray, filename: String, ancestry: List<String> = emptyList()): Result<ExtractionFailure, List<LootEntry>> {
+        val mappedEntries = entries.map { entry -> parseEntry(entry, filename, ancestry) }
         return if (mappedEntries.any { it is Result.Failure }) {
             Result.failure(ExtractionFailure.Multiple(mappedEntries.filter { it is Result.Failure }.mapNotNull { it.errorOrNull() }))
         } else {
@@ -142,7 +142,7 @@ class LootTableParser(
         }
     }
 
-    suspend fun parseEntry(entry: JsonElement, filename: String): Result<ExtractionFailure, LootEntry> {
+    suspend fun parseEntry(entry: JsonElement, filename: String, ancestry: List<String> = emptyList()): Result<ExtractionFailure, LootEntry> {
         val type = entry.objectResult(filename)
             .flatMap { it.getResult("type", filename) }
             .flatMap { it.primitiveResult(filename) }
@@ -158,8 +158,8 @@ class LootTableParser(
             "minecraft:item" -> parseItem(entry, filename)
             "minecraft:dynamic" -> parseDynamic(entry, filename)
             "minecraft:tag" -> parseTag(entry, filename)
-            "minecraft:alternatives" -> parseAlternatives(entry, filename)
-            "minecraft:loot_table" -> parseLootTable(entry, filename)
+            "minecraft:alternatives" -> parseAlternatives(entry, filename, ancestry)
+            "minecraft:loot_table" -> parseLootTable(entry, filename, ancestry)
             else -> {
                 logger.warn("Unknown loot table type: $typeValue in file: $filename")
                 Result.failure(ExtractionFailure.JsonFailure.UnknownValue(typeValue, "loot table type", entry, filename))
@@ -175,11 +175,13 @@ class LootTableParser(
         val name = item.jsonObject
             .getResult("name", filename)
             .flatMap { it.primitiveResult(filename) }
-            .mapSuccess { primitive ->
-                LootEntry(
-                    weight = LootNumbers.weightOf(item),
-                    drops = listOf(LootDrop(primitive.content, LootNumbers.countAfterFunctions(item)))
-                )
+            .flatMap { primitive ->
+                LootNumbers.countAfterFunctions(item, filename).mapSuccess { count ->
+                    LootEntry(
+                        weight = LootNumbers.weightOf(item),
+                        drops = listOf(LootDrop(primitive.content, count))
+                    )
+                }
             }
 
         if (name is Result.Failure) {
@@ -236,12 +238,14 @@ class LootTableParser(
             .recover { tag.jsonObject.getResult("tag", filename) }
             .recover { tag.jsonObject.getResult("name", filename) }
             .flatMap { it.primitiveResult(filename) }
-            .mapSuccess { primitive ->
+            .flatMap { primitive ->
                 val tagId = primitive.content.let { if (it.startsWith("#")) it else "#$it" }
-                LootEntry(
-                    weight = LootNumbers.weightOf(tag),
-                    drops = listOf(LootDrop(tagId, LootNumbers.countAfterFunctions(tag)))
-                )
+                LootNumbers.countAfterFunctions(tag, filename).mapSuccess { count ->
+                    LootEntry(
+                        weight = LootNumbers.weightOf(tag),
+                        drops = listOf(LootDrop(tagId, count))
+                    )
+                }
             }
 
         if (name is Result.Failure) {
@@ -257,10 +261,10 @@ class LootTableParser(
      * (conditional) children's items are still recorded as obtainable, but with
      * unknown yield — their trigger probability isn't in the data.
      */
-    suspend fun parseAlternatives(alternatives: JsonElement, filename: String): Result<ExtractionFailure, LootEntry> {
+    private suspend fun parseAlternatives(alternatives: JsonElement, filename: String, ancestry: List<String>): Result<ExtractionFailure, LootEntry> {
         val children = alternatives.jsonObject.getResult("children", filename)
             .flatMap { it.arrayResult(filename) }
-            .flatMap { parseEntries(it, filename) }
+            .flatMap { parseEntries(it, filename, ancestry) }
 
         if (children is Result.Failure) {
             logger.warn("Error parsing alternatives children in loot table for file: $filename")
@@ -281,7 +285,7 @@ class LootTableParser(
         )
     }
 
-    suspend fun parseLootTable(lootTable: JsonElement, filename: String): Result<ExtractionFailure, LootEntry> {
+    private suspend fun parseLootTable(lootTable: JsonElement, filename: String, ancestry: List<String>): Result<ExtractionFailure, LootEntry> {
         val weight = LootNumbers.weightOf(lootTable)
         val value = lootTable.jsonObject.getResult("value", filename)
             .recover { lootTable.jsonObject.getResult("name", filename) }
@@ -295,16 +299,16 @@ class LootTableParser(
             is JsonPrimitive -> {
                 val reference = element.content
                 if (reference.contains("/")) {
-                    parseReferencedTable(reference, weight, filename)
+                    parseReferencedTable(reference, weight, filename, ancestry)
                 } else {
-                    Result.success(
-                        LootEntry(weight, listOf(LootDrop(reference, LootNumbers.countAfterFunctions(lootTable))))
-                    )
+                    LootNumbers.countAfterFunctions(lootTable, filename).mapSuccess { count ->
+                        LootEntry(weight, listOf(LootDrop(reference, count)))
+                    }
                 }
             }
             is JsonObject -> element.jsonObject.getResult("pools", filename)
                 .flatMap { it.arrayResult(filename) }
-                .flatMap { parsePools(it, filename) }
+                .flatMap { parsePools(it, filename, ancestry) }
                 .mapSuccess { yields ->
                     LootEntry(weight, yields.map { (id, expected) -> LootDrop(id, expected) })
                 }
@@ -319,11 +323,23 @@ class LootTableParser(
         }
     }
 
+    /**
+     * [ancestry] is the chain of references being read on the way here. It is a parameter rather
+     * than a field because one parser serves every loot file of a version, in parallel. A
+     * reference already in it is a cycle, which used to recurse until the stack went (MCO-648).
+     * Reading the same table twice from one parent is not a cycle and is not refused.
+     */
     private suspend fun parseReferencedTable(
         reference: String,
         weight: Double,
-        filename: String
+        filename: String,
+        ancestry: List<String>,
     ): Result<ExtractionFailure, LootEntry> {
+        if (reference in ancestry) {
+            val chain = ancestry.dropWhile { it != reference } + reference
+            logger.warn("Loot table reference cycle ${chain.joinToString(" -> ")} in file: $filename")
+            return Result.failure(ExtractionFailure.LootTableCycle(chain, filename))
+        }
         val lootTablePath = findLootTableFilePath(reference)
         val content = try {
             withContext(Dispatchers.IO) {
@@ -343,7 +359,7 @@ class LootTableParser(
             return Result.failure(ExtractionFailure.JsonFailure.ParseError(content, lootTablePath.toFile().name))
         }
 
-        val sources = parse(referencedJson, lootTablePath.toFile().name)
+        val sources = parse(referencedJson, lootTablePath.toFile().name, ancestry + reference)
         if (sources is Result.Failure) {
             logger.warn("Error parsing referenced loot table file at $lootTablePath for file: $filename")
             return sources

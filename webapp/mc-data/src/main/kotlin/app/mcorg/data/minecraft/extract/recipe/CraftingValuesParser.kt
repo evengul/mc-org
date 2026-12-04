@@ -18,22 +18,11 @@ object CraftingValuesParser {
     ) : Result<ExtractionFailure, Pair<String, List<List<String>>>> {
         val resultIdResult = RecipeItemIdParser.parse(json, filename)
 
+        // Every ingredient, and every alternative inside one, must be readable. Dropping one
+        // stores the recipe as needing less than it does, and no test notices (MCO-648).
         val ingredientListResult = json.objectResult(filename).flatMap { it.getResult("ingredients", filename) }
             .flatMap { it.arrayResult(filename) }
-            .mapSuccess { ingredients ->
-                ingredients.mapNotNull { value ->
-                    when (value) {
-                        is JsonArray -> value.mapNotNull { alternative ->
-                            parseItemRef(alternative).also {
-                                if (it == null) logger.warn("Unknown ingredient value in array in recipe: $alternative in file $filename")
-                            }
-                        }
-                        else -> parseItemRef(value)?.let { listOf(it) }.also {
-                            if (it == null) logger.warn("Unknown ingredient value in recipe: $value in file $filename")
-                        }
-                    }
-                }
-            }
+            .flatMap { ingredients -> parseIngredients(ingredients, filename) }
 
         if (resultIdResult is Result.Failure || ingredientListResult is Result.Failure) {
             logger.warn("Crafting recipe missing ingredients or result id in $filename")
@@ -50,5 +39,24 @@ object CraftingValuesParser {
         return Result.success(
             resultIdResult.getOrThrow() to ingredientListResult.getOrThrow()
         )
+    }
+
+    private fun parseIngredients(
+        ingredients: JsonArray,
+        filename: String,
+    ): Result<ExtractionFailure, List<List<String>>> {
+        val parsed = ArrayList<List<String>>(ingredients.size)
+        for (value in ingredients) {
+            val alternatives = if (value is JsonArray) value.toList() else listOf(value)
+            val ids = alternatives.map { parseItemRef(it) }
+            if (ids.isEmpty() || ids.any { it == null }) {
+                logger.warn("Unreadable ingredient in recipe: $value in file $filename")
+                return Result.failure(
+                    ExtractionFailure.JsonFailure.UnknownValue(value.toString(), "ingredients", value, filename)
+                )
+            }
+            parsed += ids.filterNotNull()
+        }
+        return Result.success(parsed)
     }
 }

@@ -32,6 +32,9 @@ sealed interface ExtractionFailure {
 
     data class FileReadFailure(val filename: String) : JsonFailure
 
+    /** Loot tables that reference each other in a loop. [chain] starts and ends with the same table. */
+    data class LootTableCycle(val chain: List<String>, val filename: String) : ExtractionFailure
+
     data class ItemExtractionFailed(val version: MinecraftVersion) : ExtractionFailure
 
     data class MissingFile(val filename: String, val version: MinecraftVersion) : ExtractionFailure

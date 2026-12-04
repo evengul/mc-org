@@ -103,4 +103,57 @@ class CraftingValuesParserTest {
         val json = """{"ingredients": ["minecraft:stone"]}"""
         assertResultFailure(parse(json))
     }
+
+    // MCO-648: an unreadable ingredient used to be dropped with a warning, storing the recipe
+    // with fewer ingredients than it takes. Each of these must fail the file instead.
+
+    @Test
+    fun `fails when an ingredient holds no readable item reference`() {
+        val json = """
+        {
+            "result": "minecraft:torch",
+            "ingredients": [{"ingredient": "minecraft:coal"}, "minecraft:stick"]
+        }
+        """
+        assertResultFailure(parse(json))
+    }
+
+    @Test
+    fun `fails when one alternative in an ingredient list is unreadable`() {
+        val json = """
+        {
+            "result": "minecraft:wooden_sword",
+            "ingredients": [["minecraft:oak_planks", {"ingredient": "minecraft:birch_planks"}], "minecraft:stick"]
+        }
+        """
+        assertResultFailure(parse(json))
+    }
+
+    @Test
+    fun `fails when an ingredient list of alternatives is empty`() {
+        val json = """
+        {
+            "result": "minecraft:wooden_sword",
+            "ingredients": [[], "minecraft:stick"]
+        }
+        """
+        assertResultFailure(parse(json))
+    }
+
+    // MCO-648, from review: an item reference must be a non-blank string.
+
+    @Test
+    fun `fails when an ingredient is a number`() {
+        assertResultFailure(parse("""{"result": "minecraft:stick", "ingredients": ["minecraft:oak_planks", 5]}"""))
+    }
+
+    @Test
+    fun `fails when an ingredient is an empty string`() {
+        assertResultFailure(parse("""{"result": "minecraft:stick", "ingredients": ["minecraft:oak_planks", ""]}"""))
+    }
+
+    @Test
+    fun `fails when an object ingredient's item is not a string`() {
+        assertResultFailure(parse("""{"result": "minecraft:stick", "ingredients": [{"item": true}]}"""))
+    }
 }

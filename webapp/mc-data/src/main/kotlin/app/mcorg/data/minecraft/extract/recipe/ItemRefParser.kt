@@ -15,13 +15,16 @@ import kotlinx.serialization.json.contentOrNull
  */
 internal fun parseItemRef(element: JsonElement?): String? = when (element) {
     null -> null
-    is JsonPrimitive -> element.contentOrNull
-    is JsonObject -> (element["tag"] as? JsonPrimitive)?.contentOrNull?.let { "#$it" }
+    is JsonPrimitive -> element.idOrNull()
+    is JsonObject -> (element["tag"] as? JsonPrimitive)?.idOrNull()?.let { "#$it" }
         ?: sequenceOf("item", "id", "key", "value")
-            .mapNotNull { key -> (element[key] as? JsonPrimitive)?.contentOrNull }
+            .mapNotNull { key -> (element[key] as? JsonPrimitive)?.idOrNull() }
             .firstOrNull()
     else -> null
 }
+
+/** An id is a non-blank string: a number, a boolean or "" is not one (MCO-648). */
+private fun JsonPrimitive.idOrNull(): String? = if (isString) content.takeIf { it.isNotBlank() } else null
 
 /** [parseItemRef] as a [Result], failing with the JSON key being parsed for error context. */
 internal fun requireItemRef(element: JsonElement, key: String, filename: String): Result<ExtractionFailure, String> =
