@@ -226,7 +226,9 @@ private fun DIV.collapsedBody(worldId: Int, projectId: Int, state: WorkRowState)
 
         span("work-row__remaining") {
             span("work-row__left") { +"%,d".format(state.remaining) }
-            span("work-row__of") { +"of ${"%,d".format(state.need)}" }
+            // "left", as the strip says it: the number counts down, and without the word a done
+            // line's "0 of 9,072" reads as nothing gathered.
+            span("work-row__of") { +"left of ${"%,d".format(state.need)}" }
         }
 
         workRowDrift(worldId, projectId, state)
