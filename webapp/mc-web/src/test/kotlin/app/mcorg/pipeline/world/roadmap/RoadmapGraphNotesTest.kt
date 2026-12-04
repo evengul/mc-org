@@ -12,7 +12,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
 /**
- * MCO-563 — the sentences around the graph, and the by-hand node that speaks for more than one
+ * MCO-563 - the sentences around the graph, and the by-hand node that speaks for more than one
  * final project.
  */
 class RoadmapGraphNotesTest {
@@ -48,41 +48,6 @@ class RoadmapGraphNotesTest {
         edges = edges,
         layers = listOf(RoadmapLayer(0, nodes.map { it.projectId }, nodes.size)),
     )
-
-    // ---- start here ---------------------------------------------------------------------
-
-    @Test
-    fun `with nothing left to build, the note names the other final projects`() {
-        val yams = node(1, "Storage System YAMS", layer = 1)
-        val copper = node(2, "Copper Library", layer = 1)
-        val third = node(3, "Beacon", layer = 1)
-
-        assertEquals("Nothing is left to build before it.", readyNoteFor(listOf(yams)))
-        assertEquals(
-            "Nothing is left to build before it. Copper Library is ready too.",
-            readyNoteFor(listOf(yams, copper)),
-        )
-        assertEquals(
-            "Nothing is left to build before it. 2 more final projects are ready too.",
-            readyNoteFor(listOf(yams, copper, third)),
-        )
-    }
-
-    @Test
-    fun `a finished final project is never where to start`() {
-        val yams = node(1, "Storage System YAMS", ProjectState.DONE, layer = 1)
-        val copper = node(2, "Copper Library", ProjectState.DONE, layer = 1)
-
-        assertNull(startOf(listOf(yams, copper)), "a built world has nothing to start")
-    }
-
-    @Test
-    fun `with nothing left to build, the first unfinished final project is where to start`() {
-        val done = node(1, "Old storage", ProjectState.DONE, layer = 1)
-        val copper = node(2, "Copper Library", layer = 1)
-
-        assertEquals(copper, startOf(listOf(done, copper)))
-    }
 
     // ---- the column ---------------------------------------------------------------------
 

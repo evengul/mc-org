@@ -82,12 +82,12 @@ class ManualOrderingIT : WithUser() {
         // The trap the first attempt fell into: an affordance that renders only once a row
         // exists is unreachable for the case the feature is *for*.
         val section = orderingSection(body)
-        assertContains(section, "MANUAL ORDERING · 0")
+        assertContains(section, "SET BY HAND 0")
         assertContains(section, "Add ordering")
         assertContains(section, "id=\"rmg-ordering-form\"", message = "the slot Add ordering swaps the form into")
         // One line, not three about edges a world may not have (MCO-700).
         assertEquals(1, Regex("<p[ >]").findAll(section).count(), section)
-        assertContains(section, "Nothing ordered by hand.")
+        assertContains(section, "Nothing is set by hand")
         assertFalse(section.contains("edges are generated from farm output"), "the roster's note, with no roster")
         assertFalse(section.contains("Removing a generated edge"), "the roster's footer, with no roster")
     }
@@ -103,7 +103,7 @@ class ManualOrderingIT : WithUser() {
 
         assertContains(body, "Perimeter", message = "the roadmap itself rendered")
         assertFalse(body.contains("id=\"rmg-ordering\""), "no section")
-        assertFalse(body.contains("MANUAL ORDERING"), "no section")
+        assertFalse(body.contains("SET BY HAND"), "no section")
     }
 
     @Test
@@ -117,14 +117,13 @@ class ManualOrderingIT : WithUser() {
         val body = client.get("/worlds/$world/roadmap") { addAuthCookie(this) }.bodyAsText()
 
         val section = orderingSection(body)
-        assertContains(section, "MANUAL ORDERING · 1")
+        assertContains(section, "SET BY HAND 1")
         assertContains(section, "The hole has to be dug first.")
         assertContains(section, "Perimeter")
         assertContains(section, "Walls")
-        // With a roster, the note and the footer say what it is not.
-        assertContains(section, "0 edges are generated from farm output")
-        assertContains(section, "A generated edge can't be removed here")
-        assertFalse(section.contains("Nothing ordered by hand"))
+        // No generated edge in this world, so no line about where the other orderings come from.
+        assertFalse(section.contains("come from farm output"))
+        assertFalse(section.contains("Nothing is set by hand"))
     }
 
     // ---- adding ---------------------------------------------------------------------------
@@ -414,9 +413,9 @@ class ManualOrderingIT : WithUser() {
         // And the roster renders for them read-only: the roadmap is a members' page, but the
         // ordering is a world decision, so the affordances are the admin's.
         val page = client.get("/worlds/$world/roadmap") { addAuthCookie(this, member) }.bodyAsText()
-        assertContains(page, "MANUAL ORDERING · 0")
+        assertContains(page, "SET BY HAND 0")
         assertFalse(page.contains("Add ordering"))
-        assertContains(orderingSection(page), "Nothing ordered by hand.")
+        assertContains(orderingSection(page), "Nothing is set by hand")
         assertFalse(page.contains("Add one when"), "no invitation to use a button they don't have")
     }
 

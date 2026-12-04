@@ -1,14 +1,11 @@
 package app.mcorg.presentation.templated.dsl.pages
 
-import app.mcorg.presentation.templated.dsl.pageHeading
 import app.mcorg.presentation.templated.dsl.sectionHeading
 import app.mcorg.presentation.templated.dsl.styledButton
 import app.mcorg.presentation.templated.dsl.ButtonVariant
-import app.mcorg.presentation.templated.dsl.ghostButton
 import app.mcorg.domain.model.world.Roadmap
 import app.mcorg.domain.model.world.RoadmapCycle
 import app.mcorg.domain.model.world.RoadmapCycleOption
-import app.mcorg.domain.model.world.RoadmapCycleOrder
 import java.util.Locale
 import kotlinx.html.ButtonType
 import kotlinx.html.FlowContent
@@ -17,7 +14,6 @@ import kotlinx.html.SPAN
 import kotlinx.html.button
 import kotlinx.html.div
 import kotlinx.html.form
-import kotlinx.html.h1
 import kotlinx.html.hiddenInput
 import kotlinx.html.id
 import kotlinx.html.p
@@ -49,28 +45,6 @@ internal fun FlowContent.cycleSection(roadmap: Roadmap, canEdit: Boolean) {
         sectionHeading("Circular supply")
 
         roadmap.cycles.forEach { cycle -> cyclePrompt(roadmap.worldId, cycle, canEdit) }
-    }
-}
-
-/**
- * The loops somebody has settled, one line each, so they can still be undone.
- *
- * They used to share the box above the card with the open questions, so a single answer kept that
- * box on every load of the page for good. An answer is an ordering, not a question: it sits with
- * the page's other hand-made orderings and costs the top of the page nothing.
- */
-internal fun FlowContent.settledLoopsSection(roadmap: Roadmap, canEdit: Boolean) {
-    val orders = roadmap.resolvedOrders
-    if (orders.isEmpty()) return
-    div("rmg-section rmg-gathering") {
-        id = "roadmap-settled-loops"
-        div("rmg-gathering__head") {
-            sectionHeading { +"SETTLED LOOPS · ${orders.size}" }
-            span("section-note") { +"farms that supply each other, in the order you chose" }
-        }
-        div("rmg-chips") {
-            orders.forEach { order -> resolvedOrderRow(roadmap.worldId, order, canEdit) }
-        }
     }
 }
 
@@ -114,31 +88,6 @@ private fun FlowContent.cyclePrompt(worldId: Int, cycle: RoadmapCycle, canEdit: 
     }
 }
 
-/** A loop somebody has already settled: which farm comes first, and the undo. */
-private fun FlowContent.resolvedOrderRow(worldId: Int, order: RoadmapCycleOrder, canEdit: Boolean) {
-    div("rmg-gathering__item") {
-        span("rmg-chip__name") {
-            +"You put "
-            strong { +order.firstProjectName }
-            +" before "
-            strong { +order.waitingProjectName }
-        }
-        // The route is admin-only, like `gather instead`; a button that can only refuse is noise.
-        if (canEdit) {
-            form(classes = "rmg-gathering__undo") {
-                method = FormMethod.post
-                action = "/worlds/$worldId/roadmap/cycle-order/clear"
-                hiddenInput { name = "first"; value = order.firstProjectId.toString() }
-                hiddenInput { name = "waiting"; value = order.waitingProjectId.toString() }
-                ghostButton(small = true) {
-                    type = ButtonType.submit
-                    +"Undo"
-                }
-            }
-        }
-    }
-}
-
 /**
  * "2,400 Gunpowder", or "the dependency" when the edge is a declared row with no item.
  *
@@ -148,15 +97,3 @@ private fun FlowContent.resolvedOrderRow(worldId: Int, order: RoadmapCycleOrder,
 private fun RoadmapCycleOption.claimText(): String =
     if (quantity != null && itemName != null) "%,d %s".format(Locale.ROOT, quantity, itemName)
     else "the dependency"
-
-/**
- * The roadmap's title and meta line, above its card as on every other page (MCO-505).
- *
- * It carried a Graph / Table switcher until MCO-529 removed the Table view: the graph page had
- * grown its own table (TO BUILD), its own 375px layout (5C) and its own answer for a world with
- * nothing built (5A), so the second view was a second place for every fix to land — and the two
- * had already drifted apart twice (MCO-318, MCO-505).
- */
-internal fun FlowContent.roadmapTitle(meta: String) {
-    pageHeading("Roadmap", meta)
-}

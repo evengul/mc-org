@@ -27,7 +27,8 @@ import app.mcorg.presentation.templated.dsl.progressBar
 import app.mcorg.presentation.templated.dsl.statusBadge
 import app.mcorg.presentation.templated.dsl.WorldTab
 import app.mcorg.presentation.templated.dsl.worldBar
-import app.mcorg.presentation.templated.dsl.pages.newProjectAffordance
+import app.mcorg.presentation.templated.dsl.newProjectMenu
+import app.mcorg.presentation.templated.dsl.pageHeading
 import kotlinx.html.ButtonType
 import kotlinx.html.DIV
 import kotlinx.html.FlowContent
@@ -61,11 +62,11 @@ data class RoadmapGraphView(
      * and the panels are drawn as a row with no graph around them (MCO-544, frame 5A).
      */
     val producing: Boolean = true,
-    val startHere: RoadmapNode?,
-    val startHereNote: String?,
     val producerCount: Int,
-    /** Farms in the supply column that feed more than one drawn final project — "16 · 2 feed more than one". */
-    val sharedProducers: Int = 0,
+    /** Every project in the world, shelved ones included - the heading's "12 projects". */
+    val projectCount: Int = 0,
+    /** The world's Minecraft version, for the heading's "Minecraft 1.21.4". Null when it could not be read. */
+    val minecraftVersion: String? = null,
     /** Every final project in the world, drawn or past the cap — "3, none first". */
     val finalProjectCount: Int = 0,
     /** What is left by hand across the drawn panels — the graph's by-hand node, or 5A's strip. */
@@ -146,16 +147,15 @@ fun roadmapGraphPage(
     )
     main {
         container {
-            worldBar(view.roadmap.worldId, WorldTab.ROADMAP, isWorldAdmin) {
-                // Creating a project is admin-only (MCO-626): a member gets neither the menu nor
-                // the dialogs its doors open, which travel together.
-                if (isWorldAdmin) newProjectAffordance(view.roadmap.worldId, showMenu = !view.roadmap.isEmpty())
-            }
+            worldBar(view.roadmap.worldId, WorldTab.ROADMAP, isWorldAdmin)
             // The title sits outside the card, as on every other page
-            // (MCO-505). It used to be an `.rmg-section` within it. It heads an empty world
-            // too — the Projects tab heads itself in both states, and a Roadmap tab that
-            // dropped its heading when empty made the two tabs look like different pages.
-            roadmapTitle(headerMeta(view))
+            // (MCO-505). It heads an empty world too. "+ New project" is the heading's action
+            // (MCO-725); creating a project is admin-only (MCO-626), so a member gets neither the
+            // menu nor the dialogs its doors open, which travel together.
+            pageHeading("Roadmap", headerMeta(view), actions = {
+                if (isWorldAdmin && !view.roadmap.isEmpty()) newProjectMenu(view.roadmap.worldId)
+            })
+            if (isWorldAdmin) newProjectDialogs(view.roadmap.worldId)
             if (view.roadmap.isEmpty()) {
                 // This is the view a world opens on, so it is the first thing a new world
                 // shows — and it used to be an empty card with four empty sections in it.
@@ -168,13 +168,10 @@ fun roadmapGraphPage(
                 cycleSection(view.roadmap, canEdit = isWorldAdmin)
                 div("rmg-card") {
                     id = "roadmap-graph"
-                    startHereSection(view)
-                    // The work, then the picture of it (frames 4B/4C): what to finish, the order that
-                    // really exists among the farms still to build, every one of them, and then the
-                    // graph — whose promised-supply tab links back up to the table.
+                    // The work, then the picture of it (MCO-725): one list of the farms still to
+                    // build, in the order that really exists among them, and then the graph, whose
+                    // promised-supply tab links back up to it.
                     view.toBuild.takeIf { !it.isEmpty }?.let { toBuild ->
-                        finishFirstSection(view, toBuild)
-                        orderBandSection(view, toBuild)
                         toBuildSection(view, toBuild, canEdit = isWorldAdmin)
                     }
                     // Outside the TO BUILD block: with every farm gathered instead there is nothing left
@@ -188,11 +185,11 @@ fun roadmapGraphPage(
                     manualOrderingSection(
                         worldId = view.roadmap.worldId,
                         orderings = view.manualOrderings,
+                        settledLoops = view.roadmap.resolvedOrders,
                         generatedEdgeCount = view.generatedEdgeCount,
                         projectCount = view.roadmap.nodes.size,
                         canEdit = isWorldAdmin,
                     )
-                    settledLoopsSection(view.roadmap, canEdit = isWorldAdmin)
                     unchainedSection(view)
                     producingSection(view)
                     stoppedSection(view)
@@ -204,289 +201,30 @@ fun roadmapGraphPage(
 }
 
 /**
- * "16 producing farms · 6 farms to build · 3 final projects", as 4A and 5A head it.
- *
- * Producing farms are counted even at zero — "0 producing farms" is the fact a fresh world is
- * about. The project count and the layer count are gone: the first counted rows of every kind as
- * one, and depth was the queue's measure, which the page no longer draws.
+ * "12 projects · Minecraft 1.21.4" (MCO-725): what the world holds, not a tally of the sections
+ * below, which each carry their own count. An empty world says "0 projects" and nothing else.
  */
 private fun headerMeta(view: RoadmapGraphView): String = buildList {
-    // An empty world has none of the counts below; "0 projects" is the one fact it has, and what the
-    // Projects tab says.
-    if (view.roadmap.isEmpty()) add("0 projects")
-    if (view.finalProjectCount > 0 || view.producerCount > 0) {
-        add("${view.producerCount} producing ${if (view.producerCount == 1) "farm" else "farms"}")
-    }
-    view.toBuild.rows.size.takeIf { it > 0 }?.let {
-        add("$it ${if (it == 1) "farm" else "farms"} to build")
-    }
-    if (view.finalProjectCount > 0) {
-        add("${view.finalProjectCount} final ${if (view.finalProjectCount == 1) "project" else "projects"}")
-    }
+    add("${view.projectCount} ${if (view.projectCount == 1) "project" else "projects"}")
+    if (!view.roadmap.isEmpty()) view.minecraftVersion?.let { add("Minecraft $it") }
 }.joinToString(" · ")
 
-// ---- 2. start here + graph shape --------------------------------------------------------
-
-private fun FlowContent.startHereSection(view: RoadmapGraphView) {
-    val start = view.startHere ?: return
-    div("rmg-section rmg-start") {
-        div("rmg-start__main") {
-            sectionHeading { +"START HERE" }
-            div("rmg-start__name-row") {
-                a(classes = "rmg-start__name") {
-                    href = "/worlds/${view.roadmap.worldId}/projects/${start.projectId}"
-                    +start.projectName
-                }
-                statusBadge(badgeFor(start))
-            }
-            view.startHereNote?.let { note -> p("rmg-start__note") { +note } }
-            if (start.tasksTotal > 0) {
-                div("rmg-start__tasks") {
-                    sectionHeading("TASKS", classes = "rmg-start__tasks-label")
-                    progressBar(start.tasksCompleted, start.tasksTotal, large = true)
-                    span("rmg-start__tasks-count") {
-                        +"${start.tasksCompleted} / ${start.tasksTotal}"
-                    }
-                }
-            }
-        }
-        glanceAside(view)
-    }
-}
-
-private fun FlowContent.glanceAside(view: RoadmapGraphView) {
-    div("rmg-start__aside") {
-        sectionHeading { +"THIS WORLD" }
-        div("rmg-deflist") {
-            shapeRows(view).forEach { (key, value) ->
-                span("rmg-deflist__key") { +key }
-                span { +value }
-            }
-        }
-    }
-}
-
-// ---- 2b. finish these first, the order band, the TO BUILD table (MCO-571) ----------------
+// ---- 2. TO BUILD (MCO-725) ---------------------------------------------------------------
 
 /**
- * FINISH THESE FIRST — the farms already in progress (frame 4B).
+ * TO BUILD: every farm still to build that feeds a goal, as the one list of the page's top half.
  *
- * It replaces START HERE whenever there are farms to build. START HERE named one project, which
- * ranks the set; the only ranking that needs no prices is "finish what is open before starting
- * another". With nothing started there is nothing to finish, and the section says the set is
- * unranked instead of inventing a first.
- */
-private fun FlowContent.finishFirstSection(view: RoadmapGraphView, toBuild: RoadmapToBuild.ToBuild) {
-    val active = toBuild.inProgress
-    val chain = toBuild.chain
-    // Nothing started, and the farms form one line: the first of it is where to start (frame 5B).
-    // Earned by order alone, which needs no prices — unlike ranking the set by what it saves.
-    if (active.isEmpty() && chain != null) {
-        startOfChainSection(view, chain)
-        return
-    }
-    div("rmg-section rmg-start") {
-        div("rmg-start__main") {
-            sectionHeading { +if (active.isEmpty()) "NOTHING STARTED" else "FINISH THESE FIRST" }
-            div("rmg-start__name-row rmg-finish__names") {
-                if (active.isEmpty()) {
-                    val count = RoadmapToBuild.countWord(toBuild.rows.size).replaceFirstChar { it.uppercase() }
-                    span("rmg-finish__none") {
-                        +"$count ${if (toBuild.rows.size == 1) "farm" else "farms"} to build"
-                    }
-                } else {
-                    active.forEachIndexed { index, row ->
-                        if (index > 0) {
-                            span("rmg-finish__joiner") { +if (index == active.lastIndex) "and" else "," }
-                        }
-                        a(classes = "rmg-start__name") {
-                            href = "/worlds/${view.roadmap.worldId}/projects/${row.projectId}"
-                            +row.name
-                        }
-                    }
-                    span("badge badge--in-progress") { +RoadmapToBuild.finishBadge(active.size) }
-                }
-            }
-            RoadmapToBuild.finishNotes(toBuild).forEach { note -> p("rmg-start__note") { +note } }
-        }
-        glanceAside(view)
-    }
-}
-
-/**
- * ORDER AMONG THE FARMS YOU'RE BUILDING — the band, back for the chain alone (frame 4C).
+ * It replaced three panels that showed the same farms (START HERE, the order panel and this table):
+ * the order among the farms is a column here ("Waits on", with the shared item under the name), and
+ * a total order is a numbering with the hand list left after each step beside it. Where the order
+ * is partial a chained farm is indented under the one it waits on, as before.
  *
- * Above the graph rather than inside it: its subject is the farms being built, and those are
- * deliberately not in the supply column. Absent when nothing has order, which includes a loop
- * nobody has answered — drawing the guess would answer the question for them.
- */
-private fun FlowContent.orderBandSection(view: RoadmapGraphView, toBuild: RoadmapToBuild.ToBuild) {
-    toBuild.chain?.let { chain ->
-        orderListSection(view, toBuild, chain)
-        return
-    }
-    val band = toBuild.band ?: return
-    val others = toBuild.rows.size - toBuild.ordered.size
-    val note = buildString {
-        if (others > 0) {
-            append("Only farms with an edge between them are drawn here.")
-            append(" The other ${RoadmapToBuild.countWord(others)} ")
-            append(if (others == 1) "sits" else "sit")
-            append(" in the table below and nothing orders them.")
-        }
-        if (toBuild.bandHidden > 0) {
-            if (isNotEmpty()) append(" ")
-            append("${toBuild.bandHidden} more in order did not fit; the table lists them under the farm they wait on.")
-        }
-    }
-    div("rmg-section rmg-order") {
-        div("rmg-order__head") {
-            val chains = if (toBuild.chains == 1) {
-                "1 CHAIN OF ${toBuild.ordered.size}"
-            } else {
-                "${toBuild.chains} CHAINS · ${toBuild.ordered.size} FARMS"
-            }
-            sectionHeading { +"ORDER AMONG THE FARMS YOU'RE BUILDING · $chains" }
-            if (others > 0) {
-                span("section-note") {
-                    +"the other ${RoadmapToBuild.countWord(others)} ${if (others == 1) "is" else "are"} in any order"
-                }
-            }
-        }
-        graphPanel(view, band, markerId = "rmg-order-arrow") {
-            band.note?.takeIf { note.isNotEmpty() }?.let { place ->
-                div("rmg-panel__note") {
-                    attributes["style"] = "left: ${place.x}px; top: ${place.y}px; width: ${place.width}px"
-                    +note
-                }
-            }
-        }
-        if (band.note == null && note.isNotEmpty()) p("rmg-order__note") { +note }
-    }
-}
-
-/** START HERE, for a total order with nothing started: the farm the others wait on in turn (5B). */
-private fun FlowContent.startOfChainSection(view: RoadmapGraphView, chain: List<RoadmapToBuild.Row>) {
-    val first = chain.first()
-    val others = chain.size - 1
-    val unordered = view.toBuild.rows.size - chain.size
-    div("rmg-section rmg-start") {
-        div("rmg-start__main") {
-            sectionHeading { +"START HERE" }
-            div("rmg-start__name-row") {
-                a(classes = "rmg-start__name") {
-                    href = "/worlds/${view.roadmap.worldId}/projects/${first.projectId}"
-                    +first.name
-                }
-                badge("1 of ${chain.size} in order")
-            }
-            val wait = if (others == 1) "waits" else "wait"
-            p("rmg-start__note") {
-                +"Nothing is ahead of it, and the other ${RoadmapToBuild.countWord(others)} $wait on it in turn."
-            }
-            if (unordered > 0) {
-                val rest = if (unordered == 1) "farm to build is" else "farms to build are"
-                p("rmg-start__note") { +"The other ${RoadmapToBuild.countWord(unordered)} $rest in any order." }
-            }
-        }
-        glanceAside(view)
-    }
-}
-
-/**
- * ORDER AMONG THE FARMS YOU'RE BUILDING, as a numbered list (frame 5B).
- *
- * When every ordered farm has at most one farm immediately before it and one after, the order is
- * total, and a total order is a numbering — so here `#` is right for the reason a partial order's
- * band refuses it. A list has no column cap, so every step shows, and the hand list left after
- * each step can sit beside it: "left after" only means something along an order.
- */
-private fun FlowContent.orderListSection(
-    view: RoadmapGraphView,
-    toBuild: RoadmapToBuild.ToBuild,
-    chain: List<RoadmapToBuild.Row>,
-) {
-    val f = RoadmapGraphLayout::format
-    // "→ YAMS" when the line's last farm feeds one final project, which is what it is the order *to*.
-    // Earlier steps often feed only the farm after them, so their supplies cannot decide it.
-    val destination = chain.last().supplies.singleOrNull()
-        ?.takeIf { name -> view.terminals.any { it.projectName == name } }
-    val others = toBuild.rows.size - chain.size
-    div("rmg-section rmg-order") {
-        div("rmg-order__head") {
-            val to = destination?.let { " → ${it.uppercase()}" } ?: ""
-            sectionHeading { +"ORDER AMONG THE FARMS YOU'RE BUILDING · 1 CHAIN OF ${chain.size}$to" }
-            span("section-note") {
-                +if (others > 0) {
-                    "a total order, so numbered; the other ${RoadmapToBuild.countWord(others)} are in any order"
-                } else {
-                    "a total order, so numbered"
-                }
-            }
-        }
-        ariaTable("rmg-orderlist", "The order to build in") {
-            ariaRow("rmg-orderlist__row rmg-orderlist__row--head") {
-                ariaCell(header = true) { +"#" }
-                ariaCell(header = true) { +"FARM" }
-                ariaCell(header = true) { +"WAITS ON" }
-                ariaCell("rmg-tobuild__num", header = true) { +"HAND LIST LEFT AFTER" }
-            }
-            ariaRow("rmg-orderlist__row rmg-orderlist__row--before") {
-                ariaCell {}
-                ariaCell("rmg-tone-muted") { +"before any of them" }
-                ariaCell {}
-                ariaCell("rmg-tobuild__num") { +f(view.byHandNow) }
-            }
-            chain.forEachIndexed { index, row ->
-                val band = if (index % 2 == 0) " rmg-tobuild__row--band" else ""
-                val first = if (index == 0) " rmg-orderlist__row--first" else ""
-                ariaRow("rmg-orderlist__row$band$first") {
-                    ariaCell("rmg-tone-muted") { +"${index + 1}" }
-                    ariaCell {
-                        a(classes = "rmg-tobuild__link") {
-                            href = "/worlds/${view.roadmap.worldId}/projects/${row.projectId}"
-                            +row.name
-                        }
-                    }
-                    ariaCell("rmg-tone-muted") { +if (index == 0) "nothing" else "↑ ${chain[index - 1].name}" }
-                    ariaCell("rmg-tobuild__num") {
-                        +(view.chainLeftAfter.getOrNull(index)?.let(f) ?: "—")
-                    }
-                }
-            }
-            destination?.let { name ->
-                val final = view.terminals.first { it.projectName == name }
-                val eitherWay = view.terminalStats[final.projectId]?.split?.eitherWay
-                ariaRow("rmg-orderlist__row rmg-orderlist__row--final") {
-                    ariaCell("rmg-tone-muted") { +"→" }
-                    ariaCell {
-                        a(classes = "rmg-tobuild__link rmg-orderlist__final") {
-                            href = "/worlds/${view.roadmap.worldId}/projects/${final.projectId}"
-                            +name
-                        }
-                    }
-                    ariaCell("rmg-tone-muted") { +"final project" }
-                    ariaCell("rmg-tobuild__num rmg-tone-muted") {
-                        +(eitherWay?.let { "${f(it)} yours either way" } ?: "")
-                    }
-                }
-            }
-        }
-        p("rmg-order__note") { +"Each step reads the hand list with it and every step above it built." }
-    }
-}
-
-/**
- * TO BUILD — every farm still to build that feeds a final project, sorted by state then name
- * (frame 4B), a chained farm indented under the one it waits on (4C).
- *
- * No hours: prices are only relatively calibrated (MCO-564), which is why this table exists in
- * place of 4A's. `gather instead ▸` is on every row for a world admin (MCO-574) — an action, not a
- * recommendation, so it needs no price; what it cannot say without one is whether it is a good trade.
+ * No hours: prices are only relatively calibrated (MCO-564), and the board's hours column is
+ * MCO-573's. "Gather instead" is on every row for a world admin (MCO-574), an action rather than a
+ * recommendation, so it needs no price.
  */
 private fun FlowContent.toBuildSection(view: RoadmapGraphView, toBuild: RoadmapToBuild.ToBuild, canEdit: Boolean) {
     val count = toBuild.rows.size
-    val inOrder = toBuild.ordered.size
     val grouped = RoadmapToBuild.groupsOf(toBuild, view.terminals)
     div("rmg-section rmg-tobuild") {
         id = "roadmap-to-build"
@@ -494,40 +232,46 @@ private fun FlowContent.toBuildSection(view: RoadmapGraphView, toBuild: RoadmapT
             groupedToBuild(view, toBuild, grouped, canEdit)
             return@div
         }
+        val chain = toBuild.chain != null
+        val f = RoadmapGraphLayout::format
         div("rmg-tobuild__head") {
-            val tail = when {
-                inOrder > 0 -> "$inOrder IN ORDER"
-                toBuild.unsettled > 0 -> "ORDER UNSETTLED"
-                else -> "ANY ORDER"
-            }
-            sectionHeading { +"TO BUILD · $count ${if (count == 1) "FARM" else "FARMS"} · $tail" }
-            span("section-note") {
-                +if (toBuild.chain != null) {
-                    if (toBuild.chain.size == count) "numbered in the order above" else "numbered in the order above, then state and name"
-                } else if (inOrder > 0) {
-                    "state, then name; a chained farm sits under the one it waits on"
-                } else {
-                    "sorted by state, then name"
-                }
-            }
+            sectionHeading { +"TO BUILD $count" }
         }
-        val columns = if (canEdit) 5 else 4
-        ariaTable("rmg-tobuild__table${if (canEdit) " rmg-tobuild__table--actions" else ""}", "Farms to build") {
+        p("rmg-tobuild__order") { +RoadmapToBuild.orderLine(toBuild, view.finalProjectCount) }
+        val tableClasses = buildString {
+            append("rmg-tobuild__table")
+            if (chain) append(" rmg-tobuild__table--chain")
+            if (canEdit) append(" rmg-tobuild__table--actions")
+        }
+        ariaTable(tableClasses, "Farms to build") {
             ariaRow("rmg-tobuild__row rmg-tobuild__row--head") {
-                ariaCell(header = true) { +"FARM" }
-                ariaCell(header = true) { +"STATE" }
-                ariaCell(header = true) { +"SUPPLIES" }
-                ariaCell("rmg-tobuild__num", header = true) { +"ITEMS SUPPLIED" }
+                if (chain) ariaCell(header = true) { +"#" }
+                ariaCell(header = true) { +"Farm" }
+                ariaCell(header = true) { +"State" }
+                ariaCell(header = true) { +"Waits on" }
+                ariaCell(header = true) { +"Supplies" }
+                ariaCell("rmg-tobuild__num", header = true) { +"Items supplied" }
+                if (chain) ariaCell("rmg-tobuild__num", header = true) { +"Hand list after" }
                 if (canEdit) ariaCell(header = true) { span("visually-hidden") { +"Action" } }
+            }
+            if (chain) {
+                // The hand list with nothing built, which every step below it is read against.
+                ariaRow("rmg-tobuild__row rmg-tobuild__row--before") {
+                    ariaCell {}
+                    ariaCell("rmg-tone-muted") { +"Before any of them" }
+                    repeat(4) { ariaCell {} }
+                    ariaCell("rmg-tobuild__num") { +f(view.byHandNow) }
+                    if (canEdit) ariaCell {}
+                }
             }
             toBuild.rows.forEachIndexed { index, row ->
                 val band = if (index % 2 == 1) " rmg-tobuild__row--band" else ""
+                val start = if (chain && row.step == 1) " rmg-tobuild__row--start" else ""
                 val depth = row.depth.coerceAtMost(3)
-                ariaRow("rmg-tobuild__row$band") {
+                ariaRow("rmg-tobuild__row$band$start") {
+                    if (chain) ariaCell("rmg-tone-muted rmg-tobuild__step") { row.step?.let { +"$it" } }
                     ariaCell("rmg-tobuild__name rmg-tobuild__name--depth-$depth") {
-                        if (depth > 0) span("rmg-tobuild__chain") { +"↳" }
-                        // The same number the order list gives it, so the two surfaces agree (5B).
-                        row.step?.let { span("rmg-tobuild__step") { +"$it" } }
+                        if (chain && row.step == 1) div("rmg-tobuild__start-label") { +"Start here" }
                         a(classes = "rmg-tobuild__link") {
                             href = "/worlds/${view.roadmap.worldId}/projects/${row.projectId}"
                             +row.name
@@ -536,47 +280,61 @@ private fun FlowContent.toBuildSection(view: RoadmapGraphView, toBuild: RoadmapT
                     ariaCell("rmg-tone-muted") {
                         +row.label
                         // How far along, as the Projects tab showed it (MCO-692). Only once something
-                        // is gathered: "0 / 5,000" on every planned row says nothing "○ planned" does not.
+                        // is gathered: "0 / 5,000" on every planned row says nothing "planned" does not.
                         view.gathered[row.projectId]?.takeIf { it.collected > 0 }?.let {
                             div("rmg-tobuild__gathered") { +gatheredText(it) }
                         }
                     }
+                    ariaCell("rmg-tobuild__waits") { waitsCell(row) }
                     ariaCell("rmg-tone-muted") { +RoadmapToBuild.suppliesText(row.supplies) }
                     ariaCell("rmg-tobuild__num${if (row.singleItem != null) " rmg-tobuild__num--named" else ""}") {
                         +RoadmapToBuild.itemsText(row)
                     }
-                    if (canEdit) ariaCell("rmg-tobuild__action") { if (row.projectId in view.farms) gatherInsteadForm(view.roadmap.worldId, row) }
-                }
-                // Both lines when both are true: a farm in an unanswered loop can still wait on a farm
-                // outside it, and the indent alone does not say for what.
-                if (row.waitsOn.isNotEmpty()) {
-                    ariaRow("rmg-tobuild__sub rmg-tobuild__sub--depth-$depth$band") {
-                        ariaCell(span = columns) { +RoadmapToBuild.waitsText(row.waitsOn) }
-                    }
-                }
-                if (row.unsettled) {
-                    ariaRow("rmg-tobuild__sub rmg-tobuild__sub--depth-$depth$band") {
-                        ariaCell(span = columns) {
-                            a(classes = "rmg-tone-amber rmg-tobuild__unsettled") {
-                                href = "#roadmap-cycles"
-                                +"Order unsettled: which comes first is the question above"
-                            }
+                    if (chain) {
+                        ariaCell("rmg-tobuild__num") {
+                            row.step?.let { +(view.chainLeftAfter.getOrNull(it - 1)?.let(f) ?: "unknown") }
                         }
                     }
+                    if (canEdit) ariaCell("rmg-tobuild__action") { if (row.projectId in view.farms) gatherInsteadForm(view.roadmap.worldId, row) }
                 }
             }
             // A total of one row is that row again.
             if (count > 1) {
                 ariaRow("rmg-tobuild__row rmg-tobuild__row--total") {
+                    if (chain) ariaCell {}
                     ariaCell { +if (count == 2) "both" else "all ${RoadmapToBuild.countWord(count)}" }
-                    ariaCell {}
-                    ariaCell {}
-                    ariaCell("rmg-tobuild__num") { +RoadmapGraphLayout.format(toBuild.totalItems) }
+                    repeat(3) { ariaCell {} }
+                    ariaCell("rmg-tobuild__num") { +f(toBuild.totalItems) }
+                    if (chain) ariaCell {}
                     if (canEdit) ariaCell {}
                 }
             }
         }
         itemsCaveat()
+    }
+}
+
+/**
+ * The "Waits on" cell: each farm the row waits on, the shared item under its name. A farm in an
+ * unanswered loop says so instead, and links to the question; both are shown when both are true,
+ * since a farm in a loop can still wait on a farm outside it.
+ */
+private fun SPAN.waitsCell(row: RoadmapToBuild.Row) {
+    if (row.waitsOn.isEmpty() && !row.unsettled) {
+        span("rmg-tone-muted") { +"nothing" }
+        return
+    }
+    row.waitsOn.forEach { wait ->
+        div("rmg-tobuild__wait") {
+            span { +wait.name }
+            RoadmapToBuild.waitLine(wait)?.let { line -> div("rmg-tone-muted rmg-tobuild__wait-item") { +line } }
+        }
+    }
+    if (row.unsettled) {
+        a(classes = "rmg-tone-amber rmg-tobuild__unsettled") {
+            href = "#roadmap-cycles"
+            +"Order unsettled"
+        }
     }
 }
 
@@ -674,10 +432,10 @@ private fun FlowContent.groupedToBuild(
     val columns = if (canEdit) 3 else 2
     val count = toBuild.rows.size
     div("rmg-tobuild__head") {
-        val state = grouped.stateWord.uppercase()
-        val order = if (toBuild.unsettled > 0) "ORDER UNSETTLED" else "ANY ORDER"
-        sectionHeading { +"TO BUILD · $count ${if (count == 1) "FARM" else "FARMS"} · ALL $state · $order" }
-        span("section-note") { +"one state, so grouped by where the output goes, then name" }
+        sectionHeading { +"TO BUILD $count" }
+    }
+    p("rmg-tobuild__order") {
+        +"All ${grouped.stateWord}. ${RoadmapToBuild.orderLine(toBuild, view.finalProjectCount)}"
     }
     val classes = "rmg-tobuild__table rmg-tobuild__table--grouped${if (canEdit) " rmg-tobuild__table--actions" else ""}"
     ariaTable(classes, "Farms to build, by what they feed") {
@@ -711,7 +469,7 @@ private fun FlowContent.groupedToBuild(
                         ariaCell(span = columns) {
                             a(classes = "rmg-tone-amber rmg-tobuild__unsettled") {
                                 href = "#roadmap-cycles"
-                                +"Order unsettled: which comes first is the question above"
+                                +"Order unsettled. Which comes first is the question above"
                             }
                         }
                     }
@@ -762,46 +520,6 @@ private inline fun DIV.ariaCell(
     }
     if (span > 1) attributes["aria-colspan"] = span.toString()
     block()
-}
-
-/**
- * Facts about the *world*, in the four rows 4A's GRAPH SHAPE and 5A's AT A GLANCE share: what
- * produces, what is left to build and in what order, how many final projects, and what stays
- * yours whatever you build.
- *
- * "still to build N of M projects" is gone with this: it counted project *stage*, so beside
- * "farms to build" it disagreed whenever state and stage did. "longest chain" went with the queue
- * it measured, and "feeding" with the column total it repeated.
- */
-private fun shapeRows(view: RoadmapGraphView): List<Pair<String, String>> = buildList {
-    add(
-        "producing farms" to when {
-            view.producerCount == 0 -> "none yet"
-            view.sharedProducers > 0 -> "${view.producerCount} · ${view.sharedProducers} feed more than one"
-            else -> "${view.producerCount}"
-        }
-    )
-    val toBuild = view.toBuild
-    val inOrder = toBuild.ordered.size
-    add(
-        "farms to build" to when {
-            toBuild.isEmpty -> "none"
-            inOrder > 0 -> "${toBuild.rows.size}, $inOrder in order"
-            toBuild.unsettled > 0 -> "${toBuild.rows.size}, order unsettled"
-            else -> "${toBuild.rows.size}, any order"
-        }
-    )
-    // "none first": final projects are sinks by definition, so none waits on another. Said anyway,
-    // because "3 final projects" next to a numbered list invites the reader to look for an order.
-    if (view.finalProjectCount > 0) {
-        add("final projects" to if (view.finalProjectCount == 1) "1" else "${view.finalProjectCount}, none first")
-    }
-    // Summed over the drawn panels, a panel nothing is promised to counting whole — as frame 4A's
-    // GRAPH SHAPE adds it up. Only when something is promised; otherwise it is just "by hand".
-    val splits = view.terminals.mapNotNull { view.terminalStats[it.projectId]?.split }
-    if (splits.size == view.terminals.size && splits.any { it.promised > 0 }) {
-        add("yours either way" to "${RoadmapGraphLayout.format(splits.sumOf { it.eitherWay })} items")
-    }
 }
 
 // ---- 3. the graph -----------------------------------------------------------------------

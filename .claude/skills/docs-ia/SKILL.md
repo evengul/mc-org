@@ -154,14 +154,16 @@ Every project in a world is reachable from the roadmap:
 
 | Where | Which projects |
 |-------|----------------|
-| FINISH THESE FIRST / TO BUILD | Farms and other work still to build before a final project; a row with anything gathered says "N / M gathered" under its state |
+| TO BUILD | Farms and other work still to build before a final project, as one list; a row with anything gathered says "N / M gathered" under its state |
 | Final-project panels, "+N more" | What the world drains into, with a percentage |
 | NOT IN ANY CHAIN | Unfinished projects with no edge; the note is "N / M gathered" when the project has resources, else its task count |
 | PRODUCING | Finished farms feeding the roadmap. Their one home (Q1) |
 | STOPPED | Decommissioned farms |
 | SHELVED (folded shut, at the foot) | Cancelled and archived projects |
 
-Below the graph: the order to build in, and **Manual ordering**, the edges a player added by hand on top of the ones generated from farm output.
+**The top half is one list (MCO-725).** TO BUILD has the columns #, Farm, State, Waits on (the shared item under the farm's name), Supplies, Items supplied, Hand list after, and the admin's "gather instead". When the order is total the list is numbered, a first row reads "Before any of them" with the hand list before anything is built, and row 1 says "Start here" on the accent wash; "Hand list after" is the figure after each step. One line under the label says how the farms are ordered (total, partly, unsettled or any order). There is no START HERE card, no THIS WORLD aside and no order panel: they repeated the same farms. The heading's meta is "{n} projects · Minecraft {version}" and "+ New project" is the heading's action ("+ New" on a phone).
+
+Below the graph: **SET BY HAND**, the orders a player chose. A loop the player settled and an ordering the player added are listed together, with "Add ordering" in the panel, and a line under the label says how many orderings come from farm output.
 
 **Empty world**: the shared world empty state below, not a roadmap-specific one.
 

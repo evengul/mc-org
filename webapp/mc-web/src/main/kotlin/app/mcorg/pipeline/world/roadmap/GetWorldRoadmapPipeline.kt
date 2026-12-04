@@ -8,6 +8,7 @@ import app.mcorg.pipeline.Result
 import app.mcorg.pipeline.resources.GetUnfinishedProductionsStep
 import app.mcorg.pipeline.resources.ScenarioDemand
 import app.mcorg.pipeline.world.ValidateWorldMemberRole
+import app.mcorg.pipeline.world.commonsteps.GetWorldStep
 import app.mcorg.pipeline.world.commonsteps.UpdateWorldLastOpenedStep
 import app.mcorg.pipeline.world.roadmap.ordering.GetManualOrderingsStep
 import app.mcorg.presentation.handler.handlePipeline
@@ -162,10 +163,8 @@ internal suspend fun graphViewOf(roadmap: Roadmap): RoadmapGraphView {
         )
     }
 
-    // FINISH THESE FIRST replaces START HERE whenever there is anything to build: naming one farm
-    // to start would rank a set the page has just said it cannot rank. With nothing left to build,
-    // the first unfinished final project is where to start.
-    val start = if (toBuild.isEmpty) startOf(terminals) else null
+    // The heading's "Minecraft 1.21.4". Degrades to no version rather than failing the page.
+    val version = GetWorldStep.process(roadmap.worldId).getOrNull()?.version?.toString()
 
     // A project with no edge in either direction is in nobody's chain. Split by state:
     // an unfinished one is work you can do whenever, a *finished* one that supplies
@@ -182,14 +181,10 @@ internal suspend fun graphViewOf(roadmap: Roadmap): RoadmapGraphView {
         graph = graph,
         toBuild = toBuild,
         producing = producing,
-        startHere = start,
-        startHereNote = start?.let { readyNoteFor(terminals.filter { terminal -> !terminal.state.isTerminal }) },
         producerCount = allProducers.size,
-        // "16 · 2 feed more than one", frame 4A's GRAPH SHAPE: the farms in the column, and how many
-        // of them sit in its shared run.
-        sharedProducers = columnProducers.count { producer ->
-            drawn.count { (producer.itemsByTerminal[it.projectId] ?: 0L) > 0 } > 1
-        },
+        // Every project, the ones a farm is gathered instead of included: all of them are in the world.
+        projectCount = roadmap.nodes.size + roadmap.gatheringInstead.size,
+        minecraftVersion = version,
         finalProjectCount = terminals.size,
         handTotals = handGathered,
         hiddenTerminals = terminals.drop(RoadmapGraphLayout.MAX_TERMINALS),
@@ -256,31 +251,6 @@ internal suspend fun graphViewOf(roadmap: Roadmap): RoadmapGraphView {
             },
     )
 }
-
-/**
- * "Nothing is left to build before it. Copper Library is ready too." — the note when every
- * project feeding the final projects is already done, so the first of them is where to start.
- */
-internal fun readyNoteFor(terminals: List<RoadmapNode>): String {
-    val others = terminals.drop(1)
-    val tail = when (others.size) {
-        0 -> ""
-        1 -> " ${others.single().projectName} is ready too."
-        else -> " ${others.size} more final projects are ready too."
-    }
-    return "Nothing is left to build before it.$tail"
-}
-
-/**
- * Where to start once nothing is left to build before the final projects: the first of them that
- * is still to do. (With farms left to build, FINISH THESE FIRST speaks instead.)
- *
- * Null when every final project is finished. [RoadmapGraphLayout.terminalsOf] falls back to a
- * *finished* project so a built world still draws its graph, and taking that fallback here put a
- * completed build under "START HERE" with a Not Started badge.
- */
-internal fun startOf(terminals: List<RoadmapNode>): RoadmapNode? =
-    terminals.firstOrNull { !it.state.isTerminal }
 
 /**
  * "1,234 / 5,000 gathered" — the gathered half of what the Projects tab showed on every active row
