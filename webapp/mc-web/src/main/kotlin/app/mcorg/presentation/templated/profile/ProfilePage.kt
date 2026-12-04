@@ -8,6 +8,8 @@ import app.mcorg.presentation.hxDeleteWithConfirm
 import app.mcorg.presentation.templated.dsl.Link
 import app.mcorg.presentation.templated.dsl.appHeader
 import app.mcorg.presentation.templated.dsl.container
+import app.mcorg.presentation.templated.dsl.AccountWorld
+import app.mcorg.presentation.templated.dsl.accountDeletionSentence
 import app.mcorg.presentation.templated.dsl.dangerZone
 import app.mcorg.presentation.templated.dsl.pageHeading
 import app.mcorg.presentation.templated.dsl.pageShell
@@ -19,7 +21,7 @@ import kotlinx.html.classes
 import kotlinx.html.div
 import kotlinx.html.main
 
-fun profilePage(user: TokenProfile): String = pageShell(
+fun profilePage(user: TokenProfile, worlds: List<AccountWorld> = emptyList()): String = pageShell(
     pageTitle = "Profile",
     user = user,
 ) {
@@ -35,7 +37,7 @@ fun profilePage(user: TokenProfile): String = pageShell(
             div("profile-page__sections") {
                 accountSection()
                 if (user.isSuperAdmin) adminSection()
-                deleteAccountSection(user.minecraftUsername)
+                deleteAccountSection(user.minecraftUsername, worlds)
             }
         }
     }
@@ -61,9 +63,10 @@ private fun kotlinx.html.FlowContent.adminSection() {
     }
 }
 
-private fun kotlinx.html.FlowContent.deleteAccountSection(username: String) {
+private fun kotlinx.html.FlowContent.deleteAccountSection(username: String, worlds: List<AccountWorld>) {
     dangerZone(
-        description = "Permanently delete your account and all associated data. This action cannot be undone.",
+        title = "Delete account",
+        sentence = accountDeletionSentence(worlds),
     ) {
         dangerButton {
             type = ButtonType.button

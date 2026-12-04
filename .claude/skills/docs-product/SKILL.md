@@ -365,13 +365,22 @@ projects"). No "Are you sure", no "cannot be undone": the tier already says that
 Destructive actions live in a danger zone at the foot of the thing's settings page (`dangerZone`),
 not in a page header. Project delete has moved there already.
 
-**How the danger zone looks (MCO-659, verdict E; MCO-614 applies it):** the last section, headed by
-what it does ("Delete world"), in sentence case, with no ⚠, no red fill and no red border. One
-sentence says what goes with it, with numbers ("Its 30 projects and their tasks and resources go
-with it."). The red button is its only red. No "there is no going back" and no "this action cannot
-be undone": the type-the-name confirm says that by making you do it. *(As built it is still a
-red-tinted, red-bordered "⚠ Danger Zone" box with GitHub's copy, on world settings, project
-settings and profile.)*
+**How the danger zone looks (MCO-659, verdict E; MCO-730 builds it):** the last section, with an
+ordinary section rule above it, headed by what it does ("Delete world"), in sentence case, with no
+⚠, no red fill and no red border. One sentence says what goes with it, with real numbers. The red
+button is its only red. No "there is no going back" and no "this action cannot be undone": the
+type-the-name confirm says that by making you do it.
+
+```kotlin
+dangerZone(title = "Delete world", sentence = worldDeletionSentence(projects, members)) { dangerButton { … } }
+```
+
+`DangerZone.kt` owns the sentences, so the wording is in one tested place: `worldDeletionSentence`
+("Its 30 projects and their tasks and resources go with it, for both members."; "for you" with one
+member), `projectDeletionSentence` (a zero count is left out; with no resources or tasks, "Its 8
+outputs leave the roadmap with it."), `accountDeletionSentence` ("Your designs and comments go with
+it. Your 3 worlds stay with their other members."; a world the player is the only member of is named
+as going with it). Callers pass counts their route loaded; the template never queries.
 
 ### Task List
 

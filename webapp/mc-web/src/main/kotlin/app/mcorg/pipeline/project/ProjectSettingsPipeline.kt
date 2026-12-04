@@ -1,6 +1,8 @@
 package app.mcorg.pipeline.project
 
 import app.mcorg.domain.model.user.Role
+import app.mcorg.pipeline.DatabaseSteps
+import app.mcorg.pipeline.SafeSQL
 import app.mcorg.pipeline.Result
 import app.mcorg.pipeline.Step
 import app.mcorg.pipeline.failure.AppFailure
@@ -11,6 +13,7 @@ import app.mcorg.pipeline.resources.SetStorageTrackedInput
 import app.mcorg.pipeline.resources.SetStorageTrackedStep
 import app.mcorg.pipeline.world.ValidateWorldMemberRole
 import app.mcorg.presentation.handler.handlePipeline
+import app.mcorg.presentation.templated.dsl.pages.ProjectDeletionCounts
 import app.mcorg.presentation.templated.dsl.pages.ProjectSettingsData
 import app.mcorg.presentation.templated.dsl.pages.projectSettingsPage
 import app.mcorg.presentation.templated.dsl.pages.storageTrackingSectionHtml
@@ -46,9 +49,30 @@ suspend fun ApplicationCall.handleGetProjectSettings() {
             worldName = getWorldName(worldId),
             isWorldAdmin = isAdmin,
             tracking = tracking,
+            deletion = CountProjectDeletionStep.run(projectId),
         )
     }
 }
+
+/** What goes with a project, for the danger zone's one sentence (MCO-730). */
+private val CountProjectDeletionStep = DatabaseSteps.query<Int, ProjectDeletionCounts>(
+    SafeSQL.select(
+        """
+        SELECT
+            (SELECT COUNT(*) FROM resource_gathering WHERE project_id = ?),
+            (SELECT COUNT(*) FROM action_task WHERE project_id = ?),
+            (SELECT COUNT(*) FROM project_productions WHERE project_id = ?)
+        """.trimIndent()
+    ),
+    parameterSetter = { statement, projectId ->
+        statement.setInt(1, projectId)
+        statement.setInt(2, projectId)
+        statement.setInt(3, projectId)
+    },
+    resultMapper = { rs ->
+        if (rs.next()) ProjectDeletionCounts(rs.getInt(1), rs.getInt(2), rs.getInt(3)) else ProjectDeletionCounts()
+    },
+)
 
 /**
  * PATCH /worlds/{worldId}/projects/{projectId}/settings/storage-tracked

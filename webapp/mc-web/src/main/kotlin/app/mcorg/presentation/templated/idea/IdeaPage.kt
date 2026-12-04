@@ -90,7 +90,7 @@ private fun FlowContent.ideaDetailHeader(user: TokenProfile, idea: Idea) {
                         hxDeleteWithConfirm(
                             url = Link.Ideas.single(idea.id),
                             title = "Delete design",
-                            description = "This action cannot be undone. Projects imported from this design will not be impacted.",
+                            description = "Projects imported from this design are not affected.",
                             warning = "⚠ The design \"${idea.name}\" along with ratings and comments will be permanently deleted.",
                             confirmLabel = "Delete",
                             confirmText = idea.name
@@ -309,7 +309,7 @@ fun LI.ideaCommentItem(comment: Comment, canDelete: Boolean) {
                     url = Link.Ideas.single(comment.ideaId) + "/comments/${comment.id}",
                     title = "Delete comment",
                     confirmLabel = "Delete",
-                    description = "This action cannot be undone.",
+                    description = "The comment is deleted for everyone.",
                     warning = ""
                 )
                 hxTarget("#idea-comment-${comment.id}")

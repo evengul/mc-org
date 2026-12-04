@@ -1,41 +1,31 @@
 /* ========================================
    DANGER ZONE
-   Outlined section for irreversible actions.
-   Used by settings (delete world) and profile (delete account).
+   The last section of a settings page or of Profile (MCO-730): a section rule, the verb as its
+   heading, one sentence, and the red button, which is the only red. No box, fill or glyph.
    ======================================== */
 
 .danger-zone {
-    background: var(--red-bg);
-    border: 1px solid var(--red);
-    border-radius: var(--radius);
-    padding: var(--space-5);
+    border-top: 1px solid var(--border);
+    padding-top: var(--space-5);
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
 }
 
+/* The verb in sentence case and the page's ink: the section's label, not a warning colour. */
 .danger-zone__title {
-    margin: 0;
-    font-family: var(--font-ui);
-    font-size: 18px;
-    font-weight: 600;
-    color: var(--red);
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
+    font-size: var(--text-sm);
+    letter-spacing: normal;
+    text-transform: none;
+    color: var(--text-primary);
 }
 
-.danger-zone__title::before {
-    content: "\26A0";
-    font-size: 20px;
-    line-height: 1;
-}
-
-.danger-zone__description {
+.danger-zone__sentence {
     margin: 0;
     font-size: var(--text-sm);
     color: var(--text-muted);
     line-height: 1.5;
+    max-width: 60ch;
 }
 
 .danger-zone__content {

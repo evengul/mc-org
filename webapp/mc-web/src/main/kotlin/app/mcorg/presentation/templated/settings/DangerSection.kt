@@ -5,14 +5,16 @@ import app.mcorg.domain.model.world.World
 import app.mcorg.presentation.hxDeleteWithConfirm
 import app.mcorg.presentation.templated.dsl.Link
 import app.mcorg.presentation.templated.dsl.dangerZone
+import app.mcorg.presentation.templated.dsl.worldDeletionSentence
 import kotlinx.html.ButtonType
 import kotlinx.html.DIV
 import kotlinx.html.button
 import kotlinx.html.classes
 
-fun DIV.dangerSection(world: World) {
+fun DIV.dangerSection(world: World, projectCount: Int, memberCount: Int) {
     dangerZone(
-        description = "Once you delete a world, there is no going back. All projects, tasks, and resources will be permanently deleted.",
+        title = "Delete world",
+        sentence = worldDeletionSentence(projectCount, memberCount),
     ) {
         dangerButton {
             type = ButtonType.button

@@ -247,6 +247,35 @@ class WorldAdminGatesIT : WithUser() {
         assertEquals(HttpStatusCode.OK, response.status)
     }
 
+    // ---- the danger zones (MCO-730) ------------------------------------------------------
+
+    @Test
+    fun `an admin's project settings end in Delete project with one sentence and no box`() = testApplication {
+        val client = setupRoutes()
+
+        val body = client.get("/worlds/$worldId/projects/$projectId/settings") { addAuthCookie(this, admin) }.bodyAsText()
+
+        assertTrue(body.contains("danger-zone__title\" role=\"heading\" aria-level=\"2\">Delete project<"), "heading is the verb")
+        assertTrue(body.contains("Nothing else goes with it."), "the gated project has no resources, tasks or outputs")
+        assertFalse(body.contains("Danger Zone"))
+        assertFalse(body.contains("no going back"))
+    }
+
+    @Test
+    fun `the owner's world settings end in Delete world with the real counts`() = testApplication {
+        val client = setupRoutes()
+
+        val body = client.get("/worlds/$worldId/settings") { addAuthCookie(this) }.bodyAsText()
+
+        assertTrue(body.contains(">Delete world<"))
+        // One project, and the owner, an admin and a member can open the world.
+        assertTrue(
+            body.contains("Its 1 project and its tasks and resources go with it, for all 3 members."),
+            body.substringAfter("danger-zone__sentence").take(200),
+        )
+        assertFalse(body.contains("Danger Zone"))
+    }
+
     // ---- what each of them is shown ------------------------------------------------------
 
     @Test

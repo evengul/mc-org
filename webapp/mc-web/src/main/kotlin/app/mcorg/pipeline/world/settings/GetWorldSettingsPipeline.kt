@@ -83,12 +83,14 @@ suspend fun ApplicationCall.handleGetSettingsPageData(
             { CountWorldInvitationsStep(worldId).run(Unit) },
             { getWorldMembersStep.run(worldId) },
         )
+        val projectCount = CountWorldProjectsStep.run(worldId)
         SettingsPageData(
             world = world,
             supportedVersions = supportedVersions,
             currentUser = user,
             currentUserRole = currentUserRole,
             members = members,
+            projectCount = projectCount,
             invitations = invitations,
             invitationCounts = counts,
             statusFilter = statusFilter,
@@ -101,6 +103,13 @@ suspend fun ApplicationCall.handleGetSettingsPageData(
         )
     }
 }
+
+/** Every project, shelved ones too: they all go when the world does (MCO-730). */
+private val CountWorldProjectsStep = DatabaseSteps.query<Int, Int>(
+    SafeSQL.select("SELECT COUNT(id) FROM projects WHERE world_id = ?"),
+    parameterSetter = { statement, worldId -> statement.setInt(1, worldId) },
+    resultMapper = { rs -> if (rs.next()) rs.getInt(1) else 0 },
+)
 
 private val getWorldMembersStep = DatabaseSteps.query<Int, List<WorldMember>>(
     SafeSQL.select("""
