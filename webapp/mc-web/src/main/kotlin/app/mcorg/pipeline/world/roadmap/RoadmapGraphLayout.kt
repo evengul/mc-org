@@ -333,7 +333,7 @@ object RoadmapGraphLayout {
          */
         splitRows: Boolean = false,
         /** Stack sizes keyed by item display name, for the figures that name one item. */
-        stacks: StackSizes = StackSizes.UNKNOWN,
+        stacks: StackSizes,
     ): Graph? {
         val terminalHeight = TERMINAL_HEIGHT + if (splitRows) 2 * SPLIT_ROW_HEIGHT else 0
         val terminals = terminalsOf(roadmap, demand)

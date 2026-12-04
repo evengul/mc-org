@@ -62,7 +62,7 @@ data class RoadmapGraphView(
     val producing: Boolean = true,
     val producerCount: Int,
     /** Stack sizes by item display name, for figures that name one item (MCO-726, Q5). */
-    val stackSizes: StackSizes = StackSizes.UNKNOWN,
+    val stackSizes: StackSizes,
     /** Every project in the world, shelved ones included - the heading's "12 projects". */
     val projectCount: Int = 0,
     /** The world's Minecraft version, for the heading's "Minecraft 1.21.4". Null when it could not be read. */

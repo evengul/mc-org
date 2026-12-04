@@ -8,6 +8,7 @@ import app.mcorg.domain.model.world.RoadmapCycleOption
 import app.mcorg.domain.model.world.RoadmapEdge
 import app.mcorg.domain.model.world.RoadmapLayer
 import app.mcorg.domain.model.world.RoadmapNode
+import app.mcorg.pipeline.minecraft.StackSizes
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -128,7 +129,7 @@ class RoadmapToBuildTest {
 
     @Test
     fun `one item is a figure in shulker boxes, and a wait names it under the farm`() {
-        val stacks = app.mcorg.pipeline.minecraft.StackSizes(mapOf("Prismarine Shard" to 64, "Cobblestone" to 64))
+        val stacks = StackSizes(mapOf("Prismarine Shard" to 64, "Cobblestone" to 64))
         val guardianRow = toBuildOf(partiallyBuilt()).rows.single { it.name == "Guardian farm" }
         assertEquals("2 st Prismarine Shard", RoadmapToBuild.itemsText(guardianRow, stacks))
 
@@ -149,7 +150,7 @@ class RoadmapToBuildTest {
     fun `a farm sending one material names it, so a small number keeps its unit`() {
         val guardianRow = toBuildOf(partiallyBuilt()).rows.single { it.name == "Guardian farm" }
 
-        assertEquals("85 Prismarine Shard", RoadmapToBuild.itemsText(guardianRow))
+        assertEquals("85 Prismarine Shard", RoadmapToBuild.itemsText(guardianRow, StackSizes.UNKNOWN))
     }
 
     @Test
@@ -277,7 +278,7 @@ class RoadmapToBuildTest {
             "the paused iron farm leaves its state group to follow the cobble farm",
         )
         assertEquals(listOf(1, 2, null, null, null, null), rows.map { it.step })
-        assertEquals("for 3,787 Cobblestone", RoadmapToBuild.waitLine(rows[1].waitsOn.single()))
+        assertEquals("for 3,787 Cobblestone", RoadmapToBuild.waitLine(rows[1].waitsOn.single(), StackSizes.UNKNOWN))
         assertEquals("Cobble farm", rows[1].waitsOn.single().name)
     }
 
@@ -464,6 +465,7 @@ class RoadmapToBuildTest {
             RoadmapGraphLayout.of(
                 world, producers, null,
                 upcoming = RoadmapGraphLayout.Upcoming(toBuild.rows.size, toBuild.upcomingByTerminal),
+                stacks = StackSizes.UNKNOWN,
             )
         )
 
@@ -498,6 +500,7 @@ class RoadmapToBuildTest {
             RoadmapGraphLayout.of(
                 world, emptyList(), null, mapOf(castle.projectId to 23_000L),
                 upcoming = RoadmapGraphLayout.Upcoming(toBuild.rows.size, toBuild.upcomingByTerminal),
+                stacks = StackSizes.UNKNOWN,
             )
         )
 

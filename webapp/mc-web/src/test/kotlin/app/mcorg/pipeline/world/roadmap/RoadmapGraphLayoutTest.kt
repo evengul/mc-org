@@ -89,7 +89,7 @@ class RoadmapGraphLayoutTest {
             RoadmapGraphLayout.Producer(4, "Tiny farm", 3_461, 1, itemsByTerminal = mapOf(10 to 3_461L)),
         )
 
-        val graph = assertNotNull(RoadmapGraphLayout.of(world, producers, null))
+        val graph = assertNotNull(RoadmapGraphLayout.of(world, producers, null, stacks = StackSizes.UNKNOWN))
 
         assertEquals(
             listOf("Big farm" to 310_143L, "Mid farm" to 100_000L, "Small farm" to 84_193L),
@@ -119,7 +119,7 @@ class RoadmapGraphLayoutTest {
             RoadmapGraphLayout.Producer(5, "Own farm", 50, 1, itemsByTerminal = mapOf(10 to 50L)),
         )
 
-        val graph = assertNotNull(RoadmapGraphLayout.of(world, producers, null))
+        val graph = assertNotNull(RoadmapGraphLayout.of(world, producers, null, stacks = StackSizes.UNKNOWN))
 
         assertTrue(graph.bundled, "the fixture must actually bundle a farm")
         assertEquals(
@@ -157,7 +157,7 @@ class RoadmapGraphLayoutTest {
             RoadmapGraphLayout.Producer(1, "Cobble farm", 51_575, 1, "Cobblestone", 51_575, mapOf(2 to 51_575L)),
         )
 
-        val graph = assertNotNull(RoadmapGraphLayout.of(world, producers, null))
+        val graph = assertNotNull(RoadmapGraphLayout.of(world, producers, null, stacks = StackSizes.UNKNOWN))
 
         assertEquals("51,575 Cobblestone", graph.nodes.single { it.key == "supply-1" }.subLines.single().text)
     }
@@ -167,7 +167,7 @@ class RoadmapGraphLayoutTest {
     @Test
     fun `a world with no edges has no graph to draw`() {
         val only = node(1, "Lonely build")
-        val graph = RoadmapGraphLayout.of(roadmap(listOf(only), emptyList()), emptyList(), null)
+        val graph = RoadmapGraphLayout.of(roadmap(listOf(only), emptyList()), emptyList(), null, stacks = StackSizes.UNKNOWN)
 
         assertNull(graph, "no chain means the page falls back to its list sections")
     }
@@ -267,7 +267,7 @@ class RoadmapGraphLayoutTest {
             "nothing is left to build before either of them",
         )
 
-        val graph = assertNotNull(RoadmapGraphLayout.of(world, producersOfTwo, null))
+        val graph = assertNotNull(RoadmapGraphLayout.of(world, producersOfTwo, null, stacks = StackSizes.UNKNOWN))
         assertTrue(
             graph.nodes.none {
                 it.kind == RoadmapGraphLayout.NodeKind.START || it.kind == RoadmapGraphLayout.NodeKind.SEQUENCE
@@ -282,7 +282,7 @@ class RoadmapGraphLayoutTest {
 
     @Test
     fun `each farm draws a line to each goal it feeds, and only those`() {
-        val graph = assertNotNull(RoadmapGraphLayout.of(twoFinalProjects(), producersOfTwo, null))
+        val graph = assertNotNull(RoadmapGraphLayout.of(twoFinalProjects(), producersOfTwo, null, stacks = StackSizes.UNKNOWN))
 
         assertEquals(
             setOf("supply-supply-1-3", "supply-supply-2-3", "supply-supply-2-4"),
@@ -319,7 +319,7 @@ class RoadmapGraphLayoutTest {
         val edges = builds.map { edge(it, farm, "Cobblestone", 100L * it.projectId) }
 
         val graph = assertNotNull(
-            RoadmapGraphLayout.of(roadmap(listOf(farm) + builds, edges), listOf(producer(1, "Cobble farm", 2_000)), null)
+            RoadmapGraphLayout.of(roadmap(listOf(farm) + builds, edges), listOf(producer(1, "Cobble farm", 2_000)), null, stacks = StackSizes.UNKNOWN)
         )
 
         val panels = graph.nodes.filter { it.kind == RoadmapGraphLayout.NodeKind.TERMINAL }
@@ -440,7 +440,7 @@ class RoadmapGraphLayoutTest {
             60_000, 40, null, itemsByTerminal = mapOf(3 to 40_000L, 4 to 20_000L),
         )
 
-        val graph = assertNotNull(RoadmapGraphLayout.of(twoPanelWorld(), twoPanelProducers, hand))
+        val graph = assertNotNull(RoadmapGraphLayout.of(twoPanelWorld(), twoPanelProducers, hand, stacks = StackSizes.UNKNOWN))
 
         assertEquals(2, graph.rails.size)
         val yamsRail = graph.rails.single { it.key == "rail-3" }
@@ -468,7 +468,7 @@ class RoadmapGraphLayoutTest {
         )
 
         val graph = assertNotNull(
-            RoadmapGraphLayout.of(world, producers, hand, demand = mapOf(2 to 274_154L, 3 to 23_000L))
+            RoadmapGraphLayout.of(world, producers, hand, demand = mapOf(2 to 274_154L, 3 to 23_000L), stacks = StackSizes.UNKNOWN)
         )
 
         val castleRail = graph.rails.single { it.key == "rail-3" }
@@ -522,7 +522,7 @@ class RoadmapGraphLayoutTest {
         val producers = farms.map { producer(it.projectId, it.projectName, 5_000) }
         val hand = RoadmapGraphLayout.HandGathered(57_336, 94, "Oak Log + Ice = 84%")
 
-        val graph = RoadmapGraphLayout.of(roadmap(farms + terminal, edges), producers, hand)
+        val graph = RoadmapGraphLayout.of(roadmap(farms + terminal, edges), producers, hand, stacks = StackSizes.UNKNOWN)
         assertNotNull(graph)
 
         graph.nodes.forEach {
@@ -547,7 +547,7 @@ class RoadmapGraphLayoutTest {
         val producers = farms.map { producer(it.projectId, it.projectName, 500) }
         val hand = RoadmapGraphLayout.HandGathered(1_000, 12, null)
 
-        val graph = RoadmapGraphLayout.of(roadmap(farms + terminal, edges), producers, hand)
+        val graph = RoadmapGraphLayout.of(roadmap(farms + terminal, edges), producers, hand, stacks = StackSizes.UNKNOWN)
         assertNotNull(graph)
 
         assertTrue(graph.groups.isNotEmpty())
