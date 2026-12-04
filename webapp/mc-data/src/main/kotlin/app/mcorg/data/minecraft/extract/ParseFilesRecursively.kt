@@ -23,10 +23,16 @@ suspend fun <T> parseJsonFilesRecursively(
     basePath: Path,
     parseFile: suspend (content: String, filename: String) -> Result<ExtractionFailure, T>,
 ): Result<ExtractionFailure, List<T>> {
-    val paths = extractFilePaths(version, basePath)
+    // A directory that is missing or cannot be listed fails here. It used to read as empty, so a
+    // renamed `recipe/` or `loot_table/` ingested a version with none of either (MCO-648).
+    // A caller for whom absence is legitimate checks before calling, as trades do before 26.1.
+    val paths = when (val listed = extractFilePaths(version, basePath)) {
+        is Result.Success -> listed.value
+        is Result.Failure -> return listed
+    }
 
     val parsedResults = coroutineScope {
-        (paths.getOrNull() ?: emptyList()).map { path ->
+        paths.map { path ->
             async(Dispatchers.IO) {
                 when (val contentResult = parseFile(Files.readString(path), getRelativePath(basePath, path))) {
                     is Result.Success -> contentResult
