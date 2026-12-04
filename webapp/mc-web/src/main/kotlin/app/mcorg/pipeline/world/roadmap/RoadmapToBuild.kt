@@ -338,12 +338,12 @@ object RoadmapToBuild {
      * "51,092", or "4 sb Prismarine Shard" when the farm sends one material: one item is a figure in
      * the boxes a player fills (MCO-707), a sum of several is a plain count.
      */
-    fun itemsText(row: Row, stacks: StackSizes = StackSizes.UNKNOWN): String =
+    fun itemsText(row: Row, stacks: StackSizes): String =
         row.singleItem?.let { "${RoadmapGraphLayout.quantityText(row.items, it, stacks)} ${shortItemName(it)}" }
             ?: format(row.items)
 
     /** "for 3,787 Cobblestone" - what a farm waits for, under the farm's name; null for a hand-made ordering. */
-    fun waitLine(wait: Wait, stacks: StackSizes = StackSizes.UNKNOWN): String? = wait.itemName?.let { item ->
+    fun waitLine(wait: Wait, stacks: StackSizes): String? = wait.itemName?.let { item ->
         val amount = wait.quantity?.let { "${RoadmapGraphLayout.quantityText(it, item, stacks)} " } ?: ""
         "for $amount${shortItemName(item)}"
     }
