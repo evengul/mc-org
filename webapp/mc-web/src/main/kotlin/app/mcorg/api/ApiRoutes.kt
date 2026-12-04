@@ -243,7 +243,6 @@ suspend fun ApplicationCall.handleGetWorldProjects() {
         ProjectDto(
             id = p.id,
             name = p.name,
-            stage = legacyApiStage(p.state),
             state = legacyApiState(p.state),
             resources = resources.map {
                 ResourceDto(
@@ -882,7 +881,7 @@ private fun apiProfile(userId: Int): TokenProfile =
     TokenProfile(id = userId, uuid = "", minecraftUsername = "", displayName = "", roles = emptyList())
 
 /**
- * The mod still reads the pre-MCO-579 vocabulary (`stage`, and `state` as ACTIVE/PENDING/CANCELLED/
+ * The mod still reads `state` in the pre-MCO-579 vocabulary (ACTIVE/PENDING/CANCELLED/
  * ARCHIVED), so the API says it in those words until the mod is updated. OPEN reads as ACTIVE and
  * SHELVED as ARCHIVED; nothing richer can be said without the progress the list query does not send.
  */
@@ -890,9 +889,4 @@ internal fun legacyApiState(state: ProjectState): String = when (state) {
     ProjectState.OPEN -> "ACTIVE"
     ProjectState.SHELVED -> "ARCHIVED"
     else -> state.name
-}
-
-internal fun legacyApiStage(state: ProjectState): String = when (state) {
-    ProjectState.DONE, ProjectState.DECOMMISSIONED -> "COMPLETED"
-    else -> "RESOURCE_GATHERING"
 }

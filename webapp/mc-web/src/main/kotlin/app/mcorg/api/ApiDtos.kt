@@ -87,11 +87,6 @@ data class TaskDto(
 data class ProjectDto(
     @SerialName("id") val id: Int,
     @SerialName("name") val name: String,
-    /**
-     * Deprecated, kept so seam-mod keeps parsing (MCO-579): the manual stage is gone, so this is a
-     * fixed word derived from [state]. Drop it once the mod has stopped printing it.
-     */
-    @SerialName("stage") val stage: String,
     @SerialName("state") val state: String,
     @SerialName("resources") val resources: List<ResourceDto>,
     @SerialName("tasks") val tasks: List<TaskDto>,
