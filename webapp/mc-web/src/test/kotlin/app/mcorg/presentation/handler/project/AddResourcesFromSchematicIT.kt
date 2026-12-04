@@ -17,6 +17,7 @@ import app.mcorg.test.WithUser
 import app.mcorg.test.postgres.DatabaseTestExtension
 import io.ktor.client.request.forms.MultiPartFormDataContent
 import io.ktor.client.request.forms.formData
+import io.ktor.client.request.header
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
@@ -108,6 +109,26 @@ class AddResourcesFromSchematicIT : WithUser() {
         // The pre-existing manual resource (dirt, not in the fixture) is gone; only the parsed set remains.
         assertEquals(expectedItemIds, getResourceItemIds(projectId))
         assertTrue("minecraft:dirt" !in expectedItemIds, "fixture unexpectedly contains dirt; pick another sentinel item")
+    }
+
+    @Test
+    fun `an upload from the checklist's edit mode answers with the checklist, retargeted at project-content`() = testApplication {
+        setupRoutes()
+        val projectId = createProject()
+
+        val response = client.post("/worlds/$worldId/projects/$projectId/resources/from-schematic") {
+            addAuthCookie(this)
+            header("HX-Current-URL", "http://localhost/worlds/$worldId/projects/$projectId/checklist?edit=1")
+            setBody(multipart(fileName = "loader.litematic", bytes = litematicBytes))
+        }
+
+        assertEquals(HttpStatusCode.OK, response.status, response.bodyAsText())
+        assertEquals("#project-content", response.headers["HX-Retarget"])
+        assertEquals("outerHTML", response.headers["HX-Reswap"])
+        val body = response.bodyAsText()
+        assertTrue(body.trimStart().startsWith("<div class=\"checklist checklist--editing\" id=\"project-content\">"), body.take(160))
+        assertTrue("plan-row-" in body, "the edit table lists the uploaded resources")
+        assertEquals(expectedItemIds, getResourceItemIds(projectId))
     }
 
     @Test
