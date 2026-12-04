@@ -12,7 +12,7 @@ import app.mcorg.presentation.*
 import app.mcorg.presentation.templated.dsl.BadgeVariant
 import app.mcorg.presentation.templated.dsl.Link
 import app.mcorg.presentation.templated.dsl.badge
-import app.mcorg.presentation.templated.dsl.section
+import app.mcorg.presentation.templated.dsl.settingsSection
 import kotlinx.html.*
 import kotlinx.html.stream.createHTML
 
@@ -27,7 +27,8 @@ import kotlinx.html.stream.createHTML
 
 
 fun DIV.reporterSection(data: SettingsPageData) {
-    section(
+    settingsSection(
+        id = "server",
         title = "Connected server",
         subtitle = "A Seam-enabled Minecraft server reads this world's tagged containers and reports what is in them.",
     ) {

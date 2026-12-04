@@ -26,7 +26,8 @@ suspend fun ApplicationCall.handleUpdateWorldMemberRole() {
     val parameters = receiveParameters()
 
     handlePipeline(
-        onSuccess = { respondHtml(it.toPrettyEnumName()) },
+        // "Saved" beside the select, in words (MCO-731); the select itself already shows the role.
+        onSuccess = { respondHtml("Saved") },
     ) {
         val role = ValidateWorldMemberRoleInputStep.run(parameters)
         val validatedRole = ValidateWorldMemberRoleChangeAllowedStep(worldId, currentUserId, memberId).run(role)

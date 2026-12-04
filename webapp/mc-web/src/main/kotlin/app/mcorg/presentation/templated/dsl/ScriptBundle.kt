@@ -23,6 +23,7 @@ object ScriptBundle : AssetBundle(dir = "/static/scripts", extension = "js") {
     override val files: List<String> = listOf(
         "alert-container",
         "confirmation-modal",
+        "dirty-form",
         "farm-modal",
         "farm-suggestions",
         "form-errors",
@@ -32,6 +33,7 @@ object ScriptBundle : AssetBundle(dir = "/static/scripts", extension = "js") {
         "np-menu",
         "plan-view",
         "resource-panel",
+        "settings-index",
         "worlds",
     )
 

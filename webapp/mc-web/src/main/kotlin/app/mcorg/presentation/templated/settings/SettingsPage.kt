@@ -14,7 +14,9 @@ import app.mcorg.presentation.templated.dsl.appHeader
 import app.mcorg.presentation.templated.dsl.container
 import app.mcorg.presentation.templated.dsl.pageHeading
 import app.mcorg.presentation.templated.dsl.pageShell
+import app.mcorg.presentation.templated.dsl.SettingsIndexItem
 import app.mcorg.presentation.templated.dsl.WorldTab
+import app.mcorg.presentation.templated.dsl.settingsLayout
 import app.mcorg.presentation.templated.dsl.worldBar
 import kotlinx.html.div
 import kotlinx.html.id
@@ -68,14 +70,20 @@ fun worldSettingsPage(user: TokenProfile, data: SettingsPageData): String = page
             pageHeading(
                 title = "World settings",
             )
-            div("settings-page__sections") {
-                id = "world-settings-content"
+            val isOwner = data.currentUserRole == Role.OWNER
+            val index = buildList {
+                add(SettingsIndexItem("general", "General"))
+                add(SettingsIndexItem("members", "Members"))
+                add(SettingsIndexItem("discord", "Discord"))
+                add(SettingsIndexItem("server", "Connected server"))
+                if (isOwner) add(SettingsIndexItem("delete", "Delete world"))
+            }
+            settingsLayout(index, contentId = "world-settings-content") {
                 generalSection(data)
-                invitationsSection(data)
-                membersSection(data.currentUser, data.members)
+                membersSection(data)
                 discordSection(data)
                 reporterSection(data)
-                if (data.currentUserRole == Role.OWNER) {
+                if (isOwner) {
                     dangerSection(
                         data.world,
                         projectCount = data.projectCount,

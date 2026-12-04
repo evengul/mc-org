@@ -239,7 +239,15 @@ Open (Q2): where adding a resource and changing a quantity live once "What I nee
 
 ## Settings Pages (Q8)
 
-One stacked page per settings scope, with the **danger zone last**. World settings (general, invitations, members, Discord, server token, danger zone) and project settings share the shape. World settings has no tabs; the only tab strip on it is the invitations pills. The worlds/settings design round (MCO-614) revisits both, now that project settings exists.
+One stacked page per settings scope, with no tabs and the **danger zone last** (`settingsLayout`, `SettingsIndex.kt`). Direction B of the settings round (MCO-614) is built for world settings (MCO-731):
+
+- **An index of the sections**, drawn only from three sections up: a list in a left column on desktop that marks the section in view (`settings-index.js`, `aria-current`), a row of jump links under the heading on a phone. Each section is a `settingsSection(id, …)`; the index entry jumps to its id.
+- **World settings, in order:** General, Members, Discord, Connected server, then Delete world (the owner only; its index entry is hidden from admins).
+- **One Save per section.** General is one form with one Save and one request (`PATCH /worlds/:id/settings/general`): every field is validated before any is written and every failure is reported at once beside its field. The words "Unsaved changes" (amber) show while a field differs from what is stored (`dirty-form.js`); the response is the form again, with "Saved". Nothing sends a request on a keystroke and no toast says "… Updated". The game version keeps its preflight and its own Switch button; Discord keeps Connect and Connected server keeps Generate token. The four per-field routes (`/name`, `/description`, `/farm-scale-threshold`, `/preferred-wood-species`) remain, unused by the page.
+- **Members and invitations are one section, Members.** Member rows first (name in mono, then "You · joined 22 Nov 2025" or "Joined 4 Dec 2026", then the role, or the role select and Remove). A pending invitation is a row among them ("Member · invited 2d ago · runs out in 5 days", Cancel invitation); sending one appends its row, cancelling one removes it. Under the rows, an INVITE A PLAYER form; past invitations are a count by its button and the history opens from it. The role select answers "Saved" beside itself, or the refusal.
+- No letter avatars: names alone until the player-head issue (MCO-722).
+
+Project settings (two sections) shows no index.
 
 ---
 

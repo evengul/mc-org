@@ -18,9 +18,7 @@ import app.mcorg.pipeline.world.invitations.InvitationStatusFilter
 import app.mcorg.pipeline.world.settings.getStatusFromURL
 import app.mcorg.presentation.handler.handlePipeline
 import app.mcorg.presentation.hxOutOfBands
-import app.mcorg.presentation.templated.settings.inviteRowEnd
-import app.mcorg.presentation.templated.settings.inviteRowStart
-import app.mcorg.presentation.templated.settings.renderInvitationStatusFilterOob
+import app.mcorg.presentation.templated.settings.pendingInviteRowFragment
 import app.mcorg.presentation.utils.getUser
 import app.mcorg.presentation.utils.getWorldId
 import app.mcorg.presentation.utils.respondHtml
@@ -53,35 +51,10 @@ suspend fun ApplicationCall.handleCreateInvitation() {
     val user = this.getUser()
     val worldId = this.getWorldId()
 
-    val selectedStatus = this.getStatusFromURL()
-
     handlePipeline(
-        onSuccess = { (invite, counts) ->
-            val mainContent = renderInvitationStatusFilterOob(worldId, counts, selectedStatus)
-            if ((selectedStatus == InvitationStatusFilter.PENDING) || selectedStatus == InvitationStatusFilter.ALL) {
-                val addedInvite = createHTML().li {
-                    classes = setOf("person-row")
-                    id = "invite-${invite.id}"
-                    div("person-row__start") { inviteRowStart(invite) }
-                    if (invite.status is InviteStatus.Pending) {
-                        div("person-row__end") { inviteRowEnd(invite) }
-                    }
-                }
-                if ((selectedStatus == InvitationStatusFilter.PENDING && counts.pending == 1) ||
-                    (selectedStatus == InvitationStatusFilter.ALL && counts.all == 1)) {
-                    respondHtml(mainContent + addedInvite + createHTML().ul {
-                        hxOutOfBands("delete:li#empty-invitations-list")
-                        li { id = "empty-invitations-list" }
-                    })
-                } else {
-                    respondHtml(
-                        mainContent + addedInvite
-                    )
-                }
-            } else {
-                respondHtml(mainContent)
-            }
-        },
+        // The new pending row, appended to the member list: the page needs no reload to show it
+        // (MCO-731). The history count does not change, since a pending invitation is not past.
+        onSuccess = { (invite, _) -> respondHtml(pendingInviteRowFragment(invite)) },
     ) {
         val input = ValidateInvitationInputStep.run(parameters)
         val (invInput, targetUserId) = ValidateTargetUserStep.run(input)

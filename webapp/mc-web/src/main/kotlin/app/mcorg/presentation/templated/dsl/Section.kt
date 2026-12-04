@@ -4,6 +4,7 @@ import kotlinx.html.DIV
 import kotlinx.html.SPAN
 import kotlinx.html.FlowContent
 import kotlinx.html.div
+import kotlinx.html.id
 import kotlinx.html.p
 import kotlinx.html.section
 import kotlinx.html.span
@@ -52,6 +53,7 @@ fun FlowContent.section(
     subtitle: String? = null,
     tight: Boolean = false,
     card: Boolean = false,
+    id: String? = null,
     block: DIV.() -> Unit,
 ) {
     val sectionClasses = buildString {
@@ -63,6 +65,7 @@ fun FlowContent.section(
         if (card) append(" section__card")
     }
     section(sectionClasses) {
+        if (id != null) this.id = id
         if (title != null || subtitle != null) {
             div("section__heading") {
                 title?.let { sectionHeading(it) }

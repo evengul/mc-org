@@ -8,60 +8,138 @@ import app.mcorg.domain.model.world.World
 import app.mcorg.pipeline.world.settings.general.WorldVersionImpact
 import app.mcorg.presentation.*
 import app.mcorg.presentation.templated.dsl.ALERT_CONTAINER_ID
-import app.mcorg.presentation.templated.dsl.section
+import app.mcorg.presentation.templated.dsl.settingsSection
 import kotlinx.html.*
 import kotlinx.html.stream.createHTML
 import app.mcorg.engine.plan.MemberPrior
 
-fun FORM.worldNameForm(world: World) {
-    id = "world-name-form"
-    classes += "settings-form"
-    encType = FormEncType.applicationXWwwFormUrlEncoded
+const val GENERAL_FORM_ID = "world-general-form"
 
-    hxTarget("#$ALERT_CONTAINER_ID")
-    hxSwap("afterbegin")
-    hxPatch("/worlds/${world.id}/settings/name")
-    hxTrigger("input changed delay:500ms from:#world-name-input, submit")
+/**
+ * The General section's one form (MCO-731): name, description, the farm-scale threshold and the
+ * wood the world farms, saved together by one Save. Nothing here sends a request on a keystroke;
+ * `dirty-form.js` shows "Unsaved changes" while a field differs from what is stored, and the
+ * response to Save is this form again, drawn from what the database now holds, with "Saved".
+ *
+ * The game version is not in it: it has its own preflight and its own Switch button
+ * ([worldVersionForm]), and a form cannot hold another form.
+ */
+fun FlowContent.worldGeneralForm(world: World, saved: Boolean = false) {
+    form(classes = "settings-form settings-form--general") {
+        id = GENERAL_FORM_ID
+        encType = FormEncType.applicationXWwwFormUrlEncoded
+        attributes["data-dirty-form"] = ""
+        hxPatch("/worlds/${world.id}/settings/general")
+        hxTarget("this")
+        hxSwap("outerHTML")
 
-    label {
-        htmlFor = "world-name-input"
-        +"World name"
-        span("required-indicator") { +"*" }
+        div("input-group") {
+            label {
+                htmlFor = "world-name-input"
+                +"World name"
+                span("required-indicator") { +"*" }
+            }
+            input(classes = "form-control") {
+                name = "name"
+                id = "world-name-input"
+                type = InputType.text
+                value = world.name
+                required = true
+                minLength = "3"
+                maxLength = "100"
+            }
+            fieldError("name")
+        }
+
+        div("input-group") {
+            label {
+                htmlFor = "world-description-input"
+                +"World description"
+            }
+            textArea(classes = "form-control") {
+                name = "description"
+                id = "world-description-input"
+                maxLength = "500"
+                +world.description
+            }
+            fieldError("description")
+        }
+
+        div("input-group") {
+            label {
+                htmlFor = "world-farm-scale-input"
+                +"Worth a farm above"
+            }
+            input(classes = "form-control") {
+                name = "farmScaleThreshold"
+                id = "world-farm-scale-input"
+                type = InputType.number
+                value = world.farmScaleThreshold.toString()
+                required = true
+                min = "1"
+                max = "10000000"
+            }
+            p("settings-form__helper subtle") {
+                +"Raw materials a project needs this many of are marked as worth building a farm for. "
+                +"The default, 1,728, is one shulker box."
+            }
+            fieldError("farmScaleThreshold")
+        }
+
+        div("input-group") {
+            label {
+                htmlFor = "world-wood-species-select"
+                +"Wood you farm"
+            }
+            select(classes = "form-control") {
+                name = "preferredWoodSpecies"
+                id = "world-wood-species-select"
+
+                // Empty is a real answer, and the default one: it means "keep asking me".
+                option {
+                    value = ""
+                    selected = world.preferredWoodSpecies == null
+                    +"Ask me each time"
+                }
+                MemberPrior.SPECIES.forEach { species ->
+                    option {
+                        value = species
+                        selected = species == world.preferredWoodSpecies
+                        +species.split('_').joinToString(" ") { it.replaceFirstChar(Char::uppercase) }
+                    }
+                }
+            }
+            p("settings-form__helper subtle") {
+                +"Used wherever a recipe accepts any wood, so the plan stops asking once per tag. "
+                +"A project keeps what it asked for: a build that needs oak planks still needs oak planks. "
+                +"Bamboo answers plank and slab recipes but not ones needing a log, so those keep asking."
+            }
+            fieldError("preferredWoodSpecies")
+        }
+
+        div("settings-form__save") {
+            primaryButton {
+                type = ButtonType.submit
+                +"Save"
+            }
+            // Drawn in amber, and the words carry the state: colour is not the only signal.
+            span("settings-form__unsaved is-hidden") {
+                attributes["data-dirty-flag"] = ""
+                +"Unsaved changes"
+            }
+            if (saved) {
+                span("settings-form__saved") {
+                    attributes["role"] = "status"
+                    +"Saved"
+                }
+            }
+        }
     }
-    input(classes = "form-control") {
-        name = "name"
-        id = "world-name-input"
-        type = InputType.text
-        value = world.name
-        required = true
-        minLength = "3"
-        maxLength = "100"
-    }
-    fieldError("name")
 }
 
-fun FORM.worldDescriptionForm(world: World) {
-    id = "world-description-form"
-    classes += "settings-form"
-    encType = FormEncType.applicationXWwwFormUrlEncoded
-
-    hxTarget("#$ALERT_CONTAINER_ID")
-    hxSwap("afterbegin")
-    hxPatch("/worlds/${world.id}/settings/description")
-    hxTrigger("input changed delay:500ms from:#world-description-input, submit")
-
-    label {
-        htmlFor = "world-description-input"
-        +"World description"
-    }
-    textArea(classes = "form-control") {
-        name = "description"
-        id = "world-description-input"
-        maxLength = "500"
-        +world.description
-    }
-    fieldError("description")
-}
+/** The response to Save: the form again, with "Saved" beside the button. */
+fun worldGeneralFormFragment(world: World): String = createHTML().div { worldGeneralForm(world, saved = true) }
+    .removePrefix("<div>").removeSuffix("</div>")
 
 const val VERSION_IMPACT_ID = "world-version-impact"
 
@@ -191,105 +269,14 @@ fun FlowContent.currentVersionGapNotice(impact: WorldVersionImpact) {
     }
 }
 
-/**
- * The farm-scale threshold (MCO-401) — raw demand at or above this is marked "worth a farm"
- * in every project's plan.
- *
- * Lives in General rather than a planning tab of its own because it is a fact about the world's
- * scale, alongside its name and version: a superflat testing world and a megabase want different
- * numbers, and the same number applies to every project in the world.
- */
-fun FORM.farmScaleThresholdForm(world: World) {
-    id = "world-farm-scale-form"
-    classes += "settings-form"
-    encType = FormEncType.applicationXWwwFormUrlEncoded
-
-    hxTarget("#$ALERT_CONTAINER_ID")
-    hxSwap("afterbegin")
-    hxPatch("/worlds/${world.id}/settings/farm-scale-threshold")
-    hxTrigger("input changed delay:500ms from:#world-farm-scale-input, submit")
-
-    label {
-        htmlFor = "world-farm-scale-input"
-        +"Worth a farm above"
-    }
-    input(classes = "form-control") {
-        name = "farmScaleThreshold"
-        id = "world-farm-scale-input"
-        type = InputType.number
-        value = world.farmScaleThreshold.toString()
-        required = true
-        min = "1"
-        max = "10000000"
-    }
-    p("settings-form__helper subtle") {
-        +"Raw materials a project needs this many of are marked as worth building a farm for. "
-        +"The default, 1,728, is one shulker box."
-    }
-    fieldError("farmScaleThreshold")
-}
-
-/**
- * Which tree this world farms (MCO-409).
- *
- * Beside the farm-scale threshold because it is the same kind of fact — one answer about the
- * world's infrastructure that every project's plan reads. Without it, a large import asks
- * "which planks?", "which wooden slab?" and "which log?" separately, and nobody holds three
- * independent opinions about that.
- *
- * A select rather than free text: the vocabulary is the engine's ([MemberPrior.SPECIES]), so
- * the options here cannot drift from what the planner will match against.
- */
-fun FORM.preferredWoodSpeciesForm(world: World) {
-    id = "world-wood-species-form"
-    classes += "settings-form"
-    encType = FormEncType.applicationXWwwFormUrlEncoded
-
-    hxTarget("#$ALERT_CONTAINER_ID")
-    hxSwap("afterbegin")
-    hxPatch("/worlds/${world.id}/settings/preferred-wood-species")
-    hxTrigger("change from:#world-wood-species-select")
-
-    label {
-        htmlFor = "world-wood-species-select"
-        +"Wood you farm"
-    }
-    select(classes = "form-control") {
-        name = "preferredWoodSpecies"
-        id = "world-wood-species-select"
-
-        // Empty is a real answer, and the default one: it means "keep asking me".
-        option {
-            value = ""
-            selected = world.preferredWoodSpecies == null
-            +"Ask me each time"
-        }
-        MemberPrior.SPECIES.forEach { species ->
-            option {
-                value = species
-                selected = species == world.preferredWoodSpecies
-                +species.split('_').joinToString(" ") { it.replaceFirstChar(Char::uppercase) }
-            }
-        }
-    }
-    p("settings-form__helper subtle") {
-        +"Used wherever a recipe accepts any wood, so the plan stops asking once per tag. "
-        +"A project keeps what it asked for: a build that needs oak planks still needs oak planks. "
-        +"Bamboo answers plank and slab recipes but not ones needing a log, so those keep asking."
-    }
-    fieldError("preferredWoodSpecies")
-}
-
 fun DIV.generalSection(data: SettingsPageData) {
-    section(
+    settingsSection(
+        id = "general",
         title = "General",
         card = true,
     ) {
-        form { worldNameForm(data.world) }
-        form { worldDescriptionForm(data.world) }
+        worldGeneralForm(data.world)
         data.currentVersionImpact?.let { currentVersionGapNotice(it) }
         form { worldVersionForm(data.world, data.supportedVersions) }
-        form { farmScaleThresholdForm(data.world) }
-        form { preferredWoodSpeciesForm(data.world) }
     }
 }
