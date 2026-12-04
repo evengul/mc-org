@@ -38,4 +38,18 @@ class RunDataGeneratorStepTest {
             "everything the run writes stays under the extraction directory, which DeleteFileStep removes",
         )
     }
+
+    /**
+     * An I/O error is a failed version, not an exception: only a Result lets the caller mark the
+     * version failed in the ledger and delete its extraction directory.
+     */
+    @Test
+    fun `an extraction directory the generator cannot write to fails as a Result, not an exception`() {
+        val notADirectory = extractionRoot.resolve("a-file").also { it.writeText("in the way") }
+        val jar = extractionRoot.resolve("server.jar").also { it.writeText("not a jar") }
+
+        val result = runBlocking { RunDataGeneratorStep.process(DataGeneratorInput(version, jar, notADirectory)) }
+
+        assertIs<ExtractionFailure.DataGeneratorFailed>(assertIs<Result.Failure<ExtractionFailure>>(result).error)
+    }
 }

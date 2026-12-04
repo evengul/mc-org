@@ -4,7 +4,9 @@ import app.mcorg.data.minecraft.failure.ExtractionFailure
 import app.mcorg.domain.model.minecraft.MinecraftVersion
 import app.mcorg.pipeline.Result
 import app.mcorg.pipeline.Step
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
 import org.slf4j.LoggerFactory
 import java.nio.file.Files
@@ -42,7 +44,21 @@ data object RunDataGeneratorStep : Step<DataGeneratorInput, ExtractionFailure, U
     private const val HEAP = "-Xmx512m"
     private const val TIMEOUT_MINUTES = 5L
 
-    override suspend fun process(input: DataGeneratorInput): Result<ExtractionFailure, Unit> = withContext(Dispatchers.IO) {
+    /**
+     * Every outcome is a Result. An I/O error (a full disk, an unwritable temp dir) must not escape
+     * as an exception: the caller records a failed version in the ledger only for a Result, and
+     * deletes the extraction directory only for one. Cancellation is the exception, and propagates.
+     */
+    override suspend fun process(input: DataGeneratorInput): Result<ExtractionFailure, Unit> = try {
+        generate(input)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        logger.error("Data generator for {} failed: {}", input.version, e.message)
+        Result.failure(ExtractionFailure.DataGeneratorFailed(input.version, "${e.javaClass.simpleName}: ${e.message}"))
+    }
+
+    private suspend fun generate(input: DataGeneratorInput): Result<ExtractionFailure, Unit> = withContext(Dispatchers.IO) {
         val workDir = DataGeneratorReports.workDir(input.extractionRoot)
         Files.createDirectories(workDir)
         val log = workDir.resolve("generator.log")
@@ -71,8 +87,10 @@ data object RunDataGeneratorStep : Step<DataGeneratorInput, ExtractionFailure, U
             return@withContext Result.failure(ExtractionFailure.DataGeneratorFailed(input.version, "could not start: ${e.message}"))
         }
 
+        // Interruptible, so cancelling the ingest interrupts the wait and the finally below kills
+        // the child, rather than leaving it to run out its timeout.
         val finished = try {
-            process.waitFor(TIMEOUT_MINUTES, TimeUnit.MINUTES)
+            runInterruptible { process.waitFor(TIMEOUT_MINUTES, TimeUnit.MINUTES) }
         } finally {
             if (process.isAlive) process.destroyForcibly()
         }
