@@ -1,5 +1,6 @@
 package app.mcorg.presentation.templated.dsl.pages
 
+import app.mcorg.presentation.templated.dsl.pageHeading
 import app.mcorg.presentation.templated.dsl.itemName
 import app.mcorg.presentation.templated.dsl.sectionHeading
 import app.mcorg.presentation.templated.dsl.primaryButton
@@ -128,7 +129,7 @@ fun importReviewPage(
         container {
             div("import-review__title") {
                 wizardProgress(wizard)
-                h1("import-review__heading") { +"Review this import" }
+                pageHeading(title = "Review import", meta = "$projectName · into $worldName")
                 p("import-review__lead") {
                     +"Each material below becomes a resource to gather in the project. Uncheck what you are not building. You can add it back later from the project."
                 }

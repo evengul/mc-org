@@ -1,5 +1,6 @@
 package app.mcorg.presentation.templated.idea
 
+import app.mcorg.presentation.templated.dsl.pageHeading
 import app.mcorg.presentation.templated.dsl.ghostButton
 import app.mcorg.presentation.templated.dsl.linkButton
 import app.mcorg.presentation.templated.dsl.ButtonVariant
@@ -33,9 +34,11 @@ fun ideasPage(
             // Sits above the layout grid, not inside it: as a grid child it landed in the second
             // row *under* the filter sidebar, which was tolerable when only creators saw it and is
             // not now that it is every user's way in.
-            linkButton(ButtonVariant.PRIMARY, classes = "ideas-submit-btn") {
-                href = "${Link.Ideas.to}/create"
-                +"New design"
+            pageHeading(title = "Designs") {
+                linkButton(ButtonVariant.PRIMARY) {
+                    href = "${Link.Ideas.to}/create"
+                    +"New design"
+                }
             }
 
             div("ideas-layout") {

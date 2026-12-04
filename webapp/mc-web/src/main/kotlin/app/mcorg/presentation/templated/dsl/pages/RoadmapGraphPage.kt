@@ -204,14 +204,13 @@ fun roadmapGraphPage(
 }
 
 /**
- * "Forever world · 16 producing farms · 6 farms to build · 3 final projects", as 4A and 5A head it.
+ * "16 producing farms · 6 farms to build · 3 final projects", as 4A and 5A head it.
  *
  * Producing farms are counted even at zero — "0 producing farms" is the fact a fresh world is
  * about. The project count and the layer count are gone: the first counted rows of every kind as
  * one, and depth was the queue's measure, which the page no longer draws.
  */
 private fun headerMeta(view: RoadmapGraphView): String = buildList {
-    add(view.roadmap.worldName)
     // An empty world has none of the counts below; "0 projects" is the one fact it has, and what the
     // Projects tab says.
     if (view.roadmap.isEmpty()) add("0 projects")

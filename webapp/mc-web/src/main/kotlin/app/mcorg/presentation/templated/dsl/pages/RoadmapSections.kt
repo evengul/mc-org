@@ -1,5 +1,6 @@
 package app.mcorg.presentation.templated.dsl.pages
 
+import app.mcorg.presentation.templated.dsl.pageHeading
 import app.mcorg.presentation.templated.dsl.sectionHeading
 import app.mcorg.presentation.templated.dsl.styledButton
 import app.mcorg.presentation.templated.dsl.ButtonVariant
@@ -157,10 +158,5 @@ private fun RoadmapCycleOption.claimText(): String =
  * had already drifted apart twice (MCO-318, MCO-505).
  */
 internal fun FlowContent.roadmapTitle(meta: String) {
-    div("roadmap-title") {
-        div {
-            h1("roadmap-title__name") { +"Roadmap" }
-            div("roadmap-title__meta") { +meta }
-        }
-    }
+    pageHeading("Roadmap", meta)
 }

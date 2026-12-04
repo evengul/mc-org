@@ -1,5 +1,6 @@
 package app.mcorg.presentation.templated.idea
 
+import app.mcorg.presentation.templated.dsl.pageHeading
 import app.mcorg.presentation.templated.idea.createwizard.DraftWizardStage
 import app.mcorg.presentation.templated.utils.formatAsRelative
 import app.mcorg.presentation.templated.dsl.ghostButton
@@ -43,8 +44,7 @@ fun draftListPage(
     )
     main {
         container {
-            div("drafts-header") {
-                h1("drafts-header__title") { +"My drafts" }
+            pageHeading(title = "My drafts") {
                 linkButton(ButtonVariant.PRIMARY) {
                     href = "#"
                     attributes["hx-post"] = "/ideas/create"

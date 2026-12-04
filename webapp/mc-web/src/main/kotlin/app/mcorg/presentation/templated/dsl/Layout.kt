@@ -110,9 +110,23 @@ fun FlowContent.divider() {
     div("divider") {}
 }
 
-fun FlowContent.pageHeading(title: String, subtitle: String? = null) {
+/**
+ * The page's one visible h1 (MCO-721): 24 px, naming the view or the object, never what the header
+ * already says. [meta] is at most one line of values joined by " · " under it; [actions] sit to the
+ * right. Pages do not build their own h1 — the one exception is the project name, whose inline
+ * editor needs the h1 inside its own swap target, and which draws it with [pageHeadingTitle].
+ */
+fun FlowContent.pageHeading(title: String, meta: String? = null, actions: (FlowContent.() -> Unit)? = null) {
     div("page-heading") {
-        h1("page-heading__title") { +title }
-        subtitle?.let { p("page-heading__subtitle") { +it } }
+        div("page-heading__text") {
+            pageHeadingTitle(title)
+            meta?.takeIf { it.isNotBlank() }?.let { p("page-heading__meta") { +it } }
+        }
+        actions?.let { div("page-heading__actions") { it() } }
     }
+}
+
+/** The h1 itself, for the one place that cannot go through [pageHeading] (the project name's inline edit). */
+fun FlowContent.pageHeadingTitle(title: String) {
+    h1("page-heading__title") { +title }
 }

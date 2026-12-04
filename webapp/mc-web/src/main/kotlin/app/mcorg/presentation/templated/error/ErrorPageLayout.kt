@@ -29,7 +29,7 @@ fun errorPageLayout(
     main {
         div("error-page") {
             div("error-page__card") {
-                h1("error-page__heading") { +heading }
+                h1("page-heading__title") { +heading }
                 p("error-page__body") { +body }
                 if (ctaText != null && ctaHref != null) {
                     errorPageCta(ctaText, ctaHref)

@@ -69,11 +69,7 @@ fun projectSettingsPage(user: TokenProfile, data: ProjectSettingsData): String =
     )
     main {
         container {
-            linkButton(ButtonVariant.GHOST, small = true, classes = "project-settings__back") {
-                href = Link.Worlds.world(project.worldId).project(project.id).to
-                +"← Back to ${project.name}"
-            }
-            pageHeading(title = "Project settings", subtitle = project.name)
+            pageHeading(title = "Project settings")
             div("settings-page__sections") {
                 section(
                     title = "Chest counts",

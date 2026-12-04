@@ -49,14 +49,6 @@
     background: var(--accent);
 }
 
-.import-review__heading {
-    font-family: var(--font-ui);
-    font-size: var(--text-xl);
-    font-weight: 600;
-    color: var(--text-primary);
-    margin: 0;
-}
-
 .import-review__lead {
     font-family: var(--font-body);
     font-size: var(--text-sm);

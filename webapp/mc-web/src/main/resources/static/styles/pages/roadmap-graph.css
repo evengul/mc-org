@@ -36,7 +36,7 @@
 
 /* 1. Page header -------------------------------------------------------------------- */
 
-/* The roadmap's title and meta line are `.roadmap-title` in roadmap.css, above this card
+/* The roadmap's title and meta line are `pageHeading()`, above this card
    (MCO-505). The Graph / Table switcher beside them went with the Table view (MCO-529). */
 
 /* 2. Start here + graph shape ------------------------------------------------------- */

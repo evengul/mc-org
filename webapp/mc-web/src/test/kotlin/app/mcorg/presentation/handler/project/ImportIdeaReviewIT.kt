@@ -195,7 +195,7 @@ class ImportIdeaReviewIT : WithUser() {
 
         assertEquals(HttpStatusCode.OK, response.status)
         val body = response.bodyAsText()
-        assertContains(body, "Review this import")
+        assertContains(body, "Review import")
         assertContains(body, "Iron Farm Idea")
         // One field for the whole list since MCO-315, not one parameter per row.
         assertContains(body, """name="materials" value="v1;3;""")

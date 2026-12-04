@@ -31,7 +31,7 @@ fun profilePage(user: TokenProfile): String = pageShell(
     )
     main {
         container {
-            pageHeading(title = "${user.minecraftUsername}'s Profile")
+            pageHeading(title = "Profile", meta = user.minecraftUsername)
             div("profile-page__sections") {
                 accountSection()
                 if (user.isSuperAdmin) adminSection()

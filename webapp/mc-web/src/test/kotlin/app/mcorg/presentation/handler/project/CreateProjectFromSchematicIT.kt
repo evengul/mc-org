@@ -272,7 +272,7 @@ class CreateProjectFromSchematicIT : WithUser() {
 
         assertEquals(HttpStatusCode.OK, response.status)
         val body = response.bodyAsText()
-        assertTrue(body.contains("Review this import"), "expected the review page")
+        assertTrue(body.contains("Review import"), "expected the review page")
         assertTrue(body.contains("import-review-table"))
         assertTrue(body.contains("Shulker Loader"), "the provided name is carried into the form")
         assertTrue(

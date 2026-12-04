@@ -1,5 +1,6 @@
 package app.mcorg.presentation.templated.idea.createwizard
 
+import app.mcorg.presentation.templated.dsl.pageHeading
 import app.mcorg.presentation.templated.dsl.primaryButton
 import app.mcorg.presentation.templated.dsl.ghostButton
 import app.mcorg.domain.model.idea.IdeaDraft
@@ -62,8 +63,8 @@ fun draftFormPage(
     )
     main {
         container {
+            pageHeading(title = draft.name ?: "New design")
             div("idea-form-head") {
-                h1("idea-form__title") { +(draft.name ?: "New design") }
                 p("idea-form__subtitle") {
                     +"A name and a category are all you need. Everything else is optional, and it stays private until you share it with the community."
                 }

@@ -97,9 +97,8 @@
        __item) vs 17px (project-list .fl-hero__name). 18px wins — it is a real step in the
        de-facto scale (5 hardcoded uses) where 17px had 2, and the 1px shift is invisible.
        --text-xl absorbs the former --text-heading, which was a third name for the same
-       step: all four call sites (.roadmap-title__name, .import-review__heading,
-       .idea-form__title, .idea-detail__name) are --font-ui / 600 / --text-primary page
-       titles. One step, one name. --text-heading is deliberately NOT defined; it was
+       step: the in-page view titles were all --font-ui / 600 / --text-primary
+       (MCO-721 since moved every page h1 to pageHeading() at 24px). One step, one name. --text-heading is deliberately NOT defined; it was
        documented in docs-product but never existed, and reviving it would restock the
        synonym. The page-level h1 (.page-heading__title) stays a step above at 24px. */
     --text-lg: 18px;

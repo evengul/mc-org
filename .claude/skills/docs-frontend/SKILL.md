@@ -113,7 +113,7 @@ From `design-tokens.css`. Prefer the DSL wrappers; drop to raw classes for ad-ho
 | `container { }` | `.container` | max-width 1080px, centered, horizontal padding |
 | `surface { }` | `.surface` | bg-surface + border + radius (card panel) |
 | `divider()` | `.divider` | 1px top border in `--border` |
-| `pageHeading(title, subtitle?)` | `.page-heading` | `h1` title + optional subtitle |
+| `pageHeading(title, meta?, actions?)` | `.page-heading` | The page's one `h1` (24px), an optional meta line of values under it, and an optional action slot to its right. Every page heads itself with this (MCO-721); no per-page h1 classes. Typography rule: docs-product. |
 
 Utility classes (use directly): `.subtle` (muted
 small text) · `.is-hidden` (display:none) · `.stack` / `.stack--xs` (vertical flex gap) · `.cluster` /

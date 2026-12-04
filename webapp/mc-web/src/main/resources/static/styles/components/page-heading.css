@@ -1,15 +1,22 @@
 /* ========================================
-   PAGE HEADING
-   Title + optional subtitle block at the top of a page below the
-   app-header. Used on settings, profile, admin, and other landing
-   pages with an h1.
+   PAGE HEADING (MCO-721)
+   The one h1 on a page, drawn by pageHeading(): title, an optional meta
+   line of values under it, and optional actions to its right.
    ======================================== */
 
 .page-heading {
     display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: var(--space-4);
+    margin-block: var(--space-5) var(--space-5);
+}
+
+.page-heading__text {
+    display: flex;
     flex-direction: column;
     gap: var(--space-1);
-    margin-block: var(--space-5) var(--space-5);
+    min-width: 0;
 }
 
 .page-heading__title {
@@ -18,10 +25,19 @@
     font-weight: 600;
     color: var(--text-primary);
     margin: 0;
+    overflow-wrap: anywhere;
 }
 
-.page-heading__subtitle {
+.page-heading__meta {
+    font-family: var(--font-body);
     color: var(--text-muted);
-    font-size: var(--text-sm);
+    font-size: 13px;
     margin: 0;
+}
+
+.page-heading__actions {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    flex-shrink: 0;
 }

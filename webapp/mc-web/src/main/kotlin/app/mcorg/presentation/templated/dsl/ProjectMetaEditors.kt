@@ -77,7 +77,7 @@ fun projectNameEditFragment(project: Project): String =
     }
 
 private fun DIV.nameViewInner(project: Project) {
-    h1("project-detail__name") { +project.name }
+    pageHeadingTitle(project.name)
     editTrigger("${metaBase(project)}/name?mode=edit", nameFieldId(project.id), "Edit project name")
 }
 

@@ -298,7 +298,7 @@ class WorldRoadmapIT : WithUser() {
 
         assertEquals(HttpStatusCode.OK, response.status)
         val body = response.bodyAsText()
-        assertContains(body, "roadmap-title__name")
+        assertContains(body, "page-heading__title")
         assertFalse(body.contains("roadmap-table"), "there is no table view to render")
         assertFalse(body.contains("rmg-viewswitch"), "and nothing to switch between")
 
@@ -354,7 +354,7 @@ class WorldRoadmapIT : WithUser() {
 
         val body = client.get("/worlds/$worldId/roadmap") { addAuthCookie(this) }.bodyAsText()
 
-        assertContains(body, "roadmap-title__name", message = "no heading on an empty world")
+        assertContains(body, "page-heading__title", message = "no heading on an empty world")
         assertContains(body, "Headed Empty World", message = "the meta line names the world")
         assertContains(body, "0 projects")
         assertFalse(body.contains("0 layers"), "nothing to measure, so no measurement")

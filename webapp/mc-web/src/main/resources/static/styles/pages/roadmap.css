@@ -4,14 +4,6 @@
    view (MCO-529); everything else on the page is roadmap-graph.css.
    ========================================================================== */
 
-.roadmap-title {
-    margin-bottom: var(--space-5);
-    display: flex;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: var(--space-4);
-    flex-wrap: wrap;
-}
 
 /* MCO-460 — circular supply. Sits above the card because a loop makes any order on the page
    a guess; saying so afterwards would be the wrong way round. Bordered rather than tinted
@@ -81,18 +73,5 @@
     }
 }
 
-.roadmap-title__name {
-    font-family: var(--font-ui);
-    font-size: var(--text-xl);
-    font-weight: 600;
-    color: var(--text-primary);
-    margin: 0;
-}
 
-.roadmap-title__meta {
-    font-family: var(--font-ui);
-    font-size: var(--text-xs);
-    color: var(--text-muted);
-    margin-top: var(--space-1);
-}
 
