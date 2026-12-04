@@ -106,12 +106,28 @@ object OutboundHttp {
         }
     }
 
+    /**
+     * The skin texture download (MCO-722). A separate client because it wants what [api] must not do:
+     * **no redirects** (the URL is held to Mojang's texture host before the call, and a 3xx would
+     * walk off it), and no retry or content negotiation, which a PNG has no use for. The caller
+     * bounds the body; this client only bounds the time.
+     */
+    val textures: HttpClient = HttpClient(engine) {
+        followRedirects = false
+        install(HttpTimeout) {
+            requestTimeoutMillis = API_TIMEOUT_MS
+            connectTimeoutMillis = CONNECT_TIMEOUT_MS
+            socketTimeoutMillis = API_TIMEOUT_MS
+        }
+    }
+
     /** Idempotent: Ktor's `close()` is a compare-and-set on both the client and the engine. */
     fun shutdown() {
         // Logged so a production shutdown shows the hook ran; nothing else in this path speaks.
         logger.info("Closing outbound HTTP clients")
         api.close()
         webhook.close()
+        textures.close()
         engine.close()
     }
 

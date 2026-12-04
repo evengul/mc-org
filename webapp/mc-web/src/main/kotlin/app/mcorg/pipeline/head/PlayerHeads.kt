@@ -7,8 +7,18 @@ import app.mcorg.pipeline.Result
 import app.mcorg.pipeline.SafeSQL
 import app.mcorg.pipeline.Step
 import app.mcorg.pipeline.failure.AppFailure
-import io.ktor.client.statement.readRawBytes
-import io.ktor.http.HttpMethod
+import app.mcorg.config.OutboundHttp
+import io.ktor.client.request.accept
+import io.ktor.client.request.header
+import io.ktor.client.request.prepareGet
+import io.ktor.client.statement.bodyAsChannel
+import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
+import io.ktor.http.contentLength
+import io.ktor.http.isSuccess
+import io.ktor.utils.io.readRemaining
+import kotlinx.coroutines.CancellationException
+import kotlinx.io.readByteArray
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.slf4j.LoggerFactory
@@ -182,8 +192,9 @@ object RecordSkinUrlStep : Step<MinecraftProfile, AppFailure.DatabaseError, Unit
 }
 
 /**
- * Skin URL, then [SkinHeadRenderer]. One [app.mcorg.config.ApiProvider] call, so it is on the shared
- * client (timeouts, retry) and fakeable like every other outbound call.
+ * Skin URL, then [SkinHeadRenderer]. One call on [OutboundHttp.textures], which follows no redirect,
+ * has timeouts, and bounds the body at [SkinHeadRenderer.MAX_SKIN_BYTES]. A test points it at WireMock
+ * through `AppConfig.mojangTexturesBaseUrl`.
  *
  * The URL is stored data that came out of a profile response, so it is held to Mojang's texture host
  * and path shape before anything is fetched (an SSRF guard), and the request goes to the configured
@@ -200,15 +211,37 @@ internal object FetchSkinHeadStep : Step<String, AppFailure, ByteArray> {
             logger.warn("Refused a skin URL that is not on the texture host")
             return Result.failure(AppFailure.ApiError.UnknownError)
         }
-        val skin = MojangTexturesApiConfig.getProvider()
-            .request<Unit, ByteArray>(
-                HttpMethod.Get, MojangTexturesApiConfig.getTextureUrl(path), { _, _ -> }, { _, _ -> },
-            ) { it.readRawBytes() }
-            .process(Unit)
-            .let { if (it is Result.Success) it.value else return Result.failure(AppFailure.ApiError.UnknownError) }
+        val skin = download(MojangTexturesApiConfig.getTextureUrl(path))
+            ?: return Result.failure(AppFailure.ApiError.UnknownError)
 
         val head = SkinHeadRenderer.render(skin) ?: return Result.failure(AppFailure.ApiError.UnknownError)
         return Result.success(head)
+    }
+
+    /**
+     * The body of a 2xx answer, or null. A redirect is a failure (the client does not follow one),
+     * and a body over [SkinHeadRenderer.MAX_SKIN_BYTES] is refused from its Content-Length when it
+     * names one, and otherwise by reading at most one byte past the limit.
+     */
+    private suspend fun download(url: String): ByteArray? = try {
+        OutboundHttp.textures.prepareGet(url) {
+            header(HttpHeaders.UserAgent, OutboundHttp.USER_AGENT)
+            accept(ContentType.Image.PNG)
+        }.execute { response ->
+            val declared = response.contentLength()
+            when {
+                !response.status.isSuccess() -> null
+                declared != null && declared > SkinHeadRenderer.MAX_SKIN_BYTES -> null
+                else -> response.bodyAsChannel().readRemaining(SkinHeadRenderer.MAX_SKIN_BYTES + 1L).readByteArray()
+                    .takeIf { it.size <= SkinHeadRenderer.MAX_SKIN_BYTES }
+            }
+        }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        // The type only: a driver or client message can name the URL.
+        logger.warn("Skin download failed: {}", e::class.simpleName)
+        null
     }
 
     /** The `/texture/<hash>` path of [url], or null unless it is on `textures.minecraft.net` (http or https). */
