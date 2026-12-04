@@ -1,5 +1,6 @@
 package app.mcorg.presentation.templated.dsl.pages
 
+import app.mcorg.presentation.templated.dsl.label
 import app.mcorg.presentation.templated.dsl.sectionHeading
 import app.mcorg.presentation.templated.dsl.emptyNote
 import app.mcorg.domain.model.project.ProjectState
@@ -1309,7 +1310,7 @@ private fun FlowContent.shelvedSection(view: RoadmapGraphView) {
                 a(classes = "rmg-chip") {
                     href = "/worlds/${view.roadmap.worldId}/projects/${project.projectId}"
                     span("rmg-chip__name") { +project.name }
-                    span("rmg-chip__note ${toneClass(Tone.MUTED)}") { +project.state.name.lowercase() }
+                    span("rmg-chip__note ${toneClass(Tone.MUTED)}") { +project.state.label.lowercase() }
                 }
             }
         }

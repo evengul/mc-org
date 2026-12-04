@@ -1,5 +1,6 @@
 package app.mcorg.presentation.templated.dsl.components
 
+import app.mcorg.presentation.templated.utils.toPrettyEnumName
 import app.mcorg.presentation.templated.utils.formatAsExpiry
 import app.mcorg.presentation.hxConfirm
 import app.mcorg.presentation.templated.dsl.primaryButton
@@ -39,7 +40,7 @@ fun FlowContent.pendingInvitationsSection(invitations: List<Invite>) {
  * joined world lands in the list and the section goes with its last row.
  */
 fun FlowContent.invitationRow(invitation: Invite) {
-    val role = invitation.role.name.lowercase().replaceFirstChar { it.uppercase() }
+    val role = invitation.role.toPrettyEnumName()
     val rowId = "pending-invitation-${invitation.id}"
     div {
         id = rowId

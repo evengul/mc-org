@@ -12,8 +12,6 @@ fun IdeaCategory?.label(): String = when (this) {
     else -> name.replace('_', ' ').lowercase().replaceFirstChar { it.uppercase() }
 }
 
-fun <T : Enum<*>> T?.toPrettyEnumName(): String {
-    return this?.name?.split('_')?.joinToString(" ") { word ->
-        word.lowercase().replaceFirstChar { it.uppercase() }
-    } ?: ""
-}
+/** An enum as a label: sentence case, "MID_GAME" as "Mid game". Never the raw name (MCO-616). */
+fun <T : Enum<*>> T?.toPrettyEnumName(): String =
+    this?.name?.replace('_', ' ')?.lowercase()?.replaceFirstChar { it.uppercase() } ?: ""
