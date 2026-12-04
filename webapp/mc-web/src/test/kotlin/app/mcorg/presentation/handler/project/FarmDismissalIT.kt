@@ -297,7 +297,7 @@ class FarmDismissalIT : WithUser() {
             parameterSetter = { stmt, _ ->
                 stmt.setString(1, name)
                 stmt.setInt(2, worldId)
-                stmt.setString(3, ProjectState.ACTIVE.name)
+                stmt.setString(3, ProjectState.OPEN.name)
             }
         ).process(Unit)
         (result as Result.Success).value

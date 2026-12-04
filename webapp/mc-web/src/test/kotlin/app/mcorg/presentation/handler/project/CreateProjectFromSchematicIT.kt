@@ -111,7 +111,7 @@ class CreateProjectFromSchematicIT : WithUser() {
         assertTrue(redirect.startsWith("/worlds/$worldId/projects/"))
 
         val projectId = redirect.substringAfterLast("/").toInt()
-        assertEquals("ACTIVE" to "RESOURCE_GATHERING", getProjectStateAndStage(projectId))
+        assertEquals("OPEN", getProjectState(projectId))
         assertEquals(expectedItemCount, countResourceRows(projectId))
         assertEquals("Shulker Loader", getProjectName(projectId))
     }
@@ -220,11 +220,11 @@ class CreateProjectFromSchematicIT : WithUser() {
         (result as Result.Success).value
     }
 
-    private fun getProjectStateAndStage(projectId: Int): Pair<String, String> = runBlocking {
-        val result = DatabaseSteps.query<Unit, Pair<String, String>>(
-            sql = SafeSQL.select("SELECT state, stage FROM projects WHERE id = ?"),
+    private fun getProjectState(projectId: Int): String = runBlocking {
+        val result = DatabaseSteps.query<Unit, String>(
+            sql = SafeSQL.select("SELECT state FROM projects WHERE id = ?"),
             parameterSetter = { stmt, _ -> stmt.setInt(1, projectId) },
-            resultMapper = { rs -> rs.next(); rs.getString("state") to rs.getString("stage") }
+            resultMapper = { rs -> rs.next(); rs.getString("state") }
         ).process(Unit)
         (result as Result.Success).value
     }
@@ -458,7 +458,7 @@ class CreateProjectFromSchematicIT : WithUser() {
         assertEquals(HttpStatusCode.SeeOther, response.status, response.bodyAsText())
         val projectId = response.headers["Location"]!!.substringAfterLast("/").toInt()
         assertEquals("Reviewed Build", getProjectName(projectId))
-        assertEquals("ACTIVE" to "RESOURCE_GATHERING", getProjectStateAndStage(projectId))
+        assertEquals("OPEN", getProjectState(projectId))
         assertEquals(
             listOf("minecraft:oak_planks" to 12, "minecraft:stone" to 64),
             readRequirements(projectId),

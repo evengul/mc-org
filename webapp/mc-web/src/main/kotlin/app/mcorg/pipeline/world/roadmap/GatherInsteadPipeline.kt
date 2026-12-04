@@ -36,16 +36,15 @@ suspend fun ApplicationCall.handleGatherInstead() {
             FROM projects p
             WHERE p.id = ?
               AND p.world_id = ?
-              AND p.state IN (?, ?, ?)
+              AND p.state IN (?, ?)
               AND EXISTS (SELECT 1 FROM project_supplied_items s WHERE s.project_id = p.id)
             ON CONFLICT (project_id) DO UPDATE SET created_at = project_gather_instead.created_at
         """.trimIndent()),
         parameterSetter = { statement, _ ->
             statement.setInt(1, projectId)
             statement.setInt(2, worldId)
-            statement.setString(3, ProjectState.PENDING.name)
-            statement.setString(4, ProjectState.ACTIVE.name)
-            statement.setString(5, ProjectState.PAUSED.name)
+            statement.setString(3, ProjectState.OPEN.name)
+            statement.setString(4, ProjectState.PAUSED.name)
         }
     ).process(Unit)
 

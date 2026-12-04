@@ -104,11 +104,28 @@ class EventEnvelopeTest {
         val json = EventEnvelope.serialize(
             ProjectStatusChanged(
                 worldId = 1, actorId = 7, timestamp = ts, projectId = 9,
-                previousState = ProjectState.PENDING, newState = ProjectState.ACTIVE,
+                previousState = ProjectState.OPEN, newState = ProjectState.OPEN,
                 actorName = "even", projectName = "Iron Farm",
             )
         )
         val data = (Json.parseToJsonElement(json).jsonObject["data"] as JsonObject)
         assertEquals("Iron Farm", data["project_name"]!!.jsonPrimitive.content)
+    }
+
+    @Test
+    fun `ProjectStatusChanged keeps the states the wire contract has always spelled (MCO-579)`() {
+        val json = EventEnvelope.serialize(
+            ProjectStatusChanged(
+                worldId = 1, actorId = 7, timestamp = ts, projectId = 9,
+                previousState = ProjectState.SHELVED, newState = ProjectState.OPEN,
+            )
+        )
+        val data = (Json.parseToJsonElement(json).jsonObject["data"] as JsonObject)
+        assertEquals("ARCHIVED", data["previous_state"]!!.jsonPrimitive.content)
+        assertEquals("ACTIVE", data["new_state"]!!.jsonPrimitive.content)
+        assertEquals(
+            listOf("PAUSED", "DONE", "DECOMMISSIONED"),
+            listOf(ProjectState.PAUSED, ProjectState.DONE, ProjectState.DECOMMISSIONED).map { it.wireName() },
+        )
     }
 }

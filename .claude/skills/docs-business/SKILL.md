@@ -21,7 +21,6 @@ Domain rules, workflows, and constraints for MC-ORG.
 | Task assignment requires world membership | Validation step |
 | No cross-world dependencies | Validation step |
 | All worlds private by default | Invitation-only |
-| Stage transitions are audited | `project_stage_changes` table |
 | Global admins bypass world membership checks | `AuthPlugin` |
 | idea_id → SET NULL on idea delete (not cascade) | DB schema |
 
@@ -52,33 +51,29 @@ sides of the line.
 
 ---
 
-## Project Lifecycle (Stages and States)
+## Project Lifecycle (State)
 
-Stage — where the project is in its build journey (ordered):
-
-```
-IDEA → DESIGN → PLANNING → RESOURCE_GATHERING → BUILDING → TESTING → COMPLETED
-```
-
-- Can skip stages (e.g., IDEA → COMPLETED for simple projects)
-- Can move backwards (e.g., BUILDING → PLANNING for redesigns)
-- All transitions logged in `project_stage_changes` table
-- Manual transitions by MEMBER+
-
-State — lifecycle/activity status, orthogonal to stage:
+There is no stage (removed in MCO-579; the `stage` column and `project_stage_changes` linger until the owner
+approves dropping them, and nothing reads or writes them). A project has one stored state, and
+"planned" versus "building" is derived:
 
 ```
-PENDING / ACTIVE / PAUSED / DONE / CANCELLED / ARCHIVED / DECOMMISSIONED
+OPEN / PAUSED / DONE / SHELVED / DECOMMISSIONED
 ```
 
-- Transitions are restricted — `ProjectState.allowedTransitions()` is the state
-  machine (e.g. ACTIVE → PAUSED/DONE/CANCELLED; ARCHIVED → PENDING only)
-- DONE, CANCELLED, ARCHIVED, DECOMMISSIONED are terminal (`isTerminal`)
-- **DONE means producing.** Only a DONE project's productions count as world supply.
+- **OPEN** reads as *planned* until anything is collected (`resource_gathering_progress.collected > 0`) or any
+  task is done, then *building*. The rule lives in `ProjectPhase.of(state, started)` and is computed in SQL
+  as `started` (see `GetProjectByIdStep`, `GetProjectListStep`, `GetStartedProjectsStep`).
+- Transitions are restricted — `ProjectState.allowedTransitions()` is the state machine
+  (OPEN → PAUSED/DONE/SHELVED; SHELVED → OPEN only)
+- DONE, SHELVED, DECOMMISSIONED are terminal (`isTerminal`)
+- **DONE means producing.** Only a DONE project's productions count as world supply. Seam never sets DONE itself.
+- **SHELVED** replaced Cancelled and Archived (migration V2_88_0).
 - **DECOMMISSIONED** (MCO-541) = built, worked, stopped supplying (moved base, a version broke
   the farm). Reachable only from DONE; returns to DONE without re-import. Supplies nothing and
-  blocks nothing; records an optional reason and date. Not the same as ARCHIVED, which also
-  holds projects that were never built.
+  blocks nothing; records an optional reason and date.
+- The webhook and `/api/v1` still spell OPEN as `ACTIVE` and SHELVED as `ARCHIVED` (`wireName()`,
+  `legacyApiState()`) until seam-discord and seam-mod are updated.
 
 ---
 

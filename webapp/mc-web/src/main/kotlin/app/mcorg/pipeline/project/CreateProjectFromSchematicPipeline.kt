@@ -607,8 +607,8 @@ private data class CreateProjectFromSchematicStep(val worldId: Int) : Step<Schem
                 override suspend fun process(input: SchematicProject): Result<AppFailure.DatabaseError, Int> {
                     val projectIdResult = DatabaseSteps.update<SchematicProject>(
                         sql = SafeSQL.insert("""
-                            INSERT INTO projects (world_id, name, description, stage, state, location_x, location_y, location_z, location_dimension)
-                            VALUES (?, ?, '', 'RESOURCE_GATHERING', 'ACTIVE', NULL, NULL, NULL, NULL)
+                            INSERT INTO projects (world_id, name, description, state, location_x, location_y, location_z, location_dimension)
+                            VALUES (?, ?, '', 'OPEN', NULL, NULL, NULL, NULL)
                             RETURNING id
                         """.trimIndent()),
                         parameterSetter = { statement, project ->

@@ -43,8 +43,8 @@ class WorldsPageHeroIT : WithUser() {
     @Test
     fun `each active-projects peek row links straight to its project`() = testApplication {
         val worldId = createWorld("Hero IT Peek World")
-        val activeId = createProject(worldId, "Peek Active Project", state = "ACTIVE")
-        val pendingId = createProject(worldId, "Peek Pending Project", state = "PENDING")
+        val activeId = startProject(createProject(worldId, "Peek Active Project", state = "OPEN"))
+        val pendingId = createProject(worldId, "Peek Pending Project", state = "OPEN")
         makeHero(worldId)
 
         installWorldRoutes()
@@ -59,13 +59,13 @@ class WorldsPageHeroIT : WithUser() {
     @Test
     fun `hero counts projects by state, leaving shelved work out of the total`() = testApplication {
         val worldId = createWorld("Hero IT Tally World")
-        createProject(worldId, "Tally Active", state = "ACTIVE")
-        createProject(worldId, "Tally Pending One", state = "PENDING")
-        createProject(worldId, "Tally Pending Two", state = "PENDING")
+        startProject(createProject(worldId, "Tally Active", state = "OPEN"))
+        createProject(worldId, "Tally Pending One", state = "OPEN")
+        createProject(worldId, "Tally Pending Two", state = "OPEN")
         createProject(worldId, "Tally Done", state = "DONE")
         // Shelved: counted nowhere, so the parts still sum to the total.
-        createProject(worldId, "Tally Cancelled", state = "CANCELLED")
-        createProject(worldId, "Tally Archived", state = "ARCHIVED")
+        createProject(worldId, "Tally Cancelled", state = "SHELVED")
+        createProject(worldId, "Tally Archived", state = "SHELVED")
         makeHero(worldId)
 
         installWorldRoutes()
@@ -78,7 +78,7 @@ class WorldsPageHeroIT : WithUser() {
     @Test
     fun `hero shows no completion percentage or progress bar`() = testApplication {
         val worldId = createWorld("Hero IT No Percent World")
-        createProject(worldId, "No Percent Project", state = "ACTIVE")
+        createProject(worldId, "No Percent Project", state = "OPEN")
         makeHero(worldId)
 
         installWorldRoutes()
@@ -92,7 +92,7 @@ class WorldsPageHeroIT : WithUser() {
     @Test
     fun `hero offers a new-project nudge aimed at the pick-a-door menu`() = testApplication {
         val worldId = createWorld("Hero IT Nudge World")
-        createProject(worldId, "Nudge Project", state = "ACTIVE")
+        createProject(worldId, "Nudge Project", state = "OPEN")
         makeHero(worldId)
 
         installWorldRoutes()
@@ -150,6 +150,15 @@ class WorldsPageHeroIT : WithUser() {
             )
         )
         (result as Result.Success).value
+    }
+
+    /** Anything done is what turns an open project from planned to building (MCO-579). */
+    private fun startProject(projectId: Int): Int = runBlocking {
+        DatabaseSteps.update<Unit>(
+            sql = SafeSQL.insert("INSERT INTO action_task (project_id, name, completed) VALUES (?, 'Started', TRUE) RETURNING id"),
+            parameterSetter = { stmt, _ -> stmt.setInt(1, projectId) }
+        ).process(Unit)
+        projectId
     }
 
     private fun createProject(worldId: Int, name: String, state: String): Int = runBlocking {

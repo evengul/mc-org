@@ -150,7 +150,7 @@ data class ProjectCreated(
     }
 }
 
-/** A project moved between lifecycle states (PENDING → ACTIVE → DONE …). */
+/** A project moved between lifecycle states (OPEN → DONE …). */
 data class ProjectStatusChanged(
     override val worldId: Int,
     override val actorId: Int?,
@@ -165,8 +165,8 @@ data class ProjectStatusChanged(
     override fun data() = buildJsonObject {
         put("project_id", projectId)
         put("project_name", projectName)
-        put("previous_state", previousState.name)
-        put("new_state", newState.name)
+        put("previous_state", previousState.wireName())
+        put("new_state", newState.wireName())
     }
 }
 
@@ -322,4 +322,16 @@ data class ProjectUnblocked(
         put("unblocked_by_project_id", unblockedByProjectId)
         put("unblocked_by_name", unblockedByName)
     }
+}
+
+/**
+ * A project state as the webhook has always spelled it. OPEN goes out as ACTIVE and SHELVED as
+ * ARCHIVED (MCO-579) so subscribers written against the old vocabulary keep rendering; the payload
+ * is part of the wire contract (documentation/webhook-contract.md), so renaming it is the
+ * consumer's call, not a side effect of the model change.
+ */
+internal fun ProjectState.wireName(): String = when (this) {
+    ProjectState.OPEN -> "ACTIVE"
+    ProjectState.SHELVED -> "ARCHIVED"
+    else -> name
 }

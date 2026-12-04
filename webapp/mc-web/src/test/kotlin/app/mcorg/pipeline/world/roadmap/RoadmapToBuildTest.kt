@@ -1,6 +1,5 @@
 package app.mcorg.pipeline.world.roadmap
 
-import app.mcorg.domain.model.project.ProjectStage
 import app.mcorg.domain.model.project.ProjectState
 import app.mcorg.domain.model.world.Roadmap
 import app.mcorg.domain.model.world.RoadmapCycle
@@ -24,10 +23,9 @@ import kotlin.test.assertTrue
  */
 class RoadmapToBuildTest {
 
-    private fun node(id: Int, name: String, state: ProjectState = ProjectState.PENDING) = RoadmapNode(
+    private fun node(id: Int, name: String, state: ProjectState = ProjectState.OPEN) = RoadmapNode(
         projectId = id,
         projectName = name,
-        stage = ProjectStage.PLANNING,
         state = state,
         tasksTotal = 0,
         tasksCompleted = 0,
@@ -59,10 +57,10 @@ class RoadmapToBuildTest {
         )
 
     private val moss = node(1, "Moss farm", ProjectState.DONE)
-    private val yams = node(10, "Storage System YAMS", ProjectState.ACTIVE)
-    private val library = node(11, "Copper Library", ProjectState.ACTIVE)
-    private val witch = node(20, "Witch hut farm", ProjectState.ACTIVE)
-    private val cobble = node(21, "Cobble farm", ProjectState.ACTIVE)
+    private val yams = node(10, "Storage System YAMS", ProjectState.OPEN)
+    private val library = node(11, "Copper Library", ProjectState.OPEN)
+    private val witch = node(20, "Witch hut farm", ProjectState.OPEN)
+    private val cobble = node(21, "Cobble farm", ProjectState.OPEN)
     private val iron = node(22, "Earlygame iron farm", ProjectState.PAUSED)
     private val bartering = node(23, "Bartering setup")
     private val guardian = node(24, "Guardian farm")
@@ -189,8 +187,8 @@ class RoadmapToBuildTest {
 
     @Test
     fun `a goal past the panels reads planned or building by the same rule as a farm`() {
-        assertEquals("○ planned", RoadmapToBuild.stateLabel(ProjectState.ACTIVE, started = false), "an untouched import")
-        assertEquals("◐ building", RoadmapToBuild.stateLabel(ProjectState.PENDING, started = true))
+        assertEquals("○ planned", RoadmapToBuild.stateLabel(ProjectState.OPEN, started = false), "an untouched import")
+        assertEquals("◐ building", RoadmapToBuild.stateLabel(ProjectState.OPEN, started = true))
         assertEquals("‖ paused", RoadmapToBuild.stateLabel(ProjectState.PAUSED, started = true))
     }
 
@@ -198,7 +196,7 @@ class RoadmapToBuildTest {
 
     /** Frame 5A's world, cut down: every farm planned, nothing ordered. */
     private fun nothingBuilt() = partiallyBuilt().let { world ->
-        world.copy(nodes = world.nodes.map { if (it.projectId in 20..25) it.copy(state = ProjectState.PENDING) else it })
+        world.copy(nodes = world.nodes.map { if (it.projectId in 20..25) it.copy(state = ProjectState.OPEN) else it })
     }
 
     @Test
@@ -237,10 +235,10 @@ class RoadmapToBuildTest {
 
     @Test
     fun `with nothing producing, goals rank by what the farms being built will supply`() {
-        val slime = node(12, "New slime farm", ProjectState.ACTIVE)
+        val slime = node(12, "New slime farm", ProjectState.OPEN)
         // The moss farm too: nothing produces, so every goal's supply ties at zero.
         val world = nothingBuilt().let { w ->
-            w.copy(nodes = w.nodes.map { if (it.projectId == moss.projectId) it.copy(state = ProjectState.PENDING) else it } + slime)
+            w.copy(nodes = w.nodes.map { if (it.projectId == moss.projectId) it.copy(state = ProjectState.OPEN) else it } + slime)
         }
         // Demand alone would put the hand-only slime farm second: 100,000 against the Library's 7,000.
         val demand = mapOf(yams.projectId to 240_000L, slime.projectId to 100_000L, library.projectId to 7_000L)
@@ -380,7 +378,7 @@ class RoadmapToBuildTest {
     @Test
     fun `a deep line is a numbered chain, every farm in it`() {
         val chain = (30..37).map { node(it, "Link $it") }
-        val final = node(99, "Megabase", ProjectState.ACTIVE)
+        val final = node(99, "Megabase", ProjectState.OPEN)
         val done = node(98, "Old farm", ProjectState.DONE)
         val edges = listOf(edge(final, done, "Stone", 10), edge(final, chain.last(), "Thing", 10)) +
             chain.zipWithNext().map { (a, b) -> edge(b, a, "Thing", 10) }
@@ -492,7 +490,7 @@ class RoadmapToBuildTest {
 
     @Test
     fun `a panel nothing unbuilt feeds gets no upcoming rope`() {
-        val castle = node(12, "Deepslate castle", ProjectState.ACTIVE)
+        val castle = node(12, "Deepslate castle", ProjectState.OPEN)
         val world = partiallyBuilt().let { it.copy(nodes = it.nodes + castle) }
         val toBuild = RoadmapToBuild.of(world, RoadmapGraphLayout.terminalsOf(world, mapOf(castle.projectId to 23_000L)))
 

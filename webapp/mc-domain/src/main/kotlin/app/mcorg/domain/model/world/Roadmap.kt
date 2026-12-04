@@ -1,6 +1,5 @@
 package app.mcorg.domain.model.world
 
-import app.mcorg.domain.model.project.ProjectStage
 import app.mcorg.domain.model.project.ProjectState
 
 /**
@@ -73,7 +72,7 @@ data class Roadmap(
      */
     fun getStatistics(): RoadmapStatistics = RoadmapStatistics(
         totalProjects = nodes.size,
-        completedProjects = nodes.count { it.stage == ProjectStage.COMPLETED },
+        completedProjects = nodes.count { it.state == ProjectState.DONE },
         blockedProjects = nodes.count { it.isBlocked },
         rootProjects = getRootNodes().size,
         leafProjects = getLeafNodes().size,
@@ -89,10 +88,9 @@ data class Roadmap(
 data class RoadmapNode(
     val projectId: Int,
     val projectName: String,
-    val stage: ProjectStage,
     /**
-     * Lifecycle state — the axis the rest of the app blocks and groups on. [stage] tracks
-     * progress *within* a project; DONE vs not-DONE is what decides whether this node
+     * Lifecycle state — the axis the rest of the app blocks and groups on.
+     * DONE vs not-DONE is what decides whether this node
      * still blocks the ones downstream of it.
      */
     val state: ProjectState,
@@ -111,27 +109,6 @@ data class RoadmapNode(
     } else {
         0
     }
-
-    /**
-     * Checks if this project is ready to start (all dependencies completed)
-     */
-    fun isReadyToStart(): Boolean = !isBlocked && stage == ProjectStage.IDEA
-
-    /**
-     * Checks if this project is in progress
-     */
-    fun isInProgress(): Boolean = stage in listOf(
-        ProjectStage.DESIGN,
-        ProjectStage.PLANNING,
-        ProjectStage.RESOURCE_GATHERING,
-        ProjectStage.BUILDING,
-        ProjectStage.TESTING
-    )
-
-    /**
-     * Checks if this project is completed
-     */
-    fun isCompleted(): Boolean = stage == ProjectStage.COMPLETED
 
     /**
      * Gets the count of blocking dependencies

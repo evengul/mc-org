@@ -1,7 +1,6 @@
 package app.mcorg.presentation.handler.project
 
 import app.mcorg.domain.model.minecraft.MinecraftVersion
-import app.mcorg.domain.model.project.ProjectStage
 import app.mcorg.event.IdeaImported
 import app.mcorg.event.ProjectCreated
 import app.mcorg.event.actorDisplayName
@@ -576,7 +575,7 @@ class ImportIdeaReviewIT : WithUser() {
         // MCO-298's lifecycle, reached through the idea door. DONE is the producing condition
         // (MCO-287), so this is what makes it supply rather than promise.
         assertEquals(
-            ProjectStage.COMPLETED.name to ProjectState.DONE.name,
+            ProjectState.DONE.name,
             readLifecycle(projectId),
         )
         assertEquals(
@@ -707,7 +706,7 @@ class ImportIdeaReviewIT : WithUser() {
         val projectId = response.headers["Location"]!!.substringAfterLast("/").toInt()
 
         assertEquals(
-            ProjectStage.RESOURCE_GATHERING.name to ProjectState.ACTIVE.name,
+            ProjectState.OPEN.name,
             readLifecycle(projectId),
             "an unticked box must leave the common case exactly as it was",
         )
@@ -1114,11 +1113,11 @@ class ImportIdeaReviewIT : WithUser() {
         (result as Result.Success).value
     }
 
-    private fun readLifecycle(projectId: Int): Pair<String, String> = runBlocking {
-        val result = DatabaseSteps.query<Int, Pair<String, String>>(
-            sql = SafeSQL.select("SELECT stage, state FROM projects WHERE id = ?"),
+    private fun readLifecycle(projectId: Int): String = runBlocking {
+        val result = DatabaseSteps.query<Int, String>(
+            sql = SafeSQL.select("SELECT state FROM projects WHERE id = ?"),
             parameterSetter = { stmt, id -> stmt.setInt(1, id) },
-            resultMapper = { rs -> rs.next(); rs.getString("stage") to rs.getString("state") }
+            resultMapper = { rs -> rs.next(); rs.getString("state") }
         ).process(projectId)
         (result as Result.Success).value
     }

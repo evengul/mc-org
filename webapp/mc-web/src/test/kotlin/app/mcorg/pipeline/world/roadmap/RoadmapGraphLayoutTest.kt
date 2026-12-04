@@ -1,6 +1,5 @@
 package app.mcorg.pipeline.world.roadmap
 
-import app.mcorg.domain.model.project.ProjectStage
 import app.mcorg.domain.model.project.ProjectState
 import app.mcorg.domain.model.world.Roadmap
 import app.mcorg.domain.model.world.RoadmapEdge
@@ -27,14 +26,13 @@ class RoadmapGraphLayoutTest {
     private fun node(
         id: Int,
         name: String,
-        state: ProjectState = ProjectState.ACTIVE,
+        state: ProjectState = ProjectState.OPEN,
         layer: Int = 0,
         tasksTotal: Int = 0,
         tasksCompleted: Int = 0,
     ) = RoadmapNode(
         projectId = id,
         projectName = name,
-        stage = ProjectStage.PLANNING,
         state = state,
         tasksTotal = tasksTotal,
         tasksCompleted = tasksCompleted,
@@ -211,7 +209,7 @@ class RoadmapGraphLayoutTest {
     @Test
     fun `finished and cancelled projects are not among the farms still to build`() {
         val farm = node(1, "Cobble farm", ProjectState.DONE)
-        val cancelled = node(2, "Abandoned", ProjectState.CANCELLED, layer = 1)
+        val cancelled = node(2, "Abandoned", ProjectState.SHELVED, layer = 1)
         val active = node(3, "Slime farm", layer = 1)
         val terminal = node(4, "Storage", layer = 2)
         val edges = listOf(

@@ -1,5 +1,6 @@
 package app.mcorg.api
 
+import app.mcorg.domain.model.project.ProjectState
 import app.mcorg.config.AppConfig
 import app.mcorg.domain.model.user.Role
 import app.mcorg.domain.model.user.TokenProfile
@@ -242,8 +243,8 @@ suspend fun ApplicationCall.handleGetWorldProjects() {
         ProjectDto(
             id = p.id,
             name = p.name,
-            stage = p.stage.name,
-            state = p.state.name,
+            stage = legacyApiStage(p.state),
+            state = legacyApiState(p.state),
             resources = resources.map {
                 ResourceDto(
                     itemId = it.itemId,
@@ -879,3 +880,19 @@ private suspend fun ApplicationCall.resolveProjectForUser(projectId: Int): Int? 
  */
 private fun apiProfile(userId: Int): TokenProfile =
     TokenProfile(id = userId, uuid = "", minecraftUsername = "", displayName = "", roles = emptyList())
+
+/**
+ * The mod still reads the pre-MCO-579 vocabulary (`stage`, and `state` as ACTIVE/PENDING/CANCELLED/
+ * ARCHIVED), so the API says it in those words until the mod is updated. OPEN reads as ACTIVE and
+ * SHELVED as ARCHIVED; nothing richer can be said without the progress the list query does not send.
+ */
+internal fun legacyApiState(state: ProjectState): String = when (state) {
+    ProjectState.OPEN -> "ACTIVE"
+    ProjectState.SHELVED -> "ARCHIVED"
+    else -> state.name
+}
+
+internal fun legacyApiStage(state: ProjectState): String = when (state) {
+    ProjectState.DONE, ProjectState.DECOMMISSIONED -> "COMPLETED"
+    else -> "RESOURCE_GATHERING"
+}

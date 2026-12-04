@@ -27,7 +27,7 @@ class FarmAsksTest {
         rate("minecraft:oak_log", 38_100, "Azalea Mode", 17, 6),
     )
 
-    private fun edge(consumer: Int, name: String, itemId: String, quantity: Long, state: ProjectState = ProjectState.ACTIVE) =
+    private fun edge(consumer: Int, name: String, itemId: String, quantity: Long, state: ProjectState = ProjectState.OPEN) =
         ProjectResourceEdge(
             consumerId = consumer,
             consumerName = name,

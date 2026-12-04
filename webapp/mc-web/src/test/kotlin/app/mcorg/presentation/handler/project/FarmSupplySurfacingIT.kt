@@ -117,8 +117,8 @@ class FarmSupplySurfacingIT : WithUser() {
         assertIs<Result.Success<*>>(stored)
 
         worldId = createWorld("FarmSupplySurfacing IT World")
-        consumerId = createProject(worldId, "Beacon Build", ProjectState.PENDING)
-        farmId = createProject(worldId, "Iron Farm", ProjectState.ACTIVE)
+        consumerId = createProject(worldId, "Beacon Build", ProjectState.OPEN)
+        farmId = createProject(worldId, "Iron Farm", ProjectState.OPEN)
         ingotsId = createResourceGathering(consumerId, ironIngot, required = 32)
         insertProduction(farmId, ironIngot, rate = 400)
     }
@@ -126,7 +126,7 @@ class FarmSupplySurfacingIT : WithUser() {
     @Test
     fun `a farm that is not running yet reads as a prerequisite, not a supplied row`() = testApplication {
         setupRoutes()
-        setProjectState(farmId, ProjectState.ACTIVE)
+        setProjectState(farmId, ProjectState.OPEN)
 
         val body = client.get("/worlds/$worldId/projects/$consumerId") { addAuthCookie(this) }.bodyAsText()
 
@@ -150,8 +150,8 @@ class FarmSupplySurfacingIT : WithUser() {
     @Test
     fun `a farm-scale line a planned farm makes is named in Worth a farm`() = testApplication {
         setupRoutes()
-        setProjectState(farmId, ProjectState.ACTIVE)
-        val hall = createProject(worldId, "Storage Hall", ProjectState.PENDING)
+        setProjectState(farmId, ProjectState.OPEN)
+        val hall = createProject(worldId, "Storage Hall", ProjectState.OPEN)
         createResourceGathering(hall, ironIngot, required = 2_000)
 
         try {
@@ -182,7 +182,7 @@ class FarmSupplySurfacingIT : WithUser() {
         assertContains(body, IRON_FARM_BLOCK)
         assertFalse(body.contains("plan-pending-farms"), "nothing is pending once the farm runs")
 
-        setProjectState(farmId, ProjectState.ACTIVE)
+        setProjectState(farmId, ProjectState.OPEN)
     }
 
     /**
@@ -214,7 +214,7 @@ class FarmSupplySurfacingIT : WithUser() {
         // JSON attribute, so its quotes arrive escaped.
         assertContains(body, "&quot;itemId&quot;: &quot;minecraft:iron_ingot&quot;")
 
-        setProjectState(farmId, ProjectState.ACTIVE)
+        setProjectState(farmId, ProjectState.OPEN)
     }
 
     @Test
@@ -229,15 +229,15 @@ class FarmSupplySurfacingIT : WithUser() {
         assertContains(body.substringAfter("PRODUCING 1").substringBefore("rmg-section rmg-"), "Iron Farm")
         assertFalse(body.contains("SHELVED"), "a running farm is not shelf material")
 
-        setProjectState(farmId, ProjectState.ACTIVE)
+        setProjectState(farmId, ProjectState.OPEN)
     }
 
     /** The Projects tab was the only way back to these until MCO-692. */
     @Test
-    fun `a cancelled or archived project goes to the shelf, folded shut`() = testApplication {
+    fun `a shelved project goes to the shelf, folded shut`() = testApplication {
         setupRoutes()
-        val cancelled = createProject(worldId, "Abandoned Statue", ProjectState.CANCELLED)
-        val archived = createProject(worldId, "Old Base", ProjectState.ARCHIVED)
+        val cancelled = createProject(worldId, "Abandoned Statue", ProjectState.SHELVED)
+        val archived = createProject(worldId, "Old Base", ProjectState.SHELVED)
 
         val body = client.get("/worlds/$worldId/roadmap") { addAuthCookie(this) }.bodyAsText()
 
@@ -246,8 +246,7 @@ class FarmSupplySurfacingIT : WithUser() {
         assertContains(shelf, "SHELVED 2")
         assertContains(shelf, "/worlds/$worldId/projects/$cancelled")
         assertContains(shelf, "/worlds/$worldId/projects/$archived")
-        assertContains(shelf, "cancelled")
-        assertContains(shelf, "archived")
+        assertContains(shelf, "shelved")
 
         deleteProject(cancelled)
         deleteProject(archived)
@@ -273,7 +272,7 @@ class FarmSupplySurfacingIT : WithUser() {
         assertFalse(roadmap.contains("PRODUCING "), "it is not producing")
         assertFalse(roadmap.contains("SHELVED"), "and it is listed once, under STOPPED")
 
-        setProjectState(farmId, ProjectState.ACTIVE)
+        setProjectState(farmId, ProjectState.OPEN)
     }
 
     /**
@@ -311,7 +310,7 @@ class FarmSupplySurfacingIT : WithUser() {
             assertContains(clearedBody, FARM_COLLECT_HEADING)
             assertContains(clearedBody, IRON_FARM_BLOCK)
         } finally {
-            setProjectState(farmId, ProjectState.ACTIVE)
+            setProjectState(farmId, ProjectState.OPEN)
             clearSource(ingotsId)
         }
     }
@@ -364,7 +363,7 @@ class FarmSupplySurfacingIT : WithUser() {
             assertContains(body, """id="list-breakdown-view"""")
             assertFalse(body.contains("plan-ignored-row-$ingotsId"))
         } finally {
-            setProjectState(farmId, ProjectState.ACTIVE)
+            setProjectState(farmId, ProjectState.OPEN)
             setIgnored(ingotsId, false)
         }
     }
@@ -395,7 +394,7 @@ class FarmSupplySurfacingIT : WithUser() {
             assertContains(body, """hx-swap-oob="outerHTML:#overall-progress"""")
             assertContains(body, "48 to go")
         } finally {
-            setProjectState(farmId, ProjectState.ACTIVE)
+            setProjectState(farmId, ProjectState.OPEN)
             setRequired(ingotsId, 32)
         }
     }
@@ -404,7 +403,7 @@ class FarmSupplySurfacingIT : WithUser() {
     @Test
     fun `deleting a resource re-renders the plan without it`() = testApplication {
         setupRoutes()
-        val project = createProject(worldId, "Short-lived", ProjectState.PENDING)
+        val project = createProject(worldId, "Short-lived", ProjectState.OPEN)
         val rgId = createResourceGathering(project, ironIngot, required = 5)
 
         try {
@@ -436,7 +435,7 @@ class FarmSupplySurfacingIT : WithUser() {
         }
         setProjectState(farmId, ProjectState.DONE)
         try {
-            val tracked = createProject(worldId, "Tracked Build", ProjectState.ACTIVE)
+            val tracked = createProject(worldId, "Tracked Build", ProjectState.OPEN)
             createResourceGathering(tracked, ironIngot, required = 32)
             tagReadableChestAndTrack(tracked)
 
@@ -448,7 +447,7 @@ class FarmSupplySurfacingIT : WithUser() {
             assertFalse(body.contains("plan/progress"), "a tracked line came back with a control that writes")
             assertContains(body, "in none of 1 chest")
         } finally {
-            setProjectState(farmId, ProjectState.ACTIVE)
+            setProjectState(farmId, ProjectState.OPEN)
         }
     }
 

@@ -220,7 +220,7 @@ private fun FlowContent.worldHero(world: World, peek: List<WorldProjectPeek>, fr
                     peek.forEach { item ->
                         a(href = Link.Worlds.world(world.id).project(item.id).to, classes = "world-peek__row") {
                             span("world-peek__name") { +item.name }
-                            projectStateBadge(item.state)
+                            projectStateBadge(item.phase)
                         }
                     }
                 }

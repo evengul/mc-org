@@ -60,7 +60,7 @@ data class FarmAsks(
 
         /** A plan that is finished, stopped or archived asks nothing, whatever its cached demand says. */
         private val NOT_ASKING = setOf(
-            ProjectState.DONE, ProjectState.CANCELLED, ProjectState.ARCHIVED, ProjectState.DECOMMISSIONED,
+            ProjectState.DONE, ProjectState.SHELVED, ProjectState.DECOMMISSIONED,
         )
 
         /**

@@ -438,17 +438,14 @@ private fun formUrl(worldId: Int, close: Boolean = false): String =
  * primary user is red-green colour-blind, so colour is never the only cue.
  */
 private fun ProjectState.label(): String = when (this) {
-    ProjectState.PENDING -> "pending"
-    ProjectState.ACTIVE -> "in progress"
+    ProjectState.OPEN -> "open"
     ProjectState.PAUSED -> "paused"
     ProjectState.DONE -> "done"
-    ProjectState.CANCELLED -> "cancelled"
-    ProjectState.ARCHIVED -> "archived"
+    ProjectState.SHELVED -> "shelved"
     ProjectState.DECOMMISSIONED -> "decommissioned"
 }
 
 private fun ProjectState.toneClass(): String = when (this) {
     ProjectState.DONE -> "rmg-tone-green"
-    ProjectState.CANCELLED -> "rmg-tone-red"
     else -> "rmg-tone-muted"
 }

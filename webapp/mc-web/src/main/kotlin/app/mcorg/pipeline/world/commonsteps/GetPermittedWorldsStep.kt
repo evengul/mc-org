@@ -28,7 +28,7 @@ object GetPermittedWorldsStep : Step<GetPermittedWorldsInput, AppFailure.Databas
                     w.farm_scale_threshold,
                     w.preferred_wood_species,
                     COALESCE(COUNT(DISTINCT p.id), 0) as total_projects,
-                    COALESCE(COUNT(DISTINCT CASE WHEN p.stage = 'COMPLETED' THEN p.id END), 0) as completed_projects,
+                    COALESCE(COUNT(DISTINCT CASE WHEN p.state = 'DONE' THEN p.id END), 0) as completed_projects,
                     ${projectTallyColumns("p")}
                 FROM world w
                 INNER JOIN world_members wm ON w.id = wm.world_id

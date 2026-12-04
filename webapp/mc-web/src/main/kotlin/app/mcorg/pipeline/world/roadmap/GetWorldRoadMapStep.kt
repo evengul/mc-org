@@ -1,7 +1,6 @@
 package app.mcorg.pipeline.world.roadmap
 
 import app.mcorg.domain.model.project.ProjectResourceEdge
-import app.mcorg.domain.model.project.ProjectStage
 import app.mcorg.domain.model.project.ProjectState
 import app.mcorg.domain.model.world.Roadmap
 import app.mcorg.domain.model.world.World
@@ -142,7 +141,6 @@ data class GetWorldRoadMapStep(val worldId: Int) : Step<Unit, AppFailure, Roadma
                 SELECT
                     p.id,
                     p.name,
-                    p.stage,
                     p.state,
                     COUNT(t.id)                                AS tasks_total,
                     COUNT(t.id) FILTER (WHERE t.completed)     AS tasks_completed,
@@ -151,7 +149,7 @@ data class GetWorldRoadMapStep(val worldId: Int) : Step<Unit, AppFailure, Roadma
                 FROM projects p
                 LEFT JOIN action_task t ON t.project_id = p.id
                 WHERE p.world_id = ?
-                GROUP BY p.id, p.name, p.stage, p.state
+                GROUP BY p.id, p.name, p.state
                 ORDER BY p.name
             """.trimIndent()),
             parameterSetter = { statement, _ -> statement.setInt(1, worldId) },
@@ -284,7 +282,6 @@ data class GetWorldRoadMapStep(val worldId: Int) : Step<Unit, AppFailure, Roadma
     ) = RoadmapNode(
         projectId = id,
         projectName = name,
-        stage = stage,
         state = state,
         tasksTotal = tasksTotal,
         tasksCompleted = tasksCompleted,
@@ -348,7 +345,6 @@ data class GetWorldRoadMapStep(val worldId: Int) : Step<Unit, AppFailure, Roadma
                 ProjectRecord(
                     id = getInt("id"),
                     name = getString("name"),
-                    stage = ProjectStage.valueOf(getString("stage")),
                     state = ProjectState.valueOf(getString("state")),
                     tasksTotal = getInt("tasks_total"),
                     tasksCompleted = getInt("tasks_completed"),
@@ -361,7 +357,6 @@ data class GetWorldRoadMapStep(val worldId: Int) : Step<Unit, AppFailure, Roadma
     private data class ProjectRecord(
         val id: Int,
         val name: String,
-        val stage: ProjectStage,
         val state: ProjectState,
         val tasksTotal: Int,
         val tasksCompleted: Int,

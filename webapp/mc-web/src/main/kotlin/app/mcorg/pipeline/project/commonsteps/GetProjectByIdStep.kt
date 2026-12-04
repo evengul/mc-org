@@ -17,8 +17,11 @@ object GetProjectByIdStep : Step<Int, AppFailure.DatabaseError, Project> {
                     p.world_id,
                     p.name,
                     p.description,
-                    p.stage,
                     p.state,
+                    (
+                      EXISTS (SELECT 1 FROM resource_gathering_progress g WHERE g.project_id = p.id AND g.collected > 0)
+                      OR EXISTS (SELECT 1 FROM action_task st WHERE st.project_id = p.id AND st.completed)
+                    ) AS started,
                     p.location_x,
                     p.location_y,
                     p.location_z,

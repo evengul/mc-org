@@ -32,11 +32,11 @@ class RoadmapCyclesTest {
         producerName: String,
         itemName: String? = "Cobblestone",
         quantity: Long? = 1_000,
-        producerState: ProjectState = ProjectState.ACTIVE,
+        producerState: ProjectState = ProjectState.OPEN,
     ) = ProjectResourceEdge(
         consumerId = consumerId,
         consumerName = consumerName,
-        consumerState = ProjectState.ACTIVE,
+        consumerState = ProjectState.OPEN,
         producerId = producerId,
         producerName = producerName,
         itemName = itemName,

@@ -380,7 +380,7 @@ class FarmSuggestionIT : WithUser() {
             parameterSetter = { stmt, _ ->
                 stmt.setString(1, name)
                 stmt.setInt(2, worldId)
-                stmt.setString(3, ProjectState.ACTIVE.name)
+                stmt.setString(3, ProjectState.OPEN.name)
             }
         ).process(Unit)
         (result as Result.Success).value
@@ -390,7 +390,7 @@ class FarmSuggestionIT : WithUser() {
         val result = DatabaseSteps.update<Unit>(
             sql = SafeSQL.insert(
                 "INSERT INTO projects (name, world_id, description, stage, state, location_x, location_y, location_z, location_dimension, project_idea_id) " +
-                    "VALUES (?, ?, '', 'PLANNING', 'ACTIVE', 0, 0, 0, 'OVERWORLD', ?) RETURNING id"
+                    "VALUES (?, ?, '', 'PLANNING', 'OPEN', 0, 0, 0, 'OVERWORLD', ?) RETURNING id"
             ),
             parameterSetter = { stmt, _ ->
                 stmt.setString(1, name)

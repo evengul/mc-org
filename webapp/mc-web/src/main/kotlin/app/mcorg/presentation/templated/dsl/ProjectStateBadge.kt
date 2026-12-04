@@ -1,32 +1,41 @@
 package app.mcorg.presentation.templated.dsl
 
+import app.mcorg.domain.model.project.ProjectPhase
 import app.mcorg.domain.model.project.ProjectState
 import kotlinx.html.FlowContent
 import kotlinx.html.span
 
+/** The stored state's name. What a player reads is the [ProjectPhase] label, which splits Open by progress. */
 val ProjectState.label: String
     get() = when (this) {
-        ProjectState.PENDING -> "Pending"
-        ProjectState.ACTIVE -> "Active"
+        ProjectState.OPEN -> "Open"
         ProjectState.PAUSED -> "Paused"
         ProjectState.DONE -> "Done"
-        ProjectState.CANCELLED -> "Cancelled"
-        ProjectState.ARCHIVED -> "Archived"
+        ProjectState.SHELVED -> "Shelved"
         ProjectState.DECOMMISSIONED -> "Decommissioned"
     }
 
-val ProjectState.badgeModifier: String
+val ProjectPhase.label: String
     get() = when (this) {
-        ProjectState.PENDING -> "badge--not-started"
-        ProjectState.ACTIVE -> "badge--in-progress"
-        ProjectState.PAUSED -> "badge--neutral"
-        ProjectState.DONE -> "badge--done"
-        ProjectState.CANCELLED -> "badge--neutral"
-        ProjectState.ARCHIVED -> "badge--neutral"
-        ProjectState.DECOMMISSIONED -> "badge--neutral"
+        ProjectPhase.PLANNED -> "Planned"
+        ProjectPhase.BUILDING -> "Building"
+        ProjectPhase.PAUSED -> "Paused"
+        ProjectPhase.DONE -> "Done"
+        ProjectPhase.DECOMMISSIONED -> "Decommissioned"
+        ProjectPhase.SHELVED -> "Shelved"
     }
 
-/** A project's state as a badge: the one way a state is drawn, wherever it appears. */
-fun FlowContent.projectStateBadge(state: ProjectState) {
-    span("badge ${state.badgeModifier}") { +state.label }
+val ProjectPhase.badgeModifier: String
+    get() = when (this) {
+        ProjectPhase.PLANNED -> "badge--not-started"
+        ProjectPhase.BUILDING -> "badge--in-progress"
+        ProjectPhase.PAUSED -> "badge--neutral"
+        ProjectPhase.DONE -> "badge--done"
+        ProjectPhase.DECOMMISSIONED -> "badge--neutral"
+        ProjectPhase.SHELVED -> "badge--neutral"
+    }
+
+/** A project's phase as a badge: the one way a state is drawn, wherever it appears. */
+fun FlowContent.projectStateBadge(phase: ProjectPhase) {
+    span("badge ${phase.badgeModifier}") { +phase.label }
 }

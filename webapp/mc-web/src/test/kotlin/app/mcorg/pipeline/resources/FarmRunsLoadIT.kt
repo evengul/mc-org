@@ -1,11 +1,11 @@
 package app.mcorg.pipeline.resources
 
+import app.mcorg.domain.model.project.ProjectState
 import app.mcorg.domain.model.minecraft.MinecraftVersion
-import app.mcorg.domain.model.project.ProjectStage
 import app.mcorg.pipeline.DatabaseSteps
 import app.mcorg.pipeline.Result
 import app.mcorg.pipeline.SafeSQL
-import app.mcorg.pipeline.project.commonsteps.UpdateProjectStageStep
+import app.mcorg.pipeline.project.UpdateProjectStateStep
 import app.mcorg.pipeline.world.CreateWorldInput
 import app.mcorg.pipeline.world.CreateWorldStep
 import app.mcorg.test.WithUser
@@ -43,7 +43,7 @@ class FarmRunsLoadIT : WithUser() {
         produce(alpha, "minecraft:oak_log", 1_000)
         // The planned project makes Spruce Log itself, and that never supplies its own plan.
         produce(storage, "minecraft:spruce_log", 99_999)
-        listOf(tree, alpha).forEach { runBlocking { UpdateProjectStageStep(it).process(ProjectStage.COMPLETED) } }
+        listOf(tree, alpha).forEach { runBlocking { UpdateProjectStateStep(it).process(ProjectState.DONE) } }
 
         val runs = runBlocking {
             FarmRuns.load(

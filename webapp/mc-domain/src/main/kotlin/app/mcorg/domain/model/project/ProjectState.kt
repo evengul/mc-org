@@ -1,46 +1,60 @@
 package app.mcorg.domain.model.project
 
 /**
- * Lifecycle state of a project — a separate axis from [ProjectStage], which tracks
- * progress within the project. State drives grouping and sorting on the world's
- * project list (Field Log): active work on top, paused parked, terminal states shelved.
+ * What only the player knows about a project (MCO-579). Whether an open project is *planned* or
+ * *building* is not stored: it is derived from progress, see [ProjectPhase].
  */
 enum class ProjectState {
-    PENDING,
-    ACTIVE,
+    /** Not finished, not parked and not shelved: planned until something is collected or ticked, then building. */
+    OPEN,
     PAUSED,
     DONE,
-    CANCELLED,
-    ARCHIVED,
+
+    /** Left off the roadmap: what Cancelled and Archived both meant. */
+    SHELVED,
 
     /**
      * Built, worked, and no longer supplies anything — the base moved, or a version upgrade
      * broke the farm (MCO-541). Not a failure and not a mistake, which is what separates it
-     * from CANCELLED; and unlike ARCHIVED it can only be reached from DONE, so it always means
-     * "this was built". Coming back online is a return to DONE, not a re-import.
+     * from SHELVED; and it can only be reached from DONE, so it always means "this was built".
+     * Coming back online is a return to DONE, not a re-import.
      */
     DECOMMISSIONED;
 
     val isTerminal: Boolean
-        get() = this == DONE || this == CANCELLED || this == ARCHIVED || this == DECOMMISSIONED
+        get() = this == DONE || this == SHELVED || this == DECOMMISSIONED
 
     fun allowedTransitions(): Set<ProjectState> = when (this) {
-        PENDING -> setOf(ACTIVE, CANCELLED, ARCHIVED)
-        ACTIVE -> setOf(PAUSED, DONE, CANCELLED)
-        PAUSED -> setOf(ACTIVE, CANCELLED, ARCHIVED)
-        DONE -> setOf(ACTIVE, ARCHIVED, DECOMMISSIONED)
-        CANCELLED -> setOf(PENDING, ARCHIVED)
-        ARCHIVED -> setOf(PENDING)
-        DECOMMISSIONED -> setOf(DONE, ARCHIVED)
+        OPEN -> setOf(PAUSED, DONE, SHELVED)
+        PAUSED -> setOf(OPEN, SHELVED)
+        DONE -> setOf(OPEN, SHELVED, DECOMMISSIONED)
+        SHELVED -> setOf(OPEN)
+        DECOMMISSIONED -> setOf(DONE, SHELVED)
     }
 
     fun canTransitionTo(target: ProjectState): Boolean = target in allowedTransitions()
+}
+
+/**
+ * What a project reads as: its [ProjectState] with OPEN split by progress. The one place that
+ * decides planned versus building, so no surface keeps its own rule (MCO-579).
+ */
+enum class ProjectPhase {
+    PLANNED,
+    BUILDING,
+    PAUSED,
+    DONE,
+    DECOMMISSIONED,
+    SHELVED;
 
     companion object {
-        fun fromStage(stage: ProjectStage): ProjectState = when (stage) {
-            ProjectStage.IDEA, ProjectStage.DESIGN, ProjectStage.PLANNING -> PENDING
-            ProjectStage.RESOURCE_GATHERING, ProjectStage.BUILDING, ProjectStage.TESTING -> ACTIVE
-            ProjectStage.COMPLETED -> DONE
+        /** [started]: anything collected, or any task done. */
+        fun of(state: ProjectState, started: Boolean): ProjectPhase = when (state) {
+            ProjectState.OPEN -> if (started) BUILDING else PLANNED
+            ProjectState.PAUSED -> PAUSED
+            ProjectState.DONE -> DONE
+            ProjectState.SHELVED -> SHELVED
+            ProjectState.DECOMMISSIONED -> DECOMMISSIONED
         }
     }
 }

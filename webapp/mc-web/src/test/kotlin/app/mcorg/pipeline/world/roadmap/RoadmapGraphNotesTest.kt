@@ -1,6 +1,5 @@
 package app.mcorg.pipeline.world.roadmap
 
-import app.mcorg.domain.model.project.ProjectStage
 import app.mcorg.domain.model.project.ProjectState
 import app.mcorg.domain.model.world.Roadmap
 import app.mcorg.domain.model.world.RoadmapEdge
@@ -17,11 +16,10 @@ import kotlin.test.assertNull
  */
 class RoadmapGraphNotesTest {
 
-    private fun node(id: Int, name: String, state: ProjectState = ProjectState.ACTIVE, layer: Int = 0) =
+    private fun node(id: Int, name: String, state: ProjectState = ProjectState.OPEN, layer: Int = 0) =
         RoadmapNode(
             projectId = id,
             projectName = name,
-            stage = ProjectStage.PLANNING,
             state = state,
             tasksTotal = 0,
             tasksCompleted = 0,

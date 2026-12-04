@@ -3,7 +3,6 @@ package app.mcorg.domain.model.project
 data class ProjectListItem(
     val id: Int,
     val name: String,
-    val stage: ProjectStage,
     val state: ProjectState,
     val tasksTotal: Int,
     val tasksDone: Int,
@@ -14,7 +13,11 @@ data class ProjectListItem(
     val producesCount: Int = 0,
     /** The counts follow the project's tagged chests, and typed counts are refused (MCO-540). */
     val storageTracked: Boolean = false,
+    /** Anything collected or any task done: what turns an open project from planned to building. */
+    val started: Boolean = false,
 ) {
+    val phase: ProjectPhase get() = ProjectPhase.of(state, started)
+
     /**
      * A finished project that declares produced items is not finished work — it is
      * running infrastructure supplying every other plan in the world (MCO-287). DONE

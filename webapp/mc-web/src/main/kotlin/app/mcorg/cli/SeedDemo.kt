@@ -8,7 +8,6 @@ import app.mcorg.domain.model.idea.IdeaCategory
 import app.mcorg.domain.model.idea.IdeaDifficulty
 import app.mcorg.domain.model.minecraft.MinecraftVersion
 import app.mcorg.domain.model.minecraft.MinecraftVersionRange
-import app.mcorg.domain.model.project.ProjectStage
 import app.mcorg.domain.model.project.ProjectState
 import app.mcorg.domain.model.user.MinecraftProfile
 import app.mcorg.domain.model.user.Role
@@ -25,7 +24,6 @@ import app.mcorg.pipeline.minecraftfiles.GetSupportedVersionsStep
 import app.mcorg.pipeline.project.CreateProjectInput
 import app.mcorg.pipeline.project.CreateProjectStep
 import app.mcorg.pipeline.project.UpdateProjectStateStep
-import app.mcorg.pipeline.project.commonsteps.UpdateProjectStageStep
 import app.mcorg.pipeline.project.resources.ProjectProductionInput
 import app.mcorg.pipeline.project.resources.UpsertProjectProductionStep
 import app.mcorg.pipeline.resources.CreateResourceGatheringItemInput
@@ -174,12 +172,7 @@ private suspend fun seedProject(worldId: Int, project: SeedProject, items: Map<S
     val id = CreateProjectStep(worldId)
         .process(CreateProjectInput(project.name, project.description))
         .orFail("could not create project '${project.name}'")
-    if (project.stage != ProjectStage.IDEA) {
-        UpdateProjectStageStep(id).process(project.stage).orFail("could not move '${project.name}' to ${project.stage}")
-    }
-    // COMPLETED already makes the state DONE (UpdateProjectStageStep); writing it again would
-    // re-stamp completed_at.
-    if (project.state != ProjectState.PENDING && project.stage != ProjectStage.COMPLETED) {
+    if (project.state != ProjectState.OPEN) {
         UpdateProjectStateStep(id).process(project.state).orFail("could not set '${project.name}' to ${project.state}")
     }
     for ((itemId, amount) in project.resources) {
@@ -277,7 +270,6 @@ private fun <E, S> Result<E, S>.orFail(what: String): S = when (this) {
 data class SeedProject(
     val name: String,
     val description: String,
-    val stage: ProjectStage,
     val state: ProjectState,
     val resources: Map<String, Int> = emptyMap(),
     val produces: Map<String, Int> = emptyMap(),
@@ -286,12 +278,12 @@ data class SeedProject(
 val SEED_PROJECTS = listOf(
     SeedProject(
         "Iron Farm", "A villager-based iron farm by spawn.",
-        ProjectStage.COMPLETED, ProjectState.DONE,
+        ProjectState.DONE,
         produces = mapOf("minecraft:iron_ingot" to 1200),
     ),
     SeedProject(
         "Storage Hall", "Sorting system and bulk chests.",
-        ProjectStage.RESOURCE_GATHERING, ProjectState.ACTIVE,
+        ProjectState.OPEN,
         resources = mapOf(
             "minecraft:chest" to 216,
             "minecraft:hopper" to 96,
@@ -302,7 +294,7 @@ val SEED_PROJECTS = listOf(
     ),
     SeedProject(
         "Sugar Cane Farm", "Observer-driven cane farm for rockets.",
-        ProjectStage.PLANNING, ProjectState.PENDING,
+        ProjectState.OPEN,
         resources = mapOf(
             "minecraft:observer" to 24,
             "minecraft:piston" to 24,
@@ -312,7 +304,7 @@ val SEED_PROJECTS = listOf(
     ),
     SeedProject(
         "Main Base", "The big build: a stone-brick keep with an oak hall.",
-        ProjectStage.DESIGN, ProjectState.PENDING,
+        ProjectState.OPEN,
         resources = mapOf(
             "minecraft:stone_bricks" to 3000,
             "minecraft:oak_planks" to 8000,
@@ -322,7 +314,7 @@ val SEED_PROJECTS = listOf(
     ),
     SeedProject(
         "Nether Hub", "Ice-road hub, not designed yet.",
-        ProjectStage.IDEA, ProjectState.PENDING,
+        ProjectState.OPEN,
     ),
 )
 

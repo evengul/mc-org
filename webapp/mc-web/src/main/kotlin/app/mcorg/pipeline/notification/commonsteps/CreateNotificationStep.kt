@@ -44,5 +44,4 @@ object NotificationTypes {
     const val PROJECT_ASSIGNED = "project_assigned"
     const val TASK_COMPLETED = "task_completed"
     const val WORLD_ROLE_CHANGED = "world_role_changed"
-    const val PROJECT_STAGE_CHANGED = "project_stage_changed"
 }

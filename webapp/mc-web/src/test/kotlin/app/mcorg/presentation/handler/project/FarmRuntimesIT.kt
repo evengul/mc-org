@@ -429,7 +429,7 @@ class FarmRuntimesIT : WithUser() {
         (result as Result.Success).value
     }
 
-    private fun project(name: String): Int = insertProject(name, "PLANNING", "ACTIVE")
+    private fun project(name: String): Int = insertProject(name, "PLANNING", "OPEN")
 
     /** A running farm, with one rate per item and no modes. */
     private fun farm(name: String, vararg rates: Pair<String, Int>): Int {

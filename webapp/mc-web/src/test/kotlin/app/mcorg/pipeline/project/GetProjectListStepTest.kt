@@ -1,7 +1,8 @@
 package app.mcorg.pipeline.project
 
 import app.mcorg.domain.model.minecraft.MinecraftVersion
-import app.mcorg.domain.model.project.ProjectStage
+import app.mcorg.domain.model.project.ProjectPhase
+import app.mcorg.domain.model.project.ProjectState
 import app.mcorg.pipeline.DatabaseSteps
 import app.mcorg.pipeline.Result
 import app.mcorg.pipeline.SafeSQL
@@ -57,7 +58,8 @@ class GetProjectListStepTest : WithUser() {
         val project = projects.find { it.id == projectId }
         assertTrue(project != null, "Created project should be in the list")
         assertEquals("List Item Test Project", project.name)
-        assertEquals(ProjectStage.IDEA, project.stage)
+        assertEquals(ProjectState.OPEN, project.state)
+        assertEquals(ProjectPhase.PLANNED, project.phase)
         assertEquals(0, project.tasksTotal)
         assertEquals(0, project.tasksDone)
         assertEquals(0, project.resourcesRequired)
@@ -84,8 +86,36 @@ class GetProjectListStepTest : WithUser() {
     }
 
     @Test
+    fun `an open project reads as planned until a task is done, then as building`() {
+        val projectId = createProject("Derived Phase Project")
+        createActionTask(projectId, "Clear the site")
+
+        assertEquals(ProjectPhase.PLANNED, listed(projectId).phase)
+
+        completeTasks(projectId)
+        assertEquals(ProjectPhase.BUILDING, listed(projectId).phase)
+    }
+
+    @Test
+    fun `an open project reads as building once anything is collected`() {
+        val projectId = createProject("Collected Phase Project")
+        collectSomething(projectId)
+
+        assertEquals(ProjectPhase.BUILDING, listed(projectId).phase)
+    }
+
+    @Test
+    fun `a paused project reads as paused whatever its progress`() {
+        val projectId = createProject("Paused Phase Project")
+        collectSomething(projectId)
+        setState(projectId, "PAUSED")
+
+        assertEquals(ProjectPhase.PAUSED, listed(projectId).phase)
+    }
+
+    @Test
     fun `completed projects are sorted to bottom`() {
-        val idleProjectId = createProject("Idle Project (IDEA stage)")
+        val idleProjectId = createProject("Idle Project")
         val completedProjectId = createProject("Completed Project")
         markProjectCompleted(completedProjectId)
 
@@ -115,8 +145,8 @@ class GetProjectListStepTest : WithUser() {
     private fun createProject(name: String): Int = runBlocking {
         val result = DatabaseSteps.update<Unit>(
             sql = SafeSQL.insert(
-                "INSERT INTO projects (name, world_id, description, stage, location_x, location_y, location_z, location_dimension) " +
-                        "VALUES (?, ?, '', 'IDEA', 0, 0, 0, 'OVERWORLD') RETURNING id"
+                "INSERT INTO projects (name, world_id, description, location_x, location_y, location_z, location_dimension) " +
+                        "VALUES (?, ?, '', 0, 0, 0, 'OVERWORLD') RETURNING id"
             ),
             parameterSetter = { stmt, _ ->
                 stmt.setString(1, name)
@@ -140,7 +170,38 @@ class GetProjectListStepTest : WithUser() {
 
     private fun markProjectCompleted(projectId: Int): Unit = runBlocking {
         DatabaseSteps.update<Unit>(
-            sql = SafeSQL.update("UPDATE projects SET stage = 'COMPLETED' WHERE id = ?"),
+            sql = SafeSQL.update("UPDATE projects SET state = 'DONE' WHERE id = ?"),
+            parameterSetter = { stmt, _ -> stmt.setInt(1, projectId) }
+        ).process(Unit)
+    }
+
+    private fun listed(projectId: Int) = runBlocking {
+        val projects = (GetProjectListStep(worldId).process(Unit) as Result.Success).value
+        projects.single { it.id == projectId }
+    }
+
+    private fun completeTasks(projectId: Int): Unit = runBlocking {
+        DatabaseSteps.update<Unit>(
+            sql = SafeSQL.update("UPDATE action_task SET completed = true WHERE project_id = ?"),
+            parameterSetter = { stmt, _ -> stmt.setInt(1, projectId) }
+        ).process(Unit)
+    }
+
+    private fun setState(projectId: Int, state: String): Unit = runBlocking {
+        DatabaseSteps.update<Unit>(
+            sql = SafeSQL.update("UPDATE projects SET state = ? WHERE id = ?"),
+            parameterSetter = { stmt, _ ->
+                stmt.setString(1, state)
+                stmt.setInt(2, projectId)
+            }
+        ).process(Unit)
+    }
+
+    private fun collectSomething(projectId: Int): Unit = runBlocking {
+        DatabaseSteps.update<Unit>(
+            sql = SafeSQL.insert(
+                "INSERT INTO resource_gathering_progress (project_id, item_id, collected) VALUES (?, 'minecraft:stone', 5) RETURNING project_id"
+            ),
             parameterSetter = { stmt, _ -> stmt.setInt(1, projectId) }
         ).process(Unit)
     }

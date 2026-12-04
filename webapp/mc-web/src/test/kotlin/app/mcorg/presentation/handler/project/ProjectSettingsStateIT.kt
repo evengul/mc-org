@@ -3,6 +3,7 @@ package app.mcorg.presentation.handler.project
 import app.mcorg.domain.model.minecraft.MinecraftVersion
 import app.mcorg.domain.model.project.ProjectState
 import app.mcorg.event.ProjectStatusChanged
+import app.mcorg.event.wireName
 import app.mcorg.test.RecordedEvents
 import app.mcorg.pipeline.DatabaseSteps
 import app.mcorg.pipeline.Result
@@ -64,7 +65,7 @@ class ProjectSettingsStateIT : WithUser() {
     @Test
     fun `an active project offers Shelve and no Decommission, with no back link and no subtitle`() = testApplication {
         val client = setupRoutes()
-        val projectId = createProject("ACTIVE")
+        val projectId = createProject("OPEN")
 
         val body = client.get("/worlds/$worldId/projects/$projectId/settings") { addAuthCookie(this) }.bodyAsText()
 
@@ -90,7 +91,7 @@ class ProjectSettingsStateIT : WithUser() {
     @Test
     fun `a shelved project offers neither`() = testApplication {
         val client = setupRoutes()
-        val projectId = createProject("CANCELLED")
+        val projectId = createProject("SHELVED")
 
         val body = client.get("/worlds/$worldId/projects/$projectId/settings") { addAuthCookie(this) }.bodyAsText()
 
@@ -102,47 +103,36 @@ class ProjectSettingsStateIT : WithUser() {
     // ---- Shelve ------------------------------------------------------------------------
 
     @Test
-    fun `shelving an active project cancels it and goes back to the settings page`() = testApplication {
+    fun `shelving an open project shelves it and goes back to the settings page`() = testApplication {
         val client = setupRoutes()
-        val projectId = createProject("ACTIVE")
+        val projectId = createProject("OPEN")
 
         val response = post(client, projectId, "shelve", "")
 
         assertEquals(HttpStatusCode.OK, response.status)
         assertEquals("/worlds/$worldId/projects/$projectId/settings", response.headers["HX-Redirect"])
-        assertEquals("CANCELLED", getState(projectId))
+        assertEquals("SHELVED", getState(projectId))
     }
 
     @Test
-    fun `shelving a Done farm archives it`() = testApplication {
+    fun `shelving a Done farm shelves it, the same state as any other project`() = testApplication {
         val client = setupRoutes()
         val projectId = createProject("DONE")
 
         assertEquals(HttpStatusCode.OK, post(client, projectId, "shelve", "").status)
-        assertEquals("ARCHIVED", getState(projectId))
+        assertEquals("SHELVED", getState(projectId))
     }
 
     @Test
-    fun `shelving a project that is already shelved is refused`() = testApplication {
+    fun `shelving a project that is already shelved is refused and publishes nothing`() = testApplication {
         val client = setupRoutes()
-        val projectId = createProject("ARCHIVED")
-
-        val response = post(client, projectId, "shelve", "")
-
-        assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
-        assertEquals("ARCHIVED", getState(projectId))
-    }
-
-    @Test
-    fun `shelving a cancelled project is refused and does not move it to archived`() = testApplication {
-        val client = setupRoutes()
-        val projectId = createProject("CANCELLED")
+        val projectId = createProject("SHELVED")
         RecordedEvents.start()
 
         val response = post(client, projectId, "shelve", "")
 
         assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
-        assertEquals("CANCELLED", getState(projectId))
+        assertEquals("SHELVED", getState(projectId))
         assertEquals(0, RecordedEvents.of<ProjectStatusChanged> { it.projectId == projectId }.size)
     }
 
@@ -161,21 +151,23 @@ class ProjectSettingsStateIT : WithUser() {
     @Test
     fun `shelving publishes one ProjectStatusChanged`() = testApplication {
         val client = setupRoutes()
-        val projectId = createProject("ACTIVE")
+        val projectId = createProject("OPEN")
         RecordedEvents.start()
 
         assertEquals(HttpStatusCode.OK, post(client, projectId, "shelve", "").status)
 
         val published = RecordedEvents.of<ProjectStatusChanged> { it.projectId == projectId }
         assertEquals(1, published.size, "events: $published")
-        assertEquals(ProjectState.ACTIVE, published.single().previousState)
-        assertEquals(ProjectState.CANCELLED, published.single().newState)
+        assertEquals(ProjectState.OPEN, published.single().previousState)
+        assertEquals(ProjectState.SHELVED, published.single().newState)
+        // The webhook payload keeps its pre-MCO-579 spelling until the consumers are updated.
+        assertEquals("ARCHIVED", published.single().newState.wireName())
     }
 
     @Test
     fun `a non-member cannot shelve`() = testApplication {
         val client = setupRoutes()
-        val projectId = createProject("ACTIVE")
+        val projectId = createProject("OPEN")
         val outsider = createExtraUser("outsider-shelve")
 
         val response = client.post("/worlds/$worldId/projects/$projectId/settings/shelve") {
@@ -184,7 +176,7 @@ class ProjectSettingsStateIT : WithUser() {
         }
 
         assertEquals(HttpStatusCode.Forbidden, response.status)
-        assertEquals("ACTIVE", getState(projectId))
+        assertEquals("OPEN", getState(projectId))
     }
 
     // ---- Decommission ------------------------------------------------------------------
@@ -242,12 +234,12 @@ class ProjectSettingsStateIT : WithUser() {
     @Test
     fun `a project that is not Done cannot be decommissioned`() = testApplication {
         val client = setupRoutes()
-        val projectId = createProject("ACTIVE")
+        val projectId = createProject("OPEN")
 
         val response = post(client, projectId, "decommission", "reason=nope")
 
         assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
-        assertEquals("ACTIVE", getState(projectId))
+        assertEquals("OPEN", getState(projectId))
         assertNull(getString(projectId, "decommission_reason"))
     }
 

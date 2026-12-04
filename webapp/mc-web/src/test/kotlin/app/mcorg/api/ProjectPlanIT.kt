@@ -216,7 +216,7 @@ class ProjectPlanIT : WithUser() {
         (DatabaseSteps.update<Unit>(
             sql = SafeSQL.insert(
                 "INSERT INTO projects (name, world_id, description, stage, state, location_x, location_y, location_z, location_dimension) " +
-                    "VALUES (?, ?, '', 'RESOURCE_GATHERING', 'ACTIVE', 0, 0, 0, 'OVERWORLD') RETURNING id"
+                    "VALUES (?, ?, '', 'RESOURCE_GATHERING', 'OPEN', 0, 0, 0, 'OVERWORLD') RETURNING id"
             ),
             parameterSetter = { st, _ ->
                 st.setString(1, "Plan IT Project ${System.nanoTime()}")

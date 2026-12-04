@@ -68,7 +68,7 @@ class SchematicUploadLimitIT : WithUser() {
             val result = DatabaseSteps.update<Unit>(
                 sql = SafeSQL.insert(
                     "INSERT INTO projects (name, world_id, description, stage, state, location_x, location_y, location_z, location_dimension) " +
-                        "VALUES ('Upload Limit IT', ?, '', 'RESOURCE_GATHERING', 'ACTIVE', NULL, NULL, NULL, NULL) RETURNING id"
+                        "VALUES ('Upload Limit IT', ?, '', 'RESOURCE_GATHERING', 'OPEN', NULL, NULL, NULL, NULL) RETURNING id"
                 ),
                 parameterSetter = { stmt, _ -> stmt.setInt(1, worldId) }
             ).process(Unit)

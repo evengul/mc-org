@@ -9,7 +9,6 @@ data class Project(
     val worldId: Int,
     val name: String,
     val description: String,
-    val stage: ProjectStage,
     val state: ProjectState,
     val location: MinecraftLocation?,
     val tasksTotal: Int,
@@ -22,9 +21,13 @@ data class Project(
      */
     val decommissionReason: String? = null,
     val decommissionedAt: ZonedDateTime? = null,
+    /** Anything collected or any task done: what turns an open project from planned to building (MCO-579). */
+    val started: Boolean = false,
     val createdAt: ZonedDateTime,
     val updatedAt: ZonedDateTime
-)
+) {
+    val phase: ProjectPhase get() = ProjectPhase.of(state, started)
+}
 
 /**
  * The idea a project was imported from. Carries what the idea route checks before it opens an idea,

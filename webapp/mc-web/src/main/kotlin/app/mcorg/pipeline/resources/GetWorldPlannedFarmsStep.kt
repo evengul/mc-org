@@ -19,14 +19,14 @@ data class PlannedFarmRow(
 
 /**
  * The mirror image of [GetWorldFarmSuppliesStep] (MCO-296): produced items of farm projects
- * that are **not yet** operational — still PENDING, ACTIVE or PAUSED.
+ * that are **not yet** operational — still OPEN or PAUSED.
  *
  * These deliberately do not supply anything: until the farm is DONE, its output does not
  * exist, and the planner must keep telling you to gather those items by hand. What they do
  * carry is a promise worth surfacing (MCO-299) — "32 Iron Ingot will come from Iron Farm
  * once it's running" — so the manual gathering reads as a stopgap rather than the plan.
  *
- * CANCELLED and ARCHIVED farms are decommissioned and promise nothing.
+ * SHELVED and DECOMMISSIONED farms are and promise nothing.
  */
 val GetWorldPlannedFarmsStep = DatabaseSteps.query<WorldPlannedFarmsInput, List<PlannedFarmRow>>(
     sql = SafeSQL.select("""
@@ -37,16 +37,15 @@ val GetWorldPlannedFarmsStep = DatabaseSteps.query<WorldPlannedFarmsInput, List<
                 FROM project_supplied_items pp
                 JOIN projects p ON p.id = pp.project_id
                 WHERE p.world_id = ?
-                  AND p.state IN (?, ?, ?)
+                  AND p.state IN (?, ?)
                   AND p.id <> ?
                 ORDER BY p.name, pp.item_id
             """),
     parameterSetter = { statement, input ->
         statement.setInt(1, input.worldId)
-        statement.setString(2, ProjectState.PENDING.name)
-        statement.setString(3, ProjectState.ACTIVE.name)
-        statement.setString(4, ProjectState.PAUSED.name)
-        statement.setInt(5, input.excludeProjectId)
+        statement.setString(2, ProjectState.OPEN.name)
+        statement.setString(3, ProjectState.PAUSED.name)
+        statement.setInt(4, input.excludeProjectId)
     },
     resultMapper = { resultSet ->
         val rows = mutableListOf<PlannedFarmRow>()
