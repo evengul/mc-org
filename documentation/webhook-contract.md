@@ -162,7 +162,7 @@ as one, which `seam-discord` does.
 plus where the project came from:
 
 ```json
-{ "idea_id": 7, "project_id": 42, "name": "Iron Farm", "type": "FARMING", "already_built": false }
+{ "idea_id": 7, "project_id": 42, "name": "Iron Farm", "already_built": false }
 ```
 
 | Key | Type | Notes |
@@ -170,11 +170,16 @@ plus where the project came from:
 | `idea_id` | int | The design the project was made from. |
 | `project_id` | int | The project the import created. Same meaning as in `project_created`. |
 | `name` | string | The **project's** name, which the review screen lets the importer change, so it can differ from the design's. Same key as `project_created`. |
-| `type` | string | `ProjectType` name, derived from the design's category. Same key as `project_created`. |
 | `already_built` | bool | `true` when the import recorded a build already standing in the world: the project is created `DONE`, not as work to do. |
 
 `project_id`, `type` and `already_built` were added in MCO-701. An `idea_imported` row queued
 before that carries only `idea_id` and `name`, so a consumer must still render without them.
+
+**Neither event carries `type` since MCO-702** (2026-12-04): a project no longer has one.
+`project_created`'s `data` is `{ "project_id", "name" }`. A row queued before the change may still
+carry `type`; a consumer ignores it like any unknown key. *(Both events carried the project's
+`ProjectType` name under `type` until then, and seam-discord appended it to the embed as
+"📋 New project · Farming".)*
 
 ## Responding
 
@@ -269,6 +274,11 @@ which is a decision not to decide. The resolution:
 - **Additive is always allowed.** New envelope fields, new `data` keys, new `event_type` values.
   Consumers must ignore unknown fields and unknown event types — every current consumer already
   does, and a receiver that does not is broken regardless of what this document says.
+- **A `data` key may be removed once every consumer already renders without it** — that is, the
+  consumer's code treats the key as optional and has a test for its absence. The removal is then
+  invisible on the wire's receiving side, so it needs no new path. Name the consumers checked in the
+  change and record it here. *(Added for MCO-702, the first use: `type` left `project_created` and
+  `idea_imported` after seam-discord's renderer already fell back to "📋 New project" without it.)*
 - **Anything else is breaking**, and a breaking change ships on a new callback path (`/v2/…`)
   rather than by mutating what existing subscriptions receive. This is available to us precisely
   because the callback URL is producer-controlled and stored per subscription, so old and new can

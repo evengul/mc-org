@@ -1,12 +1,10 @@
 package app.mcorg.pipeline.project
 
 import app.mcorg.config.CacheManager
-import app.mcorg.domain.model.idea.IdeaCategory
 import app.mcorg.domain.model.idea.schema.CategoryValue
 import app.mcorg.domain.model.minecraft.Item
 import app.mcorg.domain.model.minecraft.MinecraftVersion
 import app.mcorg.domain.model.minecraft.MinecraftVersionRange
-import app.mcorg.domain.model.project.ProjectType
 import app.mcorg.event.IdeaImported
 import app.mcorg.event.actorDisplayName
 import app.mcorg.event.eventBus
@@ -47,7 +45,6 @@ data class IdeaForImport(
     val id: Int,
     val name: String,
     val description: String,
-    val category: IdeaCategory,
     /**
      * What to gather — already resolved out of placed forms by [ValidateItemIdsStep].
      *
@@ -304,7 +301,6 @@ suspend fun ApplicationCall.handleImportIdea() {
                 ideaId = ideaId,
                 projectId = projectId,
                 name = reviewedIdea.name,
-                type = reviewedIdea.category.toProjectType(),
                 alreadyBuilt = alreadyBuilt,
                 actorName = user.actorDisplayName(),
             )
@@ -428,7 +424,6 @@ data class BasicIdeaInfo(
     val id: Int,
     val name: String,
     val description: String,
-    val category: IdeaCategory,
     val productionRate: Map<String, Int>,
     val runtimeModes: List<RuntimeModeForImport> = emptyList(),
 )
@@ -441,7 +436,7 @@ private val GetIdeaForImportStep = DatabaseSteps.transaction { connection ->
             val input = selection.ideaId
             val ideaInfo = DatabaseSteps.query<Int, BasicIdeaInfo>(
                 sql = SafeSQL.select("""
-                    SELECT id, name, description, category
+                    SELECT id, name, description
                     FROM ideas
                     WHERE id = ?
                 """.trimIndent()),
@@ -454,7 +449,6 @@ private val GetIdeaForImportStep = DatabaseSteps.transaction { connection ->
                         resultSet.getInt("id"),
                         resultSet.getString("name"),
                         resultSet.getString("description"),
-                        IdeaCategory.valueOf(resultSet.getString("category")),
                         // Read from the idea's own production tables below, not from category JSON.
                         emptyMap()
                     )
@@ -661,7 +655,6 @@ internal data class ValidateItemIdsStep(val availableIds: List<Item>) :
                     id = ideaInfo.id,
                     name = ideaInfo.name,
                     description = ideaInfo.description,
-                    category = ideaInfo.category,
                     requirements = mappedRequirements,
                     production = mappedProduction,
                     placedCounts = resolved.placedCounts,
@@ -709,14 +702,14 @@ private data class CreateProjectFromIdeaStep(
     // anything the request carries, and SafeSQL takes a constant.
     private val insertProject = if (alreadyBuilt) {
         SafeSQL.insert("""
-            INSERT INTO projects (world_id, name, description, type, stage, state, location_x, location_y, location_z, location_dimension, project_idea_id)
-            VALUES (?, ?, ?, ?, 'COMPLETED', 'DONE', NULL, NULL, NULL, NULL, ?)
+            INSERT INTO projects (world_id, name, description, stage, state, location_x, location_y, location_z, location_dimension, project_idea_id)
+            VALUES (?, ?, ?, 'COMPLETED', 'DONE', NULL, NULL, NULL, NULL, ?)
             RETURNING id
         """.trimIndent())
     } else {
         SafeSQL.insert("""
-            INSERT INTO projects (world_id, name, description, type, stage, state, location_x, location_y, location_z, location_dimension, project_idea_id)
-            VALUES (?, ?, ?, ?, 'RESOURCE_GATHERING', 'ACTIVE', NULL, NULL, NULL, NULL, ?)
+            INSERT INTO projects (world_id, name, description, stage, state, location_x, location_y, location_z, location_dimension, project_idea_id)
+            VALUES (?, ?, ?, 'RESOURCE_GATHERING', 'ACTIVE', NULL, NULL, NULL, NULL, ?)
             RETURNING id
         """.trimIndent())
     }
@@ -731,8 +724,7 @@ private data class CreateProjectFromIdeaStep(
                             statement.setInt(1, worldId)
                             statement.setString(2, idea.name)
                             statement.setString(3, idea.description)
-                            statement.setString(4, idea.category.toProjectType().name)
-                            statement.setInt(5, idea.id)
+                            statement.setInt(4, idea.id)
                         },
                         transactionConnection = connection
                     ).process(input)
@@ -870,15 +862,3 @@ private data class CreateProjectFromIdeaStep(
     }
 }
 
-/** The project type an idea's category becomes; shared by the insert and the announcement. */
-private fun IdeaCategory.toProjectType(): ProjectType {
-    return when (this) {
-        IdeaCategory.BUILD -> ProjectType.BUILDING
-        IdeaCategory.FARM -> ProjectType.FARMING
-        IdeaCategory.STORAGE -> ProjectType.TECHNICAL
-        IdeaCategory.CART_TECH -> ProjectType.TECHNICAL
-        IdeaCategory.TNT -> ProjectType.TECHNICAL
-        IdeaCategory.SLIMESTONE -> ProjectType.REDSTONE
-        IdeaCategory.OTHER -> ProjectType.DECORATION
-    }
-}

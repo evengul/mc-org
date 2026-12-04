@@ -82,7 +82,7 @@ class WorldAdminGatesIT : WithUser() {
 
         val response = client.post("/worlds/$worldId/projects") {
             addAuthCookie(this, member)
-            form("name=Member Project&type=BUILDING")
+            form("name=Member Project")
         }
 
         assertEquals(HttpStatusCode.Forbidden, response.status)
@@ -96,7 +96,7 @@ class WorldAdminGatesIT : WithUser() {
 
         val response = client.post("/worlds/$worldId/projects") {
             addAuthCookie(this, admin)
-            form("name=Admin Project&type=BUILDING")
+            form("name=Admin Project")
         }
 
         assertEquals(HttpStatusCode.SeeOther, response.status)
@@ -360,8 +360,8 @@ class WorldAdminGatesIT : WithUser() {
     private fun insertProject(name: String): Int = runBlocking {
         val result = DatabaseSteps.update<Unit>(
             sql = SafeSQL.insert(
-                "INSERT INTO projects (name, world_id, description, type, stage, state, location_x, location_y, location_z, location_dimension) " +
-                    "VALUES (?, ?, '', 'BUILDING', 'PLANNING', 'PENDING', 0, 0, 0, 'OVERWORLD') RETURNING id"
+                "INSERT INTO projects (name, world_id, description, stage, state, location_x, location_y, location_z, location_dimension) " +
+                    "VALUES (?, ?, '', 'PLANNING', 'PENDING', 0, 0, 0, 'OVERWORLD') RETURNING id"
             ),
             parameterSetter = { stmt, _ ->
                 stmt.setString(1, name)

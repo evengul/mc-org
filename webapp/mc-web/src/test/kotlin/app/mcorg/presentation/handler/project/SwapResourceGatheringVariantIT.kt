@@ -334,8 +334,8 @@ class SwapResourceGatheringVariantIT : WithUser() {
     private fun createProject(worldId: Int): Int = runBlocking {
         val result = DatabaseSteps.update<Unit>(
             sql = SafeSQL.insert(
-                "INSERT INTO projects (name, world_id, description, type, stage, location_x, location_y, location_z, location_dimension) " +
-                        "VALUES ('SwapVariant IT Project', ?, '', 'BUILDING', 'PLANNING', 0, 0, 0, 'OVERWORLD') RETURNING id"
+                "INSERT INTO projects (name, world_id, description, stage, location_x, location_y, location_z, location_dimension) " +
+                        "VALUES ('SwapVariant IT Project', ?, '', 'PLANNING', 0, 0, 0, 'OVERWORLD') RETURNING id"
             ),
             parameterSetter = { stmt, _ -> stmt.setInt(1, worldId) }
         ).process(Unit)

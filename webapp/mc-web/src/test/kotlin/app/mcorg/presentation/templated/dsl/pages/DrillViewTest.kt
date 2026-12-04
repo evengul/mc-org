@@ -15,7 +15,6 @@ import kotlinx.html.div
 import kotlinx.html.stream.createHTML
 import app.mcorg.domain.model.project.ProjectStage
 import app.mcorg.domain.model.project.ProjectState
-import app.mcorg.domain.model.project.ProjectType
 import org.junit.jupiter.api.Test
 import java.time.ZonedDateTime
 import kotlin.test.assertContains
@@ -57,7 +56,6 @@ class DrillViewTest {
         worldId = worldId,
         name = "Test Project",
         description = "",
-        type = ProjectType.BUILDING,
         stage = ProjectStage.PLANNING,
         state = ProjectState.ACTIVE,
         location = null,

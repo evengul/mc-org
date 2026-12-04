@@ -1,7 +1,6 @@
 package app.mcorg.event
 
 import app.mcorg.domain.model.project.ProjectState
-import app.mcorg.domain.model.project.ProjectType
 import app.mcorg.domain.model.user.Profile
 import app.mcorg.domain.model.user.TokenProfile
 import app.mcorg.domain.model.user.User
@@ -142,14 +141,12 @@ data class ProjectCreated(
     override val timestamp: Instant,
     val projectId: Int,
     val name: String,
-    val type: ProjectType,
     override val actorName: String? = null,
 ) : SeamEvent {
     override val eventType = "project_created"
     override fun data() = buildJsonObject {
         put("project_id", projectId)
         put("name", name)
-        put("type", type.name)
     }
 }
 
@@ -248,7 +245,7 @@ data class DependencyEdgeRemoved(
  *
  * This is the import's only announcement: it does **not** also publish [ProjectCreated], so a
  * consumer that wants every new project treats this as one (MCO-701). That is why it carries
- * `project_created`'s keys — `project_id`, `name`, `type` — under the same names. [name] is the
+ * `project_created`'s keys — `project_id` and `name` — under the same names. [name] is the
  * project's name, which the review screen may have changed from the idea's. [alreadyBuilt] marks
  * an import of a build already standing in the world, created DONE rather than as work to do.
  */
@@ -259,7 +256,6 @@ data class IdeaImported(
     val ideaId: Int,
     val projectId: Int,
     val name: String,
-    val type: ProjectType,
     val alreadyBuilt: Boolean,
     override val actorName: String? = null,
 ) : SeamEvent {
@@ -268,7 +264,6 @@ data class IdeaImported(
         put("idea_id", ideaId)
         put("project_id", projectId)
         put("name", name)
-        put("type", type.name)
         put("already_built", alreadyBuilt)
     }
 }

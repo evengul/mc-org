@@ -233,8 +233,8 @@ class RestoreResourceGatheringItemIT : WithUser() {
     private fun createProject(worldId: Int, name: String): Int = runBlocking {
         val result = DatabaseSteps.update<Unit>(
             sql = SafeSQL.insert(
-                "INSERT INTO projects (name, world_id, description, type, stage, location_x, location_y, location_z, location_dimension) " +
-                    "VALUES (?, ?, '', 'BUILDING', 'PLANNING', 0, 0, 0, 'OVERWORLD') RETURNING id"
+                "INSERT INTO projects (name, world_id, description, stage, location_x, location_y, location_z, location_dimension) " +
+                    "VALUES (?, ?, '', 'PLANNING', 0, 0, 0, 'OVERWORLD') RETURNING id"
             ),
             parameterSetter = { st, _ ->
                 st.setString(1, name)

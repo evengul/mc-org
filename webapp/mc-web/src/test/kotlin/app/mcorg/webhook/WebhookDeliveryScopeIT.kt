@@ -5,7 +5,6 @@ import app.mcorg.config.Database
 import app.mcorg.domain.Env
 import app.mcorg.domain.Production
 import app.mcorg.domain.model.minecraft.MinecraftVersion
-import app.mcorg.domain.model.project.ProjectType
 import app.mcorg.event.ProjectCreated
 import app.mcorg.pipeline.DatabaseSteps
 import app.mcorg.pipeline.Result
@@ -153,7 +152,7 @@ class WebhookDeliveryScopeIT : WithUser() {
     private fun assertNoPosts(wm: WireMockRuntimeInfo) = assertEquals(0, posts(wm), "expected no HTTP request")
 
     private fun fanOutAndPoll(worldId: Int) = runBlocking {
-        consumer.handle(ProjectCreated(worldId, user.id, Instant.now(), 1, "Iron Farm", ProjectType.REDSTONE))
+        consumer.handle(ProjectCreated(worldId, user.id, Instant.now(), 1, "Iron Farm"))
         poller.pollOnce(System.currentTimeMillis())
     }
 

@@ -7,7 +7,6 @@ import app.mcorg.domain.model.project.ImportedIdea
 import app.mcorg.domain.model.project.Project
 import app.mcorg.domain.model.project.ProjectStage
 import app.mcorg.domain.model.project.ProjectState
-import app.mcorg.domain.model.project.ProjectType
 import java.sql.ResultSet
 import java.time.ZoneOffset
 
@@ -37,7 +36,6 @@ fun ResultSet.toProject() = Project(
     worldId = getInt("world_id"),
     name = getString("name"),
     description = getString("description") ?: "",
-    type = ProjectType.valueOf(getString("type")),
     stage = ProjectStage.valueOf(getString("stage")),
     state = ProjectState.valueOf(getString("state")),
     location = readNullableLocation(),

@@ -2,7 +2,6 @@ package app.mcorg.pipeline.world.roadmap
 
 import app.mcorg.domain.model.project.ProjectStage
 import app.mcorg.domain.model.project.ProjectState
-import app.mcorg.domain.model.project.ProjectType
 import app.mcorg.domain.model.world.Roadmap
 import app.mcorg.domain.model.world.RoadmapEdge
 import app.mcorg.domain.model.world.RoadmapLayer
@@ -34,7 +33,6 @@ class RoadmapGraphLayoutTest {
     ) = RoadmapNode(
         projectId = id,
         projectName = name,
-        projectType = ProjectType.BUILDING,
         stage = ProjectStage.PLANNING,
         state = state,
         tasksTotal = tasksTotal,

@@ -5,7 +5,6 @@ import app.mcorg.config.CacheManager
 import app.mcorg.config.Database
 import app.mcorg.event.ProjectCreated
 import app.mcorg.domain.model.minecraft.MinecraftVersion
-import app.mcorg.domain.model.project.ProjectType
 import app.mcorg.domain.model.user.Role
 import app.mcorg.pipeline.DatabaseSteps
 import app.mcorg.pipeline.Result
@@ -160,7 +159,7 @@ class ConnectDiscordIT : WithUser() {
         )
 
         WebhookFanoutConsumer().handle(
-            ProjectCreated(worldId, user.id, Instant.now(), 1, "Iron Farm", ProjectType.REDSTONE)
+            ProjectCreated(worldId, user.id, Instant.now(), 1, "Iron Farm")
         )
         assertEquals(1, deliveryCountFor(worldId), "One channel, one event: one delivery")
     }

@@ -1,6 +1,5 @@
 package app.mcorg.webhook
 
-import app.mcorg.domain.model.project.ProjectType
 import app.mcorg.event.ProjectCreated
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -42,7 +41,7 @@ class WebhookFanoutConsumerTest {
         unmockkObject(WebhookStore)
     }
 
-    private fun event() = ProjectCreated(42, 1, Instant.now(), 1, "Iron Farm", ProjectType.REDSTONE)
+    private fun event() = ProjectCreated(42, 1, Instant.now(), 1, "Iron Farm")
 
     @Test
     fun `signals a wake after enqueueing at least one matching subscription`() = runBlocking {

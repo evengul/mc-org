@@ -100,9 +100,7 @@ enum class Role(val level: Int) {
 
 ```kotlin
 data class Project(val id: Int, val worldId: Int, val name: String, val description: String,
-                   val type: ProjectType, val stage: ProjectStage, val ideaId: Int?, val createdBy: Int, ...)
-
-enum class ProjectType { BUILDING, REDSTONE, MINING, FARMING, EXPLORATION, DECORATION, TECHNICAL }
+                   val stage: ProjectStage, val ideaId: Int?, val createdBy: Int, ...)
 
 // Stage = where the project is in its build journey (ordered)
 enum class ProjectStage { IDEA, DESIGN, PLANNING, RESOURCE_GATHERING, BUILDING, TESTING, COMPLETED }
@@ -154,7 +152,7 @@ webapp/
 │   └── src/main/kotlin/app/mcorg/domain/model/
 │       ├── user/        # User, Role
 │       ├── world/       # World, WorldStatistics, Roadmap
-│       ├── project/     # Project, ProjectStage, ProjectType
+│       ├── project/     # Project, ProjectStage
 │       ├── task/        # ActionTask, TaskPriority
 │       ├── idea/        # Idea, IdeaCategory, IdeaDifficulty, Comment
 │       ├── invite/      # Invite, InviteStatus

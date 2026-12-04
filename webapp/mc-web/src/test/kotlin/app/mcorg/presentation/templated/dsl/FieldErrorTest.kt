@@ -36,12 +36,12 @@ class FieldErrorTest {
 
     @Test
     fun `every message also travels in the fallback alert, for a field with no slot`() {
-        val html = fieldMessages(listOf(ValidationFailure.MissingParameter("farmType")))
+        val html = fieldMessages(listOf(ValidationFailure.MissingParameter("farmDimension")))
         val alert = html.substringAfter("hx-target=\"#$ALERT_CONTAINER_ID\"")
 
         assertContains(alert, FIELD_FALLBACK)
-        assertContains(alert, "$FIELD_MESSAGE=\"farmType\"")
-        assertContains(alert, "Farm type is required.")
+        assertContains(alert, "$FIELD_MESSAGE=\"farmDimension\"")
+        assertContains(alert, "Farm dimension is required.")
     }
 
     @Test

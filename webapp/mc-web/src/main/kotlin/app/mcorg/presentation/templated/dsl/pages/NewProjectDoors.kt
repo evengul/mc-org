@@ -9,7 +9,6 @@ import app.mcorg.presentation.templated.dsl.linkButton
 import app.mcorg.presentation.templated.dsl.ButtonVariant
 import app.mcorg.domain.model.minecraft.Dimension
 import app.mcorg.presentation.templated.dsl.fieldError
-import app.mcorg.domain.model.project.ProjectType
 import app.mcorg.presentation.hxIndicator
 import app.mcorg.presentation.hxOnSuccess
 import app.mcorg.presentation.hxPost
@@ -230,22 +229,6 @@ private fun kotlinx.html.FlowContent.recordFarmModal(worldId: Int) {
             }
             fieldError("farmDescription")
 
-            label {
-                htmlFor = "record-farm-type"
-                +"Type"
-            }
-            select(classes = "form-control") {
-                id = "record-farm-type"
-                name = "farmType"
-                ProjectType.entries.forEach { type ->
-                    option {
-                        value = type.name
-                        selected = type == ProjectType.FARMING
-                        +type.name.lowercase().replaceFirstChar { it.uppercase() }
-                    }
-                }
-            }
-
             label { +"Location" }
             div("farm-location-row") {
                 input(classes = "form-control") {
@@ -376,24 +359,6 @@ private fun kotlinx.html.FlowContent.createProjectModal(worldId: Int) {
                 placeholder = "A brief description of the project"
             }
             fieldError("description")
-
-            label {
-                htmlFor = "create-project-type"
-                +"Type"
-                span("required-indicator") { +"*" }
-            }
-            select(classes = "form-control") {
-                id = "create-project-type"
-                name = "type"
-                required = true
-                ProjectType.entries.forEach { type ->
-                    option {
-                        value = type.name
-                        +type.name.lowercase().replaceFirstChar { it.uppercase() }
-                    }
-                }
-            }
-            fieldError("type")
 
             modalActions {
                 primaryButton {

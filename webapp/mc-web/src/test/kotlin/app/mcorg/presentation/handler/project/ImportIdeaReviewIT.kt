@@ -2,7 +2,6 @@ package app.mcorg.presentation.handler.project
 
 import app.mcorg.domain.model.minecraft.MinecraftVersion
 import app.mcorg.domain.model.project.ProjectStage
-import app.mcorg.domain.model.project.ProjectType
 import app.mcorg.event.IdeaImported
 import app.mcorg.event.ProjectCreated
 import app.mcorg.event.actorDisplayName
@@ -619,7 +618,6 @@ class ImportIdeaReviewIT : WithUser() {
         assertEquals(user.actorDisplayName(), event.actorName)
         assertEquals(ideaId, event.ideaId)
         assertEquals("Announced Iron Farm", event.name, "the name the review screen gave the project")
-        assertEquals(ProjectType.FARMING, event.type, "a FARM idea becomes a FARMING project")
         assertFalse(event.alreadyBuilt)
     }
 

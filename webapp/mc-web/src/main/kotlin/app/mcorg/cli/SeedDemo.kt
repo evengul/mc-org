@@ -10,7 +10,6 @@ import app.mcorg.domain.model.minecraft.MinecraftVersion
 import app.mcorg.domain.model.minecraft.MinecraftVersionRange
 import app.mcorg.domain.model.project.ProjectStage
 import app.mcorg.domain.model.project.ProjectState
-import app.mcorg.domain.model.project.ProjectType
 import app.mcorg.domain.model.user.MinecraftProfile
 import app.mcorg.domain.model.user.Role
 import app.mcorg.domain.model.user.TokenProfile
@@ -173,7 +172,7 @@ suspend fun seedDemo(
 
 private suspend fun seedProject(worldId: Int, project: SeedProject, items: Map<String, String>): Int {
     val id = CreateProjectStep(worldId)
-        .process(CreateProjectInput(project.name, project.description, project.type))
+        .process(CreateProjectInput(project.name, project.description))
         .orFail("could not create project '${project.name}'")
     if (project.stage != ProjectStage.IDEA) {
         UpdateProjectStageStep(id).process(project.stage).orFail("could not move '${project.name}' to ${project.stage}")
@@ -278,7 +277,6 @@ private fun <E, S> Result<E, S>.orFail(what: String): S = when (this) {
 data class SeedProject(
     val name: String,
     val description: String,
-    val type: ProjectType,
     val stage: ProjectStage,
     val state: ProjectState,
     val resources: Map<String, Int> = emptyMap(),
@@ -287,12 +285,12 @@ data class SeedProject(
 
 val SEED_PROJECTS = listOf(
     SeedProject(
-        "Iron Farm", "A villager-based iron farm by spawn.", ProjectType.FARMING,
+        "Iron Farm", "A villager-based iron farm by spawn.",
         ProjectStage.COMPLETED, ProjectState.DONE,
         produces = mapOf("minecraft:iron_ingot" to 1200),
     ),
     SeedProject(
-        "Storage Hall", "Sorting system and bulk chests.", ProjectType.REDSTONE,
+        "Storage Hall", "Sorting system and bulk chests.",
         ProjectStage.RESOURCE_GATHERING, ProjectState.ACTIVE,
         resources = mapOf(
             "minecraft:chest" to 216,
@@ -303,7 +301,7 @@ val SEED_PROJECTS = listOf(
         ),
     ),
     SeedProject(
-        "Sugar Cane Farm", "Observer-driven cane farm for rockets.", ProjectType.FARMING,
+        "Sugar Cane Farm", "Observer-driven cane farm for rockets.",
         ProjectStage.PLANNING, ProjectState.PENDING,
         resources = mapOf(
             "minecraft:observer" to 24,
@@ -313,7 +311,7 @@ val SEED_PROJECTS = listOf(
         ),
     ),
     SeedProject(
-        "Main Base", "The big build: a stone-brick keep with an oak hall.", ProjectType.BUILDING,
+        "Main Base", "The big build: a stone-brick keep with an oak hall.",
         ProjectStage.DESIGN, ProjectState.PENDING,
         resources = mapOf(
             "minecraft:stone_bricks" to 3000,
@@ -323,7 +321,7 @@ val SEED_PROJECTS = listOf(
         ),
     ),
     SeedProject(
-        "Nether Hub", "Ice-road hub, not designed yet.", ProjectType.EXPLORATION,
+        "Nether Hub", "Ice-road hub, not designed yet.",
         ProjectStage.IDEA, ProjectState.PENDING,
     ),
 )
