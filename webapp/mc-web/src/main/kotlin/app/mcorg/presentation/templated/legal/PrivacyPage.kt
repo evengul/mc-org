@@ -77,7 +77,8 @@ private fun FlowContent.shortVersion() = legalSection("The short version") {
     }
 }
 
-// MinecraftSignInPipeline, CreateUserIfNotExistsStep, UpdateLastSignInStep, V2_53_0 (email dropped).
+// MinecraftSignInPipeline, CreateUserIfNotExistsStep, UpdateLastSignInStep, V2_53_0 (email dropped),
+// V2_91_0 and PlayerHeads.kt (the active skin's URL and the head image made from it).
 private fun FlowContent.signIn() = legalSection("When you sign in") {
     p {
         +"You sign in with your Microsoft account. Microsoft, Xbox Live and Minecraft's own services confirm who you are and hand Seam your "
@@ -86,6 +87,10 @@ private fun FlowContent.signIn() = legalSection("When you sign in") {
     ul {
         li { +"your Minecraft UUID and username, and the name you use inside each world (your username, unless a world admin changes it)" }
         li { +"when you first signed in and when you last did" }
+        li {
+            +"the web address of your active Minecraft skin, and a small picture of your skin's face made from it, shown beside your name. "
+            +"Both are removed when you delete your account."
+        }
         li { +"which worlds you belong to and your role in each" }
     }
     p {
