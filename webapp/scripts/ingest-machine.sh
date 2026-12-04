@@ -35,6 +35,13 @@ REGION="arn"
 # The machine is 2 GB (--vm-memory 2048 below, and in prod.yml's ingest-scheduler)
 # because ingestion runs Mojang's data generator as a second JVM beside this one,
 # capped at -Xmx512m and measured at <= 470 MB RSS (RunDataGeneratorStep, MCO-706).
+#
+# It is performance-1x, not shared (MCO-715). A shared CPU is held to 5 ms of
+# every 80 ms once its burst balance runs out, 1/16 of a core, which took the
+# data generator from ~8 s a version to 91-154 s and a full re-ingest past the
+# CLI's 45-minute watchdog. Shared vCPUs split one quota, so more of them does
+# not help. Billed per second while running. Keep in step with prod.yml's
+# ingest-scheduler.
 ENTRYPOINT_CMD="java -Xmx768m -cp /app/mcorg.jar app.mcorg.cli.IngestServerFilesKt"
 
 # Non-secret env. DB_PASSWORD is an app secret and is injected automatically —
@@ -75,11 +82,22 @@ ENV_ARGS=(
   --env "SKIP_MICROSOFT_SIGN_IN=true"
 )
 
+# FORCE_REINGEST passes through to the machine when set: `all`, `true` or a
+# version list (documentation/configuration.md). It is how a full re-ingest is
+# timed on the production machine without an ExtractionVersion bump:
+#   FORCE_REINGEST=all ./webapp/scripts/ingest-machine.sh --once
+# Refused for the scheduled machine, where it would re-ingest every night.
+if [[ -n "${FORCE_REINGEST:-}" ]]; then
+  ENV_ARGS+=(--env "FORCE_REINGEST=$FORCE_REINGEST")
+fi
+
 usage() {
   echo "Usage: $0 [--once]"
   echo ""
   echo "  --once   Run one immediate ingestion against prod and exit (smoke test)."
   echo "           Default (no flag) creates the recurring daily scheduled machine."
+  echo ""
+  echo "  FORCE_REINGEST=all|<versions> with --once re-ingests regardless of the ledger."
   exit 1
 }
 
@@ -90,6 +108,11 @@ case "${1:-}" in
   -h|--help) usage ;;
   *) echo "Unknown option: $1"; usage ;;
 esac
+
+if [[ "$MODE" == "schedule" && -n "${FORCE_REINGEST:-}" ]]; then
+  echo "Error: FORCE_REINGEST is for --once only; on the daily machine it would re-ingest every night." >&2
+  exit 1
+fi
 
 # Resolve the exact image the app is currently running so the CLI runs identical
 # code to the deployed web process. Honors a manual `IMAGE=<ref>` override; else
@@ -119,6 +142,7 @@ if [[ "$MODE" == "once" ]]; then
     --region "$REGION" \
     --restart no \
     --rm \
+    --vm-size performance-1x \
     --vm-memory 2048 \
     --entrypoint "$ENTRYPOINT_CMD" \
     "${ENV_ARGS[@]}"
@@ -129,6 +153,7 @@ else
     --region "$REGION" \
     --schedule daily \
     --restart no \
+    --vm-size performance-1x \
     --vm-memory 2048 \
     --entrypoint "$ENTRYPOINT_CMD" \
     "${ENV_ARGS[@]}"

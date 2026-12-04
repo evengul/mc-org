@@ -100,16 +100,55 @@ jobs:
       # every deploy to keep it tracking the just-deployed image. Destroy is by a
       # stable name and idempotent, so re-runs replace rather than duplicate.
       # DB_PASSWORD is an app-level Fly secret and is injected automatically.
+      #
+      # A running ingest is waited out, not destroyed (MCO-715). Destroying it
+      # is safe (the ledger keeps finished versions), but it throws away the
+      # version in flight. Skipping the recreate instead would leave the scheduler
+      # on the old image, and if this deploy is the one that bumped
+      # ExtractionVersion, the bump would never run. `fly machine update` applies
+      # a new image by replacing the machine (state `replacing`), which ends the
+      # run just as destroy does. The wait is bounded
+      # by the CLI's 45-minute watchdog (IngestServerFiles.kt), plus slack; a
+      # machine still running after that is stuck, and is destroyed regardless.
+      # `flyctl deploy` above has already released the web app, so the wait only
+      # holds up this job.
+      #
+      # performance-1x, because a shared CPU is held to 5 ms of every 80 ms once
+      # its burst balance runs out (fly.io/docs/machines/cpu-performance). That is
+      # 1/16 of a core: the data generator (RunDataGeneratorStep) went from ~8 s
+      # a version to 91-154 s, and a full re-ingest from minutes to ~80, past the
+      # watchdog. `shared-cpu-2x` would not do: shared vCPUs split one quota.
+      # Billed per second while running, and the machine runs minutes a day.
+      # Keep in step with webapp/scripts/ingest-machine.sh.
       - name: (Re)create scheduled ingestion machine
+        timeout-minutes: 60
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
         run: |
-          flyctl machine list -a mcorg --json \
-            | jq -r '.[] | select(.name=="ingest-scheduler") | .id' \
-            | xargs -r -n1 flyctl machine destroy -a mcorg --force
+          ids=$(flyctl machine list -a mcorg --json \
+            | jq -r '.[] | select(.name=="ingest-scheduler") | .id')
+          deadline=$((SECONDS + 50 * 60))
+          for id in $ids; do
+            state=unchecked
+            while [ "$SECONDS" -lt "$deadline" ]; do
+              # A failed poll is retried, not fatal: under pipefail it would
+              # fail the step and leave the scheduler on the old image.
+              state=$(flyctl machine list -a mcorg --json \
+                | jq -r --arg id "$id" '.[] | select(.id==$id) | .state') || state=unknown
+              case "$state" in
+                started|starting|stopping|replacing|unknown)
+                  echo "ingest-scheduler $id is $state; waiting for its run to finish."
+                  sleep 30 ;;
+                *) break ;;
+              esac
+            done
+            # Gone during the wait (state empty): nothing left to destroy.
+            [ -z "$state" ] || flyctl machine destroy "$id" -a mcorg --force
+          done
           flyctl machine run ghcr.io/${{ github.repository }}:sha-${{ github.sha }} \
             --app mcorg --name ingest-scheduler \
-            --region arn --schedule daily --restart no --vm-memory 2048 \
+            --region arn --schedule daily --restart no \
+            --vm-size performance-1x --vm-memory 2048 \
             --entrypoint "java -Xmx768m -cp /app/mcorg.jar app.mcorg.cli.IngestServerFilesKt" \
             --env DB_URL="${{ vars.DB_URL }}" \
             --env DB_USER="${{ vars.DB_USER }}" \

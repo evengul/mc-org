@@ -23,8 +23,12 @@ private val logger = LoggerFactory.getLogger("app.mcorg.cli.IngestServerFiles")
 /**
  * Hard ceiling on one ingestion run (MCO-346).
  *
- * A full re-ingest of every version takes minutes, so this is deliberately loose; it exists to
- * bound the pathological case, not to police the normal one.
+ * It exists to bound the pathological case, not to police the normal one. What a normal run costs
+ * depends on the machine's CPU more than on the code. Since MCO-706 each version runs Mojang's data
+ * generator, about 8 s on a full core. On a shared Fly CPU, held to 1/16 of a core once its burst
+ * runs out, that became 91–154 s, and a full re-ingest of ~33 versions took ~80 minutes. That is
+ * why the ingest machine is performance-1x (MCO-715). Lengthening this ceiling instead would only
+ * have hidden it.
  */
 private val WALL_CLOCK = 45.minutes
 
