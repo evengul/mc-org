@@ -56,8 +56,8 @@ suspend fun ApplicationCall.respondGatheringPlannerContent(
 ) {
     val worldId = getWorldId()
     val projectId = getProjectId()
-    // There is one lens now (MCO-481). DrillView still returns here with ?lens=list, and old
-    // links may carry ?lens=next — both are inert rather than an error.
+    // There is one lens now (MCO-481), so `?lens=` is not read: an old link carrying one is
+    // inert rather than an error.
 
     val project = when (val result = GetProjectByIdStep.process(projectId)) {
         is Result.Success -> result.value

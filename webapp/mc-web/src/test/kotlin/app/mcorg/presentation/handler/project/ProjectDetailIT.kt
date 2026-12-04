@@ -162,15 +162,15 @@ class ProjectDetailIT : WithUser() {
     }
 
     // -------------------------------------------------------------------------
-    // Test 8: detail-content with lens=list returns list lens
+    // Test 8: detail-content returns the planner
     // -------------------------------------------------------------------------
 
     @Test
-    fun `detail-content with lens=list returns gathering planner list lens`() = testApplication {
+    fun `detail-content returns the gathering planner`() = testApplication {
         setupRoutes()
 
         val response = client.get(
-            "/worlds/$worldId/projects/$projectId/detail-content?lens=list"
+            "/worlds/$worldId/projects/$projectId/detail-content"
         ) {
             addAuthCookie(this)
         }

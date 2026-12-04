@@ -24,7 +24,7 @@ import kotlinx.html.tr
  * The swapped row carries the measurement it just adopted, which is what makes the chip disappear
  * on its own: the two numbers now agree, and the row draws no chip when the drift is zero.
  *
- * The row is the project page's "What I need" table row, the one surface the chip lives on since
+ * The row is the resource table row of the checklist's edit mode, the one surface the chip lives on since
  * the Projects tab went (MCO-692). It used to answer with that tab's row markup, which the project
  * page has no element for. No `#overall-progress` either: the page's total is the derived plan's,
  * and a sum over targets would put a different number in its place.

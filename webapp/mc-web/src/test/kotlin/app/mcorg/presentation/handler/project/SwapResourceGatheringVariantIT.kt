@@ -120,7 +120,7 @@ class SwapResourceGatheringVariantIT : WithUser() {
         setupRoutes()
 
         // Before: Stone is a raw-gather block — the breakdown has no White Concrete Powder.
-        val before = client.get("/worlds/$worldId/projects/$pid/detail-content?lens=list") {
+        val before = client.get("/worlds/$worldId/projects/$pid/detail-content") {
             addAuthCookie(this)
         }.bodyAsText()
         assertContains(before, "Stone")
@@ -139,7 +139,7 @@ class SwapResourceGatheringVariantIT : WithUser() {
         assertEquals("White Concrete", name)
 
         // After: the breakdown re-derives White Concrete through its White Concrete Powder input.
-        val after = client.get("/worlds/$worldId/projects/$pid/detail-content?lens=list") {
+        val after = client.get("/worlds/$worldId/projects/$pid/detail-content") {
             addAuthCookie(this)
         }.bodyAsText()
         assertContains(after, "White Concrete Powder")
@@ -152,7 +152,7 @@ class SwapResourceGatheringVariantIT : WithUser() {
         setupRoutes()
 
         // Before the swap: the breakdown derives birch planks from an oak log.
-        val before = client.get("/worlds/$worldId/projects/$pid/detail-content?lens=list") {
+        val before = client.get("/worlds/$worldId/projects/$pid/detail-content") {
             addAuthCookie(this)
         }.bodyAsText()
         assertContains(before, "Oak Log")

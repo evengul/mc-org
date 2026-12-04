@@ -94,52 +94,27 @@
         if (submitBtn.dataset.initialized) return;
         submitBtn.dataset.initialized = 'true';
 
-        if (submitBtn && resourceForm) {
-            submitBtn.addEventListener('click', function () {
-                var itemId = document.getElementById('plan-selected-item-id');
-                var qty = document.getElementById('plan-item-amount');
-                if (!itemId || !itemId.value.trim()) return;
+        submitBtn.addEventListener('click', function () {
+            var itemId = document.getElementById('plan-selected-item-id');
+            var qty = document.getElementById('plan-item-amount');
+            if (!itemId || !itemId.value.trim()) return;
 
-                var worldId = getWorldIdFromUrl();
-                var projectId = getProjectIdFromUrl();
-                if (!worldId || !projectId) return;
+            var worldId = getWorldIdFromUrl();
+            var projectId = getProjectIdFromUrl();
+            if (!worldId || !projectId) return;
 
-                var url = '/worlds/' + worldId + '/projects/' + projectId + '/resources/gathering?context=plan';
-                // The answer is the whole checklist, in the edit mode the page is in.
-                htmx.ajax('POST', url, {
-                    target: '#project-content',
-                    swap: 'outerHTML',
-                    values: {
-                        requiredItemId: itemId.value.trim(),
-                        requiredAmount: qty ? qty.value : '1'
-                    }
-                });
-
+            var url = '/worlds/' + worldId + '/projects/' + projectId + '/resources/gathering?context=plan';
+            // The answer is the whole checklist, in the edit mode the page is in.
+            htmx.ajax('POST', url, {
+                target: '#project-content',
+                swap: 'outerHTML',
+                values: {
+                    requiredItemId: itemId.value.trim(),
+                    requiredAmount: qty ? qty.value : '1'
+                }
             });
-        }
-    }
 
-    function resetAddResourceForm() {
-        var searchInput = document.getElementById('plan-item-search');
-        var itemId = document.getElementById('plan-selected-item-id');
-        var results = document.getElementById('plan-item-search-results');
-        var qty = document.getElementById('plan-item-amount');
-        if (searchInput) searchInput.value = '';
-        if (itemId) itemId.value = '';
-        if (results) results.innerHTML = '';
-        if (qty) qty.value = '1';
-    }
-
-
-    function resetAddResourceForm() {
-        var searchInput = document.getElementById('plan-item-search');
-        var itemId = document.getElementById('plan-selected-item-id');
-        var results = document.getElementById('plan-item-search-results');
-        var qty = document.getElementById('plan-item-amount');
-        if (searchInput) searchInput.value = '';
-        if (itemId) itemId.value = '';
-        if (results) results.innerHTML = '';
-        if (qty) qty.value = '1';
+        });
     }
 
     // -------------------------------------------------------------------------
