@@ -33,6 +33,13 @@ class PrivacyPageTest {
     }
 
     @Test
+    fun `The privacy page says Seam keeps the skin address and the head made from it`() {
+        val body = privacyPage()
+        assertContains(body, "web address of your active Minecraft skin")
+        assertContains(body, "small picture of your skin's face")
+    }
+
+    @Test
     fun `The privacy page is readable signed out`() = testApplication {
         val client = createClient { followRedirects = false }
         routing {
