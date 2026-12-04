@@ -263,13 +263,6 @@ a.ideas-pagination__page:hover {
 }
 
 
-.idea-detail__meta {
-    font-family: var(--font-ui);
-    font-size: var(--text-sm);
-    color: var(--text-muted);
-    margin: 0;
-}
-
 .idea-detail__badges {
     display: flex;
     gap: var(--space-2);
