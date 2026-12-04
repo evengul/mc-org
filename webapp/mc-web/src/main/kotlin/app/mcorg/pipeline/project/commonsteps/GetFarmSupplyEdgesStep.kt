@@ -84,7 +84,7 @@ import app.mcorg.pipeline.failure.AppFailure
  * ## A decommissioned farm is not a producer (MCO-541)
  *
  * A farm that stopped — the base moved, or a version broke it — keeps its `project_productions`
- * rows, because the record of what it made survives. Like CANCELLED and ARCHIVED it is dropped
+ * rows, because the record of what it made survives. Like SHELVED it is dropped
  * here rather than drawn as a producer that is not running: an unfinished producer *blocks*, and
  * nobody is waiting on a farm that will not be restarted.
  *
@@ -138,7 +138,7 @@ data class GetFarmSupplyEdgesStep(val worldId: Int) : Step<Unit, AppFailure.Data
                 WHERE pc.world_id = ?
                   AND prod.world_id = ?
                   AND prod.id <> d.project_id
-                  AND prod.state NOT IN (?, ?, ?)
+                  AND prod.state NOT IN (?, ?)
                   -- A pair a person has already ordered by hand: the edge that would make the
                   -- winner wait is set aside. A subtraction, never an addition (MCO-460).
                   AND NOT EXISTS (
@@ -198,10 +198,9 @@ data class GetFarmSupplyEdgesStep(val worldId: Int) : Step<Unit, AppFailure.Data
                 statement.setInt(2, worldId)
                 statement.setInt(3, worldId)
                 statement.setString(4, ProjectState.SHELVED.name)
-                statement.setString(5, ProjectState.SHELVED.name)
-                statement.setString(6, ProjectState.DECOMMISSIONED.name)
+                statement.setString(5, ProjectState.DECOMMISSIONED.name)
+                statement.setString(6, ProjectState.DONE.name)
                 statement.setString(7, ProjectState.DONE.name)
-                statement.setString(8, ProjectState.DONE.name)
             },
             resultMapper = { resultSet ->
                 buildList {

@@ -149,6 +149,14 @@ renders; see [Subscription filters](#subscription-filters).
 | `dependency_edge_removed` | — |
 | `idea_imported` | ✅ (as a new project, MCO-701) |
 
+### `project_status_changed` keeps the old state words
+
+`data.previous_state` and `data.new_state` use the vocabulary the event had before MCO-579 merged
+states: Seam's `OPEN` goes out as `ACTIVE` and `SHELVED` as `ARCHIVED`. `PAUSED`, `DONE` and
+`DECOMMISSIONED` go out as they are. `PENDING` and `CANCELLED` are no longer sent. A consumer
+cannot tell planned from building on the wire, and renaming the words is a decision for the
+consumers, not a side effect of the model (`wireName()` in `SeamEvent.kt`).
+
 ### A project is announced once, by the door that made it
 
 Every way of creating a project announces it with exactly one event. A blank project, a recorded

@@ -149,7 +149,7 @@ webapp/
 │   └── src/main/kotlin/app/mcorg/domain/model/
 │       ├── user/        # User, Role
 │       ├── world/       # World, WorldStatistics, Roadmap
-│       ├── project/     # Project, ProjectStage
+│       ├── project/     # Project, ProjectState, ProjectPhase
 │       ├── task/        # ActionTask, TaskPriority
 │       ├── idea/        # Idea, IdeaCategory, IdeaDifficulty, Comment
 │       ├── invite/      # Invite, InviteStatus
@@ -238,7 +238,7 @@ webapp/
 users (id, username, minecraft_uuid, display_name, created_at, updated_at)
 worlds (id, name, description, minecraft_version, created_by, created_at, updated_at)
 world_members (world_id, user_id, role, joined_at)
-projects (id, world_id, name, description, type, stage, idea_id, created_by, created_at, updated_at)
+projects (id, world_id, name, description, type, state, idea_id, created_by, created_at, updated_at)
 item_tasks (id, project_id, name, description, priority, assigned_to, created_by, ...)
 item_task_requirements (id, item_task_id, item_id, quantity_required, quantity_done)
 action_tasks (id, project_id, name, description, priority, assigned_to, completed, ...)

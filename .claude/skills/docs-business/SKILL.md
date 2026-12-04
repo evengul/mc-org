@@ -124,7 +124,7 @@ PENDING → ACCEPTED → Creates world_member entry, sends notification to invit
 | `INVITE_RECEIVED` | Invitation sent to user |
 | `INVITE_ACCEPTED` | Invitee accepted |
 | `INVITE_DECLINED` | Invitee declined |
-| `PROJECT_COMPLETED` | Project moved to COMPLETE stage |
+| `PROJECT_COMPLETED` | Project moved to DONE state |
 | `TASK_ASSIGNED` | Task assigned to user |
 | `DEPENDENCY_READY` | Blocking dependency completed (planned) |
 | `ROLE_CHANGED` | User's world role changed |
