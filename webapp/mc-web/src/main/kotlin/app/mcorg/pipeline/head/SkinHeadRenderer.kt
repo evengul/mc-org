@@ -30,6 +30,10 @@ object SkinHeadRenderer {
 
         val face = image.getSubimage(8 * unit, 8 * unit, 8 * unit, 8 * unit)
         val hat = image.getSubimage(40 * unit, 8 * unit, 8 * unit, 8 * unit)
+        // A legacy skin often fills its whole overlay area with an opaque colour (classically black).
+        // Minecraft ignores that area when it has no transparent pixel at all; so do we, or the head is a black square.
+        val legacy = image.height == image.width / 2
+        val hatShown = !legacy || hasTransparency(image, 32 * unit, 0, 32 * unit, 32 * unit)
 
         val out = BufferedImage(HEAD_SIZE, HEAD_SIZE, BufferedImage.TYPE_INT_ARGB)
         for (y in 0 until HEAD_SIZE) {
@@ -39,7 +43,7 @@ object SkinHeadRenderer {
                 val sy = (y * 8 / HEAD_SIZE) * unit + unit / 2
                 // The face has no use for a hole in it, so it is drawn opaque whatever its alpha says.
                 val base = face.getRGB(sx, sy) or (0xFF shl 24)
-                out.setRGB(x, y, over(base, hat.getRGB(sx, sy)))
+                out.setRGB(x, y, if (hatShown) over(base, hat.getRGB(sx, sy)) else base)
             }
         }
         return ByteArrayOutputStream().use { bytes ->
@@ -63,6 +67,12 @@ object SkinHeadRenderer {
         }
     } catch (_: Exception) {
         null
+    }
+
+    /** Minecraft's rule for a legacy overlay: any pixel under half alpha means the area is drawn. */
+    private fun hasTransparency(image: BufferedImage, x0: Int, y0: Int, w: Int, h: Int): Boolean {
+        for (y in y0 until y0 + h) for (x in x0 until x0 + w) if ((image.getRGB(x, y) ushr 24) < 128) return true
+        return false
     }
 
     /** [top] over [bottom], source-over, both non-premultiplied ARGB. */
