@@ -261,7 +261,7 @@ class LootTableParser(
      * (conditional) children's items are still recorded as obtainable, but with
      * unknown yield — their trigger probability isn't in the data.
      */
-    suspend fun parseAlternatives(alternatives: JsonElement, filename: String, ancestry: List<String> = emptyList()): Result<ExtractionFailure, LootEntry> {
+    private suspend fun parseAlternatives(alternatives: JsonElement, filename: String, ancestry: List<String>): Result<ExtractionFailure, LootEntry> {
         val children = alternatives.jsonObject.getResult("children", filename)
             .flatMap { it.arrayResult(filename) }
             .flatMap { parseEntries(it, filename, ancestry) }
@@ -285,7 +285,7 @@ class LootTableParser(
         )
     }
 
-    suspend fun parseLootTable(lootTable: JsonElement, filename: String, ancestry: List<String> = emptyList()): Result<ExtractionFailure, LootEntry> {
+    private suspend fun parseLootTable(lootTable: JsonElement, filename: String, ancestry: List<String>): Result<ExtractionFailure, LootEntry> {
         val weight = LootNumbers.weightOf(lootTable)
         val value = lootTable.jsonObject.getResult("value", filename)
             .recover { lootTable.jsonObject.getResult("name", filename) }
