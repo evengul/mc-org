@@ -186,6 +186,7 @@ a.rmg-node:hover { border-color: var(--border-strong); }
 a.rmg-node:active { transform: translateY(0.5px); }
 a.rmg-node:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-muted); }
 
+.rmg-node__eyebrow { font-size: 10px; }
 .rmg-node__title { font-size: 13px; font-weight: 600; }
 
 /* A column node's height is computed server-side from how many sub-lines it carries, so a title
@@ -296,15 +297,6 @@ a.rmg-node:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-mut
 }
 
 .rmg-node--upcoming .rmg-node__sub { color: var(--accent); flex: none; }
-
-/* Prose placed inside a panel beside its nodes, e.g. the order band's note. */
-.rmg-panel__note {
-    position: absolute;
-    font-family: var(--font-ui);
-    font-size: 11px;
-    color: var(--text-muted);
-    text-wrap: pretty;
-}
 
 /* 2b. Finish these first / order / to build (MCO-571) ------------------------------------ */
 
@@ -1025,13 +1017,6 @@ a.rmg-panelrow__card:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--
 .rmg-ordering__action:hover { text-decoration: underline; }
 .rmg-ordering__action--edit { color: var(--accent); }
 .rmg-ordering__action--remove { color: var(--red); }
-
-.rmg-ordering__footer {
-    font-family: var(--font-body);
-    font-size: 12px;
-    color: var(--text-muted);
-    margin: 0;
-}
 
 @media (max-width: 768px) {
     .rmg-ordering__form,

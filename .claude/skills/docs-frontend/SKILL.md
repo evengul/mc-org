@@ -151,7 +151,7 @@ span(buttonClasses(ButtonVariant.GHOST, small = true)) { +"Show all" }   // a su
 
 **Button-like controls that are components of their own**, not button variants: each has its own
 class and look, and stays that way until a design round says otherwise. `np-menu__door` (the
-"+ New project" doors), `pin-btn` (the Worlds pin), `rmg-act` (roadmap row actions), `chip`
+"+ New project" doors), `pin-btn` (the Worlds pin), `chip`
 (capsule filter), `work-row__tick` (work-list checkbox), `resource-panel__close-btn` and
 `modal__close-btn` (× close).
 
