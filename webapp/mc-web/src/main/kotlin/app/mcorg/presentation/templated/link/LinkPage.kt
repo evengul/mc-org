@@ -43,7 +43,7 @@ fun linkPage(
         container {
             pageHeading(
                 title = "Link a device",
-                subtitle = "Enter the code shown in your Seam Companion mod to connect it to your account.",
+                meta = "Enter the code shown in your Seam Companion mod to connect it to your account.",
             )
             section(card = true) {
                 if (success != null) {

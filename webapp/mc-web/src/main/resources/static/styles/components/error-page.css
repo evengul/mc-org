@@ -48,14 +48,6 @@
     text-align: center;
 }
 
-.error-page__heading {
-    font-family: var(--font-ui);
-    font-size: 24px;
-    font-weight: 600;
-    color: var(--text-primary);
-    margin: 0;
-    line-height: 1.2;
-}
 
 .error-page__body {
     font-family: var(--font-body);

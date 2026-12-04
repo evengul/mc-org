@@ -2,21 +2,7 @@
    DRAFT LIST PAGE (/ideas/create)
    ========================================================================== */
 
-.drafts-header__title {
-    font-family: var(--font-ui);
-    font-size: 24px;
-    font-weight: 600;
-    color: var(--text-primary);
-    margin: 0;
-}
 
-.drafts-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-4);
-    margin-bottom: var(--space-5);
-}
 
 #draft-list {
     display: flex;

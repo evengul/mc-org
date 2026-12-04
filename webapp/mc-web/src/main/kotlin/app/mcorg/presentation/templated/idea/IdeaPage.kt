@@ -1,5 +1,6 @@
 package app.mcorg.presentation.templated.idea
 
+import app.mcorg.presentation.templated.dsl.pageHeading
 import app.mcorg.presentation.templated.dsl.sectionHeading
 import app.mcorg.presentation.templated.dsl.primaryButton
 import app.mcorg.presentation.templated.dsl.ghostButton
@@ -63,46 +64,43 @@ fun ideaPage(
 
 private fun FlowContent.ideaDetailHeader(user: TokenProfile, idea: Idea) {
     section("idea-detail__header") {
-        div("idea-detail__title-row") {
-            div {
-                h1("idea-detail__name") { +idea.name }
-                p("idea-detail__meta") {
-                    +"by ${idea.author.name} · ${idea.createdAt.formatAsRelative()} · ${"★".repeat(min(idea.rating.average.toInt().coerceAtLeast(0), 5))}"
+        val canManage = user.id == idea.createdBy || user.isSuperAdmin
+        pageHeading(
+            idea.name,
+            "by ${idea.author.name} · ${idea.createdAt.formatAsRelative()} · ${"★".repeat(min(idea.rating.average.toInt().coerceAtLeast(0), 5))}",
+            actions = if (!canManage) null else {
+                {
+                ghostButton(small = true) {
+                    hxPost(Link.Ideas.single(idea.id) + "/revert")
+                    hxSwap("none")
+                    // The verb is MCO-640's to choose (Idea System Overhaul); "Delete" is what
+                    // this dialog said before the confirm button took its label from the caller.
+                    hxConfirm(
+                        title = "Edit this design",
+                        confirmLabel = "Delete",
+                        description = "Do you want to edit this design? It will be reverted to a draft and hidden until you save it again.",
+                    )
+                    +"Edit"
                 }
-            }
-            if (user.id == idea.createdBy || user.isSuperAdmin) {
-                div(classes = "idea-detail__header-actions") {
-                    ghostButton(small = true) {
-                        hxPost(Link.Ideas.single(idea.id) + "/revert")
-                        hxSwap("none")
-                        // The verb is MCO-640's to choose (Idea System Overhaul); "Delete" is what
-                        // this dialog said before the confirm button took its label from the caller.
-                        hxConfirm(
-                            title = "Edit this design",
+                // Only the creator may delete (IdeaOwnerPlugin); a superadmin may Edit, which
+                // reverts to a draft, but not delete.
+                if (user.id == idea.createdBy) {
+                    dangerButton(small = true) {
+                        hxDeleteWithConfirm(
+                            url = Link.Ideas.single(idea.id),
+                            title = "Delete design",
+                            description = "This action cannot be undone. Projects imported from this design will not be impacted.",
+                            warning = "⚠ The design \"${idea.name}\" along with ratings and comments will be permanently deleted.",
                             confirmLabel = "Delete",
-                            description = "Do you want to edit this design? It will be reverted to a draft and hidden until you save it again.",
+                            confirmText = idea.name
                         )
-                        +"Edit"
-                    }
-                    // Only the creator may delete (IdeaOwnerPlugin); a superadmin may Edit, which
-                    // reverts to a draft, but not delete.
-                    if (user.id == idea.createdBy) {
-                        dangerButton(small = true) {
-                            hxDeleteWithConfirm(
-                                url = Link.Ideas.single(idea.id),
-                                title = "Delete design",
-                                description = "This action cannot be undone. Projects imported from this design will not be impacted.",
-                                warning = "⚠ The design \"${idea.name}\" along with ratings and comments will be permanently deleted.",
-                                confirmLabel = "Delete",
-                                confirmText = idea.name
-                            )
-                            hxSwap("none")
-                            +"Delete"
-                        }
+                        hxSwap("none")
+                        +"Delete"
                     }
                 }
-            }
-        }
+                }
+            },
+        )
 
         div("idea-detail__badges") {
             if (idea.visibility == IdeaVisibility.PRIVATE) {

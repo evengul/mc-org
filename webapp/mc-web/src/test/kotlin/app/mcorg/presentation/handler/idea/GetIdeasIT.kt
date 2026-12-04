@@ -81,7 +81,8 @@ class GetIdeasIT : WithUser() {
         val response = client.get("/ideas") { addAuthCookie(this) }
 
         val body = response.bodyAsText()
-        assertContains(body, "ideas-submit-btn")
+        assertContains(body, "page-heading__actions")
+        assertContains(body, "New design")
         assertContains(body, "/ideas/create")
     }
 

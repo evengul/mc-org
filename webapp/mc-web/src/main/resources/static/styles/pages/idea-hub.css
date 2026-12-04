@@ -12,12 +12,6 @@
     margin-top: var(--space-5);
 }
 
-/* Primary entry point — above the layout grid, so it is not buried under the filter sidebar. */
-.ideas-submit-btn {
-    display: inline-flex;
-    margin-top: var(--space-5);
-}
-
 /* --- Filter sidebar --- */
 
 .ideas-filter-panel {
@@ -268,27 +262,6 @@ a.ideas-pagination__page:hover {
     gap: var(--space-3);
 }
 
-.idea-detail__title-row {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: var(--space-4);
-}
-
-.idea-detail__header-actions {
-    display: flex;
-    gap: var(--space-2);
-    align-items: center;
-    flex-shrink: 0;
-}
-
-.idea-detail__name {
-    font-family: var(--font-ui);
-    font-size: var(--text-xl);
-    font-weight: 600;
-    color: var(--text-primary);
-    margin: 0 0 var(--space-1) 0;
-}
 
 .idea-detail__meta {
     font-family: var(--font-ui);
@@ -749,10 +722,6 @@ a.ideas-pagination__page:hover {
     .idea-ratings-layout {
         flex-direction: column;
         gap: var(--space-4);
-    }
-
-    .idea-detail__title-row {
-        flex-direction: column;
     }
 
     .idea-fields__row {

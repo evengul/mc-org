@@ -97,8 +97,9 @@ fun FlowContent.worldsContent(
             }
 
             div("worlds-head") {
-                pageHeading("Worlds", "${worlds.size} world${if (worlds.size == 1) "" else "s"}")
-                newWorldButton(user, primary = false, label = "New world")
+                pageHeading("Worlds", "${worlds.size} world${if (worlds.size == 1) "" else "s"}") {
+                    newWorldButton(user, primary = false, label = "New world")
+                }
             }
 
             val hero = worlds.first()

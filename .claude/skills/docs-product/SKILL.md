@@ -123,8 +123,14 @@ Two fonts only. Never use other fonts.
 | LG | `--text-lg` | IBM Plex Mono | 18px | 600 | Prominent inline figures — "next up" qty/item, hero card names |
 | XL | `--text-xl` | IBM Plex Mono | 20px | 600 | In-page view titles — roadmap, import review, idea detail, wizard |
 
-The page-level `h1` (`.page-heading__title`) sits one step above `--text-xl` at 24px and is
-set on the class, not a token.
+**Page headings (MCO-721).** Every page has one visible `h1`, drawn by `pageHeading()`:
+`.page-heading__title`, 24px IBM Plex Mono 600, set on the class, not a token (one step above
+`--text-xl`). It names the view or the object (Worlds, Roadmap, World settings, the project's
+name, Designs, the design's name, Review import, My drafts, Profile, Admin, the error heading)
+and never repeats what the header already says: the world name is not in an h1. Under it, at
+most one meta line (`.page-heading__meta`, 13px Inter, muted, values only, at most three, joined
+by " · "), never a subtitle that restates the heading. Actions sit to its right. The landing
+hero (32px) is not a page heading. Per-page h1 classes do not exist; do not add one.
 
 > There is **no `--text-heading`**. This table used to list one at "18–24px" — a range, not a
 > value — and it was never defined in `design-tokens.css`, so the two call sites that trusted

@@ -11,13 +11,6 @@
     margin-bottom: var(--space-5);
 }
 
-.idea-form__title {
-    font-family: var(--font-ui);
-    font-size: var(--text-xl);
-    font-weight: 600;
-    color: var(--text-primary);
-    margin: 0 0 var(--space-2) 0;
-}
 
 .idea-form__subtitle {
     font-family: var(--font-body);

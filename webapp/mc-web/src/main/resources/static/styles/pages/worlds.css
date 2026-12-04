@@ -16,8 +16,7 @@ svg.icon--fill  { fill: currentColor; stroke: none; }
 .worlds-main { padding-block: var(--space-5) var(--space-8); }
 
 /* ── Page header row (title + New world) ── */
-.worlds-head { display: flex; align-items: flex-end; justify-content: space-between;
-               gap: var(--space-4); margin-bottom: var(--space-4); }
+.worlds-head { margin-bottom: var(--space-4); }
 .worlds-head .page-heading { margin-bottom: 0; }
 
 /* ── Buttons that carry a leading icon ── */

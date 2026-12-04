@@ -307,13 +307,8 @@
 
 /* ==========================================================================
    PROJECT SETTINGS PAGE (MCO-540)
-   Same stacked sections as world settings; the back link stands in for the
-   project header the page leaves behind.
+   Same stacked sections as world settings.
    ========================================================================== */
-
-.project-settings__back {
-    margin-top: var(--space-4);
-}
 
 .project-settings__tracking {
     align-items: flex-start;
