@@ -1,5 +1,7 @@
 package app.mcorg.data.minecraft.extract.loot
 
+import app.mcorg.data.minecraft.failure.ExtractionFailure
+import app.mcorg.pipeline.Result
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -69,29 +71,41 @@ internal object LootNumbers {
      * the 1.0 default. 26.3 has 557 `set_count` modifiers, so reading only
      * `functions` would have quietly reported a flat 1.0 yield for every one of them
      * while the suite stayed green on the two loud failures either side of it.
+     *
+     * So a holder that is there but cannot be read fails the file (MCO-648): a holder that is
+     * neither a list nor an object, a modifier that is not an object, or a modifier whose
+     * discriminator is not a string under the key its holder implies. Each of those used to
+     * be skipped, leaving the count at 1.0 — the same silence, one level down. An unknown
+     * *count provider* is different: it is read correctly and its average is genuinely not
+     * known, so it stays a null (unknown) yield rather than a failure.
      */
-    fun countAfterFunctions(entry: JsonElement): Double? {
-        val obj = entry as? JsonObject ?: return 1.0
-        val (holder, discriminator) = when {
-            obj["modifier"] != null -> obj.getValue("modifier") to "type"        // 26.3+
-            obj["functions"] != null -> obj.getValue("functions") to "function"  // <= 26.2
-            else -> return 1.0
+    fun countAfterFunctions(entry: JsonElement, filename: String): Result<ExtractionFailure, Double?> {
+        val obj = entry as? JsonObject ?: return Result.success(1.0)
+        val (holderKey, discriminator) = when {
+            obj["modifier"] != null -> "modifier" to "type"        // 26.3+
+            obj["functions"] != null -> "functions" to "function"  // <= 26.2
+            else -> return Result.success(1.0)
         }
+        val holder = obj.getValue(holderKey)
         val modifiers = when (holder) {
             is JsonArray -> holder
             is JsonObject -> listOf(holder)
-            else -> return 1.0
+            else -> return Result.failure(
+                ExtractionFailure.JsonFailure.UnsupportedType(holder.javaClass.simpleName, holderKey, obj, filename)
+            )
         }
         var count = 1.0
         for (modifier in modifiers) {
-            val modifierObj = modifier as? JsonObject ?: continue
-            val id = (modifierObj[discriminator] as? JsonPrimitive)?.content ?: continue
+            val modifierObj = modifier as? JsonObject
+                ?: return Result.failure(ExtractionFailure.JsonFailure.NotAnObject(modifier, filename))
+            val id = (modifierObj[discriminator] as? JsonPrimitive)?.takeIf { it.isString }?.content
+                ?: return Result.failure(ExtractionFailure.JsonFailure.KeyNotFound(modifierObj, discriminator, filename))
             if (id != "minecraft:set_count") continue
-            val avg = average(modifierObj["count"]) ?: return null
+            val avg = average(modifierObj["count"]) ?: return Result.success(null)
             val add = (modifierObj["add"] as? JsonPrimitive)?.content == "true"
             count = if (add) count + avg else avg
         }
-        return count
+        return Result.success(count)
     }
 
     fun weightOf(entry: JsonElement): Double =

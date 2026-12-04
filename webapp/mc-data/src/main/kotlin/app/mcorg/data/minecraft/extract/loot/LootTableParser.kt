@@ -175,11 +175,13 @@ class LootTableParser(
         val name = item.jsonObject
             .getResult("name", filename)
             .flatMap { it.primitiveResult(filename) }
-            .mapSuccess { primitive ->
-                LootEntry(
-                    weight = LootNumbers.weightOf(item),
-                    drops = listOf(LootDrop(primitive.content, LootNumbers.countAfterFunctions(item)))
-                )
+            .flatMap { primitive ->
+                LootNumbers.countAfterFunctions(item, filename).mapSuccess { count ->
+                    LootEntry(
+                        weight = LootNumbers.weightOf(item),
+                        drops = listOf(LootDrop(primitive.content, count))
+                    )
+                }
             }
 
         if (name is Result.Failure) {
@@ -236,12 +238,14 @@ class LootTableParser(
             .recover { tag.jsonObject.getResult("tag", filename) }
             .recover { tag.jsonObject.getResult("name", filename) }
             .flatMap { it.primitiveResult(filename) }
-            .mapSuccess { primitive ->
+            .flatMap { primitive ->
                 val tagId = primitive.content.let { if (it.startsWith("#")) it else "#$it" }
-                LootEntry(
-                    weight = LootNumbers.weightOf(tag),
-                    drops = listOf(LootDrop(tagId, LootNumbers.countAfterFunctions(tag)))
-                )
+                LootNumbers.countAfterFunctions(tag, filename).mapSuccess { count ->
+                    LootEntry(
+                        weight = LootNumbers.weightOf(tag),
+                        drops = listOf(LootDrop(tagId, count))
+                    )
+                }
             }
 
         if (name is Result.Failure) {
@@ -297,9 +301,9 @@ class LootTableParser(
                 if (reference.contains("/")) {
                     parseReferencedTable(reference, weight, filename)
                 } else {
-                    Result.success(
-                        LootEntry(weight, listOf(LootDrop(reference, LootNumbers.countAfterFunctions(lootTable))))
-                    )
+                    LootNumbers.countAfterFunctions(lootTable, filename).mapSuccess { count ->
+                        LootEntry(weight, listOf(LootDrop(reference, count)))
+                    }
                 }
             }
             is JsonObject -> element.jsonObject.getResult("pools", filename)

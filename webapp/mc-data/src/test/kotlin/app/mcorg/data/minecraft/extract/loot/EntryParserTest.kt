@@ -192,6 +192,10 @@ class EntryParserTest {
      * The pre-26.3 spelling of the discriminator must not be read out of a `modifier` holder,
      * nor the 26.3 one out of a `functions` holder. Trying both interchangeably would make a
      * half-migrated entry parse as though it were whole.
+     *
+     * Until MCO-648 such an entry parsed with the count left at 1.0, which is the silent
+     * failure MCO-567 nearly shipped. A modifier whose discriminator is not where its holder
+     * says it is now fails the file.
      */
     @Test
     fun `a modifier holder does not read the old function discriminator`() {
@@ -202,8 +206,7 @@ class EntryParserTest {
             "modifier": [{"function": "minecraft:set_count", "count": 9}]
         }
         """
-        val entry = assertResultSuccess(parseEntry(json))
-        assertEquals(1.0, entry.drops.single().countPerSelection)
+        assertResultFailure(parseEntry(json))
     }
 
     @Test
@@ -215,8 +218,55 @@ class EntryParserTest {
             "functions": [{"type": "minecraft:set_count", "count": 9}]
         }
         """
-        val entry = assertResultSuccess(parseEntry(json))
-        assertEquals(1.0, entry.drops.single().countPerSelection)
+        assertResultFailure(parseEntry(json))
+    }
+
+    @Test
+    fun `fails when a modifier in the list is not an object`() {
+        val json = """
+        {
+            "type": "minecraft:item",
+            "name": "minecraft:emerald",
+            "functions": ["minecraft:set_count"]
+        }
+        """
+        assertResultFailure(parseEntry(json))
+    }
+
+    @Test
+    fun `fails when the modifier holder is neither a list nor an object`() {
+        val json = """
+        {
+            "type": "minecraft:item",
+            "name": "minecraft:emerald",
+            "modifier": "minecraft:set_count"
+        }
+        """
+        assertResultFailure(parseEntry(json))
+    }
+
+    @Test
+    fun `fails when a modifier's discriminator is not a string`() {
+        val json = """
+        {
+            "type": "minecraft:item",
+            "name": "minecraft:emerald",
+            "modifier": {"type": {"id": "minecraft:set_count"}, "count": 9}
+        }
+        """
+        assertResultFailure(parseEntry(json))
+    }
+
+    @Test
+    fun `a modifier on a tag entry fails the same way`() {
+        val json = """
+        {
+            "type": "minecraft:tag",
+            "name": "minecraft:creeper_drop_music_discs",
+            "functions": [{"type": "minecraft:set_count", "count": 2}]
+        }
+        """
+        assertResultFailure(parseEntry(json))
     }
 
     @Test
