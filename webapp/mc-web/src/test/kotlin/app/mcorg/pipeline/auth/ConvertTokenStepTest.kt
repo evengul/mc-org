@@ -132,6 +132,29 @@ class ConvertTokenStepTest {
     }
 
     @Test
+    fun `a cookie that is not a JWT is an invalid token and is not logged as an error`() {
+        // Anyone can send one to /privacy or a 404 (MCO-719), so it must not be an ERROR with a
+        // stack trace, and it must be the same failure a forged signature gets.
+        val logger = org.slf4j.LoggerFactory.getLogger(ConvertTokenStep::class.java) as ch.qos.logback.classic.Logger
+        val appender = ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent>().also { it.start() }
+        logger.addAppender(appender)
+        try {
+            listOf("garbage", "a.b.c", "a.b.c.d", "not.a.valid.jwt.token").forEach { token ->
+                val result = kotlinx.coroutines.runBlocking { convertTokenStep.process(token) }
+                val failure = (result as app.mcorg.pipeline.Result.Failure).error
+                assertEquals(
+                    app.mcorg.pipeline.failure.AppFailure.AuthError.ConvertTokenError.invalidToken(),
+                    failure,
+                    "token: $token",
+                )
+            }
+            assertTrue(appender.list.none { it.level == ch.qos.logback.classic.Level.ERROR }, "logged: ${appender.list}")
+        } finally {
+            logger.detachAppender(appender)
+        }
+    }
+
+    @Test
     fun `should fail with InvalidToken for malformed token`() {
         // Arrange
         val malformedToken = "not.a.valid.jwt.token"
