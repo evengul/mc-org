@@ -1,5 +1,7 @@
 package app.mcorg.pipeline.project.resources
 
+import app.mcorg.presentation.templated.dsl.pages.productionRemovedUndoToast
+import app.mcorg.domain.model.project.ProjectProduction
 import app.mcorg.config.CacheManager
 import app.mcorg.domain.model.minecraft.Item
 import app.mcorg.pipeline.Step
@@ -261,16 +263,20 @@ suspend fun ApplicationCall.handleDeleteProjectProduction() {
     val worldId = getWorldId()
     val projectId = getProjectId()
     val productionId = getProjectProductionItemId()
+    // No dialog: removing a rate is a reversible row action (tier 3, MCO-615). The undo re-posts
+    // the rate to the upsert above, which is all a production row holds.
     handlePipeline(
-        onSuccess = { view: ProductionsView ->
+        onSuccess = { (view: ProductionsView, removed: ProjectProduction?) ->
             announceProductionsChanged()
-            respondHtml(view.panelAndChip(worldId, projectId))
+            val undo = removed?.let { productionRemovedUndoToast(worldId, projectId, it) }.orEmpty()
+            respondHtml(view.panelAndChip(worldId, projectId) + undo)
         }
     ) {
+        val removed = GetProductionsViewStep.run(projectId).productions.find { it.id == productionId }
         DeleteProjectProductionStep(projectId, invalidateInWorld = worldId.takeIf { isOperational(projectId) })
             .run(productionId)
         CacheManager.onProjectProductionItemDeleted(productionId, projectId)
-        GetProductionsViewStep.run(projectId)
+        GetProductionsViewStep.run(projectId) to removed
     }
 }
 

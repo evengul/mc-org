@@ -18,6 +18,9 @@ import app.mcorg.presentation.plugins.UpdateActiveWorldPlugin
 import app.mcorg.presentation.plugins.WorldParamPlugin
 import app.mcorg.presentation.plugins.WorldParticipantPlugin
 import app.mcorg.test.WithUser
+import app.mcorg.test.sendUndo
+import app.mcorg.test.undoRequest
+import app.mcorg.test.undoRequests
 import app.mcorg.test.postgres.DatabaseTestExtension
 import io.ktor.client.request.delete
 import io.ktor.client.request.forms.submitForm
@@ -464,6 +467,48 @@ class PlanChainIT : WithUser() {
         assertEquals(HttpStatusCode.OK, response.status)
         // Row removed from DB
         assertNull(getOverrideRow(pid, nodeId), "Override row should be cleared after DELETE /override")
+    }
+
+    @Test
+    fun `DELETE override answers with an undo toast that pins the same source again`() = testApplication {
+        val pid = createProject(worldId)
+        createResourceGathering(pid)
+        setupAllRoutes()
+
+        val nodeId = "minecraft:iron_ingot"
+        val sourceKey = "minecraft:block:blocks/iron_ore.json"
+        seedOverrideSource(pid, nodeId, sourceKey)
+
+        val response = client.delete(
+            "/worlds/$worldId/projects/$pid/plan/chain/minecraft:iron_ingot/override?node=$nodeId&origin=list"
+        ) { addAuthCookie(this) }
+        assertEquals(HttpStatusCode.OK, response.status)
+        assertNull(getOverrideRow(pid, nodeId))
+
+        // MCO-615, tier 3: the undo gives the same answer through /pin, from the same surface.
+        val undo = undoRequest(response.bodyAsText())
+        assertEquals("/worlds/$worldId/projects/$pid/plan/chain/minecraft%3Airon_ingot/pin", undo.url)
+        assertEquals(listOf("node" to nodeId, "sourceKey" to sourceKey, "origin" to "list"), undo.params)
+
+        assertEquals(HttpStatusCode.OK, client.sendUndo(undo) { addAuthCookie(this) }.status)
+        val restored = getOverrideRow(pid, nodeId)
+        assertNotNull(restored, "the undo puts the override back")
+        assertEquals(sourceKey, restored.sourceKey)
+        assertNull(restored.tagMember)
+    }
+
+    @Test
+    fun `DELETE override with nothing to clear has no undo`() = testApplication {
+        val pid = createProject(worldId)
+        createResourceGathering(pid)
+        setupAllRoutes()
+
+        val response = client.delete(
+            "/worlds/$worldId/projects/$pid/plan/chain/minecraft:iron_ingot/override?node=minecraft:iron_ingot"
+        ) { addAuthCookie(this) }
+
+        assertEquals(HttpStatusCode.OK, response.status)
+        assertEquals(emptyList(), undoRequests(response.bodyAsText()))
     }
 
     @Test

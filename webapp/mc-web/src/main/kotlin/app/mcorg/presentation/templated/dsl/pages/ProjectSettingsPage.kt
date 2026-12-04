@@ -8,6 +8,7 @@ import app.mcorg.presentation.templated.dsl.ButtonVariant
 import app.mcorg.domain.model.project.Project
 import app.mcorg.domain.model.user.TokenProfile
 import app.mcorg.pipeline.resources.StorageTracking
+import app.mcorg.presentation.hxConfirm
 import app.mcorg.presentation.hxDeleteWithConfirm
 import app.mcorg.presentation.hxPatch
 import app.mcorg.presentation.hxSwap
@@ -90,8 +91,8 @@ fun projectSettingsPage(user: TokenProfile, data: ProjectSettingsData): String =
                             hxDeleteWithConfirm(
                                 url = Link.Worlds.world(project.worldId).project(project.id).to,
                                 title = "Delete project",
-                                description = "This action cannot be undone. All tasks, resources, and progress for this project will be permanently deleted.",
-                                warning = "Warning: This will permanently delete \"${project.name}\" and all associated data.",
+                                confirmLabel = "Delete project",
+                                description = "\"${project.name}\" is deleted with its tasks, resources and progress.",
                                 confirmText = project.name,
                             )
                             +"Delete project"
@@ -127,9 +128,12 @@ private fun FlowContent.storageTrackingSection(worldId: Int, projectId: Int, tra
         // On the form, because the form is what sends the request. Only the direction that
         // replaces numbers asks; turning it off changes none.
         if (!tracking.tracked && tracking.readableContainers > 0) {
-            attributes["hx-confirm"] =
-                "Every count on this project will follow its tagged chests, and an item in none of them " +
-                    "will read 0. This replaces the counts you typed. Continue?"
+            hxConfirm(
+                title = "Use chest counts",
+                confirmLabel = "Use chest counts",
+                description = "Every count on this project will follow its tagged chests, and an item in none of them will read 0.",
+                warning = "This replaces the counts you typed. Turning it off again does not bring them back.",
+            )
         }
 
         input(type = InputType.hidden, name = "tracked") { value = (!tracking.tracked).toString() }

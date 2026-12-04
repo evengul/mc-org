@@ -7,7 +7,7 @@ import app.mcorg.presentation.templated.dsl.buttonClasses
 import app.mcorg.presentation.hxOutOfBands
 import app.mcorg.presentation.templated.dsl.ALERT_CONTAINER_ID
 import app.mcorg.presentation.templated.dsl.AlertType
-import app.mcorg.presentation.templated.dsl.createAlert
+import app.mcorg.presentation.templated.dsl.undoToast
 import kotlinx.html.ButtonType
 import kotlinx.html.button
 import kotlinx.html.details
@@ -107,26 +107,17 @@ fun bulkAnswerControl(worldId: Int, projectId: Int, picks: List<RecommendedAnswe
  * rows, so one action removes exactly them and nothing a user answered themselves.
  */
 fun bulkAnswerUndoToast(worldId: Int, projectId: Int, createdIds: List<Int>): String =
-    createHTML().ul {
-        hxOutOfBands("beforeend:#$ALERT_CONTAINER_ID")
-        li {
-            createAlert(
-                id = BULK_ANSWER_TOAST_ID,
-                type = AlertType.SUCCESS,
-                title = "Answered ${createdIds.size} ${if (createdIds.size == 1) "question" else "questions"}",
-                message = "Recorded as your choices — change any of them from the picker.",
-                autoClose = false,
-            )
-            ghostButton(small = true) {
-                id = "plan-attention-bulk-undo-button"
-                type = ButtonType.button
-                attributes["hx-delete"] =
-                    bulkUrl(worldId, projectId) + "?ids=" + createdIds.joinToString(",")
-                attributes["hx-target"] = "#project-content"
-                attributes["hx-swap"] = "outerHTML"
-                +"Revert those ${createdIds.size}"
-            }
-        }
+    undoToast(
+        id = BULK_ANSWER_TOAST_ID,
+        title = "Answered ${createdIds.size} ${if (createdIds.size == 1) "question" else "questions"}",
+        message = "Recorded as your choices — change any of them from the picker.",
+        label = "Revert those ${createdIds.size}",
+        expires = false,
+    ) {
+        id = "plan-attention-bulk-undo-button"
+        attributes["hx-delete"] = bulkUrl(worldId, projectId) + "?ids=" + createdIds.joinToString(",")
+        attributes["hx-target"] = "#project-content"
+        attributes["hx-swap"] = "outerHTML"
     }
 
 /** Removes the undo toast once its undo has been taken — nothing left to revert. */

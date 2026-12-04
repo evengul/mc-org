@@ -41,6 +41,7 @@ import app.mcorg.pipeline.resources.handleUpdatePlanProgress
 import app.mcorg.pipeline.resources.handleClearResourceSource
 import app.mcorg.pipeline.resources.handleCreateResourceGatheringItem
 import app.mcorg.pipeline.resources.handleDeleteResourceGatheringItem
+import app.mcorg.pipeline.resources.handleRestoreResourceGatheringItem
 import app.mcorg.pipeline.resources.handleGetResourceDetailPanel
 import app.mcorg.pipeline.resources.handleSetResourceSource
 import app.mcorg.pipeline.resources.handleSwapResourceGatheringVariant
@@ -315,6 +316,10 @@ class WorldHandler {
                             route("/gathering") {
                                 post {
                                     call.handleCreateResourceGatheringItem()
+                                }
+                                // The undo of a removal (MCO-615): the removed row, put back.
+                                post("/restore") {
+                                    call.handleRestoreResourceGatheringItem()
                                 }
                                 route("/{resourceGatheringId}") {
                                     install(ResourceGatheringIdParamPlugin)

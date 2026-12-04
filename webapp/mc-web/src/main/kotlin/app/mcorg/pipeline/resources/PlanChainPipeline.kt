@@ -1,5 +1,7 @@
 package app.mcorg.pipeline.resources
 
+import app.mcorg.presentation.templated.dsl.pages.ClearedOverride
+import app.mcorg.presentation.templated.dsl.pages.overrideClearedUndoToast
 import app.mcorg.pipeline.minecraft.isRenewableInWorld
 import app.mcorg.domain.model.minecraft.MinecraftTag
 import app.mcorg.engine.model.ItemSourceGraph
@@ -338,6 +340,12 @@ suspend fun ApplicationCall.handleClearOverride() {
         return
     }
 
+    // Read before the delete: the toast's undo puts this answer back (tier 3, MCO-615).
+    val cleared = GetPlanOverridesStep.process(projectId).getOrNull()?.let { overrides ->
+        overrides.sourceByItem[nodeId]?.let { ClearedOverride.Source(it) }
+            ?: overrides.tagMember[nodeId]?.let { ClearedOverride.TagMember(it) }
+    }
+
     when (val r = ClearPlanOverrideStep(projectId).process(nodeId)) {
         is Result.Failure -> {
             defaultHandleError(r.error)
@@ -346,7 +354,9 @@ suspend fun ApplicationCall.handleClearOverride() {
         is Result.Success -> { /* continue */ }
     }
 
-    respondAfterOverride(worldId, projectId, targetItemId, request.queryParameters["origin"])
+    val origin = request.queryParameters["origin"]
+    val undo = cleared?.let { overrideClearedUndoToast(worldId, projectId, targetItemId, nodeId, it, origin, getGraphForWorld(worldId)) }.orEmpty()
+    respondAfterOverride(worldId, projectId, targetItemId, origin, extra = undo)
 }
 
 // ---------------------------------------------------------------------------
@@ -361,6 +371,7 @@ private suspend fun ApplicationCall.respondDrillRerender(
     worldId: Int,
     projectId: Int,
     targetItemId: String,
+    extra: String = "",
 ) {
     val project = when (val r = GetProjectByIdStep.process(projectId)) {
         is Result.Success -> r.value
@@ -378,7 +389,7 @@ private suspend fun ApplicationCall.respondDrillRerender(
             "Could not derive the gathering plan."
         else
             DRILL_NOT_IN_PLAN
-        respondHtml(drillNotFoundFragment(project, reason))
+        respondHtml(drillNotFoundFragment(project, reason) + extra)
         return
     }
 
@@ -390,27 +401,29 @@ private suspend fun ApplicationCall.respondDrillRerender(
         drillChainFragment(
             project, targetTree, candidateCounts, nodeIngredients, overrides = overrides, graph = graph,
             highlightItemId = targetItemId, assumptions = plan.assumptions,
-        )
+        ) + extra
     )
 }
 
 /**
  * After persisting an override, re-render whichever surface the user is on: the inline List
- * lens when the change came from there (origin=list), otherwise the full drill chain.
+ * lens when the change came from there (origin=list), otherwise the full drill chain. [extra] is
+ * sent alongside, for an out-of-band toast.
  */
 private suspend fun ApplicationCall.respondAfterOverride(
     worldId: Int,
     projectId: Int,
     targetItemId: String,
     origin: String?,
+    extra: String = "",
 ) {
-    if (origin == "list") respondListRerender(worldId, projectId)
-    else respondDrillRerender(worldId, projectId, targetItemId)
+    if (origin == "list") respondListRerender(worldId, projectId, extra)
+    else respondDrillRerender(worldId, projectId, targetItemId, extra)
 }
 
 /** Re-renders the List-lens fragment (#project-content) — used after an inline resolution. */
-private suspend fun ApplicationCall.respondListRerender(worldId: Int, projectId: Int) {
-    respondHtml(listRerenderFragment(worldId, projectId) ?: return)
+private suspend fun ApplicationCall.respondListRerender(worldId: Int, projectId: Int, extra: String = "") {
+    respondHtml((listRerenderFragment(worldId, projectId) ?: return) + extra)
 }
 
 /**

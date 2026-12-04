@@ -329,14 +329,18 @@ mobile.
 
 ### Destructive actions
 
-As built there are four ways to confirm a delete, and the shared confirm modal's button reads
-"Delete" whatever it does. **Decided, not built (Q6, MCO-615):** three tiers.
+Three tiers (Q6, built in MCO-615). Which action takes which tier is listed in docs-ia; how each
+is built is in docs-htmx.
 
 | What | Confirm |
 |------|---------|
 | A project, world, account or idea | Type its name |
 | Anything with children | A modal whose button names the verb |
 | A reversible row action | No confirm; an undo toast |
+
+The dialog's copy says what happens, in one or two sentences: the confirm button carries the verb,
+the description names what goes with it ("pebblefixture loses access to this world and its
+projects"). No "Are you sure", no "cannot be undone": the tier already says that.
 
 Destructive actions live in a danger zone at the foot of the thing's settings page (`dangerZone`),
 not in a page header. Project delete has moved there already.

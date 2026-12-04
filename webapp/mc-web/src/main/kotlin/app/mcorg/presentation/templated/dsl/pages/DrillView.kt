@@ -608,7 +608,7 @@ private fun FlowContent.activeChoiceRow(
  * Resolves a human-readable item/tag name from [graph]. Falls back to prettifying
  * the id when the graph is null or the id is not found (test environment, no graph).
  */
-private fun resolveItemName(id: String, graph: ItemSourceGraph?): String {
+internal fun resolveItemName(id: String, graph: ItemSourceGraph?): String {
     if (graph != null) {
         val node = graph.getItemNodesByStringId(id).firstOrNull()
         if (node != null) return node.item.name
@@ -622,7 +622,7 @@ private fun resolveItemName(id: String, graph: ItemSourceGraph?): String {
  * Returns the method label for a source key ("Break Block", "Crafting", etc.),
  * or a prettified fallback when parsing fails.
  */
-private fun trySourceMethodLabel(sourceKey: String): String = try {
+internal fun trySourceMethodLabel(sourceKey: String): String = try {
     SourceNode.fromKey(sourceKey).getMethodLabel()
 } catch (_: Exception) {
     sourceKey.substringAfterLast(':').replace('_', ' ').replaceFirstChar { it.uppercaseChar() }
@@ -633,5 +633,5 @@ private fun trySourceMethodLabel(sourceKey: String): String = try {
 // ---------------------------------------------------------------------------
 
 /** URL-encodes an item or tag id for use in URL path segments. */
-private fun encodeId(id: String): String =
+internal fun encodeId(id: String): String =
     URLEncoder.encode(id, StandardCharsets.UTF_8).replace("+", "%20")

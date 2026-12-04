@@ -170,8 +170,9 @@ private fun UL.discordConnectionRow(worldId: Int, connection: DiscordConnection)
                 type = ButtonType.button
                 hxDeleteWithConfirm(
                     url = "${Link.Worlds.world(worldId).settings().to}/discord/${connection.subscriptionId}",
-                    title = "Disconnect Channel",
-                    description = "Are you sure you want to disconnect this Discord channel? It will stop receiving notifications.",
+                    title = "Disconnect channel",
+                    confirmLabel = "Disconnect",
+                    description = "This channel stops receiving this world's notifications.",
                 )
                 hxTarget("#discord-section")
                 hxSwap("innerHTML")

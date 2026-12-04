@@ -226,7 +226,9 @@ private fun DIV.collapsedBody(worldId: Int, projectId: Int, state: WorkRowState)
 
         span("work-row__remaining") {
             span("work-row__left") { +"%,d".format(state.remaining) }
-            span("work-row__of") { +"of ${"%,d".format(state.need)}" }
+            // "left", as the strip says it: the number counts down, and without the word a done
+            // line's "0 of 9,072" reads as nothing gathered.
+            span("work-row__of") { +"left of ${"%,d".format(state.need)}" }
         }
 
         workRowDrift(worldId, projectId, state)
@@ -332,7 +334,9 @@ private fun DIV.stripBody(worldId: Int, projectId: Int, state: WorkRowState) {
                 }
 
                 div("work-strip__done") {
-                    primaryButton(small = true) {
+                    // Not on a line that is already done (opened again with Reopen): there is
+                    // nothing left to log, and the steppers are how a done line comes down.
+                    if (!state.done) primaryButton(small = true) {
                         type = ButtonType.button
                         // Marking done is "log the rest": with no stored override, done is
                         // have >= need, so completing the count *is* completing the line.
@@ -400,8 +404,8 @@ private fun FlowContent.workTickBox(worldId: Int, projectId: Int, state: WorkRow
             attributes["title"] = FOLLOWED_TITLE
             if (!state.done) attributes["aria-label"] = "${state.activity.item.name}, counted from chests"
         } else {
-            attributes["title"] = if (state.done) "Done" else "Mark done"
-            markDoneAttributes(worldId, projectId, state, working = false)
+            attributes["title"] = if (state.done) "Done. Untick to start it over" else "Mark done"
+            markDoneAttributes(worldId, projectId, state, working = false, toggle = true)
         }
         if (state.done) +"✓"
     }
@@ -424,16 +428,22 @@ private fun kotlinx.html.CommonAttributeGroupFacade.stepAttributes(
     attributes["hx-swap"] = "outerHTML"
 }
 
-/** "Log the rest of it" — the delta that takes have to need. */
+/**
+ * "Log the rest of it": the delta that takes have to need. With [toggle] (the tick box) a done
+ * line goes back to nothing instead, as the small-job chip does. A done line has nothing left,
+ * and the endpoint refuses a zero delta.
+ */
 private fun kotlinx.html.CommonAttributeGroupFacade.markDoneAttributes(
     worldId: Int,
     projectId: Int,
     state: WorkRowState,
     working: Boolean,
+    toggle: Boolean = false,
 ) {
+    val amount = if (toggle && state.done) -state.need else state.remaining
     attributes["hx-patch"] = progressUrl(worldId, projectId)
     attributes["hx-vals"] =
-        """{"itemId": "${state.activity.item.id}", "amount": ${state.remaining}, "required": ${state.need}, "working": $working}"""
+        """{"itemId": "${state.activity.item.id}", "amount": $amount, "required": ${state.need}, "working": $working}"""
     attributes["hx-target"] = "#${state.rowId}"
     attributes["hx-swap"] = "outerHTML"
 }

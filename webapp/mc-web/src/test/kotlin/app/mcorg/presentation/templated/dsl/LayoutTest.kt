@@ -89,7 +89,7 @@ class LayoutTest {
     @Test
     fun `pageShell includes the confirmation modal dialog, and its script via the bundle`() {
         val html = pageShell { div { } }
-        assertTrue(html.contains("confirm-delete-modal"))
+        assertTrue(html.contains("confirm-modal"))
         assertTrue(ScriptBundle.current().content.contains("/* ==== confirmation-modal.js ==== */"))
     }
 

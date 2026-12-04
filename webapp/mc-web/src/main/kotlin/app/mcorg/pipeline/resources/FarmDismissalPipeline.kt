@@ -3,6 +3,7 @@ package app.mcorg.pipeline.resources
 import app.mcorg.pipeline.Result
 import app.mcorg.pipeline.project.respondGatheringPlannerContent
 import app.mcorg.presentation.handler.defaultHandleError
+import app.mcorg.presentation.templated.dsl.pages.farmDismissedUndoToast
 import app.mcorg.presentation.utils.getProjectId
 import app.mcorg.presentation.utils.getUser
 import app.mcorg.presentation.utils.getWorldId
@@ -42,12 +43,13 @@ suspend fun ApplicationCall.handleDismissFarmSuggestion() {
         is Result.Failure -> null
     }
 
+    val itemName = activity?.item?.name ?: itemId.substringAfterLast(':').replace('_', ' ')
+        .replaceFirstChar { it.uppercaseChar() }
     val result = DismissFarmDemandStep.process(
         DismissFarmDemandInput(
             worldId = worldId,
             itemId = itemId,
-            itemName = activity?.item?.name ?: itemId.substringAfterLast(':').replace('_', ' ')
-                .replaceFirstChar { it.uppercaseChar() },
+            itemName = itemName,
             quantity = activity?.quantity ?: 0L,
             dismissedBy = getUser().id,
         )
@@ -58,7 +60,9 @@ suspend fun ApplicationCall.handleDismissFarmSuggestion() {
         return
     }
 
-    respondGatheringPlannerContent()
+    // No dialog: a dismissal is a reversible row action (tier 3, MCO-615), and its undo is the
+    // Restore below.
+    respondGatheringPlannerContent(extra = farmDismissedUndoToast(worldId, projectId, itemId, itemName))
 }
 
 /**

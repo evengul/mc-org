@@ -384,6 +384,7 @@ private fun FlowContent.orderingList(
                             hxDeleteWithConfirm(
                                 url = "/worlds/$worldId/roadmap/ordering/${ordering.id}",
                                 title = "Remove ordering",
+                                confirmLabel = "Remove",
                                 description = "${ordering.firstProjectName} will no longer be " +
                                     "sequenced before ${ordering.thenProjectName}.",
                             )

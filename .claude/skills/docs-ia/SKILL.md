@@ -308,7 +308,20 @@ It is how players think: 100 shulker boxes of sand is a picture of the work, and
 - **A modal whose button names the verb** for anything with children.
 - **An undo toast** for reversible row actions.
 
-Project delete has already moved into project settings. The tiers and the verb-named confirm button are MCO-615, which comes after the component sweep's modal decision (MCO-606).
+Project delete has already moved into project settings. How each tier is built is docs-htmx's ("Destructive actions: three tiers").
+
+**As built (MCO-615, 2026-12-04):**
+
+| Tier | Actions |
+|------|---------|
+| 1 · type the name | Delete world (settings, and admin), Delete project (project settings), Delete account (type your Minecraft username) |
+| 2 · button names the verb | Remove member · Cancel invitation ("Keep invitation" backs out) · Revoke token · Disconnect Discord channel · Decline invitation · Remove ordering · Delete task · Use chest counts (typed counts are lost) · Replace resources (schematic upload, its own form modal) |
+| 3 · undo toast | Remove a target (the plan table's × and the panel's Remove) · Remove a production rate · Clear a plan choice · Dismiss a farm suggestion |
+| none | Accept invitation; Ignore ⊘, Restore, "Revert those N" and the source picker's Change, which are reversible in place or are undos themselves; "Answer these N" already had its undo toast |
+
+Why two of them sit where they do: a task's undo could not put it back in place, because tasks list in creation order and a re-created task goes last, so it asks first. A removed ordering answers with a full reload, which would take the toast with it.
+
+The design pages keep their own confirms (idea delete, "Edit this design", comment delete, draft Discard and Cancel editing). They moved to the Idea System Overhaul with MCO-640.
 
 ### Admin (Q9)
 

@@ -35,7 +35,7 @@ fun profilePage(user: TokenProfile): String = pageShell(
             div("profile-page__sections") {
                 accountSection()
                 if (user.isSuperAdmin) adminSection()
-                deleteAccountSection()
+                deleteAccountSection(user.minecraftUsername)
             }
         }
     }
@@ -61,7 +61,7 @@ private fun kotlinx.html.FlowContent.adminSection() {
     }
 }
 
-private fun kotlinx.html.FlowContent.deleteAccountSection() {
+private fun kotlinx.html.FlowContent.deleteAccountSection(username: String) {
     dangerZone(
         description = "Permanently delete your account and all associated data. This action cannot be undone.",
     ) {
@@ -69,10 +69,10 @@ private fun kotlinx.html.FlowContent.deleteAccountSection() {
             type = ButtonType.button
             hxDeleteWithConfirm(
                 url = "/account",
-                title = "Delete Account",
-                description = "Are you sure you want to delete your account? This action cannot be undone.",
+                title = "Delete account",
+                confirmLabel = "Delete account",
                 warning = "This permanently deletes your account, your designs and comments, and any world you are the only member of. Worlds with other members are kept for them.",
-                confirmText = "DELETE MY ACCOUNT"
+                confirmText = username
             )
             +"Delete account"
         }

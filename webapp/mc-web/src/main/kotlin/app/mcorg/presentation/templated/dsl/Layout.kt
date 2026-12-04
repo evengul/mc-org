@@ -86,7 +86,7 @@ fun pageShell(
             }
         }
         body {
-            confirmDeleteModal()
+            confirmModal()
             alertContainer()
             body()
             siteFooter()

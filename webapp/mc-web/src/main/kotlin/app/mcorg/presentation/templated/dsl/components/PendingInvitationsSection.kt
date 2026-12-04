@@ -1,5 +1,6 @@
 package app.mcorg.presentation.templated.dsl.components
 
+import app.mcorg.presentation.hxConfirm
 import app.mcorg.presentation.templated.dsl.primaryButton
 import app.mcorg.presentation.templated.dsl.ghostButton
 import app.mcorg.domain.model.invite.Invite
@@ -55,7 +56,11 @@ fun FlowContent.invitationRow(invitation: Invite) {
                 attributes["hx-patch"] = "/invites/${invitation.id}/decline"
                 attributes["hx-target"] = "#worlds-content"
                 attributes["hx-swap"] = "outerHTML"
-                attributes["hx-confirm"] = "Decline invitation to ${invitation.worldName}?"
+                hxConfirm(
+                    title = "Decline invitation",
+                    confirmLabel = "Decline",
+                    description = "You won't join ${invitation.worldName}. To join later, ${invitation.fromUsername} has to invite you again.",
+                )
                 +"Decline"
             }
             primaryButton {
@@ -63,7 +68,6 @@ fun FlowContent.invitationRow(invitation: Invite) {
                 attributes["hx-patch"] = "/invites/${invitation.id}/accept"
                 attributes["hx-target"] = "#worlds-content"
                 attributes["hx-swap"] = "outerHTML"
-                attributes["hx-confirm"] = "Accept invitation to join ${invitation.worldName}?"
                 +"Accept"
             }
         }

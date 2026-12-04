@@ -116,6 +116,8 @@ fun TR.planResourceRow(
             }
             ghostButton(small = true, classes = "plan-resource-table__delete-btn") {
                 type = ButtonType.button
+                attributes["title"] = "Remove from the list. You can undo it"
+                attributes["aria-label"] = "Remove ${item.name}"
                 hxDelete("/worlds/$worldId/projects/$projectId/resources/gathering/${item.id}?context=plan")
                 hxTarget("#project-content")
                 hxSwap("outerHTML")

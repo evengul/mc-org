@@ -77,8 +77,10 @@ class PendingInvitationsSectionTest {
         assertEquals(2, Regex("hx-target=\"#worlds-content\"").findAll(html).count())
         assertFalse(html.contains("hx-target=\"#pending-invitation-7\""))
         assertTrue(html.contains("hx-swap=\"outerHTML\""))
-        assertTrue(html.contains("Accept invitation to join Mine World?"))
-        assertTrue(html.contains("Decline invitation to Mine World?"))
+        // MCO-615: accepting asks nothing; declining asks in the app's dialog, never confirm().
+        assertEquals(1, Regex("hx-confirm=").findAll(html).count())
+        assertTrue(html.contains("data-confirm-label=\"Decline\""))
+        assertFalse(html.contains("Accept invitation to join"))
     }
 
     @Test

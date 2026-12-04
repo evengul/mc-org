@@ -44,7 +44,7 @@ suspend fun ApplicationCall.handleGetDetailContent() =
  * (MCO-407) removes a roll-up line, a design row and a row badge in three different places at
  * once, and three out-of-band swaps of one decision is three chances to disagree.
  */
-suspend fun ApplicationCall.respondGatheringPlannerContent(outOfBand: Boolean = false) {
+suspend fun ApplicationCall.respondGatheringPlannerContent(outOfBand: Boolean = false, extra: String = "") {
     val worldId = getWorldId()
     val projectId = getProjectId()
     // There is one lens now (MCO-481). DrillView still returns here with ?lens=list, and old
@@ -120,6 +120,6 @@ suspend fun ApplicationCall.respondGatheringPlannerContent(outOfBand: Boolean = 
             FarmRuns.forPlan(worldId, projectId, plan, progressMap),
             isRenewableInWorld(worldId),
             outOfBand = outOfBand,
-        )
+        ) + extra
     )
 }

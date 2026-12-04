@@ -21,6 +21,7 @@ package app.mcorg.presentation.templated.dsl
 object ScriptBundle : AssetBundle(dir = "/static/scripts", extension = "js") {
 
     override val files: List<String> = listOf(
+        "alert-container",
         "confirmation-modal",
         "farm-modal",
         "farm-suggestions",

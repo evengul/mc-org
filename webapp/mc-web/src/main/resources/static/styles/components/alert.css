@@ -85,3 +85,15 @@
     color: var(--text-primary);
     background: var(--bg-raised);
 }
+
+/* The undo of a tier-3 action (undoToast): under the title, left-aligned with it. */
+.alert-dialog__undo {
+    margin-top: var(--space-2);
+}
+
+/* On a phone the undo is the toast's one action and its window is short: the mobile tap floor. */
+@media (max-width: 767px) {
+    .alert-dialog__undo {
+        min-height: 36px;
+    }
+}

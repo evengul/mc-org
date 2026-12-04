@@ -261,9 +261,11 @@ modal(id = "create-project-modal", title = "Create Project") {
 - `modalActions { }` belongs inside the body: `.modal__actions` has no padding of its own.
 - `title = null` leaves the heading empty for a script to fill, `headingId` names it, `onClose`
   draws a × button, and `dialog = { … }` sets attributes on the `dialog` element. The shared
-  `confirmDeleteModal()` uses all four; it is what `hxDeleteWithConfirm(...)` (docs-htmx) opens.
-- `dialog#resource-panel` on the project page is not a modal. It is the slide-over panel (bottom
-  sheet on a phone), styled by `resource-panel.css`, and it does not go through `modal()`.
+  `confirmModal()` uses all four; it is what `hxConfirm(...)` (docs-htmx) opens, and its buttons
+  are empty until the trigger names them.
+- `dialog#resource-panel` on the project page does not go through `modal()`. It is the slide-over
+  panel (bottom sheet on a phone), styled by `resource-panel.css`, opened with `showModal()`, so the
+  rest of the page is inert while it is open.
 
 Open and close via the `<dialog>` element (`showModal()` / `close()`).
 
@@ -327,6 +329,9 @@ response, render an `<li>` via `createAlert`:
 createAlert(id = "toast-1", type = AlertType.SUCCESS, title = "Saved", message = null)
 // types: SUCCESS | ERROR | WARNING | INFO. SUCCESS/INFO auto-close after 3s.
 ```
+
+An undo toast (tier 3 of the destructive-action rule) is `undoToast(...)`, also in `Alert.kt`; see
+docs-htmx → "Destructive actions: three tiers".
 
 ## Icons (`Lucide.kt`)
 
