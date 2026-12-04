@@ -39,6 +39,8 @@ import app.mcorg.pipeline.resources.FarmSuggestionChoice
 import app.mcorg.pipeline.resources.FarmSuggestionChoices
 import app.mcorg.pipeline.resources.RecommendationReason
 import app.mcorg.presentation.templated.dsl.formatPlainCount
+import app.mcorg.presentation.templated.dsl.quantity
+import app.mcorg.pipeline.minecraft.StackSizes
 import app.mcorg.presentation.hxDelete
 import app.mcorg.presentation.loadOnArrival
 import app.mcorg.presentation.hxOnSuccess
@@ -111,6 +113,8 @@ fun projectDetailPage(
     farmAsks: FarmAsks? = null,
     /** Whether a farm can make an item in this world's version (MCO-565). Required: a default here is how a caller would bring tuff back. */
     isRenewable: (String) -> Boolean,
+    /** How far each item stacks, for counts in boxes (MCO-707). Required, like [isRenewable]. */
+    stackSizes: StackSizes,
 ): String = pageShell(
     pageTitle = project.name,
     user = user,
@@ -165,10 +169,10 @@ fun projectDetailPage(
                     drillChainContent(
                         project, drillTarget, drillCandidateCounts, drillNodeIngredients,
                         overrides = drillOverrides, graph = drillGraph, highlightItemId = drillHighlightItemId,
-                        assumptions = plan?.assumptions.orEmpty(),
+                        assumptions = plan?.assumptions.orEmpty(), stackSizes = stackSizes,
                     )
                 } else {
-                    gatheringPlannerContent(project, resources, tasks, plan, progressMap, measurements, pendingFarms, farmScaleThreshold, farmSuggestions, versionGaps, isWorldAdmin, farmDismissals, farmRuns, isRenewable)
+                    gatheringPlannerContent(project, resources, tasks, plan, progressMap, measurements, pendingFarms, farmScaleThreshold, farmSuggestions, versionGaps, isWorldAdmin, farmDismissals, farmRuns, isRenewable, stackSizes)
                 }
             }
         }
@@ -327,6 +331,7 @@ fun FlowContent.gatheringPlannerContent(
     farmRuns: List<FarmRun> = emptyList(),
     /** Whether a farm can make an item in this world's version (MCO-565). Required: a default here is how a caller would bring tuff back. */
     isRenewable: (String) -> Boolean,
+    stackSizes: StackSizes,
 ) {
     // Next up only speaks once the questions are answered (MCO-504).
     //
@@ -372,8 +377,8 @@ fun FlowContent.gatheringPlannerContent(
         ?.filter { it.status == PlanNodeStatus.OPEN_TAG }
         ?.maxOfOrNull { it.quantity } ?: 0L
     val topPick = candidates.firstOrNull()?.quantity ?: 0L
-    if (largestQuestion < topPick) nextUpWidget(project, candidates, farmRuns)
-    listLensContent(project, resources, tasks, plan, progressMap, measurements, pendingFarms, farmScaleThreshold, farmSuggestions, versionGaps, isWorldAdmin, farmDismissals, farmRuns, isRenewable)
+    if (largestQuestion < topPick) nextUpWidget(project, candidates, farmRuns, stackSizes)
+    listLensContent(project, resources, tasks, plan, progressMap, measurements, pendingFarms, farmScaleThreshold, farmSuggestions, versionGaps, isWorldAdmin, farmDismissals, farmRuns, isRenewable, stackSizes)
 }
 
 /**
@@ -387,6 +392,7 @@ private fun FlowContent.nextUpWidget(
     project: Project,
     candidates: List<Activity>,
     farmRuns: List<FarmRun>,
+    stackSizes: StackSizes,
 ) {
     if (candidates.isEmpty()) return
 
@@ -403,17 +409,23 @@ private fun FlowContent.nextUpWidget(
             }
         }
         candidates.forEachIndexed { index, activity ->
+            val figure = stackSizes.quantityOf(activity.item.id, activity.quantity).rounded()
             div(if (index == 0) "next-up__card" else "next-up__card next-up__card--hidden") {
                 attributes["data-next-up-index"] = index.toString()
                 div("next-up__what") {
-                    span("next-up__qty") { +formatPlainCount(activity.quantity) }
+                    // The 18px figure, rounded like a list row: "172 sb Iron Nugget" (MCO-707).
+                    quantity(figure, classes = "next-up__qty")
                     a(classes = "next-up__item") {
                         href = "/worlds/${project.worldId}/projects/${project.id}" +
                             "?drill=" + URLEncoder.encode(activity.item.id, StandardCharsets.UTF_8)
                         itemName(activity.item.id, activity.item.name, ItemSize.FEATURE)
                     }
                 }
-                div("next-up__why") { +NextUpPick.reasonFor(activity, index == 0, farmRuns) }
+                div("next-up__why") {
+                    // A figure in boxes is rounded, so the exact count leads the reason: "296,800 items."
+                    if (figure.unit != null) +"${formatPlainCount(activity.quantity)} items. "
+                    +NextUpPick.reasonFor(activity, index == 0, farmRuns)
+                }
 
             }
         }
@@ -448,6 +460,7 @@ private fun FlowContent.listLensContent(
     farmRuns: List<FarmRun> = emptyList(),
     /** Whether a farm can make an item in this world's version (MCO-565). Required: a default here is how a caller would bring tuff back. */
     isRenewable: (String) -> Boolean,
+    stackSizes: StackSizes,
 ) {
     // Resolution toggle (client-side; plan-view.js applies the persisted choice, "breakdown" by default).
     listResolutionToggle()
@@ -557,6 +570,7 @@ private fun FlowContent.listLensContent(
             pendingFarms = pendingFarms, farmScaleThreshold = farmScaleThreshold,
             farmSuggestions = farmSuggestions, versionGaps = versionGaps,
             isWorldAdmin = isWorldAdmin, farmDismissals = farmDismissals, farmRuns = farmRuns, isRenewable = isRenewable,
+            stackSizes = stackSizes,
         )
     }
 
@@ -643,6 +657,7 @@ fun FlowContent.gatheringPlanSections(
     farmRuns: List<FarmRun> = emptyList(),
     /** Whether a farm can make an item in this world's version (MCO-565). Required: a default here is how a caller would bring tuff back. */
     isRenewable: (String) -> Boolean,
+    stackSizes: StackSizes,
 ) {
     if (plan == null) {
         // Empty state — no resources yet or all collected
@@ -740,9 +755,9 @@ fun FlowContent.gatheringPlanSections(
                         leadIds = ActivitySectionLayout.of(ordered, planTotal).lead.mapTo(mutableSetOf()) { it.item.id },
                         hasChests = measurements.followed != null ||
                             ordered.any { (measurements[it.item.id]?.containerCount ?: 0) > 0 },
-                        stateOf = { workRowStateOf(it, progressMap, nodeIngredients, feedsLabels, farmScaleIds, measurements) },
+                        stateOf = { workRowStateOf(it, progressMap, nodeIngredients, feedsLabels, farmScaleIds, measurements, stackSizes) },
                         rest = { lines ->
-                            workSection(project, lines, progressMap, nodeIngredients, feedsLabels, farmScaleIds, planTotal, measurements)
+                            workSection(project, lines, progressMap, nodeIngredients, feedsLabels, farmScaleIds, planTotal, measurements, stackSizes)
                         },
                     )
                 }
@@ -763,6 +778,7 @@ fun FlowContent.gatheringPlanSections(
                         farmScaleIds,
                         planTotal,
                         measurements,
+                        stackSizes,
                     )
                 }
             }
@@ -800,10 +816,11 @@ private fun FlowContent.workSection(
     farmScaleIds: Set<String>,
     planTotal: Long,
     measurements: ProjectMeasurements = ProjectMeasurements.NONE,
+    stackSizes: StackSizes,
 ) {
     val split = ActivitySectionLayout.of(ordered, planTotal)
     fun stateOf(activity: Activity) =
-        workRowStateOf(activity, progressMap, nodeIngredients, feedsLabels, farmScaleIds, measurements)
+        workRowStateOf(activity, progressMap, nodeIngredients, feedsLabels, farmScaleIds, measurements, stackSizes)
 
     // Each work row is its own grid, so an `auto` column is sized per row — a chip on one line
     // shrinks that line's name column and drags every column after it left. The chests column is
@@ -1878,6 +1895,8 @@ fun gatheringPlannerFragment(
     farmRuns: List<FarmRun> = emptyList(),
     /** Whether a farm can make an item in this world's version (MCO-565). Required: a default here is how a caller would bring tuff back. */
     isRenewable: (String) -> Boolean,
+    /** How far each item stacks, for counts in boxes (MCO-707). Required, like [isRenewable]. */
+    stackSizes: StackSizes,
     /** Swap by id alongside another response's main target, rather than being the target. */
     outOfBand: Boolean = false,
 ): String = createHTML().div {
@@ -1891,7 +1910,7 @@ fun gatheringPlannerFragment(
     }
     gatheringPlannerContent(
         project, resources, tasks, plan, progressMap, measurements, pendingFarms, farmScaleThreshold, farmSuggestions,
-        versionGaps, isWorldAdmin, farmDismissals, farmRuns, isRenewable,
+        versionGaps, isWorldAdmin, farmDismissals, farmRuns, isRenewable, stackSizes,
     )
 }
 

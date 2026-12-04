@@ -1,5 +1,6 @@
 package app.mcorg.presentation.templated.dsl.pages
 
+import app.mcorg.pipeline.minecraft.StackSizes
 import app.mcorg.domain.model.minecraft.Item
 import app.mcorg.domain.model.resources.ResourceSource
 import app.mcorg.engine.model.SourceNode
@@ -151,11 +152,11 @@ class PlanProgressTotalsTest {
         val activity = simplePlan().activityList.first { it.item.id == "minecraft:log" }
 
         val html = createHTML().div {
-            workRowCollapsed(1, 2, workRowStateOf(activity, mapOf("minecraft:log" to 42)))
+            workRowCollapsed(1, 2, workRowStateOf(activity, mapOf("minecraft:log" to 42), stackSizes = StackSizes.UNKNOWN))
         }
 
-        assertTrue(html.contains("work-row__left\">94<"), "136 needed less 42 logged; got: $html")
-        assertTrue(html.contains("of 136"), "Expected the need alongside it; got: $html")
+        assertTrue(html.contains("work-row__left\"><span class=\"quantity__n\">94<"), "136 needed less 42 logged; got: $html")
+        assertTrue(html.contains("left of <span class=\"quantity\"><span class=\"quantity__n\">136<"), "Expected the need alongside it; got: $html")
     }
 
     @Test
@@ -163,9 +164,9 @@ class PlanProgressTotalsTest {
         val activity = simplePlan().activityList.first { it.item.id == "minecraft:log" }
 
         val html = createHTML().div {
-            workRowCollapsed(1, 2, workRowStateOf(activity, emptyMap()))
+            workRowCollapsed(1, 2, workRowStateOf(activity, emptyMap(), stackSizes = StackSizes.UNKNOWN))
         }
 
-        assertTrue(html.contains("work-row__left\">136<"), "Expected 136 remaining; got: $html")
+        assertTrue(html.contains("work-row__left\"><span class=\"quantity__n\">136<"), "Expected 136 remaining; got: $html")
     }
 }

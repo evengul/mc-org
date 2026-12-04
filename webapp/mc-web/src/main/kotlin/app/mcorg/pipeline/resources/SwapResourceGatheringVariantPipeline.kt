@@ -1,5 +1,6 @@
 package app.mcorg.pipeline.resources
 
+import app.mcorg.pipeline.minecraft.stackSizesForWorld
 import app.mcorg.domain.model.minecraft.Item
 import app.mcorg.pipeline.Step
 import app.mcorg.pipeline.DatabaseSteps
@@ -51,7 +52,7 @@ suspend fun ApplicationCall.handleSwapResourceGatheringVariant() {
         onSuccess = { (panelResource, projectsInWorld, panelSuggestions) ->
             val plan = listRerenderFragment(worldId, projectId, outOfBand = true) ?: return@handlePipeline
             respondHtml(
-                resourceDetailPanelFragment(worldId, projectId, panelResource, projectsInWorld, panelSuggestions, version) + plan
+                resourceDetailPanelFragment(worldId, projectId, panelResource, projectsInWorld, panelSuggestions, version, stackSizesForWorld(worldId).of(panelResource.itemId)) + plan
             )
         }
     ) {

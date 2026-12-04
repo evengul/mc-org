@@ -1,0 +1,24 @@
+/* A quantity in the units a player fills: "172 sb", "29 sb 22 st 7" (MCO-707, MCO-608 direction B).
+ *
+ * Drawn by quantity() in dsl/ItemQuantity.kt. The figure's size and weight are the surface's (the
+ * class it sits in: work-row__left, next-up__qty, ...); this sheet owns only the muted unit and the
+ * spacing between parts, so "sb" reads as a unit and never as a second number.
+ */
+.quantity {
+    font-family: var(--font-ui);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+/* Relative, so a unit stays ~3/4 of whatever figure it follows: 11px beside the row's 15px, larger
+   beside Next up's 18px. */
+.quantity__unit {
+    font-size: 0.75em;
+    font-weight: 400;
+    color: var(--text-muted);
+    margin-left: 2px;
+}
+
+.quantity__n {
+    font-weight: inherit;
+}

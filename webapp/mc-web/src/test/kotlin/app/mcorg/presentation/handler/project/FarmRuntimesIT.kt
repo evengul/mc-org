@@ -336,7 +336,7 @@ class FarmRuntimesIT : WithUser() {
         try {
             val beeBlock = block(page(storage), bees)
 
-            val left = Regex("work-row__left\">([\\d,]+)<").find(beeBlock)?.groupValues?.get(1)
+            val left = Regex("work-row__left\"><span class=\"quantity__n\">([\\d,]+)<").find(beeBlock)?.groupValues?.get(1)
             assertEquals("240", left, "340 needed, 100 logged")
         } finally {
             resetProgress(storage, "minecraft:honeycomb")

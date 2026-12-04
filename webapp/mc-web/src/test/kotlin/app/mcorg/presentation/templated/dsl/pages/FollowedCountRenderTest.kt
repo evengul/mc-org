@@ -1,5 +1,6 @@
 package app.mcorg.presentation.templated.dsl.pages
 
+import app.mcorg.pipeline.minecraft.StackSizes
 import app.mcorg.domain.model.minecraft.Item
 import app.mcorg.domain.model.resources.ResourceGatheringItem
 import app.mcorg.domain.model.resources.ResourceSource
@@ -72,7 +73,7 @@ class FollowedCountRenderTest {
     @Test
     fun `a followed work row has no Log and a tick that writes nothing`() {
         val html = createHTML().div {
-            workRowCollapsed(1, 2, workRowStateOf(ironActivity(), mapOf(iron to 40), measurements = followed))
+            workRowCollapsed(1, 2, workRowStateOf(ironActivity(), mapOf(iron to 40), measurements = followed, stackSizes = StackSizes.UNKNOWN))
         }
 
         assertFalse(html.contains(">Log<"), html)
@@ -84,7 +85,7 @@ class FollowedCountRenderTest {
     @Test
     fun `a followed small-job chip writes nothing`() {
         val html = createHTML().div {
-            smallJobChip(1, 2, workRowStateOf(ironActivity(), mapOf(iron to 40), measurements = followed))
+            smallJobChip(1, 2, workRowStateOf(ironActivity(), mapOf(iron to 40), measurements = followed, stackSizes = StackSizes.UNKNOWN))
         }
 
         assertFalse(html.contains("plan/progress"), html)
@@ -96,7 +97,7 @@ class FollowedCountRenderTest {
         val html = createHTML().div {
             workRowCollapsed(
                 1, 2,
-                workRowStateOf(ironActivity(), mapOf(iron to 40), measurements = ProjectMeasurements(mapOf(iron to stock))),
+                workRowStateOf(ironActivity(), mapOf(iron to 40), measurements = ProjectMeasurements(mapOf(iron to stock)), stackSizes = StackSizes.UNKNOWN),
             )
         }
 

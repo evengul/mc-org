@@ -1,5 +1,6 @@
 package app.mcorg.presentation.templated.dsl.pages
 
+import app.mcorg.pipeline.minecraft.StackSizes
 import app.mcorg.domain.model.minecraft.Item
 import app.mcorg.domain.model.project.Project
 import app.mcorg.domain.model.project.ProjectStage
@@ -105,7 +106,8 @@ class FarmScaleRollUpTest {
         farmSuggestions = farmSuggestions,
         // These pin the panel's rendering; which items qualify is FarmScaleDemandsTest's job.
         isRenewable = { true },
-    )
+    stackSizes = StackSizes.UNKNOWN,
+)
 
     private fun farm(id: Int, name: String, item: Item, quantity: Long) =
         PendingFarmSupply(id, name, listOf(PendingFarmItem(item.id, item.name, quantity)))

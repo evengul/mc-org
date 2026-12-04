@@ -242,11 +242,30 @@ One line of the work list (`WorkRow.kt`): item glyph, name and muted kind, the a
 and a "Log" strip for counting what you gathered. The short tail of the list renders as chips
 under "Small jobs". A storage-tracked project shows "from N chests" instead of a typed count.
 
-**Quantities (Q5):** counts are written in shulker boxes, stacks and items
-(`formatItemCount`: "578 sb + 3 stacks + 32"); a plain "101,121" (`formatPlainCount`) is kept for
-places where the breakdown is noise, such as a group header. `formatItemCount` assumes 64 to a stack
-for every item. The item design round (MCO-608) settles where a plain count still belongs. An item is
-drawn everywhere by one component, glyph, name and muted kind (`itemName`, MCO-519).
+**Quantities (Q5, MCO-707):** counts are written in the shulker boxes and stacks a player fills.
+`Quantity(count, stackSize)` in `ItemQuantity.kt` is the one formatter, and `quantity(parts)` draws
+it: each figure, then its unit ("sb", "st") in muted monospace at ¾ of the figure's size.
+
+1. **A list row says how much to fill, rounded up to its largest unit** (`rounded()`). Iron Nugget
+   296,800 is "172 sb", Packed Ice 1,281 is "21 st", and below one stack the exact count shows
+   ("57"). A count that rounds up to 27 stacks is "1 sb": it is the same box. Next up uses the same
+   figure at 18px, and its reason line opens with the exact count ("296,800 items.").
+2. **Exact where you log** (`exact()`): the open row ("29 sb 22 st 7 left", "51,527 items · nothing
+   gathered yet"), drill nodes, and the resource panel beside its plain "Required" count.
+3. **A sum is a plain count** (`formatPlainCount`). Rounded boxes don't add up, so group headers,
+   totals and "N% gathered · M to go" stay "127,577".
+4. **Stacks follow the item.** A banner's box is 27 × 16; its row says "17 st" with "stacks of 16"
+   beside it. An item that doesn't stack is a plain count.
+5. **Unknown stack size means a plain count**, never a guess at 64. Stack sizes come from
+   `minecraft_items.max_stack_size` (MCO-706) via `StackSizes`, which every surface that writes a
+   quantity takes as a required parameter: a default would be a surface that silently shows plain
+   counts, and rule 5 makes that look right.
+6. **One pair.** Remaining is the figure; the need appears only once something is gathered
+   ("left of 2 sb").
+
+The search dropdown shows no quantity. Rates ("1,000/hr"), thresholds and import totals are plain.
+An item is drawn everywhere by one component, glyph, name and muted kind (`itemName`, MCO-519); a
+quantity that follows the name on its line (the small-job chip) goes in its `trailing` slot.
 
 *(A "Resource Row" with `+1 +64 +1782` counter buttons was specced here until 2026-11-27. 1782
 was a typo for 1728, which is 27 × 64. The row it described belonged to the Projects tab, which

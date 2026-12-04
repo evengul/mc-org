@@ -1,6 +1,8 @@
 package app.mcorg.pipeline.resources
 
 import app.mcorg.pipeline.minecraft.isRenewableInWorld
+import app.mcorg.pipeline.minecraft.stackSizesForWorld
+import app.mcorg.pipeline.minecraft.StackSizes
 import app.mcorg.domain.model.world.World
 import app.mcorg.pipeline.Step
 import app.mcorg.engine.plan.GatheringPlan
@@ -167,6 +169,8 @@ suspend fun ApplicationCall.handleUpdatePlanProgress() {
             feedsLabel = feedsLabel,
             overallTotals = overallTotals,
             farmRun = farmRun,
+            // Without it the row would flip from "21 st" to "1,281" the moment a counter is pressed.
+            stackSizes = stackSizesForWorld(worldId),
         )
     }
 }
@@ -194,6 +198,8 @@ data class PlanProgressResult(
     val overallTotals: Pair<Long, Long>? = null,
     /** The farm this line comes from, when a farm supplies it (MCO-604). */
     val farmRun: FarmRun? = null,
+    /** How far each item stacks, so the swapped row counts in boxes as the page did (MCO-707). */
+    val stackSizes: StackSizes,
 )
 
 /**
@@ -216,6 +222,7 @@ private fun buildPlanProgressResponse(worldId: Int, projectId: Int, result: Plan
             progress = mapOf(activity.item.id to result.collected.toInt()),
             feedsLabels = result.feedsLabel?.let { mapOf(activity.item.id to it) } ?: emptyMap(),
             farmScaleIds = if (result.isFarmScale) setOf(activity.item.id) else emptySet(),
+            stackSizes = result.stackSizes,
         ).copy(sourceLabel = result.sourceLabel, farmRole = result.farmRun?.roleOf(activity.item.id))
 
         when {

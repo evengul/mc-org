@@ -1,5 +1,6 @@
 package app.mcorg.presentation.templated.dsl.pages
 
+import app.mcorg.pipeline.minecraft.StackSizes
 import app.mcorg.domain.model.minecraft.Item
 import app.mcorg.domain.model.minecraft.MinecraftTag
 import app.mcorg.domain.model.resources.ResourceSource
@@ -96,7 +97,7 @@ class DrillViewTest {
             status = PlanNodeStatus.RAW_GATHER,
             source = mine,
         )
-        val html = drillChainFragment(testProject(), tree, emptyMap())
+        val html = drillChainFragment(testProject(), tree, emptyMap(), stackSizes = StackSizes.UNKNOWN)
 
         assertTrue(html.contains("id=\"project-content\""),
             "Expected id='project-content' in: $html")
@@ -111,7 +112,7 @@ class DrillViewTest {
             status = PlanNodeStatus.RAW_GATHER,
             source = mine,
         )
-        val html = drillChainFragment(testProject(worldId = 3, projectId = 7), tree, emptyMap())
+        val html = drillChainFragment(testProject(worldId = 3, projectId = 7), tree, emptyMap(), stackSizes = StackSizes.UNKNOWN)
 
         assertContains(html, "detail-content?lens=list")
         assertContains(html, "Back to plan")
@@ -126,7 +127,7 @@ class DrillViewTest {
             status = PlanNodeStatus.RESOLVED,
             source = craft,
         )
-        val html = drillChainFragment(testProject(), tree, emptyMap())
+        val html = drillChainFragment(testProject(), tree, emptyMap(), stackSizes = StackSizes.UNKNOWN)
 
         assertContains(html, "Iron Pickaxe")
         assertContains(html, "chain")
@@ -153,7 +154,7 @@ class DrillViewTest {
             source = craft,
             children = listOf(child),
         )
-        val html = drillChainFragment(testProject(), root, emptyMap())
+        val html = drillChainFragment(testProject(), root, emptyMap(), stackSizes = StackSizes.UNKNOWN)
 
         assertContains(html, "chain-node--depth-0")
         assertContains(html, "chain-node--depth-1")
@@ -183,7 +184,7 @@ class DrillViewTest {
         }
 
         val root = deepTree(6) // 7 levels deep
-        val html = drillChainFragment(testProject(), root, emptyMap())
+        val html = drillChainFragment(testProject(), root, emptyMap(), stackSizes = StackSizes.UNKNOWN)
 
         assertContains(html, "chain-node--depth-4") // capped at 4
         assertFalse(html.contains("chain-node--depth-5"), "Depth should cap at 4 but got depth-5 in: $html")
@@ -204,7 +205,7 @@ class DrillViewTest {
         )
         // 1 candidate → forced
         val candidateCounts = mapOf("minecraft:iron_ingot" to 1)
-        val html = drillChainFragment(testProject(), tree, candidateCounts)
+        val html = drillChainFragment(testProject(), tree, candidateCounts, stackSizes = StackSizes.UNKNOWN)
 
         assertContains(html, "1 way")
         assertFalse(html.contains("class=\"chip\""), "Should not render chip for forced node, but got: $html")
@@ -220,7 +221,7 @@ class DrillViewTest {
             source = mine,
         )
         val candidateCounts = mapOf("minecraft:iron_ingot" to 0)
-        val html = drillChainFragment(testProject(), tree, candidateCounts)
+        val html = drillChainFragment(testProject(), tree, candidateCounts, stackSizes = StackSizes.UNKNOWN)
 
         assertContains(html, "1 way")
     }
@@ -240,7 +241,7 @@ class DrillViewTest {
         )
         // 3 candidates → multi-source chip
         val candidateCounts = mapOf("minecraft:iron_ingot" to 3)
-        val html = drillChainFragment(testProject(), tree, candidateCounts)
+        val html = drillChainFragment(testProject(), tree, candidateCounts, stackSizes = StackSizes.UNKNOWN)
 
         assertContains(html, "class=\"chip\"")
         assertContains(html, "⇄")
@@ -257,7 +258,7 @@ class DrillViewTest {
             source = mine, // mine = BLOCK → getName() = "Break Block: Iron ore"
         )
         val candidateCounts = mapOf("minecraft:iron_ingot" to 2)
-        val html = drillChainFragment(testProject(), tree, candidateCounts)
+        val html = drillChainFragment(testProject(), tree, candidateCounts, stackSizes = StackSizes.UNKNOWN)
 
         assertContains(html, "⇄")
         // The chip label comes from getName() which includes "Break Block"
@@ -274,7 +275,7 @@ class DrillViewTest {
             source = mine,
         )
         val candidateCounts = mapOf("minecraft:iron_ingot" to 2)
-        val html = drillChainFragment(testProject(worldId = 5, projectId = 9), tree, candidateCounts)
+        val html = drillChainFragment(testProject(worldId = 5, projectId = 9), tree, candidateCounts, stackSizes = StackSizes.UNKNOWN)
 
         // Chip must hx-get the /sources endpoint
         assertContains(html, "/sources?node=")
@@ -291,7 +292,7 @@ class DrillViewTest {
             source = mine,
         )
         val candidateCounts = mapOf("minecraft:iron_ingot" to 2)
-        val html = drillChainFragment(testProject(), tree, candidateCounts)
+        val html = drillChainFragment(testProject(), tree, candidateCounts, stackSizes = StackSizes.UNKNOWN)
 
         // Picker slot id = "picker-{slug}" where slug = id with every non-alphanumeric → '-'
         // (so "minecraft:iron_ingot" → "minecraft-iron-ingot"; also neutralises '#' in tag ids).
@@ -309,7 +310,7 @@ class DrillViewTest {
             source = mine,
         )
         val html = createHTML().div {
-            drillChainContent(testProject(worldId = 3, projectId = 7), tree, mapOf("minecraft:iron_ingot" to 1))
+            drillChainContent(testProject(worldId = 3, projectId = 7), tree, mapOf("minecraft:iron_ingot" to 1), stackSizes = StackSizes.UNKNOWN)
         }
 
         assertContains(html, "drill-chain")
@@ -336,7 +337,8 @@ class DrillViewTest {
             candidateCounts = mapOf("minecraft:iron_ingot" to 1),
             nodeIngredients = mapOf("minecraft:hopper" to "1 Chest + 5 Iron Ingot"),
             highlightItemId = "minecraft:iron_ingot",
-        )
+        stackSizes = StackSizes.UNKNOWN,
+)
 
         assertContains(html, "chain-node--current")
         assertContains(html, "1 Chest + 5 Iron Ingot") // ingredient hint rendered
@@ -355,7 +357,7 @@ class DrillViewTest {
             status = PlanNodeStatus.OPEN_TAG,
             source = null,
         )
-        val html = drillChainFragment(testProject(), tree, emptyMap())
+        val html = drillChainFragment(testProject(), tree, emptyMap(), stackSizes = StackSizes.UNKNOWN)
 
         assertContains(html, "class=\"chip\"")
         assertContains(html, "⇄ Choose material")
@@ -371,7 +373,7 @@ class DrillViewTest {
             status = PlanNodeStatus.OPEN_TAG,
             source = null,
         )
-        val html = drillChainFragment(testProject(worldId = 3, projectId = 8), tree, emptyMap())
+        val html = drillChainFragment(testProject(worldId = 3, projectId = 8), tree, emptyMap(), stackSizes = StackSizes.UNKNOWN)
 
         assertContains(html, "hx-get")
         assertContains(html, "/sources?node=")
@@ -389,7 +391,7 @@ class DrillViewTest {
             craftsIfAlone = 64,
             status = PlanNodeStatus.SUPPLIED,
         )
-        val html = drillChainFragment(testProject(), tree, emptyMap())
+        val html = drillChainFragment(testProject(), tree, emptyMap(), stackSizes = StackSizes.UNKNOWN)
 
         assertContains(html, "Supplied")
         assertFalse(html.contains("class=\"chip\""), "SUPPLIED node should not have a chip, got: $html")
@@ -403,7 +405,7 @@ class DrillViewTest {
             craftsIfAlone = 64,
             status = PlanNodeStatus.BLOCKED,
         )
-        val html = drillChainFragment(testProject(), tree, emptyMap())
+        val html = drillChainFragment(testProject(), tree, emptyMap(), stackSizes = StackSizes.UNKNOWN)
 
         assertContains(html, "Blocked")
         assertFalse(html.contains("class=\"chip\""), "BLOCKED node should not have a chip, got: $html")
@@ -422,9 +424,27 @@ class DrillViewTest {
             status = PlanNodeStatus.RAW_GATHER,
             source = mine,
         )
-        val html = drillChainFragment(testProject(), tree, emptyMap())
+        val html = drillChainFragment(testProject(), tree, emptyMap(), stackSizes = StackSizes.UNKNOWN)
 
-        assertContains(html, "1728")
+        assertContains(html, """<span class="quantity__n">1,728</span>""")
+    }
+
+    @Test
+    fun `a node's count is exact, in boxes and stacks, when the stack size is known`() {
+        val tree = TargetTree(
+            item = item("iron_ingot", "Iron Ingot"),
+            quantityIfAlone = 51_527,
+            craftsIfAlone = 51_527,
+            status = PlanNodeStatus.RAW_GATHER,
+            source = mine,
+        )
+        val html = drillChainFragment(
+            testProject(), tree, emptyMap(), stackSizes = StackSizes(mapOf("minecraft:iron_ingot" to 64)),
+        )
+        val qty = Regex("""<span class="quantity chain-node__qty">(.*?</span>)</span>""").find(html)?.groupValues?.get(1)
+            ?.replace(Regex("<[^>]+>"), "")
+
+        assertEquals("29sb 22st 7", qty, html)
     }
 
     // -------------------------------------------------------------------------
@@ -958,7 +978,7 @@ class DrillViewTest {
             status = PlanNodeStatus.RAW_GATHER,
             source = mine,
         )
-        val html = drillChainFragment(testProject(), tree, emptyMap(), overrides = PlanOverrides.NONE)
+        val html = drillChainFragment(testProject(), tree, emptyMap(), overrides = PlanOverrides.NONE, stackSizes = StackSizes.UNKNOWN)
 
         assertFalse(html.contains("active-choices"), "Panel should not render when no overrides: $html")
     }
@@ -975,7 +995,7 @@ class DrillViewTest {
         )
         val assumed = TagAssumption("#minecraft:planks", "Any Planks", "minecraft:oak_planks", "Oak Planks", 0.0001)
 
-        val html = drillChainFragment(testProject(), tree, emptyMap(), graph = planksTagGraph(), assumptions = listOf(assumed))
+        val html = drillChainFragment(testProject(), tree, emptyMap(), graph = planksTagGraph(), assumptions = listOf(assumed), stackSizes = StackSizes.UNKNOWN)
 
         assertContains(html, "active-choices")
         assertContains(html, "Any Planks → Oak Planks")
@@ -1000,7 +1020,7 @@ class DrillViewTest {
         val sourceKey = mine.getKey()
         val overrides = PlanOverrides(sourceByItem = mapOf("minecraft:iron_ingot" to sourceKey))
 
-        val html = drillChainFragment(testProject(), tree, emptyMap(), overrides = overrides, graph = graph)
+        val html = drillChainFragment(testProject(), tree, emptyMap(), overrides = overrides, graph = graph, stackSizes = StackSizes.UNKNOWN)
 
         assertContains(html, "active-choices")
         assertContains(html, "Active choices")
@@ -1021,7 +1041,7 @@ class DrillViewTest {
         val sourceKey = mine.getKey()
         val overrides = PlanOverrides(sourceByItem = mapOf("minecraft:iron_ingot" to sourceKey))
 
-        val html = drillChainFragment(testProject(worldId = 1, projectId = 2), tree, emptyMap(), overrides = overrides, graph = graph)
+        val html = drillChainFragment(testProject(worldId = 1, projectId = 2), tree, emptyMap(), overrides = overrides, graph = graph, stackSizes = StackSizes.UNKNOWN)
 
         // Edit control: hx-get to /sources
         assertContains(html, "/sources?node=")
@@ -1045,7 +1065,7 @@ class DrillViewTest {
         val graph = planksTagGraph()
         val overrides = PlanOverrides(tagMember = mapOf("#minecraft:planks" to "minecraft:oak_planks"))
 
-        val html = drillChainFragment(testProject(), tree, emptyMap(), overrides = overrides, graph = graph)
+        val html = drillChainFragment(testProject(), tree, emptyMap(), overrides = overrides, graph = graph, stackSizes = StackSizes.UNKNOWN)
 
         assertContains(html, "active-choices")
         // Tag name in label
@@ -1067,7 +1087,7 @@ class DrillViewTest {
         val graph = planksTagGraph()
         val overrides = PlanOverrides(tagMember = mapOf("#minecraft:planks" to "minecraft:oak_planks"))
 
-        val html = drillChainFragment(testProject(worldId = 1, projectId = 2), tree, emptyMap(), overrides = overrides, graph = graph)
+        val html = drillChainFragment(testProject(worldId = 1, projectId = 2), tree, emptyMap(), overrides = overrides, graph = graph, stackSizes = StackSizes.UNKNOWN)
 
         // Edit control uses the tag id (not the member id) in the node param
         assertContains(html, "sources?node=")
@@ -1102,7 +1122,7 @@ class DrillViewTest {
             tagMember = mapOf("#minecraft:planks" to "minecraft:oak_planks"),
         )
 
-        val html = drillChainFragment(testProject(), tree, emptyMap(), overrides = overrides, graph = graph)
+        val html = drillChainFragment(testProject(), tree, emptyMap(), overrides = overrides, graph = graph, stackSizes = StackSizes.UNKNOWN)
 
         assertContains(html, "active-choices")
         assertContains(html, "Iron Ingot")
@@ -1120,7 +1140,7 @@ class DrillViewTest {
         )
         val overrides = PlanOverrides(sourceByItem = mapOf("minecraft:iron_ingot" to mine.getKey()))
 
-        val html = drillChainFragment(testProject(), tree, emptyMap(), overrides = overrides)
+        val html = drillChainFragment(testProject(), tree, emptyMap(), overrides = overrides, stackSizes = StackSizes.UNKNOWN)
 
         // Panel picker slot uses "panel-picker-" prefix, distinct from chain's "picker-" slots
         assertContains(html, "panel-picker-minecraft-iron-ingot")
@@ -1202,7 +1222,8 @@ class DrillViewTest {
                 candidateCounts = emptyMap(),
                 overrides = overrides,
                 graph = graph,
-            )
+            stackSizes = StackSizes.UNKNOWN,
+)
         }
 
         // Panel must be present — this was the bug: on full-page load it was missing.
@@ -1228,7 +1249,8 @@ class DrillViewTest {
                 candidateCounts = emptyMap(),
                 overrides = PlanOverrides.NONE,
                 graph = null,
-            )
+            stackSizes = StackSizes.UNKNOWN,
+)
         }
 
         assertFalse(html.contains("active-choices"), "Panel must not render when overrides are empty on full-page load")

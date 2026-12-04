@@ -1,5 +1,6 @@
 package app.mcorg.presentation.templated.dsl.pages
 
+import app.mcorg.pipeline.minecraft.StackSizes
 import app.mcorg.domain.model.minecraft.Item
 import app.mcorg.domain.model.resources.ResourceSource
 import app.mcorg.engine.model.SourceNode
@@ -38,28 +39,35 @@ class WorkRowTickTest {
 
     @Test
     fun `a done line opened again offers no Mark line done, which would log nothing`() {
-        val html = createHTML().div { workRowStrip(1, 2, workRowStateOf(ironActivity(), mapOf(iron to 512))) }
+        val html = createHTML().div { workRowStrip(1, 2, workRowStateOf(ironActivity(), mapOf(iron to 512), stackSizes = StackSizes.UNKNOWN)) }
         assertFalse(html.contains("Mark line done"), html)
     }
 
     @Test
     fun `an open line in the strip still marks done by logging what is left`() {
-        val html = createHTML().div { workRowStrip(1, 2, workRowStateOf(ironActivity(), mapOf(iron to 40))) }
+        val html = createHTML().div { workRowStrip(1, 2, workRowStateOf(ironActivity(), mapOf(iron to 40), stackSizes = StackSizes.UNKNOWN)) }
         assertContains(html, "Mark line done")
         assertContains(html, "&quot;amount&quot;: 472")
     }
 
     @Test
     fun `the row says the number is what is left`() {
-        val done = createHTML().div { workRowCollapsed(1, 2, workRowStateOf(ironActivity(), mapOf(iron to 512))) }
-        val open = createHTML().div { workRowCollapsed(1, 2, workRowStateOf(ironActivity(), mapOf(iron to 40))) }
-        assertContains(done, ">0</span><span class=\"work-row__of\">left of 512<")
-        assertContains(open, ">472</span><span class=\"work-row__of\">left of 512<")
+        val done = createHTML().div { workRowCollapsed(1, 2, workRowStateOf(ironActivity(), mapOf(iron to 512), stackSizes = StackSizes.UNKNOWN)) }
+        val open = createHTML().div { workRowCollapsed(1, 2, workRowStateOf(ironActivity(), mapOf(iron to 40), stackSizes = StackSizes.UNKNOWN)) }
+        assertContains(done, ">0</span></span><span class=\"work-row__of\">left of <span class=\"quantity\"><span class=\"quantity__n\">512<")
+        assertContains(open, ">472</span></span><span class=\"work-row__of\">left of <span class=\"quantity\"><span class=\"quantity__n\">512<")
+    }
+
+    @Test
+    fun `nothing gathered shows the figure alone, since the need would only repeat it`() {
+        val html = createHTML().div { workRowCollapsed(1, 2, workRowStateOf(ironActivity(), emptyMap(), stackSizes = StackSizes.UNKNOWN)) }
+        assertContains(html, ">512</span></span></span>")
+        assertFalse(html.contains("work-row__of"), html)
     }
 
     private fun tickAmount(have: Int): Int {
         val html = createHTML().div {
-            workRowCollapsed(1, 2, workRowStateOf(ironActivity(), mapOf(iron to have)))
+            workRowCollapsed(1, 2, workRowStateOf(ironActivity(), mapOf(iron to have), stackSizes = StackSizes.UNKNOWN))
         }
         val tick = Regex("""<button[^>]*class="work-row__tick[^"]*"[^>]*>""").find(html)?.value
             ?: error("no tick box in $html")

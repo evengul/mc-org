@@ -107,7 +107,18 @@ dialog#resource-panel::backdrop {
     font: inherit;
 }
 
-.resource-panel__qty--editing .resource-panel__qty-display {
+/* "· 29 sb 22 st 7" beside the plain count (MCO-707): the same number in the units you fill.
+   Figures in ink, units muted by quantity.css, as on a drill node; only the separator is muted. */
+.resource-panel__qty-breakdown {
+    color: var(--text-muted);
+}
+
+.resource-panel__qty-breakdown .quantity {
+    color: var(--text-primary);
+}
+
+.resource-panel__qty--editing .resource-panel__qty-display,
+.resource-panel__qty--editing .resource-panel__qty-breakdown {
     display: none;
 }
 
