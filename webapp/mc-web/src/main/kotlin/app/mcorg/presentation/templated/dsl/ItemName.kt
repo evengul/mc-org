@@ -49,13 +49,15 @@ fun FlowOrPhrasingContent.itemName(
     nameClasses: String? = null,
     flags: List<String> = emptyList(),
     classes: String? = null,
+    /** A chip has no room for it, and on the MCO-608 boards draws none. */
+    showKind: Boolean = size != ItemSize.CHIP,
     trailing: SPAN.() -> Unit = {},
 ) {
     val (bare, kind) = itemKind(name)
     span(listOfNotNull("item-name", "item-name--${size.px}", classes).joinToString(" ")) {
         itemGlyph(itemId, size = size.px, labelled = false)
         span(listOfNotNull("item-name__name", nameClasses).joinToString(" ")) { +bare }
-        if (kind != null) span("item-name__kind") { +kind }
+        if (kind != null && showKind) span("item-name__kind") { +kind }
         flags.forEach { flag -> span("item-name__flag") { +"· $flag" } }
         trailing()
     }

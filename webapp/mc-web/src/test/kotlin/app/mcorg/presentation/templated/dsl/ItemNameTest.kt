@@ -37,6 +37,14 @@ class ItemNameTest {
     }
 
     @Test
+    fun `a chip draws no kind, as on the design's small-job chips`() {
+        val html = render { itemName("minecraft:oak_log", "Oak Log (Block)", ItemSize.CHIP) }
+
+        assertTrue(html.contains("""<span class="item-name__name">Oak Log</span>"""), html)
+        assertFalse(html.contains("item-name__kind"), html)
+    }
+
+    @Test
     fun `only the catalog's two suffixes are kinds`() {
         assertEquals("Redstone" to "item", itemKind("Redstone (Item)"))
         assertEquals("Redstone" to "block", itemKind("Redstone (Block)"))

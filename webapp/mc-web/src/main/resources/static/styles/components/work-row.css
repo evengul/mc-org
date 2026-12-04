@@ -526,8 +526,12 @@
         padding: 0 12px;
     }
 
-    .small-job__name {
+    /* The item takes the room, so the count lines up at the chip's right edge. */
+    .small-job .item-name {
         flex: 1;
+    }
+
+    .small-job__name {
         font-size: 13px;
     }
 

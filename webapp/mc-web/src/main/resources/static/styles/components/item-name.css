@@ -7,10 +7,12 @@
 
 /* Baseline, so an 11px kind sits on the name's line rather than floating at its middle; the
    glyph alone is centred, since an svg's baseline is its bottom edge. */
+/* No min-width: 0 here or on the name. A row that never truncates would let the name shrink
+   below its text and print over the kind; a surface that truncates opts in on its own classes
+   (work-row__name sets min-width: 0, and work-row__item's overflow: hidden lets the name give). */
 .item-name {
     display: inline-flex;
     align-items: baseline;
-    min-width: 0;
 }
 
 .item-name > .item-glyph {
@@ -21,11 +23,6 @@
 .item-name--14 { gap: 6px; }
 .item-name--16 { gap: var(--space-2); }
 .item-name--20 { gap: 10px; }
-
-/* Wrapping is the surface's: a work row truncates (work-row__item), a design's material list wraps. */
-.item-name__name {
-    min-width: 0;
-}
 
 /* Muted, never --text-disabled: that token is for disabled controls, not text you are meant to read. */
 .item-name__kind,
