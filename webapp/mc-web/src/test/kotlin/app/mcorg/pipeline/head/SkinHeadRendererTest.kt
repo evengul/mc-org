@@ -93,4 +93,14 @@ class SkinHeadRendererTest {
         assertNull(SkinHeadRenderer.render(SkinFixtures.png(BufferedImage(60, 60, BufferedImage.TYPE_INT_ARGB))))
         assertNull(SkinHeadRenderer.render(ByteArray(SkinHeadRenderer.MAX_SKIN_BYTES + 1)))
     }
+
+    @Test
+    fun `a skin wider than the limit is refused although it is a small file and a valid skin shape`() {
+        // 2048 x 2048 of one colour compresses to a few KB, so the byte limit does not catch it and
+        // the shape (a multiple of 64, square) is fine: only the dimension check stops it.
+        val big = SkinFixtures.png(BufferedImage(2048, 2048, BufferedImage.TYPE_INT_ARGB))
+        assert(big.size < SkinHeadRenderer.MAX_SKIN_BYTES) { "fixture must pass the byte limit, was ${big.size}" }
+
+        assertNull(SkinHeadRenderer.render(big))
+    }
 }
