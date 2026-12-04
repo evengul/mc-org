@@ -191,14 +191,11 @@ class WorldAdminGatesIT : WithUser() {
         val client = setupRoutes()
         val target = insertProject("Member Edits This")
 
-        val rename = client.patch("/worlds/$worldId/projects/$target/meta/name") {
+        val rename = client.patch("/worlds/$worldId/projects/$target/meta") {
             addAuthCookie(this, member)
-            form("name=Member Renamed")
+            form("name=Member Renamed&x=7&z=9")
         }
-        val move = client.patch("/worlds/$worldId/projects/$target/meta/location") {
-            addAuthCookie(this, member)
-            form("x=7&z=9")
-        }
+        val move = rename
         val start = client.patch("/worlds/$worldId/projects/$target/meta/state") {
             addAuthCookie(this, member)
             form("state=PAUSED")
@@ -213,17 +210,13 @@ class WorldAdminGatesIT : WithUser() {
     }
 
     @Test
-    fun `a member is drawn the meta editors and can open them`() = testApplication {
+    fun `a member is drawn the one Edit form for name and location`() = testApplication {
         val client = setupRoutes()
 
-        listOf("name", "state", "location").forEach { field ->
-            val view = client.get("/worlds/$worldId/projects/$projectId/meta/$field") { addAuthCookie(this, member) }
-            val edit = client.get("/worlds/$worldId/projects/$projectId/meta/$field?mode=edit") { addAuthCookie(this, member) }
+        val page = client.get("/worlds/$worldId/projects/$projectId") { addAuthCookie(this, member) }.bodyAsText()
 
-            assertEquals(HttpStatusCode.OK, view.status, field)
-            assertTrue(view.bodyAsText().contains("meta/$field?mode=edit"), "a member is not offered the $field editor")
-            assertTrue(edit.bodyAsText().contains("<form"), "a member asking to edit $field is not given the form")
-        }
+        assertTrue(page.contains("project-heading__edit"), "a member is not offered Edit")
+        assertTrue(page.contains("hx-patch=\"/worlds/$worldId/projects/$projectId/meta\""), "a member is not given the form")
     }
 
     @Test
@@ -317,7 +310,7 @@ class WorldAdminGatesIT : WithUser() {
 
         assertEquals(HttpStatusCode.OK, response.status)
         assertTrue(page.contains("resource-schematic-modal"), "a member is not drawn the schematic upload")
-        assertTrue(page.contains("meta/name?mode=edit"), "a member is not drawn the name editor")
+        assertTrue(page.contains("project-heading__edit"), "a member is not drawn the Edit button")
     }
 
     // ---- POST settings/members/invitations -------------------------------------------

@@ -49,7 +49,7 @@ class ProjectStateIT : WithUser() {
     }
 
     @Test
-    fun `resuming a paused project succeeds and returns the state field`() = testApplication {
+    fun `resuming a paused project succeeds and refreshes the page`() = testApplication {
         setupRoutes()
         val projectId = createProject(worldId, state = "PAUSED")
 
@@ -60,9 +60,7 @@ class ProjectStateIT : WithUser() {
         }
 
         assertEquals(HttpStatusCode.OK, response.status)
-        val body = response.bodyAsText()
-        assertContains(body, "project-meta-state-$projectId")
-        assertContains(body, "Planned")
+        assertEquals("true", response.headers["HX-Refresh"], "the page is redrawn, not patched")
         assertEquals("OPEN", getState(projectId))
     }
 
@@ -110,7 +108,6 @@ class ProjectStateIT : WithUser() {
         val response = patchState(projectId, "state=DECOMMISSIONED&reason=moved+base+2026-09")
 
         assertEquals(HttpStatusCode.OK, response.status, response.bodyAsText())
-        assertContains(response.bodyAsText(), "Decommissioned")
         assertEquals("DECOMMISSIONED", getState(projectId))
         assertEquals("moved base 2026-09", getDecommissionReason(projectId))
         assertNotNull(getDecommissionedAt(projectId))

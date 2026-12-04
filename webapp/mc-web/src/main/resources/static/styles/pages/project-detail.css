@@ -2,38 +2,8 @@
    PROJECT DETAIL PAGE
    ========================================================================== */
 
-/* Project header */
-.project-detail__header {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: var(--space-4);
-    padding: var(--space-4) 0 var(--space-5);
-    flex-wrap: wrap;
-}
-
-.project-detail__header-left {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
-    flex: 1;
-}
-
-.project-detail__header-right {
-    display: flex;
-    align-items: flex-start;
-    flex-shrink: 0;
-}
-
-
-.project-detail__meta {
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
-    flex-wrap: wrap;
-}
-
-.project-detail__location,
+/* Project header: see components/page-heading.css and the .project-heading rules below (MCO-735) */
+.project-heading__location,
 .project-detail__idea {
     font-size: var(--text-sm);
     color: var(--text-muted);
@@ -51,17 +21,6 @@
 
 .project-detail__idea-link:hover {
     text-decoration: underline;
-}
-
-.project-detail__overall-progress {
-    max-width: 240px;
-    margin-top: var(--space-2);
-}
-
-.project-detail__overall-progress-label {
-    font-size: var(--text-xs);
-    color: var(--text-muted);
-    margin-bottom: var(--space-1);
 }
 
 /* Section labels */
@@ -405,54 +364,28 @@
 }
 
 @media (max-width: 767px) {
-    /*
-     * The app header carries the back arrow and the menu (MCO-718), so the page has no bar of its
-     * own and the project's name stays in its heading. The rest of the desktop header's parts stay
-     * hidden here — all but the Produces chip (MCO-413), which is the only way into the Produces
-     * panel and is the out-of-band target a production write re-renders.
-     */
-    .project-detail__meta > :not(.project-meta-field--productions),
-    .project-detail__overall-progress,
-    .project-detail__overall-progress-label,
-    .project-detail__header-right {
-        display: none;
-    }
-
-    .project-detail__header {
-        padding: var(--space-2) 0 var(--space-3);
+    .project-heading .page-heading {
+        flex-direction: column;
+        align-items: stretch;
+        margin-block: var(--space-2) var(--space-3);
     }
 
     /* At phone width the chip wraps between its parts (label, item, modes tag), never inside one. */
-    .project-detail__meta .production-chip {
+    .project-heading .production-chip {
         flex-wrap: wrap;
         text-align: left;
     }
 
-    .project-detail__meta .production-chip > * {
+    .project-heading .production-chip > * {
         white-space: nowrap;
     }
 }
 
-/* Inline meta editors (name / state / location) */
+/* Meta chips that live in the heading's meta line (Produces) */
 .project-meta-field {
     display: inline-flex;
     align-items: center;
     gap: var(--space-2);
-}
-
-.project-meta-field--name {
-    gap: var(--space-3);
-}
-
-.project-detail__location--unset {
-    font-style: italic;
-    color: var(--text-disabled);
-}
-
-/* "since 2026-09-14 · moved base" beside a Decommissioned badge (MCO-541) */
-.project-meta-field__note {
-    font-size: var(--text-sm);
-    color: var(--text-muted);
 }
 
 .project-meta-edit {
@@ -1146,4 +1079,59 @@
 
 .work-panel__provenance--followed a {
     color: var(--accent);
+}
+
+/* ==========================================================================
+   PROJECT HEADING (MCO-735)
+   The h1, one meta line of values, and the buttons the state allows. Edit opens
+   name and location as one form in place; the form is always rendered and the
+   class on .project-heading swaps which of the two is drawn.
+   ========================================================================== */
+
+.page-heading__meta--rich {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-3);
+}
+
+.project-heading__note {
+    color: var(--text-muted);
+}
+
+.heading-meter {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.heading-meter__bar {
+    width: 6rem;
+}
+
+.project-heading__form {
+    display: none;
+    align-items: flex-end;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    margin-block: var(--space-5);
+}
+
+.project-heading--editing .project-heading__form {
+    display: flex;
+}
+
+.project-heading--editing .page-heading {
+    display: none;
+}
+
+.project-heading__field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+}
+
+.project-heading__label {
+    font-size: var(--text-label);
+    color: var(--text-muted);
 }

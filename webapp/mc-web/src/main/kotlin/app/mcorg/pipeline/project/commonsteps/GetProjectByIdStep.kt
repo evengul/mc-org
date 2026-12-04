@@ -32,6 +32,7 @@ object GetProjectByIdStep : Step<Int, AppFailure.DatabaseError, Project> {
                     p.updated_at,
                     p.decommission_reason,
                     p.decommissioned_at,
+                    p.completed_at,
                     p.project_idea_id,
                     i.name as idea_name,
                     i.visibility as idea_visibility,

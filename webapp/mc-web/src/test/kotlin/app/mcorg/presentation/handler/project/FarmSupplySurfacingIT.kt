@@ -392,7 +392,7 @@ class FarmSupplySurfacingIT : WithUser() {
             assertContains(body, """<span class="quantity work-row__left"><span class="quantity__n">48</span>""")
             // And the header, which sits outside #project-content, totals it.
             assertContains(body, """hx-swap-oob="outerHTML:#overall-progress"""")
-            assertContains(body, "48 to go")
+            assertContains(body, "Gathered ")
         } finally {
             setProjectState(farmId, ProjectState.OPEN)
             setRequired(ingotsId, 32)

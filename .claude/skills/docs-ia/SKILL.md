@@ -318,6 +318,10 @@ Recorded on the Webapp coherence pass project (P-MCO-63, 2026-10-09). Each is th
 - **No stage, no type.** `ProjectStage` was frozen at creation (a blank project read IDEA forever), and `ProjectType` was asked once and read only by the Discord embed (gone in MCO-702, column and all). Both go, in mc-org, seam-mod (the Notebook's "Stage:" line) and seam-discord. Nothing replaces them: what a project is for is said by what it makes and needs.
 - **Built by:** MCO-579 (the state model and the removal of stage), MCO-702 (the removal of type), MCO-611 (the words and visuals).
 
+### The project header (MCO-735)
+
+One h1 with one meta line: the state badge and location, "Gathered x of y" and "Tasks d of n" as two separate meters (never one number), then what the state says about itself (Done since, Stopped with its reason, "Next up and the roadmap skip it until you resume.", "Left off the roadmap."), Produces and where the project was imported from. Six badges told apart by word and border (planned dashed, building lapis, paused amber outline, done green, decommissioned muted solid, shelved dotted). The buttons are what the state allows: Pause, Resume, Mark done (primary, only when ready), Back in use, Take off the shelf. Shelve and Decommission live in project settings. One Edit opens name and location as one form in place; a save or a state change refreshes the page.
+
 ### Tasks: the work the plan can't know (MCO-610)
 
 Decided 2026-11-29.

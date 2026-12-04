@@ -15,7 +15,7 @@ import app.mcorg.pipeline.project.respondGatheringPlannerContent
 import app.mcorg.presentation.handler.handlePipeline
 import app.mcorg.presentation.hxOutOfBands
 import app.mcorg.presentation.templated.dsl.taskRowFragment
-import app.mcorg.presentation.templated.dsl.pages.taskProgressOobFragment
+import app.mcorg.presentation.templated.dsl.pages.headerTasksOobFragment
 import app.mcorg.presentation.utils.getProjectId
 import app.mcorg.presentation.utils.getWorldId
 import app.mcorg.presentation.utils.respondHtml
@@ -39,7 +39,12 @@ suspend fun ApplicationCall.handleCreateActionTask() {
     handlePipeline(
         // The whole plan, not a row: a new task goes to the bottom of the plan, and which end of
         // the Gathering block that is depends on where the player has put it (MCO-736).
-        onSuccess = { respondGatheringPlannerContent() },
+        // The header's tasks meter changes with it, so it rides along out of band (MCO-735).
+        onSuccess = {
+            respondGatheringPlannerContent(
+                extra = headerTasksOobFragment(it.completedTasksInProject, it.totalTasksInProject),
+            )
+        },
     ) {
         val name = ValidateCreateActionTaskInputStep.run(parameters)
         val taskId = CreateActionTaskStep(projectId).run(name)
