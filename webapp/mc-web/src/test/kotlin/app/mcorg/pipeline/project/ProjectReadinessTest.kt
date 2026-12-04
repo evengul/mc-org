@@ -3,6 +3,14 @@ package app.mcorg.pipeline.project
 import app.mcorg.domain.model.project.ProjectState
 import app.mcorg.domain.model.resources.ResourceGatheringItem
 import app.mcorg.domain.model.task.ActionTask
+import app.mcorg.domain.model.minecraft.Item
+import app.mcorg.domain.model.resources.ResourceSource
+import app.mcorg.engine.model.SourceNode
+import app.mcorg.engine.plan.GatheringPlan
+import app.mcorg.engine.plan.PlanNode
+import app.mcorg.engine.plan.PlanNodeStatus
+import app.mcorg.engine.plan.PlanTarget
+import app.mcorg.presentation.templated.dsl.pages.overallProgressTotals
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -18,8 +26,13 @@ class ProjectReadinessTest {
 
     private fun task(id: Int, completed: Boolean) = ActionTask(id = id, projectId = 1, name = "t$id", completed = completed)
 
-    private fun facts(resources: List<ResourceGatheringItem>, tasks: List<ActionTask>) =
-        ProjectReadiness.factsOf(resources, tasks)
+    private fun facts(
+        resources: List<ResourceGatheringItem>,
+        tasks: List<ActionTask>,
+        plan: GatheringPlan? = null,
+        progress: Map<String, Int> = emptyMap(),
+    ) =
+        ProjectReadiness.factsOf(resources, tasks, plan, progress)
 
     @Test
     fun `all gathered and every task done is ready`() {
@@ -77,5 +90,52 @@ class ProjectReadinessTest {
             facts(listOf(row(10, 10)), listOf(task(3, true))).signature,
         )
         assertEquals(5, signatures.size)
+    }
+
+    /** A plan whose declared target (planks) is done but whose intermediate (logs) is not. */
+    private fun planOf(): GatheringPlan {
+        fun item(n: String) = Item("minecraft:$n", n)
+        val mine = SourceNode(ResourceSource.SourceType.LootTypes.BLOCK, "blocks/oak_log.json")
+        val craft = SourceNode(ResourceSource.SourceType.RecipeTypes.CRAFTING_SHAPED, "recipe.json")
+        return GatheringPlan(
+            nodes = mapOf(
+                "minecraft:planks" to PlanNode(
+                    item = item("planks"), quantity = 40, crafts = 10, leftover = 0,
+                    status = PlanNodeStatus.RESOLVED, source = craft, producedQuantity = 4,
+                ),
+                "minecraft:log" to PlanNode(
+                    item = item("log"), quantity = 10, crafts = 10, leftover = 0,
+                    status = PlanNodeStatus.RAW_GATHER, source = mine,
+                ),
+            ),
+            targets = listOf(PlanTarget(item("planks"), 40)),
+        )
+    }
+
+    @Test
+    fun `declared rows done but the plan's intermediates not is not ready, and the meter agrees`() {
+        val resources = listOf(ResourceGatheringItem(1, 1, "minecraft:planks", "Planks", required = 40, collected = 40))
+        val plan = planOf()
+        val progress = mapOf("minecraft:planks" to 40)
+
+        val f = facts(resources, listOf(task(1, true)), plan, progress)
+
+        assertFalse(ProjectReadiness.isReady(ProjectState.OPEN, f))
+        val (required, collected) = overallProgressTotals(resources, plan, progress)
+        assertEquals(50L, required)
+        assertEquals(40L, collected, "the meter reads 80%, not 100%")
+        assertEquals(required, f.required)
+        assertEquals(collected, f.collected)
+    }
+
+    @Test
+    fun `the plan fully gathered is ready, and ready and meter reach 100 percent together`() {
+        val resources = listOf(ResourceGatheringItem(1, 1, "minecraft:planks", "Planks", required = 40, collected = 40))
+        val progress = mapOf("minecraft:planks" to 40, "minecraft:log" to 10)
+
+        val f = facts(resources, listOf(task(1, true)), planOf(), progress)
+
+        assertTrue(ProjectReadiness.isReady(ProjectState.OPEN, f))
+        assertEquals(overallProgressTotals(resources, planOf(), progress), f.required to f.collected)
     }
 }

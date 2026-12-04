@@ -4,6 +4,8 @@ import app.mcorg.domain.model.project.Project
 import app.mcorg.domain.model.project.ProjectState
 import app.mcorg.domain.model.resources.ResourceGatheringItem
 import app.mcorg.domain.model.task.ActionTask
+import app.mcorg.engine.plan.GatheringPlan
+import app.mcorg.presentation.templated.dsl.pages.overallProgressTotals
 
 /**
  * "Ready to mark done" has one definition (MCO-737, docs-ia "Project state"): everything declared
@@ -36,11 +38,22 @@ object ProjectReadiness {
         val signature: String get() = "$tasksTotal:$tasksDone:$newestTaskId:$required:$collected"
     }
 
-    fun factsOf(resources: List<ResourceGatheringItem>, tasks: List<ActionTask>): Facts {
-        val counted = resources.filter { !it.ignored }
+    /**
+     * Facts from the same totals the header's "Gathered x of y" meter shows ([overallProgressTotals]):
+     * the whole plan when there is one, otherwise the declared rows. Everything the meter does not
+     * count (a plan's intermediates, once collected) is not outstanding here either, and
+     * everything it does count is: "Everything is gathered" never contradicts a meter below 100%.
+     */
+    fun factsOf(
+        resources: List<ResourceGatheringItem>,
+        tasks: List<ActionTask>,
+        plan: GatheringPlan?,
+        progressMap: Map<String, Int>,
+    ): Facts {
+        val (required, collected) = overallProgressTotals(resources, plan, progressMap)
         return Facts(
-            required = counted.sumOf { it.required.toLong() },
-            collected = counted.sumOf { minOf(it.collected, it.required).toLong() },
+            required = required,
+            collected = collected.coerceAtMost(required),
             tasksTotal = tasks.size,
             tasksDone = tasks.count { it.completed },
             newestTaskId = tasks.maxOfOrNull { it.id } ?: 0,

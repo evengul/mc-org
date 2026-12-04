@@ -8,6 +8,9 @@ import app.mcorg.pipeline.resources.commonsteps.GetAllResourceGatheringItemsStep
 import app.mcorg.pipeline.task.commonsteps.GetActionTasksForProjectStep
 import app.mcorg.presentation.handler.defaultHandleError
 import app.mcorg.presentation.utils.getProjectId
+import app.mcorg.presentation.utils.getWorldId
+import app.mcorg.pipeline.resources.derivePlanForPage
+import app.mcorg.pipeline.resources.commonsteps.GetProgressForProjectStep
 import io.ktor.server.application.ApplicationCall
 
 /**
@@ -26,12 +29,24 @@ suspend fun ApplicationCall.handleDismissReadyOffer() {
         is Result.Success -> r.value
         is Result.Failure -> return defaultHandleError(r.error)
     }
-    val resources = GetAllResourceGatheringItemsStep.process(projectId).getOrNull().orEmpty()
+    val resources = when (val r = GetAllResourceGatheringItemsStep.process(projectId)) {
+        is Result.Success -> r.value
+        is Result.Failure -> return defaultHandleError(r.error)
+    }
     val tasks = when (val r = GetActionTasksForProjectStep.process(projectId)) {
         is Result.Success -> r.value
         is Result.Failure -> return defaultHandleError(r.error)
     }
-    val facts = ProjectReadiness.factsOf(resources, tasks)
+    // The totals the header's meter shows, so the offer is dismissed against what it was made on.
+    val plan = when (val r = derivePlanForPage(projectId, getWorldId())) {
+        is Result.Success -> r.value
+        is Result.Failure -> return defaultHandleError(r.error)
+    }
+    val progressMap = when (val r = GetProgressForProjectStep.process(projectId)) {
+        is Result.Success -> r.value
+        is Result.Failure -> return defaultHandleError(r.error)
+    }
+    val facts = ProjectReadiness.factsOf(resources, tasks, plan, progressMap)
 
     val saved = DatabaseSteps.update<String>(
         sql = SafeSQL.update("UPDATE projects SET ready_dismissed_signature = ? WHERE id = ?"),
