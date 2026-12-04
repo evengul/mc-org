@@ -125,7 +125,7 @@ class BuiltProjectPageTest {
     fun `a project that is not built keeps its plan`() {
         val html = render(ProjectState.OPEN)
 
-        assertContains(html, "No gathering plan yet")
+        assertContains(html, "Nothing planned yet.")
         assertFalse(html.contains("farm-makes"))
     }
 }

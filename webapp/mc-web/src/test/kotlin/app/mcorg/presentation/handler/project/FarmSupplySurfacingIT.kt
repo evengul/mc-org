@@ -417,7 +417,7 @@ class FarmSupplySurfacingIT : WithUser() {
             val body = response.bodyAsText()
             assertContains(body, """id="project-content"""")
             assertFalse(body.contains("plan-row-$rgId"))
-            assertContains(body, "No gathering plan yet")
+            assertContains(body, "Nothing planned yet.")
         } finally {
             deleteProject(project)
         }

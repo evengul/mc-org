@@ -14,14 +14,14 @@ internal data class BuiltExtras(val productions: ProductionsView, val asks: Farm
 }
 
 /**
- * What a project says it makes, and what the world's plans ask of it. Read only for a Done or
- * Decommissioned project: every other state draws the plan and needs neither, and the asks are
- * only worth loading while the farm supplies, which is Done.
+ * What a project says it makes, and what the world's plans ask of it. The productions are read for
+ * every state — a built page draws them, and an unbuilt project with nothing else planned must not
+ * be called empty when it says what it makes (MCO-739). The asks are only worth loading while the
+ * farm supplies, which is Done.
  *
  * A failed read leaves the section out rather than failing the page, as the full page does.
  */
 internal suspend fun builtExtrasFor(project: Project): BuiltExtras {
-    if (project.state != ProjectState.DONE && project.state != ProjectState.DECOMMISSIONED) return BuiltExtras.NONE
     val productions = GetProductionsViewStep.process(project.id).getOrNull() ?: ProductionsView(emptyList())
     val asks = if (project.state == ProjectState.DONE && productions.suppliedItems.isNotEmpty()) {
         FarmAsks.load(project.worldId, project.id, project.name).getOrNull()

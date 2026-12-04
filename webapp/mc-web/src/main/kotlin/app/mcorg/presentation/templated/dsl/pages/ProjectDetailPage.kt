@@ -267,6 +267,12 @@ fun FlowContent.gatheringPlannerContent(
         return
     }
 
+    // Nothing yet: one panel with the ways in, not a Gathering block and a task list that are both empty (MCO-739).
+    if (isNothingPlanned(plan, resources, tasks, productions)) {
+        nothingPlannedPanel(project)
+        return
+    }
+
     // Next up only speaks once the questions are answered (MCO-504).
     //
     // Even's framing: "what's next is mostly relevant AFTER the questions have been answered.
@@ -435,6 +441,56 @@ private fun FlowContent.readyToMarkDone(project: Project, facts: ProjectReadines
             }
         }
     }
+}
+
+/**
+ * A project with no resources, no tasks and nothing it makes. A null plan alone is not this: it is
+ * also what a world with no ingested graph gets for resources it cannot resolve, and that case
+ * keeps its own "No gathering plan yet" inside the Gathering block.
+ */
+internal fun isNothingPlanned(
+    plan: GatheringPlan?,
+    resources: List<ResourceGatheringItem>,
+    tasks: List<ActionTask>,
+    productions: ProductionsView,
+): Boolean = plan == null && resources.isEmpty() && tasks.isEmpty() && productions.productions.isEmpty()
+
+/**
+ * The one empty state of a new project (MCO-739). It goes the moment anything exists: the first
+ * resource or task makes the page the plan (MCO-736), so nothing here has to be dismissed.
+ */
+internal fun FlowContent.nothingPlannedPanel(project: Project) {
+    val editUrl = checklistUrl(project.worldId, project.id, editing = true)
+    emptyState(
+        heading = "Nothing planned yet.",
+        body = "Add what the build needs and Seam works out how to get each item. " +
+            "Add tasks for the work it can't know, like clearing the site or the build steps.",
+        id = "nothing-planned",
+        actions = {
+            div("empty-state__buttons") {
+                linkButton(ButtonVariant.PRIMARY, small = true) {
+                    href = editUrl
+                    +"Add resources"
+                }
+                linkButton(ButtonVariant.SECONDARY, small = true) {
+                    href = editUrl
+                    +"Upload schematic"
+                }
+                addTaskInline(project.worldId, project.id, label = "+ Add a task")
+            }
+            div("empty-state__rule") {
+                p("empty-state__note") {
+                    +"A farm? Say what it makes, and once it is done it supplies the other plans."
+                }
+                ghostButton(small = true) {
+                    id = "nothing-planned-produces"
+                    type = ButtonType.button
+                    attributes["data-production-panel-url"] = "${productionsBase(project.worldId, project.id)}/panel"
+                    +"Add what it makes"
+                }
+            }
+        },
+    )
 }
 
 /**
