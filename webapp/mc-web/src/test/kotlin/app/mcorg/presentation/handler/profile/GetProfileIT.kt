@@ -79,6 +79,43 @@ class GetProfileIT : WithUser() {
         assertFalse(body.contains("cannot be undone"))
     }
 
+    @Test
+    fun `Profile is headed by the username and lists each world with counts and role`() = testApplication {
+        val client = setup()
+        val player = createExtraUser()
+        val worldName = "Listed ${System.nanoTime()}"
+        runBlocking {
+            CreateWorldStep(player).process(
+                CreateWorldInput(name = worldName, description = "", version = MinecraftVersion.fromString("1.21.4"))
+            )
+        }
+
+        val body = client.get("/profile") { addAuthCookie(this, player) }.bodyAsText()
+
+        assertContains(body, player.minecraftUsername)
+        assertFalse(body.contains("'s Profile"))
+        assertContains(body, ">Your worlds<")
+        assertContains(body, worldName)
+        assertContains(body, "0 projects · 1 member")
+        assertContains(body, ">Owner<")
+        assertContains(body, ">Sign out<")
+        assertContains(body, ">Sign out on this device<")
+        assertFalse(body.contains("Sign out of your account on this device"), "the explaining subtitle is gone")
+        val order = listOf(">Your worlds<", ">Sign out on this device<", ">Delete account<").map { body.indexOf(it) }
+        assertEquals(order.sorted(), order, "worlds, then sign out, then Delete account last")
+    }
+
+    @Test
+    fun `A user in no world is told so and pointed at Worlds`() = testApplication {
+        val client = setup()
+        val player = createExtraUser()
+
+        val body = client.get("/profile") { addAuthCookie(this, player) }.bodyAsText()
+
+        assertContains(body, "You are not in any world yet.")
+        assertContains(body, "href=\"/worlds\"")
+    }
+
     private fun ApplicationTestBuilder.setup(): HttpClient {
         routing {
             install(AuthPlugin)

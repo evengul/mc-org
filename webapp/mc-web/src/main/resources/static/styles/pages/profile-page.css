@@ -1,6 +1,6 @@
 /* ==========================================================================
    PROFILE PAGE
-   Stacked sections: Account · Danger zone
+   Stacked sections: Your worlds · Admin · Sign out · Delete account
    ========================================================================== */
 
 .profile-page__sections {
@@ -10,3 +10,9 @@
     margin-block: var(--space-5) var(--space-8);
 }
 
+
+.profile-page__empty {
+    margin: 0;
+    font-size: var(--text-sm);
+    color: var(--text-muted);
+}
