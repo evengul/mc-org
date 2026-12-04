@@ -1,0 +1,268 @@
+package app.mcorg.presentation.handler.project
+
+import app.mcorg.domain.model.minecraft.MinecraftVersion
+import app.mcorg.pipeline.DatabaseSteps
+import app.mcorg.pipeline.Result
+import app.mcorg.pipeline.SafeSQL
+import app.mcorg.pipeline.project.handleDecommissionProject
+import app.mcorg.pipeline.project.handleGetProjectSettings
+import app.mcorg.pipeline.project.handleShelveProject
+import app.mcorg.pipeline.world.CreateWorldInput
+import app.mcorg.pipeline.world.CreateWorldStep
+import app.mcorg.presentation.plugins.AuthPlugin
+import app.mcorg.presentation.plugins.ProjectParamPlugin
+import app.mcorg.presentation.plugins.UpdateActiveWorldPlugin
+import app.mcorg.presentation.plugins.WorldParamPlugin
+import app.mcorg.presentation.plugins.WorldParticipantPlugin
+import app.mcorg.test.WithUser
+import app.mcorg.test.postgres.DatabaseTestExtension
+import io.ktor.client.HttpClient
+import io.ktor.client.request.get
+import io.ktor.client.request.header
+import io.ktor.client.request.post
+import io.ktor.client.request.setBody
+import io.ktor.client.statement.HttpResponse
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.ContentType
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.contentType
+import io.ktor.server.routing.get
+import io.ktor.server.routing.post
+import io.ktor.server.routing.route
+import io.ktor.server.testing.ApplicationTestBuilder
+import io.ktor.server.testing.testApplication
+import kotlinx.coroutines.runBlocking
+import org.junit.jupiter.api.BeforeAll
+import org.junit.jupiter.api.Tag
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestInstance
+import org.junit.jupiter.api.extension.ExtendWith
+import kotlin.test.assertContains
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+
+/** MCO-732: Shelve and Decommission from project settings. */
+@Tag("database")
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
+@ExtendWith(DatabaseTestExtension::class)
+class ProjectSettingsStateIT : WithUser() {
+
+    private var worldId: Int = 0
+
+    @BeforeAll
+    fun setup() {
+        worldId = createWorld()
+    }
+
+    // ---- the page ----------------------------------------------------------------------
+
+    @Test
+    fun `an active project offers Shelve and no Decommission, with no back link and no subtitle`() = testApplication {
+        val client = setupRoutes()
+        val projectId = createProject("ACTIVE")
+
+        val body = client.get("/worlds/$worldId/projects/$projectId/settings") { addAuthCookie(this) }.bodyAsText()
+
+        assertContains(body, "Settings IT Project settings")
+        assertContains(body, ">Shelve project<")
+        assertFalse(body.contains(">Decommission farm<"))
+        assertFalse(body.contains("← Back"), "the breadcrumb and the header arrow are the way back")
+        assertFalse(body.contains("page-heading__meta"), "no subtitle")
+    }
+
+    @Test
+    fun `a Done farm offers Decommission and no Shelve`() = testApplication {
+        val client = setupRoutes()
+        val projectId = createProject("DONE")
+
+        val body = client.get("/worlds/$worldId/projects/$projectId/settings") { addAuthCookie(this) }.bodyAsText()
+
+        assertContains(body, ">Decommission farm<")
+        assertContains(body, "Why it stopped")
+        assertFalse(body.contains(">Shelve project<"))
+    }
+
+    @Test
+    fun `a shelved project offers neither`() = testApplication {
+        val client = setupRoutes()
+        val projectId = createProject("CANCELLED")
+
+        val body = client.get("/worlds/$worldId/projects/$projectId/settings") { addAuthCookie(this) }.bodyAsText()
+
+        assertFalse(body.contains(">Shelve project<"))
+        assertFalse(body.contains(">Decommission farm<"))
+        assertContains(body, ">Delete project<")
+    }
+
+    // ---- Shelve ------------------------------------------------------------------------
+
+    @Test
+    fun `shelving an active project cancels it and goes back to the settings page`() = testApplication {
+        val client = setupRoutes()
+        val projectId = createProject("ACTIVE")
+
+        val response = post(client, projectId, "shelve", "")
+
+        assertEquals(HttpStatusCode.OK, response.status)
+        assertEquals("/worlds/$worldId/projects/$projectId/settings", response.headers["HX-Redirect"])
+        assertEquals("CANCELLED", getState(projectId))
+    }
+
+    @Test
+    fun `shelving a Done farm archives it`() = testApplication {
+        val client = setupRoutes()
+        val projectId = createProject("DONE")
+
+        assertEquals(HttpStatusCode.OK, post(client, projectId, "shelve", "").status)
+        assertEquals("ARCHIVED", getState(projectId))
+    }
+
+    @Test
+    fun `shelving a project that is already shelved is refused`() = testApplication {
+        val client = setupRoutes()
+        val projectId = createProject("ARCHIVED")
+
+        val response = post(client, projectId, "shelve", "")
+
+        assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
+        assertEquals("ARCHIVED", getState(projectId))
+    }
+
+    @Test
+    fun `a non-member cannot shelve`() = testApplication {
+        val client = setupRoutes()
+        val projectId = createProject("ACTIVE")
+        val outsider = createExtraUser("outsider-shelve")
+
+        val response = client.post("/worlds/$worldId/projects/$projectId/settings/shelve") {
+            addAuthCookie(this, outsider)
+            header("HX-Request", "true")
+        }
+
+        assertEquals(HttpStatusCode.Forbidden, response.status)
+        assertEquals("ACTIVE", getState(projectId))
+    }
+
+    // ---- Decommission ------------------------------------------------------------------
+
+    @Test
+    fun `decommissioning a Done farm stores the reason and the date`() = testApplication {
+        val client = setupRoutes()
+        val projectId = createProject("DONE")
+
+        val response = post(client, projectId, "decommission", "reason=Griefed")
+
+        assertEquals(HttpStatusCode.OK, response.status)
+        assertEquals("DECOMMISSIONED", getState(projectId))
+        assertEquals("Griefed", getString(projectId, "decommission_reason"))
+        assertNotNull(getString(projectId, "decommissioned_at"))
+    }
+
+    @Test
+    fun `the reason is optional`() = testApplication {
+        val client = setupRoutes()
+        val projectId = createProject("DONE")
+
+        assertEquals(HttpStatusCode.OK, post(client, projectId, "decommission", "reason=").status)
+        assertEquals("DECOMMISSIONED", getState(projectId))
+        assertNull(getString(projectId, "decommission_reason"))
+    }
+
+    @Test
+    fun `a project that is not Done cannot be decommissioned`() = testApplication {
+        val client = setupRoutes()
+        val projectId = createProject("ACTIVE")
+
+        val response = post(client, projectId, "decommission", "reason=nope")
+
+        assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
+        assertEquals("ACTIVE", getState(projectId))
+        assertNull(getString(projectId, "decommission_reason"))
+    }
+
+    @Test
+    fun `a non-member cannot decommission`() = testApplication {
+        val client = setupRoutes()
+        val projectId = createProject("DONE")
+        val outsider = createExtraUser("outsider-decommission")
+
+        val response = client.post("/worlds/$worldId/projects/$projectId/settings/decommission") {
+            addAuthCookie(this, outsider)
+            header("HX-Request", "true")
+            contentType(ContentType.Application.FormUrlEncoded)
+            setBody("reason=x")
+        }
+
+        assertEquals(HttpStatusCode.Forbidden, response.status)
+        assertEquals("DONE", getState(projectId))
+    }
+
+    // ---- fixtures ----------------------------------------------------------------------
+
+    private suspend fun post(client: HttpClient, projectId: Int, action: String, form: String): HttpResponse =
+        client.post("/worlds/$worldId/projects/$projectId/settings/$action") {
+            addAuthCookie(this)
+            header("HX-Request", "true")
+            contentType(ContentType.Application.FormUrlEncoded)
+            setBody(form)
+        }
+
+    private fun ApplicationTestBuilder.setupRoutes(): HttpClient {
+        routing {
+            install(AuthPlugin)
+            route("/worlds/{worldId}") {
+                install(WorldParamPlugin)
+                install(WorldParticipantPlugin)
+                install(UpdateActiveWorldPlugin)
+                route("/projects/{projectId}") {
+                    install(ProjectParamPlugin)
+                    route("/settings") {
+                        get { call.handleGetProjectSettings() }
+                        post("/shelve") { call.handleShelveProject() }
+                        post("/decommission") { call.handleDecommissionProject() }
+                    }
+                }
+            }
+        }
+        return createClient { followRedirects = false }
+    }
+
+    private fun createWorld(): Int = runBlocking {
+        val result = CreateWorldStep(user).process(
+            CreateWorldInput(name = "Settings State World", description = "", version = MinecraftVersion.fromString("1.21.4"))
+        )
+        (result as Result.Success).value
+    }
+
+    private fun createProject(state: String): Int = runBlocking {
+        val result = DatabaseSteps.update<Unit>(
+            sql = SafeSQL.insert(
+                "INSERT INTO projects (name, world_id, description, stage, state, location_x, location_y, location_z, location_dimension) " +
+                    "VALUES ('Settings IT Project', ?, '', 'PLANNING', ?, 0, 0, 0, 'OVERWORLD') RETURNING id"
+            ),
+            parameterSetter = { stmt, _ ->
+                stmt.setInt(1, worldId)
+                stmt.setString(2, state)
+            }
+        ).process(Unit)
+        (result as Result.Success).value
+    }
+
+    private fun getState(projectId: Int): String = getString(projectId, "state")!!
+
+    private fun getString(projectId: Int, column: String): String? = runBlocking {
+        val sql = when (column) {
+            "state" -> SafeSQL.select("SELECT state::text FROM projects WHERE id = ?")
+            "decommission_reason" -> SafeSQL.select("SELECT decommission_reason::text FROM projects WHERE id = ?")
+            else -> SafeSQL.select("SELECT decommissioned_at::text FROM projects WHERE id = ?")
+        }
+        val result = DatabaseSteps.query<Unit, String?>(
+            sql = sql,
+            parameterSetter = { stmt, _ -> stmt.setInt(1, projectId) },
+            resultMapper = { rs -> rs.next(); rs.getString(1) }
+        ).process(Unit)
+        (result as Result.Success).value
+    }
+}
