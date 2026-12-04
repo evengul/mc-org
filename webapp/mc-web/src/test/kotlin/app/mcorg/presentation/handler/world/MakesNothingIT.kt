@@ -7,13 +7,8 @@ import app.mcorg.pipeline.Result
 import app.mcorg.pipeline.SafeSQL
 import app.mcorg.pipeline.world.CreateWorldInput
 import app.mcorg.pipeline.world.CreateWorldStep
-import app.mcorg.pipeline.world.roadmap.handleMakesNothing
-import app.mcorg.pipeline.world.roadmap.handleGetWorldRoadmap
+import app.mcorg.presentation.handler.WorldHandler
 import app.mcorg.presentation.plugins.AuthPlugin
-import app.mcorg.presentation.plugins.UpdateActiveWorldPlugin
-import app.mcorg.presentation.plugins.WorldAdminPlugin
-import app.mcorg.presentation.plugins.WorldParamPlugin
-import app.mcorg.presentation.plugins.WorldParticipantPlugin
 import app.mcorg.test.WithUser
 import app.mcorg.test.postgres.DatabaseTestExtension
 import io.ktor.client.request.get
@@ -26,9 +21,6 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.Parameters
 import io.ktor.http.contentType
 import io.ktor.http.formUrlEncode
-import io.ktor.server.routing.get
-import io.ktor.server.routing.post
-import io.ktor.server.routing.route
 import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
 import kotlinx.coroutines.runBlocking
@@ -173,21 +165,52 @@ class MakesNothingIT : WithUser() {
         deleteWorld(other.id)
     }
 
-    // ---- routing — mirrors WorldHandler ------------------------------------------------------
+    @Test
+    fun `a request without a signed-in user is sent to sign in and changes nothing`() = testApplication {
+        setupRoutes()
+        val w = world("Anonymous World")
 
+        val response = createClient { followRedirects = false }.post("/worlds/${w.id}/roadmap/makes-nothing") {
+            contentType(ContentType.Application.FormUrlEncoded)
+            setBody(Parameters.build { append("project", w.bamboo.toString()) }.formUrlEncode())
+        }
+
+        assertEquals(HttpStatusCode.Found, response.status)
+        assertFalse(makesNothing(w.bamboo))
+
+        deleteWorld(w.id)
+    }
+
+    @Test
+    fun `a missing or non-numeric project is refused as input, not as a crash`() = testApplication {
+        setupRoutes()
+        val w = world("Bad Input World")
+
+        val missing = createClient { followRedirects = false }.post("/worlds/${w.id}/roadmap/makes-nothing") {
+            addAuthCookie(this)
+            contentType(ContentType.Application.FormUrlEncoded)
+            setBody("")
+        }
+        val garbage = createClient { followRedirects = false }.post("/worlds/${w.id}/roadmap/makes-nothing") {
+            addAuthCookie(this)
+            contentType(ContentType.Application.FormUrlEncoded)
+            setBody(Parameters.build { append("project", "bamboo") }.formUrlEncode())
+        }
+
+        assertEquals(HttpStatusCode.UnprocessableEntity, missing.status)
+        assertEquals(HttpStatusCode.UnprocessableEntity, garbage.status)
+        assertFalse(makesNothing(w.bamboo))
+
+        deleteWorld(w.id)
+    }
+
+    // ---- routing — the real WorldHandler ------------------------------------------------------
+
+    /** The routing production builds, plugin chain included, not a copy of it. */
     private fun ApplicationTestBuilder.setupRoutes() {
         routing {
             install(AuthPlugin)
-            route("/worlds/{worldId}") {
-                install(WorldParamPlugin)
-                install(WorldParticipantPlugin)
-                install(UpdateActiveWorldPlugin)
-                get("/roadmap") { call.handleGetWorldRoadmap() }
-                route("/roadmap/makes-nothing") {
-                    install(WorldAdminPlugin)
-                    post { call.handleMakesNothing() }
-                }
-            }
+            with(WorldHandler()) { worldRoutes() }
         }
     }
 
