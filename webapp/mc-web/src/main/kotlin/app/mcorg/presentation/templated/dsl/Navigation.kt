@@ -122,7 +122,10 @@ fun FlowContent.appHeader(
                 nav("breadcrumb") {
                     for ((index, segment) in builder.segments.withIndex()) {
                         if (index > 0) {
-                            span("breadcrumb__sep") { +"›" }
+                            span("breadcrumb__sep") {
+                                attributes["aria-hidden"] = "true"
+                                unsafe { +lucideSvg("chevron-right", 16) }
+                            }
                         }
                         when (segment) {
                             is BreadcrumbSegment.Link -> a(classes = "breadcrumb__item") {

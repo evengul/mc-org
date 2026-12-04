@@ -3,6 +3,7 @@ package app.mcorg.presentation.templated.dsl
 import kotlinx.html.div
 import kotlinx.html.stream.createHTML
 import org.junit.jupiter.api.Test
+import kotlin.test.assertContains
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.test.assertEquals
@@ -62,6 +63,16 @@ class NavigationTest {
         // Separators between segments
         val sepCount = Regex("breadcrumb__sep").findAll(html).count()
         assertEquals(2, sepCount)
+    }
+
+    @Test
+    fun `the breadcrumb separator is a 16 px chevron, hidden from screen readers`() {
+        val html = render { appHeader { link("Worlds", "/worlds").current("Survival") } }
+        val sep = html.substringAfter("<span class=\"breadcrumb__sep\"").substringBefore("</span>")
+        assertContains(sep, "aria-hidden=\"true\"")
+        assertContains(sep, "width=\"16px\"")
+        assertContains(sep, "m9 18 6-6-6-6")
+        assertFalse(html.contains("›"))
     }
 
     @Test

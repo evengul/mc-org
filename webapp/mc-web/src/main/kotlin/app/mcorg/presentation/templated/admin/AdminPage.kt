@@ -72,7 +72,7 @@ fun adminPage(
         user = currentUser,
         back = HeaderBack("/profile", "Profile"),
         breadcrumbBlock = {
-            current("Admin")
+            link("Profile", "/profile").current("Admin")
         }
     )
     main {

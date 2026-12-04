@@ -98,8 +98,9 @@ a.breadcrumb__item:hover {
 }
 
 .breadcrumb__sep {
+    display: inline-flex;
+    align-items: center;
     color: var(--text-disabled);
-    font-size: var(--text-sm);
     user-select: none;
     flex-shrink: 0;
 }

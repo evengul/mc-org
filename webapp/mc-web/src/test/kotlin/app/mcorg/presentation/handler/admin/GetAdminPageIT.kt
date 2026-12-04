@@ -54,6 +54,18 @@ class GetAdminPageIT : WithUser() {
     }
 
     @Test
+    fun `Admin page breadcrumb reads Profile then Admin`() = testApplication {
+        val client = setup()
+        val admin = createExtraUser("superadmin")
+
+        val body = client.get("/admin") { addAuthCookie(this, admin) }.bodyAsText()
+
+        val crumb = body.substringAfter("<nav class=\"breadcrumb\"").substringBefore("</nav>")
+        assertTrue(crumb.contains("href=\"/profile\""), crumb)
+        assertTrue(crumb.contains("breadcrumb__item--current\">Admin<"), crumb)
+    }
+
+    @Test
     fun `Admin page has no eyebrow or subtitle restating its headings`() = testApplication {
         val client = setup()
         val admin = createExtraUser("superadmin")

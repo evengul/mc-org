@@ -311,7 +311,7 @@ the stripe-and-glyph notice a generated-UI tell: verdict D.)*
 
 **Desktop** — 56px tall. Logo left, breadcrumb center-left in IBM Plex Mono `--text-sm`, Designs and Profile links right. No settings gear: settings lives on the thing it configures — a world tab, and a labelled button in the project header (docs-ia, "Navigation Chrome"; MCO-540).
 
-Breadcrumb: `›` separators in `--text-disabled`. Current page: `--text-primary`, not a link. Prior segments: links.
+Breadcrumb: Lucide `chevron-right` separators, 16 px, `--text-disabled`, `aria-hidden`. Current page: `--text-primary`, not a link. Prior segments: links.
 
 **Mobile (< 768px)** — 56px tall, three slots: the Seam mark (or ← on a page with a parent) left,
 the world name in IBM Plex Mono centred inside a world (a link to the roadmap), ☰ right. Mark, ←

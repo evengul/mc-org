@@ -29,6 +29,7 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.encodeURLParameter
 import app.mcorg.presentation.utils.getWorldName
 import app.mcorg.presentation.utils.respondHtml
+import app.mcorg.presentation.templated.dsl.pages.ImportOrigin
 import app.mcorg.presentation.templated.dsl.pages.importReviewPage
 import app.mcorg.pipeline.world.ValidateWorldMemberRole
 import app.mcorg.domain.model.user.Role
@@ -198,6 +199,7 @@ suspend fun ApplicationCall.handleReviewIdeaImport() {
                     chosenBuildTimeMode = idea.chosenBuildTimeMode,
                     reviewHref = { mode -> reviewHrefFor(ideaId, worldId, taskId, queue, mode) },
                     runtimeModes = idea.runtimeModes,
+                    origin = ImportOrigin.Design(ideaId, idea.name),
                     action = Link.Ideas.single(ideaId) + "/import",
                     hiddenFields = buildMap {
                         put("worldId", worldId.toString())

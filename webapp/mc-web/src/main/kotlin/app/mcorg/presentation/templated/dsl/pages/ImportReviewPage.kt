@@ -87,6 +87,15 @@ import kotlinx.html.tr
  * promises the next step rather than the end. Null for every other door in, which is what
  * keeps a single import exactly what it was.
  */
+/**
+ * The route a review was reached by (MCO-720), which is what its breadcrumb says. A design import,
+ * single or a step of the farm-suggestion wizard, reads `Designs › {design} › Review import`; a
+ * schematic upload reads `Worlds › {world} › Review import`.
+ */
+sealed interface ImportOrigin {
+    data class Design(val ideaId: Int, val name: String) : ImportOrigin
+}
+
 fun importReviewPage(
     user: TokenProfile,
     worldId: Int,
@@ -112,6 +121,8 @@ fun importReviewPage(
     reviewHref: (String) -> String = { "" },
     /** The ways the built farm can be run, when there are several (MCO-413). */
     runtimeModes: List<ImportedRuntimeMode> = emptyList(),
+    /** Where the review was reached from: a design (its breadcrumb) or, null, a schematic upload. */
+    origin: ImportOrigin? = null,
 ): String = pageShell(
     pageTitle = "Review import",
     user = user,
@@ -122,9 +133,15 @@ fun importReviewPage(
         user = user,
         back = HeaderBack(Link.Worlds.world(worldId).roadmap().to, "Roadmap"),
         breadcrumbBlock = {
-            link("Worlds", "/worlds")
-                .link(worldName, Link.Worlds.world(worldId).roadmap().to)
-                .current("Review import")
+            if (origin is ImportOrigin.Design) {
+                link("Designs", "/ideas")
+                    .link(origin.name, Link.Ideas.single(origin.ideaId))
+                    .current("Review import")
+            } else {
+                link("Worlds", "/worlds")
+                    .link(worldName, Link.Worlds.world(worldId).roadmap().to)
+                    .current("Review import")
+            }
         }
     )
     main {
