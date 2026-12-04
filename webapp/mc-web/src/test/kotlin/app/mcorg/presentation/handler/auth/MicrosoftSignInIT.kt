@@ -298,10 +298,9 @@ class MicrosoftSignInIT {
         )))
     }
 
-    fun stubMinecraftProfileEndpoint() {
-        wireMock.register(WireMock.get("/minecraft/profile").willReturn(WireMock.aResponse().withBody(
-            // language=json
-            """
+    fun stubMinecraftProfileEndpoint(
+        // language=json
+        body: String = """
                 {
                   "id": "evegul-uuid",
                   "name": "evegul",
@@ -309,6 +308,66 @@ class MicrosoftSignInIT {
                   "capes": []
                 }
             """.trimIndent()
-        )))
+    ) {
+        wireMock.register(WireMock.get("/minecraft/profile").willReturn(WireMock.aResponse().withBody(body)))
+    }
+
+    // --- MCO-722: the skin URL recorded for the player's head --------------------------------
+
+    /** Signs in against a profile response of [profileBody] and returns the response status. */
+    private fun signInWithProfile(profileBody: String): HttpStatusCode {
+        var status = HttpStatusCode.InternalServerError
+        testApplication {
+            val client = createClient { followRedirects = false }
+            routing { route("/auth") { authRouter() } }
+            stubMicrosoftTokenEndpoint()
+            stubXboxAuthEndpoint()
+            stubXstsAuthEndpoint()
+            stubMinecraftTokenEndpoint()
+            stubMinecraftProfileEndpoint(profileBody)
+            val response = client.get("/auth/oidc/microsoft-redirect?code=c&state=${state("/")}") { withNonceCookie(this) }
+            assertEquals("/", response.headers["Location"])
+            status = response.status
+        }
+        return status
+    }
+
+    private fun recordedSkin() = (kotlinx.coroutines.runBlocking {
+        app.mcorg.pipeline.head.ReadHeadStep.process("evegul-uuid")
+    } as app.mcorg.pipeline.Result.Success).value?.skinUrl
+
+    private fun profileWithSkins(skins: String) = """{"id":"evegul-uuid","name":"evegul","skins":$skins,"capes":[]}"""
+
+    @Test
+    fun `the active skin url from the profile is recorded at sign-in`() {
+        val status = signInWithProfile(
+            profileWithSkins(
+                """[{"id":"1","state":"INACTIVE","url":"http://textures.minecraft.net/texture/old","variant":"CLASSIC"},
+                    {"id":"2","state":"ACTIVE","url":"http://textures.minecraft.net/texture/new","variant":"SLIM"}]"""
+            )
+        )
+        assertEquals(HttpStatusCode.Found, status)
+        assertEquals("http://textures.minecraft.net/texture/new", recordedSkin())
+    }
+
+    @Test
+    fun `signing in again with a new skin replaces the recorded url, and with none removes it`() {
+        signInWithProfile(profileWithSkins("""[{"state":"ACTIVE","url":"http://textures.minecraft.net/texture/one"}]"""))
+        signInWithProfile(profileWithSkins("""[{"state":"ACTIVE","url":"http://textures.minecraft.net/texture/two"}]"""))
+        assertEquals("http://textures.minecraft.net/texture/two", recordedSkin())
+
+        assertEquals(HttpStatusCode.Found, signInWithProfile(profileWithSkins("[]")))
+        assertNull(recordedSkin())
+    }
+
+    @Test
+    fun `a profile with no usable skin still signs in`() {
+        for (skins in listOf("[]", "null", """[{"state":"ACTIVE"}]""", """[{"state":"ACTIVE","url":""}]""", """[{"state":"INACTIVE","url":"http://textures.minecraft.net/texture/x"}]""")) {
+            assertEquals(HttpStatusCode.Found, signInWithProfile(profileWithSkins(skins)), skins)
+            assertNull(recordedSkin(), skins)
+        }
+        // And one with no `skins` key at all.
+        assertEquals(HttpStatusCode.Found, signInWithProfile("""{"id":"evegul-uuid","name":"evegul"}"""))
+        assertNull(recordedSkin())
     }
 }

@@ -69,6 +69,14 @@ object MojangLauncherMetaApiConfig : ApiConfig(AppConfig.launcherMetaBaseUrl) {
     fun getVersionManifestUrl() = "${baseUrl}/mc/game/version_manifest_v2.json"
 }
 
+/** The skin PNG itself, from Mojang's texture host, at a URL the player's own profile named (MCO-722). */
+object MojangTexturesApiConfig : ApiConfig("https://textures.minecraft.net") {
+    override fun getContentType() = ContentType.Application.Json
+    override fun acceptContentType() = ContentType.Image.PNG
+
+    fun getTextureUrl(path: String) = "${AppConfig.mojangTexturesBaseUrl}$path"
+}
+
 /**
  * @param baseUrl defaulted so existing `TestApiConfig()` call sites are unchanged. Overridable so
  * a test can point the real [DefaultApiProvider] at a WireMock port and exercise the shared
