@@ -38,7 +38,7 @@ class StatusPagesIT {
         assertEquals("text/html;charset=utf-8", response.headers["Content-Type"])
 
         val body = response.bodyAsText()
-        assertTrue(body.contains("404 — Not Found"), "404 page should contain heading; was: $body")
+        assertTrue(body.contains("Page not found"), "404 page should contain heading; was: $body")
         assertTrue(body.contains("Back to worlds"), "404 page should contain CTA")
     }
 
@@ -56,7 +56,7 @@ class StatusPagesIT {
         assertEquals("text/html;charset=utf-8", response.headers["Content-Type"])
 
         val body = response.bodyAsText()
-        assertTrue(body.contains("500 — Something Broke"), "500 page should contain heading; was: $body")
+        assertTrue(body.contains("Something broke"), "500 page should contain heading; was: $body")
         assertFalse(
             body.contains("SecretLeakingException"),
             "500 page must not leak the exception class name",

@@ -110,7 +110,7 @@ fun importReviewPage(
     /** The ways the built farm can be run, when there are several (MCO-413). */
     runtimeModes: List<ImportedRuntimeMode> = emptyList(),
 ): String = pageShell(
-    pageTitle = "Seam — review import",
+    pageTitle = "Review import",
     user = user,
 ) {
     appHeader(
@@ -129,7 +129,7 @@ fun importReviewPage(
                 wizardProgress(wizard)
                 h1("import-review__heading") { +"Review this import" }
                 p("import-review__lead") {
-                    +"Each material below becomes a resource to gather in the project. Uncheck what you are not building — you can add it back later from the project."
+                    +"Each material below becomes a resource to gather in the project. Uncheck what you are not building. You can add it back later from the project."
                 }
             }
 
@@ -381,7 +381,7 @@ private fun FlowContent.stockedLead(allRows: List<Pair<Item, Int>>, containerCou
         // meaning distinct materials. Using the same word for a quantity sum would put two
         // different counts of "items" an inch apart on the same screen.
         +"$percent% of this list (${"%,d".format(stocked)} units) is what the build is stocked "
-        +"with — filter items, fuel, whatever it consumes — rather than blocks it places. That is "
+        +"with (filter items, fuel, whatever it consumes) and not blocks it places. That is "
         +"normal for a farm or a sorter, but the amount is the original builder's, so it is worth "
         +"a look before you gather it."
     }
@@ -437,7 +437,7 @@ private fun groupName(region: ResolvedRegion, all: List<ResolvedRegion>): String
         regionName.equals("Unnamed", ignoreCase = true) ||
         regionName.equals(file, ignoreCase = true)
 
-    return if (addsNothing) file else "$file — $regionName"
+    return if (addsNothing) file else "$file · $regionName"
 }
 
 private const val MATERIALS_FIELD_ID = "import-review-materials-field"
@@ -505,7 +505,7 @@ private fun FlowContent.warningStrip(warnings: ImportWarnings) {
                     span("import-review__warning-heading") { +"${ImportWarningKind.LIMITED_SUPPLY.heading}: " }
                     // Kept included on purpose — these rows are functional, not decorative, so
                     // the useful thing to say is what kind of problem this is, not "uncheck it".
-                    +"${warning.item.name} (${warning.amount}) — ${warning.message}"
+                    +"${warning.item.name} (${warning.amount}): ${warning.message}"
                 }
             }
         }
@@ -619,7 +619,7 @@ private fun FlowContent.productionNotice(unrecordable: List<String>) {
                 span("import-review__warning-heading") { +"Not recorded as production: " }
                 +itemNamesFromIds(unrecordable)
                 +". This design says it produces these, but this world's Minecraft version has no "
-                +"such item — the project is created without them."
+                +"such item. The project is created without them."
             }
         }
     }
@@ -742,8 +742,8 @@ private fun FlowContent.containerMarker(item: Item, amount: Int, fromContainers:
     val all = fromContainers >= amount
     span("import-review__stocked") {
         attributes["title"] = if (all) {
-            "Every ${item.name} here is container contents — what the build is stocked with " +
-                "rather than a block it places. Filter items, fuel and consumables normally " +
+            "Every ${item.name} here is container contents: what the build is stocked with, " +
+                "not a block it places. Filter items, fuel and consumables normally " +
                 "arrive this way."
         } else {
             "${"%,d".format(fromContainers)} of these were in containers when the schematic was " +

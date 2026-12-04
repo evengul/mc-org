@@ -33,7 +33,7 @@ suspend fun ApplicationCall.handleUpdateWorldVersion() {
                 createAlert(
                     id = "world-version-updated-success-alert",
                     type = AlertType.SUCCESS,
-                    title = "World Version Updated",
+                    title = "World version updated",
                     message = "This world now plans against Minecraft $version.",
                 )
             })

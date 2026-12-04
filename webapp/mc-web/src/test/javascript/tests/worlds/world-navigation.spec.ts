@@ -88,6 +88,6 @@ test.describe('World Navigation', () => {
     await expect(settingsLink).toBeVisible();
 
     await settingsLink.click();
-    await expect(page.locator('body')).toContainText("World Settings");
+    await expect(page.locator('body')).toContainText("World settings");
   });
 });

@@ -1,5 +1,7 @@
 package app.mcorg.presentation.templated.settings
 
+import app.mcorg.presentation.templated.utils.formatAsRelative
+import app.mcorg.presentation.templated.utils.formatAsDate
 import app.mcorg.presentation.templated.dsl.sectionHeading
 import app.mcorg.presentation.templated.dsl.primaryButton
 import app.mcorg.presentation.templated.dsl.ghostButton
@@ -13,8 +15,6 @@ import app.mcorg.presentation.templated.dsl.badge
 import app.mcorg.presentation.templated.dsl.section
 import kotlinx.html.*
 import kotlinx.html.stream.createHTML
-import java.time.ZoneOffset
-import java.time.format.DateTimeFormatter
 
 /**
  * World settings → connected server (MCO-531).
@@ -25,11 +25,6 @@ import java.time.format.DateTimeFormatter
  * wondering why the numbers never move.
  */
 
-private val SWEEP_FMT: DateTimeFormatter =
-    DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm 'UTC'").withZone(ZoneOffset.UTC)
-
-private val CREATED_FMT: DateTimeFormatter =
-    DateTimeFormatter.ofPattern("d MMM yyyy").withZone(ZoneOffset.UTC)
 
 fun DIV.reporterSection(data: SettingsPageData) {
     section(
@@ -78,7 +73,7 @@ private fun FlowContent.mintedTokenReveal(worldId: Int, minted: MintedReporterTo
         attributes["role"] = "note"
         div("callout__body") {
             span("callout__lead") { +"Copy this token now." }
-            +" It is shown once and is not stored — if you lose it, revoke it and generate another."
+            +" It is shown once and is not stored. If you lose it, revoke it and generate another."
             code("reporter-reveal__token") { +minted.token }
             p("settings-form__helper subtle") {
                 // The command, not the file. Seam Notebook 0.3.0 ships `/seam connect`, which
@@ -87,7 +82,7 @@ private fun FlowContent.mintedTokenReveal(worldId: Int, minted: MintedReporterTo
                 // for the same outcome.
                 +"On the server, run "
                 code("reporter-reveal__command") { +"/seam connect $worldId <token>" }
-                +" from the console — a command typed in-game lands in the server log."
+                +" from the console. A command typed in-game lands in the server log."
             }
         }
     }
@@ -107,7 +102,7 @@ private fun FlowContent.reporterStatus(tokens: List<ReporterTokenRow>?) {
             div("callout__body") {
                 span("callout__lead") { +"Couldn't load this world's server connection." }
                 +(
-                    " This says nothing about whether a server is connected — try reloading before " +
+                    " This says nothing about whether a server is connected. Try reloading before " +
                         "generating a token."
                     )
             }
@@ -121,7 +116,7 @@ private fun FlowContent.reporterStatus(tokens: List<ReporterTokenRow>?) {
             div("callout__body") {
                 span("callout__lead") { +"No server is connected to this world." }
                 +(
-                    " Containers can still be tagged, but nothing is reading them — every measured " +
+                    " Containers can still be tagged, but nothing is reading them. Every measured " +
                         "count will stay at zero until a server is connected."
                     )
             }
@@ -217,14 +212,15 @@ private fun UL.reporterTokenRow(worldId: Int, token: ReporterTokenRow) {
                 // to this world" cannot tell a colleague's token from one minted by an admin who has
                 // since been demoted — leaving revoke-everything as the only safe move.
                 p("subtle") {
-                    +"Added ${CREATED_FMT.format(token.createdAt)}"
+                    +"Added ${token.createdAt.formatAsDate()}"
                     token.createdByName?.takeIf { it.isNotBlank() }?.let { +" by $it" }
                 }
                 div("row") {
-                    if (token.neverConnected) {
+                    val lastSweep = token.lastUsedAt
+                    if (lastSweep == null) {
                         badge("Never connected", BadgeVariant.NEUTRAL)
                     } else {
-                        badge("Last sweep ${SWEEP_FMT.format(token.lastUsedAt)}", BadgeVariant.ACCENT)
+                        badge("Last sweep ${lastSweep.formatAsRelative()}", BadgeVariant.ACCENT)
                     }
                     token.reporterVersion?.takeIf { it.isNotBlank() }?.let {
                         badge(it, BadgeVariant.NEUTRAL)

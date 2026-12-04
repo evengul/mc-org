@@ -10,8 +10,8 @@ import app.mcorg.presentation.templated.dsl.SearchableSelectOption
  */
 abstract class FieldBuilder<out T : CategoryField>(protected val key: String) {
     var label: String = key.replace(Regex("([A-Z])"), " $1").trim()
-        .split(" ")
-        .joinToString(" ") { it.replaceFirstChar { c -> c.uppercase() } }
+        .lowercase()
+        .replaceFirstChar { it.uppercase() }
     var searchable: Boolean = false
     var filterable: Boolean = false
     var required: Boolean = false

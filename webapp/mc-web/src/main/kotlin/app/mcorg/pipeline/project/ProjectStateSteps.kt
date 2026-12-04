@@ -1,5 +1,6 @@
 package app.mcorg.pipeline.project
 
+import app.mcorg.presentation.templated.dsl.label
 import app.mcorg.domain.model.project.ProjectState
 import app.mcorg.pipeline.Step
 import app.mcorg.pipeline.DatabaseSteps
@@ -69,7 +70,7 @@ data class ValidateStateTransitionStep(val current: ProjectState) : Step<Project
         } else {
             Result.failure(
                 AppFailure.ValidationError(
-                    listOf(ValidationFailure.CustomValidation("state", "Cannot transition from $current to $input"))
+                    listOf(ValidationFailure.CustomValidation("state", "A ${current.label.lowercase()} project can't be ${input.label.lowercase()}."))
                 )
             )
         }

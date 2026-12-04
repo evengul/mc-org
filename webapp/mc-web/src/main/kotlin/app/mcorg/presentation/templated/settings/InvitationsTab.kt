@@ -1,5 +1,7 @@
 package app.mcorg.presentation.templated.settings
 
+import app.mcorg.presentation.templated.utils.formatAsExpiry
+import app.mcorg.presentation.templated.utils.formatAsRelative
 import app.mcorg.presentation.templated.dsl.sectionHeading
 import app.mcorg.presentation.templated.dsl.primaryButton
 import app.mcorg.presentation.templated.dsl.ghostButton
@@ -30,7 +32,7 @@ val validInitialRoles = listOf(
 fun DIV.invitationsSection(data: SettingsPageData) {
     section(
         title = "Invitations",
-        subtitle = "Invite players to this world and review their status.",
+        subtitle = "An invited player sees the invitation on their Worlds page.",
     ) {
         div("section__card") {
             sendInvitationForm(data.world.id)
@@ -52,7 +54,7 @@ fun DIV.sendInvitationForm(worldId: Int) {
                 div("input-group") {
                     label {
                         htmlFor = "invite-username-input"
-                        +"Minecraft Username"
+                        +"Minecraft username"
                         span("required-indicator") { +"*" }
                     }
                     input(type = InputType.text, name = "toUsername", classes = "form-control") {
@@ -85,7 +87,7 @@ fun DIV.sendInvitationForm(worldId: Int) {
             div("send-invitation__actions") {
                 primaryButton {
                     type = ButtonType.submit
-                    +"Send Invitation"
+                    +"Send invitation"
                 }
             }
         }
@@ -169,7 +171,7 @@ fun UL.worldInvitations(invitations: List<Invite>) {
     classes = classes + "person-row-list"
     if (invitations.isEmpty()) {
         personRow(rowId = "empty-invitations-list", empty = true) {
-            start { p("subtle") { +"No invitations found with this status." } }
+            start { p("subtle") { +"No invitations." } }
         }
         return
     }
@@ -192,9 +194,9 @@ fun FlowContent.inviteRowStart(invite: Invite) {
             badge(invite.status::class.simpleName!!, BadgeVariant.ACCENT)
         }
         div("row") {
-            p("subtle") { +"Sent: ${invite.createdAt.formatAsDate()}" }
-            p("subtle") { +"•" }
-            p("subtle") { +"Expires: ${invite.expiresAt.formatAsDate()}" }
+            p("subtle") { +"Sent ${invite.createdAt.formatAsRelative()}" }
+            p("subtle") { +"·" }
+            p("subtle") { +"Expires ${invite.expiresAt.formatAsExpiry()}" }
         }
     }
 }

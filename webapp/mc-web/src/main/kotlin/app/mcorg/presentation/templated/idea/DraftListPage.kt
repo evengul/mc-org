@@ -1,5 +1,7 @@
 package app.mcorg.presentation.templated.idea
 
+import app.mcorg.presentation.templated.idea.createwizard.DraftWizardStage
+import app.mcorg.presentation.templated.utils.formatAsRelative
 import app.mcorg.presentation.templated.dsl.ghostButton
 import app.mcorg.presentation.templated.dsl.dangerButton
 import app.mcorg.presentation.templated.dsl.linkButton
@@ -24,15 +26,13 @@ import kotlinx.html.id
 import kotlinx.html.main
 import kotlinx.html.p
 import kotlinx.html.span
-import java.time.format.DateTimeFormatter
 
-private val DATE_FMT: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM yyyy")
 
 fun draftListPage(
     user: TokenProfile,
     drafts: List<IdeaDraft>
 ): String = pageShell(
-    pageTitle = "Seam — My drafts",
+    pageTitle = "My drafts",
     user = user,
 ) {
     appHeader(
@@ -83,16 +83,16 @@ fun kotlinx.html.FlowContent.draftCard(draft: IdeaDraft) {
                     +(draft.name ?: "Untitled draft")
                 }
                 p("draft-card__meta") {
-                    span { +"Stage: ${draft.currentStage.replace("_", " ").lowercase().replaceFirstChar { it.uppercase() }}" }
+                    span { +"Stage: ${draftStageLabel(draft.currentStage)}" }
                     span { +" · " }
-                    span { +"Updated ${draft.updatedAt.format(DATE_FMT)}" }
+                    span { +"Updated ${draft.updatedAt.formatAsRelative()}" }
                 }
             }
         }
         div("draft-card__actions") {
             linkButton(ButtonVariant.SECONDARY, small = true) {
                 href = "/ideas/drafts/${draft.id}/edit"
-                +"Continue Editing"
+                +"Continue editing"
             }
             if (draft.sourceIdeaId != null) {
                 ghostButton(small = true) {
@@ -116,3 +116,8 @@ fun kotlinx.html.FlowContent.draftCard(draft: IdeaDraft) {
         }
     }
 }
+
+/** The wizard's own name for a stage; the stored value is the enum's name. */
+internal fun draftStageLabel(stored: String): String =
+    DraftWizardStage.entries.firstOrNull { it.name == stored }?.displayName
+        ?: stored.replace('_', ' ').lowercase().replaceFirstChar { it.uppercase() }

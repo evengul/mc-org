@@ -15,7 +15,7 @@ import kotlinx.html.p
 import kotlinx.html.span
 
 fun landingPage(microsoftUrl: String, error: SignInError? = null): String = pageShell(
-    pageTitle = "Seam — Minecraft Resource Planner",
+    pageTitle = "Sign in",
 ) {
     header("landing-brand-bar") {
         a(classes = "landing-brand-bar__logo") {

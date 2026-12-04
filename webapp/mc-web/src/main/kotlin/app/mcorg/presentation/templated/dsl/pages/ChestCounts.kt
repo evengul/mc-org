@@ -1,12 +1,11 @@
 package app.mcorg.presentation.templated.dsl.pages
 
+import app.mcorg.presentation.templated.utils.formatAsRelative
 import app.mcorg.presentation.templated.dsl.ghostButton
 import app.mcorg.pipeline.resources.CarriedBoxes
 import app.mcorg.pipeline.resources.FollowedChests
 import app.mcorg.pipeline.resources.MeasuredStock
 import kotlinx.html.*
-import java.time.Duration
-import java.time.Instant
 
 /**
  * What the chests say, when it differs from what someone typed (MCO-539).
@@ -69,12 +68,12 @@ fun FlowContent.followedLabel(measured: MeasuredStock?, followed: FollowedChests
 
 internal const val FOLLOWED_TITLE =
     "Counted from tagged chests. This project's counts follow its chests, so they can't be typed. " +
-        "Change it under the project's Settings → Chest Counts."
+        "Change it under the project's Settings → Chest counts."
 
 /** "from 4 chests · 2m ago", or "in none of 4 chests" for an item the chests do not hold. */
 internal fun followedText(measured: MeasuredStock?, followed: FollowedChests): String =
     if (measured != null && measured.containerCount > 0) {
-        "from ${chestCount(measured.containerCount)}" + (measured.oldestSeenAt?.let { " · ${ago(it)}" } ?: "")
+        "from ${chestCount(measured.containerCount)}" + (measured.oldestSeenAt?.let { " · ${it.formatAsRelative()}" } ?: "")
     } else {
         "in none of ${chestCount(followed.containerCount)}"
     }
@@ -94,15 +93,6 @@ internal fun carriedText(carried: List<CarriedBoxes>): String {
     return "${first.playerName ?: "Someone"} is carrying ${boxes(first.boxes)}$rest. What is in $them still counts."
 }
 
-private fun ago(seen: Instant): String {
-    val age = Duration.between(seen, Instant.now())
-    return when {
-        age.toMinutes() < 1 -> "just now"
-        age.toHours() < 1 -> "${age.toMinutes()}m ago"
-        age.toDays() < 1 -> "${age.toHours()}h ago"
-        else -> "${age.toDays()}d ago"
-    }
-}
 
 /**
  * How much to trust the number, which is the question a drift chip provokes.
@@ -113,5 +103,5 @@ private fun ago(seen: Instant): String {
 private fun driftTitle(measured: MeasuredStock): String {
     val seen = measured.oldestSeenAt ?: return "Measured in ${measured.containerCount} tagged container(s)."
     return "Measured in ${measured.containerCount} tagged container(s). " +
-        "Oldest reading ${ago(seen)} — a container nobody has been near is not re-read."
+        "Oldest reading ${seen.formatAsRelative()}. A container nobody has been near is not re-read."
 }

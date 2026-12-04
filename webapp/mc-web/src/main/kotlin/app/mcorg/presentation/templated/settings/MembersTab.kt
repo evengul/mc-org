@@ -9,13 +9,13 @@ import app.mcorg.presentation.templated.dsl.Link
 import app.mcorg.presentation.templated.dsl.avatar
 import app.mcorg.presentation.templated.dsl.personRow
 import app.mcorg.presentation.templated.dsl.section
-import app.mcorg.presentation.templated.utils.formatAsRelativeOrDate
+import app.mcorg.presentation.templated.utils.formatAsDate
 import app.mcorg.presentation.templated.utils.toPrettyEnumName
 import kotlinx.html.*
 
 fun DIV.membersSection(currentUser: TokenProfile, members: List<WorldMember>) {
     section(
-        title = "World Members",
+        title = "Members",
         subtitle = "Only the owner can delete a world. Admins can see and use these settings. Members can create and work with projects in a world.",
     ) {
         membersList(currentUser, members)
@@ -36,8 +36,8 @@ private fun DIV.membersList(currentUser: TokenProfile, members: List<WorldMember
                                 id = "member-${member.id}-role-display"
                                 +member.worldRole.toPrettyEnumName()
                             }
-                            +" • "
-                            span { +"Joined: ${member.createdAt.formatAsRelativeOrDate()}" }
+                            +" · "
+                            span { +"Joined ${member.createdAt.formatAsDate()}" }
                         }
                     }
                 }

@@ -25,7 +25,7 @@ fun FORM.worldNameForm(world: World) {
 
     label {
         htmlFor = "world-name-input"
-        +"World Name"
+        +"World name"
         span("required-indicator") { +"*" }
     }
     input(classes = "form-control") {
@@ -52,7 +52,7 @@ fun FORM.worldDescriptionForm(world: World) {
 
     label {
         htmlFor = "world-description-input"
-        +"World Description"
+        +"World description"
     }
     textArea(classes = "form-control") {
         name = "description"
@@ -81,7 +81,7 @@ fun FORM.worldVersionForm(world: World, supportedVersions: List<MinecraftVersion
 
     label {
         htmlFor = "world-version-select"
-        +"Game Version"
+        +"Game version"
     }
     select(classes = "form-control") {
         name = "version"
@@ -135,7 +135,7 @@ private fun FlowContent.versionImpactBody(worldId: Int, impact: WorldVersionImpa
                     +countPhrase(impact.itemCount, "item")
                     +" this world still refers to, across "
                     +countPhrase(impact.projectCount, "project")
-                    +". They are kept, not deleted — the plan will show them as missing so you can swap them."
+                    +". They are kept, and the plan shows them as missing so you can swap them."
                 }
                 impact.projects.forEach { project ->
                     div("version-impact__project") {
@@ -145,7 +145,7 @@ private fun FlowContent.versionImpactBody(worldId: Int, impact: WorldVersionImpa
                                 li {
                                     span("version-impact__item-name") { +item.name }
                                     span("subtle") {
-                                        +" — ${item.usages.joinToString(", ") { it.label }}"
+                                        +" · ${item.usages.joinToString(", ") { it.label }}"
                                     }
                                 }
                             }
@@ -274,7 +274,7 @@ fun FORM.preferredWoodSpeciesForm(world: World) {
     }
     p("settings-form__helper subtle") {
         +"Used wherever a recipe accepts any wood, so the plan stops asking once per tag. "
-        +"It never changes what a project asked for \u2014 a build that needs oak planks still needs oak planks. "
+        +"A project keeps what it asked for: a build that needs oak planks still needs oak planks. "
         +"Bamboo answers plank and slab recipes but not ones needing a log, so those keep asking."
     }
     fieldError("preferredWoodSpecies")
@@ -282,8 +282,7 @@ fun FORM.preferredWoodSpeciesForm(world: World) {
 
 fun DIV.generalSection(data: SettingsPageData) {
     section(
-        title = "General Settings",
-        subtitle = "Configure basic settings for your world",
+        title = "General",
         card = true,
     ) {
         form { worldNameForm(data.world) }

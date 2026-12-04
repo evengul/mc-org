@@ -1,5 +1,6 @@
 package app.mcorg.presentation.templated.dsl.pages
 
+import app.mcorg.presentation.templated.dsl.label
 import app.mcorg.presentation.templated.dsl.sectionHeading
 import app.mcorg.presentation.templated.dsl.emptyNote
 import app.mcorg.domain.model.project.ProjectState
@@ -130,7 +131,7 @@ fun roadmapGraphPage(
     view: RoadmapGraphView,
     isWorldAdmin: Boolean = false,
 ): String = pageShell(
-    pageTitle = "Seam — ${view.roadmap.worldName} roadmap",
+    pageTitle = "${view.roadmap.worldName} roadmap",
     user = user,
 ) {
     appHeader(
@@ -256,7 +257,7 @@ private fun FlowContent.startHereSection(view: RoadmapGraphView) {
 
 private fun FlowContent.glanceAside(view: RoadmapGraphView) {
     div("rmg-start__aside") {
-        sectionHeading { +"AT A GLANCE" }
+        sectionHeading { +"THIS WORLD" }
         div("rmg-deflist") {
             shapeRows(view).forEach { (key, value) ->
                 span("rmg-deflist__key") { +key }
@@ -418,7 +419,7 @@ private fun FlowContent.orderListSection(
             sectionHeading { +"ORDER AMONG THE FARMS YOU'RE BUILDING · 1 CHAIN OF ${chain.size}$to" }
             span("section-note") {
                 +if (others > 0) {
-                    "a total order, so numbered — the other ${RoadmapToBuild.countWord(others)} are in any order"
+                    "a total order, so numbered; the other ${RoadmapToBuild.countWord(others)} are in any order"
                 } else {
                     "a total order, so numbered"
                 }
@@ -505,7 +506,7 @@ private fun FlowContent.toBuildSection(view: RoadmapGraphView, toBuild: RoadmapT
                 +if (toBuild.chain != null) {
                     if (toBuild.chain.size == count) "numbered in the order above" else "numbered in the order above, then state and name"
                 } else if (inOrder > 0) {
-                    "state, then name — a chained farm sits under the one it waits on"
+                    "state, then name; a chained farm sits under the one it waits on"
                 } else {
                     "sorted by state, then name"
                 }
@@ -559,7 +560,7 @@ private fun FlowContent.toBuildSection(view: RoadmapGraphView, toBuild: RoadmapT
                         ariaCell(span = columns) {
                             a(classes = "rmg-tone-amber rmg-tobuild__unsettled") {
                                 href = "#roadmap-cycles"
-                                +"⚠ order unsettled — which comes first is the question above"
+                                +"Order unsettled: which comes first is the question above"
                             }
                         }
                     }
@@ -621,7 +622,7 @@ private fun FlowContent.gatheringInsteadSection(view: RoadmapGraphView, canEdit:
         id = "roadmap-gathering-instead"
         div("rmg-gathering__head") {
             sectionHeading { +"GATHERING INSTEAD · ${farms.size}" }
-            span("section-note") { +"out of the plan — what they make is yours to gather, and nothing waits on them" }
+            span("section-note") { +"out of the plan: what they make is yours to gather, and nothing waits on them" }
         }
         div("rmg-chips") {
             farms.forEach { farm ->
@@ -652,7 +653,7 @@ private fun FlowContent.itemsCaveat() {
     p("rmg-tobuild__caveat") {
         span("rmg-tone-amber") { +"⚠ " }
         span("rmg-tobuild__caveat-term") { +"Items supplied" }
-        +" sums supply lines, so it mixes crafted items with the raw ones underneath them — a farm's "
+        +" sums supply lines, so it mixes crafted items with the raw ones underneath them. A farm's "
         +"total can count ingots that were never on the hand list. It says how much of the plan a farm "
         +"carries, not what gathering it would cost you, which is why the table is not sorted by it."
     }
@@ -711,7 +712,7 @@ private fun FlowContent.groupedToBuild(
                         ariaCell(span = columns) {
                             a(classes = "rmg-tone-amber rmg-tobuild__unsettled") {
                                 href = "#roadmap-cycles"
-                                +"⚠ order unsettled — which comes first is the question above"
+                                +"Order unsettled: which comes first is the question above"
                             }
                         }
                     }
@@ -968,7 +969,7 @@ private fun splitNote(view: RoadmapGraphView): String? {
     return "Of ${terminal.projectName}'s ${f(byHand)}-item hand list, ${f(split.promised)} disappears $built, " +
         "and ${f(split.eitherWay)} stays yours either way. Both are differences between two hand lists, so " +
         "they will not match the per-farm totals in the TO BUILD table, which count crafted items the hand " +
-        "list never had — only the raw materials under them."
+        "list never had, only the raw materials under them."
 }
 
 /**
@@ -1177,7 +1178,7 @@ private fun FlowContent.moreFinalProjectsSection(view: RoadmapGraphView) {
     div("rmg-section rmg-unchained") {
         div("rmg-unchained__head") {
             sectionHeading { +"MORE FINAL PROJECTS · ${view.hiddenTerminals.size}" }
-            span("section-note") { +"past the three drawn above — smallest supply last" }
+            span("section-note") { +"past the three drawn above, smallest supply last" }
         }
         div("rmg-chips") {
             view.hiddenTerminals.forEach { terminal ->
@@ -1198,7 +1199,7 @@ private fun FlowContent.unchainedSection(view: RoadmapGraphView) {
     div("rmg-section rmg-unchained") {
         div("rmg-unchained__head") {
             sectionHeading { +"NOT IN ANY CHAIN · ${view.unchained.size}" }
-            span("section-note") { +"nothing supplies them, they supply nothing — do them whenever" }
+            span("section-note") { +"nothing supplies them and they supply nothing, so do them whenever" }
         }
         div("rmg-chips") {
             view.unchained.forEach { row ->
@@ -1265,7 +1266,7 @@ private fun FlowContent.stoppedSection(view: RoadmapGraphView) {
     div("rmg-section rmg-stopped") {
         div("rmg-stopped__head") {
             sectionHeading { +"STOPPED · ${view.stopped.size}" }
-            span("section-note") { +"decommissioned — they supply nothing now" }
+            span("section-note") { +"decommissioned, so they supply nothing now" }
         }
         div("rmg-chips") {
             view.stopped.forEach { farm ->
@@ -1302,14 +1303,14 @@ private fun FlowContent.shelvedSection(view: RoadmapGraphView) {
         id = "roadmap-shelved"
         summary("rmg-shelved__head") {
             sectionHeading { +"SHELVED · ${view.shelved.size}" }
-            span("section-note") { +"cancelled or archived — kept for the record" }
+            span("section-note") { +"cancelled or archived, kept for the record" }
         }
         div("rmg-chips") {
             view.shelved.forEach { project ->
                 a(classes = "rmg-chip") {
                     href = "/worlds/${view.roadmap.worldId}/projects/${project.projectId}"
                     span("rmg-chip__name") { +project.name }
-                    span("rmg-chip__note ${toneClass(Tone.MUTED)}") { +project.state.name.lowercase() }
+                    span("rmg-chip__note ${toneClass(Tone.MUTED)}") { +project.state.label.lowercase() }
                 }
             }
         }

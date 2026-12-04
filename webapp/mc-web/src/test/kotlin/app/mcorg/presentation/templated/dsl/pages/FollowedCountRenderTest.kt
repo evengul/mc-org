@@ -44,7 +44,7 @@ class FollowedCountRenderTest {
 
         assertContains(html, "from 4 chests")
         // Says why it cannot be typed, and where to change that — not only that it cannot.
-        assertContains(html, "Chest Counts")
+        assertContains(html, "Chest counts")
     }
 
     @Test

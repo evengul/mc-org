@@ -274,8 +274,8 @@ class ImportReviewPageTest {
             ),
         )
 
-        assertContains(html, "Overworld — Main")
-        assertContains(html, "Overworld — Shell")
+        assertContains(html, "Overworld · Main")
+        assertContains(html, "Overworld · Shell")
         // Nether contributed one section, so it is named by the file alone.
         assertContains(html, "Nether")
     }
@@ -354,7 +354,7 @@ class ImportReviewPageTest {
             "3,165 units",
             message = "units, not items — the summary above already uses 'items' for distinct materials",
         )
-        assertContains(html, "rather than blocks it places")
+        assertContains(html, "and not blocks it places")
     }
 
     @Test

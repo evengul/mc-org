@@ -18,7 +18,7 @@ fun ideasPage(
     result: PaginatedResult<Idea>,
     filters: IdeaSearchFilters = IdeaSearchFilters()
 ): String = pageShell(
-    pageTitle = "Seam — Designs",
+    pageTitle = "Designs",
     user = user,
 ) {
     appHeader(user = user) {

@@ -11,14 +11,14 @@ import kotlinx.html.header
 import kotlinx.html.main
 import kotlinx.html.p
 
+/** The heading is also the page's `<title>`, so a tab and the page it shows say the same thing. */
 fun errorPageLayout(
-    pageTitle: String,
     heading: String,
     body: String,
     ctaText: String? = null,
     ctaHref: String? = null,
 ): String = pageShell(
-    pageTitle = pageTitle,
+    pageTitle = heading,
 ) {
     header("error-brand-bar") {
         a(classes = "error-brand-bar__logo") {

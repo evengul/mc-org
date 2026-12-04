@@ -46,7 +46,7 @@ data class SettingsPageData(
 )
 
 fun worldSettingsPage(user: TokenProfile, data: SettingsPageData): String = pageShell(
-    pageTitle = "Seam — ${data.world.name} Settings",
+    pageTitle = "${data.world.name} settings",
     user = user,
 ) {
     appHeader(
@@ -63,8 +63,7 @@ fun worldSettingsPage(user: TokenProfile, data: SettingsPageData): String = page
         container {
             worldBar(data.world.id, WorldTab.SETTINGS, isWorldAdmin = true)
             pageHeading(
-                title = "World Settings",
-                subtitle = "Manage your world settings, members, and invitations",
+                title = "World settings",
             )
             div("settings-page__sections") {
                 id = "world-settings-content"

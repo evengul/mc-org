@@ -20,7 +20,7 @@ import kotlinx.html.div
 import kotlinx.html.main
 
 fun profilePage(user: TokenProfile): String = pageShell(
-    pageTitle = "Seam — Profile",
+    pageTitle = "Profile",
     user = user,
 ) {
     appHeader(

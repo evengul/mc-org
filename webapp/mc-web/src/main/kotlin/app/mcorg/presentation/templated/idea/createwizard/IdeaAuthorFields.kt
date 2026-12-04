@@ -32,7 +32,7 @@ import kotlinx.html.stream.createHTML
 fun DIV.singleAuthorFields(data: Author.SingleAuthor? = null, defaultName: String = "") {
     label {
         htmlFor = "author-name"
-        +"Author Name"
+        +"Author name"
     }
     input {
         id = "author-name"
@@ -91,7 +91,7 @@ private fun BUTTON.addTeamMemberButtonContent(nextIndex: Int, outOfBand: Boolean
 private fun DIV.teamMemberRowContent(author: Author.TeamAuthor?, index: Int) {
     classes = setOf("team-member-row", "stack", "stack--xs")
 
-    label { +"Member Name" }
+    label { +"Member name" }
     input {
         name = "teamMembers[$index][name]"
         type = InputType.text

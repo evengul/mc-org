@@ -51,7 +51,7 @@ fun draftFormPage(
     itemNames: Map<String, String>,
     errors: List<ValidationFailure> = emptyList(),
 ): String = pageShell(
-    pageTitle = "Seam — New design",
+    pageTitle = "New design",
     user = user,
 ) {
     appHeader(

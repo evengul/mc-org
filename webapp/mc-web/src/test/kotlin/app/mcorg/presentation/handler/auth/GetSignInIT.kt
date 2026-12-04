@@ -127,7 +127,7 @@ class GetSignInIT : WithUser() {
 
         val refused = client.get("/auth/oidc/microsoft-redirect")
         assertEquals(HttpStatusCode.TooManyRequests, refused.status)
-        assertContains(refused.bodyAsText(), "Too Many Requests")
+        assertContains(refused.bodyAsText(), "Too many requests")
     }
 
     @Test

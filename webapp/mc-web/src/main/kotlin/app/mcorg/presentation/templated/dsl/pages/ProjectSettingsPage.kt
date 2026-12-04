@@ -52,7 +52,7 @@ const val STORAGE_TRACKING_SECTION_ID = "project-storage-tracking"
  * delete, which used to sit beside the name, one click from a mistake.
  */
 fun projectSettingsPage(user: TokenProfile, data: ProjectSettingsData): String = pageShell(
-    pageTitle = "Seam — ${data.project.name} Settings",
+    pageTitle = "${data.project.name} settings",
     user = user,
 ) {
     val project = data.project
@@ -73,11 +73,10 @@ fun projectSettingsPage(user: TokenProfile, data: ProjectSettingsData): String =
                 href = Link.Worlds.world(project.worldId).project(project.id).to
                 +"← Back to ${project.name}"
             }
-            pageHeading(title = "Project Settings", subtitle = project.name)
+            pageHeading(title = "Project settings", subtitle = project.name)
             div("settings-page__sections") {
                 section(
-                    title = "Chest Counts",
-                    subtitle = "Where this project's gathered counts come from",
+                    title = "Chest counts",
                     card = true,
                 ) {
                     storageTrackingSection(project.worldId, project.id, data.tracking)

@@ -106,7 +106,7 @@ fun TR.planResourceRow(
         div("plan-resource-table__action-group") {
             ghostButton(small = true, classes = "plan-resource-table__ignore-btn") {
                 type = ButtonType.button
-                attributes["title"] = "Ignore — exclude from the material list and gathering plan"
+                attributes["title"] = "Ignore: leave it out of the material list and gathering plan"
                 attributes["aria-label"] = "Ignore ${item.name}"
                 hxPatch("/worlds/$worldId/projects/$projectId/resources/gathering/${item.id}/ignore")
                 // The whole plan, not the table: ignoring changes what the plan is.
@@ -148,7 +148,7 @@ fun TR.ignoredResourceRow(worldId: Int, projectId: Int, item: ResourceGatheringI
         label(COL_ACTIONS)
         ghostButton(small = true, classes = "plan-resource-table__unignore-btn") {
             type = ButtonType.button
-            attributes["title"] = "Un-ignore — include back in the material list and gathering plan"
+            attributes["title"] = "Un-ignore: put it back in the material list and gathering plan"
             hxPatch("/worlds/$worldId/projects/$projectId/resources/gathering/${item.id}/ignore")
             hxTarget("#project-content")
             hxSwap("outerHTML")

@@ -86,7 +86,7 @@ object NextUpPick {
      */
     fun reasonFor(activity: Activity, isFirst: Boolean, farmRuns: List<FarmRun> = emptyList()): String = when {
         activity.status == PlanNodeStatus.SUPPLIED -> farmReason(activity.item.id, farmRuns)
-            ?: "A farm already makes this — go and empty it."
+            ?: "A farm already makes this. Go and empty it."
         activity.status == PlanNodeStatus.RAW_GATHER -> "Nothing has to happen first."
         isFirst -> "The largest thing left."
         else -> "Its ingredients are accounted for."

@@ -31,7 +31,7 @@ class RespondRefusalTest {
 
         val response = client.get("/fails")
 
-        assertPage(response, HttpStatusCode.Forbidden, "403 — Forbidden")
+        assertPage(response, HttpStatusCode.Forbidden, "No access")
         assertTrue(response.bodyAsText().contains("You do not have permission"), "should carry the reason")
     }
 
@@ -50,7 +50,7 @@ class RespondRefusalTest {
 
         val response = client.get("/fails")
 
-        assertPage(response, HttpStatusCode.InternalServerError, "500 — Something Broke")
+        assertPage(response, HttpStatusCode.InternalServerError, "Something broke")
     }
 
     @Test
@@ -61,8 +61,22 @@ class RespondRefusalTest {
 
         val response = client.get("/conflict")
 
-        assertPage(response, HttpStatusCode.Conflict, "409 — Conflict")
+        assertPage(response, HttpStatusCode.Conflict, "Conflict")
         assertTrue(response.bodyAsText().contains("Someone got there first."), "should carry the reason")
+    }
+
+    @Test
+    fun `a status page names its status in sentence case and keeps acronyms`() = testApplication {
+        routing {
+            get("/too-many") { call.respondRefusal(HttpStatusCode.TooManyRequests, "Slow down", "Try again soon.", "rate-error") }
+            get("/long-uri") { call.respondRefusal(HttpStatusCode.RequestURITooLong, "Too long", "Shorten it.", "uri-error") }
+        }
+
+        val tooMany = client.get("/too-many").bodyAsText()
+        assertTrue(tooMany.contains("<title>Too many requests | Seam</title>"), tooMany.take(400))
+
+        val longUri = client.get("/long-uri").bodyAsText()
+        assertTrue(longUri.contains("<title>Request-URI too long | Seam</title>"), longUri.take(400))
     }
 
     @Test

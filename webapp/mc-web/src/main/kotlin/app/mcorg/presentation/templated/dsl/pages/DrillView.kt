@@ -87,7 +87,7 @@ fun FlowContent.drillChainContent(
             +"< Back to plan"
         }
         sectionHeading {
-            +"$targetName · chain — if gathered alone · tap ⇄ to re-pin"
+            +"$targetName chain, if gathered alone · tap ⇄ to re-pin"
         }
     }
 
@@ -142,7 +142,7 @@ private fun DIV.renderTargetTree(
                 span("chain-node__forced") { +"Supplied · $supplyLabel" }
             }
             node.status == PlanNodeStatus.BLOCKED -> {
-                span("chain-node__forced") { +"Blocked — no source" }
+                span("chain-node__forced") { +"Blocked: no source" }
             }
             node.status == PlanNodeStatus.OPEN_TAG || isMultiSource -> {
                 // Multi-source or open tag: render ⇄ chip that loads the picker
@@ -527,7 +527,7 @@ fun FlowContent.activeChoicesPanel(
             for ((itemId, sourceKey) in overrides.sourceByItem) {
                 val itemName = resolveItemName(itemId, graph)
                 val sourceMethod = trySourceMethodLabel(sourceKey)
-                val label = "$itemName — $sourceMethod"
+                val label = "$itemName · $sourceMethod"
                 val slug = itemId.replace(Regex("[^a-zA-Z0-9]"), "-")
                 val encodedNodeId = encodeId(itemId)
                 val pickerSlotId = "panel-picker-$slug"

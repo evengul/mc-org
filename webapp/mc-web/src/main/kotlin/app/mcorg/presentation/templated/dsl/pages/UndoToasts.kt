@@ -75,7 +75,7 @@ fun overrideClearedUndoToast(
         id = "undo-override-${nodeId.replace(Regex("[^a-zA-Z0-9]"), "-")}",
         // The same words as the Active choices row it came from.
         title = "Cleared " + when (cleared) {
-            is ClearedOverride.Source -> "${resolveItemName(nodeId, graph)} — ${trySourceMethodLabel(cleared.sourceKey)}"
+            is ClearedOverride.Source -> "${resolveItemName(nodeId, graph)} · ${trySourceMethodLabel(cleared.sourceKey)}"
             is ClearedOverride.TagMember -> "${resolveItemName(nodeId, graph)} → ${resolveItemName(cleared.memberItemId, graph)}"
         },
     ) {

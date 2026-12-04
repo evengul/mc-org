@@ -511,7 +511,7 @@ object RoadmapGraphLayout {
         val height = maxOf(contentBottom, rightBottom) + PANEL_BOTTOM_PADDING
         val caption = if (showCaption) {
             BandCaption(
-                "SUPPLY, NOT SEQUENCE — NOTHING HERE IS WAITING ON ANYTHING",
+                "SUPPLY ONLY: NOTHING HERE WAITS ON ANYTHING",
                 x = 240,
                 y = captionY,
             )

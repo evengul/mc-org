@@ -22,7 +22,7 @@ fun ASIDE.ideaFilter(selectedCategory: IdeaCategory? = null) {
         h2("ideas-filter__title") { +"Filters" }
         linkButton(ButtonVariant.GHOST, small = true) {
             href = Link.Ideas.to
-            +"Clear All"
+            +"Clear all"
         }
     }
 
@@ -77,7 +77,7 @@ fun FORM.filterCategoryRadios(selectedCategory: IdeaCategory?) {
                     attributes["hx-target"] = "#category-filters"
                     attributes["hx-swap"] = "innerHTML"
                 }
-                +"All Categories"
+                +"All categories"
             }
             IdeaCategory.entries.forEach { category ->
                 label("ideas-filter__radio-label") {
@@ -118,7 +118,7 @@ fun FORM.filterRating() {
     div("ideas-filter__group") {
         label("ideas-filter__label") {
             htmlFor = "filter-min-rating"
-            +"Min Rating"
+            +"Min rating"
         }
         input(type = InputType.number, classes = "form-control ideas-filter__input") {
             id = "filter-min-rating"
@@ -135,7 +135,7 @@ fun FORM.filterMinecraftVersion() {
     div("ideas-filter__group") {
         label("ideas-filter__label") {
             htmlFor = "filter-minecraft-version"
-            +"Minecraft Version"
+            +"Minecraft version"
         }
         input(type = InputType.text, classes = "form-control ideas-filter__input") {
             id = "filter-minecraft-version"

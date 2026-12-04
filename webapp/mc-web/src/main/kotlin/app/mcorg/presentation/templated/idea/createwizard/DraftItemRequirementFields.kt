@@ -54,7 +54,7 @@ fun FlowContent.draftItemRequirementFields(draft: IdeaDraft, itemNames: Map<Stri
             selectedIdId = "selected-item-id",
             selectedLabelId = "selected-item-label",
             extraClasses = "item-add-line__search",
-            labelText = "Add Item",
+            labelText = "Add item",
         )
 
         div("item-add-line__qty") {

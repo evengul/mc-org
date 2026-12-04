@@ -134,7 +134,7 @@ class FarmSuggestionIT : WithUser() {
         // These were briefly two sections that reprinted each other's numbers on a real plan.
         // The quantity now belongs to the design that covers it, inside the one roll-up.
         assertContains(body, "plan-farm-scale__design")
-        assertContains(body, "your designs cover 1 of them")
+        assertContains(body, "Your designs cover 1 of them")
         assertFalse(body.contains("plan-suggestions"), "designs are not a section of their own")
         assertFalse(body.contains("No design yet"), "everything farm-scale here has a design")
     }

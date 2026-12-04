@@ -298,7 +298,7 @@ class FarmScaleRollUpTest {
         )
 
         assertContains(html, "2 raw materials need more than ")
-        assertContains(html, "farm projects in this world cover 1 of them.")
+        assertContains(html, "Farm projects in this world cover 1 of them.")
     }
 
     @Test
@@ -318,7 +318,7 @@ class FarmScaleRollUpTest {
             )
         )
 
-        assertContains(html, "your designs cover 1 of them; farm projects in this world cover 1.")
+        assertContains(html, "Your designs cover 1 of them; farm projects in this world cover 1.")
         assertFalse(html.contains("No design yet"), "every line is answered by something")
     }
 
@@ -366,7 +366,7 @@ class FarmScaleRollUpTest {
         // Once, in the design's "Also removes" sentence.
         assertTrue(html.split("32,949").size - 1 == 1, "the ore is printed once: $html")
         assertFalse(html.contains("plan-farm-scale__planned"), "nothing left for the farm fold")
-        assertContains(html, "your designs cover 1 of them.")
+        assertContains(html, "Your designs cover 1 of them.")
     }
 
     @Test

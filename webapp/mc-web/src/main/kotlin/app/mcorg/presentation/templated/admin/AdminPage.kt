@@ -21,7 +21,7 @@ import app.mcorg.presentation.templated.dsl.pageHeading
 import app.mcorg.presentation.templated.dsl.pageShell
 import app.mcorg.presentation.templated.dsl.section
 import app.mcorg.presentation.templated.utils.formatAsDate
-import app.mcorg.presentation.templated.utils.formatAsDateTime
+import app.mcorg.presentation.templated.utils.formatAsRelative
 import app.mcorg.presentation.templated.utils.toPrettyEnumName
 import kotlinx.html.ButtonType
 import kotlinx.html.FlowContent
@@ -64,7 +64,7 @@ fun adminPage(
     totalUserCount: Int,
     totalWorldCount: Int,
 ): String = pageShell(
-    pageTitle = "Seam — Admin",
+    pageTitle = "Admin",
     user = currentUser,
 ) {
     appHeader(
@@ -119,7 +119,7 @@ private fun FlowContent.userManagementTable(
                 th { +"Username" }
                 th { +"Status" }
                 th { +"Joined" }
-                th { +"Last Active" }
+                th { +"Last active" }
             }
         }
         tbody {
@@ -166,8 +166,8 @@ fun TBODY.userRows(users: List<ManagedUser>) {
                 +user.joinedAt.formatAsDate()
             }
             td {
-                attributes["data-label"] = "Last Active"
-                +(user.lastSeen?.formatAsDateTime() ?: "Never")
+                attributes["data-label"] = "Last active"
+                +(user.lastSeen?.formatAsRelative() ?: "never")
             }
         }
     }
@@ -216,7 +216,7 @@ private fun FlowContent.worldManagementTable(
                 th { +"Version" }
                 th { +"Projects" }
                 th { +"Members" }
-                th { +"Created On" }
+                th { +"Created" }
                 th { +"Actions" }
             }
         }
@@ -265,7 +265,7 @@ fun TBODY.worldRows(worlds: List<ManagedWorld>) {
                 +world.members.toString()
             }
             td {
-                attributes["data-label"] = "Created On"
+                attributes["data-label"] = "Created"
                 +world.createdAt.formatAsDate()
             }
             td {

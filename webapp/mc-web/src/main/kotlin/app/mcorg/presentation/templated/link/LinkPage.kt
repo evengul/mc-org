@@ -30,7 +30,7 @@ fun linkPage(
     error: String? = null,
     success: String? = null,
 ): String = pageShell(
-    pageTitle = "Seam — Link a device",
+    pageTitle = "Link a device",
     user = user,
     // pageShell ships btn.css by default but not form.css — without this the .form-control and
     // .form-error classes below are dead and the form renders as unstyled inline browser defaults.

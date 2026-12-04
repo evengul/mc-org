@@ -26,3 +26,12 @@ class CategoryLabelTest {
         assertEquals("", (null as IdeaCategory?).label())
     }
 }
+
+class PrettyEnumNameTest {
+
+    @Test
+    fun `an enum name reads as a sentence-case label`() {
+        assertEquals("Technical understanding recommended", app.mcorg.domain.model.idea.IdeaDifficulty.TECHNICAL_UNDERSTANDING_RECOMMENDED.toPrettyEnumName())
+        assertEquals("Owner", app.mcorg.domain.model.user.Role.OWNER.toPrettyEnumName())
+    }
+}
