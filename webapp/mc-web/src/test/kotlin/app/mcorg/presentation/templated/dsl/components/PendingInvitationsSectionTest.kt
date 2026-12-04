@@ -83,17 +83,4 @@ class PendingInvitationsSectionTest {
         assertFalse(html.contains("Accept invitation to join"))
     }
 
-    @Test
-    fun `formatRelativeExpiry returns expected phrasing`() {
-        val now = ZonedDateTime.of(2026, 4, 9, 12, 0, 0, 0, ZoneOffset.UTC)
-        assertEquals("in 7 days", formatRelativeExpiry(now.plusDays(7), now))
-        assertEquals("in 2 days", formatRelativeExpiry(now.plusDays(2), now))
-        assertEquals("tomorrow", formatRelativeExpiry(now.plusDays(1).plusHours(1), now))
-        assertEquals("in 2 hours", formatRelativeExpiry(now.plusHours(2), now))
-        assertEquals("in 1 hour", formatRelativeExpiry(now.plusHours(1), now))
-        assertEquals("in 30 minutes", formatRelativeExpiry(now.plusMinutes(30), now))
-        assertEquals("in 1 minute", formatRelativeExpiry(now.plusMinutes(1), now))
-        assertEquals("today", formatRelativeExpiry(now.plusSeconds(10), now))
-        assertEquals("now", formatRelativeExpiry(now.minusSeconds(1), now))
-    }
 }

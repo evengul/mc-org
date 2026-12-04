@@ -1,5 +1,6 @@
 package app.mcorg.presentation.templated.dsl
 
+import app.mcorg.presentation.templated.utils.formatAsDate
 import app.mcorg.domain.model.project.Project
 import app.mcorg.domain.model.project.ProjectState
 import app.mcorg.presentation.hxGet
@@ -132,7 +133,7 @@ private fun DIV.stateViewInner(project: Project) {
  */
 private fun FlowContent.decommissionNote(project: Project) {
     val parts = listOfNotNull(
-        project.decommissionedAt?.let { "since ${it.toLocalDate()}" },
+        project.decommissionedAt?.let { "since ${it.formatAsDate()}" },
         project.decommissionReason,
     )
     if (parts.isNotEmpty()) span("project-meta-field__note") { +parts.joinToString(" · ") }

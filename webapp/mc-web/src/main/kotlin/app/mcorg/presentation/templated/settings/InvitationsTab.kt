@@ -1,5 +1,7 @@
 package app.mcorg.presentation.templated.settings
 
+import app.mcorg.presentation.templated.utils.formatAsExpiry
+import app.mcorg.presentation.templated.utils.formatAsRelative
 import app.mcorg.presentation.templated.dsl.sectionHeading
 import app.mcorg.presentation.templated.dsl.primaryButton
 import app.mcorg.presentation.templated.dsl.ghostButton
@@ -192,9 +194,9 @@ fun FlowContent.inviteRowStart(invite: Invite) {
             badge(invite.status::class.simpleName!!, BadgeVariant.ACCENT)
         }
         div("row") {
-            p("subtle") { +"Sent: ${invite.createdAt.formatAsDate()}" }
+            p("subtle") { +"Sent ${invite.createdAt.formatAsRelative()}" }
             p("subtle") { +"•" }
-            p("subtle") { +"Expires: ${invite.expiresAt.formatAsDate()}" }
+            p("subtle") { +"Expires ${invite.expiresAt.formatAsExpiry()}" }
         }
     }
 }

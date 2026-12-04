@@ -1,5 +1,6 @@
 package app.mcorg.presentation.templated.dsl.components
 
+import app.mcorg.presentation.templated.utils.formatAsExpiry
 import app.mcorg.presentation.hxConfirm
 import app.mcorg.presentation.templated.dsl.primaryButton
 import app.mcorg.presentation.templated.dsl.ghostButton
@@ -14,7 +15,6 @@ import kotlinx.html.id
 import kotlinx.html.p
 import kotlinx.html.section
 import kotlinx.html.span
-import java.time.Duration
 import java.time.ZonedDateTime
 
 fun FlowContent.pendingInvitationsSection(invitations: List<Invite>) {
@@ -47,7 +47,7 @@ fun FlowContent.invitationRow(invitation: Invite) {
         div("invitation-row__content") {
             p("invitation-row__name") { +invitation.worldName }
             p("invitation-row__meta") {
-                +"Invited by ${invitation.fromUsername} • Role: $role • Expires ${formatRelativeExpiry(invitation.expiresAt)}"
+                +"Invited by ${invitation.fromUsername} • Role: $role • Expires ${invitation.expiresAt.formatAsExpiry()}"
             }
         }
         div("invitation-row__actions") {
@@ -74,21 +74,3 @@ fun FlowContent.invitationRow(invitation: Invite) {
     }
 }
 
-fun formatRelativeExpiry(expiresAt: ZonedDateTime, now: ZonedDateTime = ZonedDateTime.now(expiresAt.zone)): String {
-    val duration = Duration.between(now, expiresAt)
-    if (duration.isZero || duration.isNegative) return "now"
-
-    val days = duration.toDays()
-    val hours = duration.toHours()
-    val minutes = duration.toMinutes()
-
-    return when {
-        days >= 2 -> "in $days days"
-        days == 1L -> "tomorrow"
-        hours >= 2 -> "in $hours hours"
-        hours == 1L -> "in 1 hour"
-        minutes >= 2 -> "in $minutes minutes"
-        minutes == 1L -> "in 1 minute"
-        else -> "today"
-    }
-}

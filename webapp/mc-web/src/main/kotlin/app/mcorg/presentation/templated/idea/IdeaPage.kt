@@ -27,8 +27,7 @@ import app.mcorg.presentation.templated.dsl.appHeader
 import app.mcorg.presentation.templated.dsl.container
 import app.mcorg.presentation.templated.dsl.pageShell
 import app.mcorg.presentation.templated.dsl.progressBar
-import app.mcorg.presentation.templated.utils.formatAsDateTime
-import app.mcorg.presentation.templated.utils.formatAsRelativeOrDate
+import app.mcorg.presentation.templated.utils.formatAsRelative
 import app.mcorg.presentation.templated.utils.label
 import app.mcorg.presentation.templated.utils.toPrettyEnumName
 import kotlinx.html.*
@@ -67,7 +66,7 @@ private fun FlowContent.ideaDetailHeader(user: TokenProfile, idea: Idea) {
             div {
                 h1("idea-detail__name") { +idea.name }
                 p("idea-detail__meta") {
-                    +"by ${idea.author.name} • ${idea.createdAt.formatAsRelativeOrDate()} • ${"★".repeat(min(idea.rating.average.toInt().coerceAtLeast(0), 5))}"
+                    +"by ${idea.author.name} • ${idea.createdAt.formatAsRelative()} • ${"★".repeat(min(idea.rating.average.toInt().coerceAtLeast(0), 5))}"
                 }
             }
             if (user.id == idea.createdBy || user.isSuperAdmin) {
@@ -294,7 +293,7 @@ fun LI.ideaCommentItem(comment: Comment, canDelete: Boolean) {
                 span("idea-comment__rating") { +" • $rating ★" }
             }
         }
-        p("idea-comment__date") { +comment.createdAt.formatAsDateTime() }
+        p("idea-comment__date") { +comment.createdAt.formatAsRelative() }
     }
     when (comment) {
         is Comment.TextComment -> comment.content

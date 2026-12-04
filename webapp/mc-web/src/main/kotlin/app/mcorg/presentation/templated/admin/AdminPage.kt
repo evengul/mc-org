@@ -21,7 +21,7 @@ import app.mcorg.presentation.templated.dsl.pageHeading
 import app.mcorg.presentation.templated.dsl.pageShell
 import app.mcorg.presentation.templated.dsl.section
 import app.mcorg.presentation.templated.utils.formatAsDate
-import app.mcorg.presentation.templated.utils.formatAsDateTime
+import app.mcorg.presentation.templated.utils.formatAsRelative
 import app.mcorg.presentation.templated.utils.toPrettyEnumName
 import kotlinx.html.ButtonType
 import kotlinx.html.FlowContent
@@ -167,7 +167,7 @@ fun TBODY.userRows(users: List<ManagedUser>) {
             }
             td {
                 attributes["data-label"] = "Last Active"
-                +(user.lastSeen?.formatAsDateTime() ?: "Never")
+                +(user.lastSeen?.formatAsRelative() ?: "Never")
             }
         }
     }

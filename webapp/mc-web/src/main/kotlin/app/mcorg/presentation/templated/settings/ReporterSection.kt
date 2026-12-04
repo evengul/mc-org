@@ -1,5 +1,7 @@
 package app.mcorg.presentation.templated.settings
 
+import app.mcorg.presentation.templated.utils.formatAsRelative
+import app.mcorg.presentation.templated.utils.formatAsDate
 import app.mcorg.presentation.templated.dsl.sectionHeading
 import app.mcorg.presentation.templated.dsl.primaryButton
 import app.mcorg.presentation.templated.dsl.ghostButton
@@ -13,8 +15,6 @@ import app.mcorg.presentation.templated.dsl.badge
 import app.mcorg.presentation.templated.dsl.section
 import kotlinx.html.*
 import kotlinx.html.stream.createHTML
-import java.time.ZoneOffset
-import java.time.format.DateTimeFormatter
 
 /**
  * World settings → connected server (MCO-531).
@@ -25,11 +25,6 @@ import java.time.format.DateTimeFormatter
  * wondering why the numbers never move.
  */
 
-private val SWEEP_FMT: DateTimeFormatter =
-    DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm 'UTC'").withZone(ZoneOffset.UTC)
-
-private val CREATED_FMT: DateTimeFormatter =
-    DateTimeFormatter.ofPattern("d MMM yyyy").withZone(ZoneOffset.UTC)
 
 fun DIV.reporterSection(data: SettingsPageData) {
     section(
@@ -217,14 +212,15 @@ private fun UL.reporterTokenRow(worldId: Int, token: ReporterTokenRow) {
                 // to this world" cannot tell a colleague's token from one minted by an admin who has
                 // since been demoted — leaving revoke-everything as the only safe move.
                 p("subtle") {
-                    +"Added ${CREATED_FMT.format(token.createdAt)}"
+                    +"Added ${token.createdAt.formatAsDate()}"
                     token.createdByName?.takeIf { it.isNotBlank() }?.let { +" by $it" }
                 }
                 div("row") {
-                    if (token.neverConnected) {
+                    val lastSweep = token.lastUsedAt
+                    if (lastSweep == null) {
                         badge("Never connected", BadgeVariant.NEUTRAL)
                     } else {
-                        badge("Last sweep ${SWEEP_FMT.format(token.lastUsedAt)}", BadgeVariant.ACCENT)
+                        badge("Last sweep ${lastSweep.formatAsRelative()}", BadgeVariant.ACCENT)
                     }
                     token.reporterVersion?.takeIf { it.isNotBlank() }?.let {
                         badge(it, BadgeVariant.NEUTRAL)

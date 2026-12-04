@@ -12,7 +12,7 @@ import app.mcorg.presentation.hxSwap
 import app.mcorg.presentation.hxTarget
 import app.mcorg.presentation.templated.dsl.Link
 import app.mcorg.presentation.templated.dsl.emptyState
-import app.mcorg.presentation.templated.utils.formatAsRelativeOrDate
+import app.mcorg.presentation.templated.utils.formatAsRelative
 import app.mcorg.presentation.templated.utils.label
 import app.mcorg.presentation.templated.utils.toPrettyEnumName
 import kotlinx.html.*
@@ -45,7 +45,7 @@ fun FlowContent.ideaCard(idea: Idea) {
             span("badge") { +idea.category.label() }
         }
         p("idea-card__meta") {
-            +"by ${idea.author.name} • ${idea.createdAt.formatAsRelativeOrDate()}"
+            +"by ${idea.author.name} • ${idea.createdAt.formatAsRelative()}"
         }
         p("idea-card__description") {
             val maxLen = 150

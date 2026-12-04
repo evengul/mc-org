@@ -26,7 +26,7 @@ import app.mcorg.presentation.templated.dsl.pageHeading
 import app.mcorg.presentation.templated.dsl.pageShell
 import app.mcorg.presentation.templated.dsl.worldTally
 import app.mcorg.presentation.templated.dsl.components.pendingInvitationsSection
-import app.mcorg.presentation.templated.utils.formatAsCompactRelative
+import app.mcorg.presentation.templated.utils.formatAsRelative
 import app.mcorg.presentation.hxOnSuccess
 import app.mcorg.presentation.hxPost
 import app.mcorg.presentation.hxSwap
@@ -193,7 +193,7 @@ private fun FlowContent.worldHero(world: World, peek: List<WorldProjectPeek>, fr
                     span { +"No projects yet — plan your first build." }
                 }
             } else {
-                val opened = world.lastOpenedAt?.formatAsCompactRelative()
+                val opened = world.lastOpenedAt?.formatAsRelative()
                 div("world-hero__meta world-meta") {
                     +(if (opened != null) "opened $opened" else "not opened yet")
                 }
@@ -257,7 +257,7 @@ private fun FlowContent.worldRow(world: World) {
             div("world-row__tally") {
                 worldTally(world.projectTally, compact = true)
             }
-            span("world-row__time") { +(world.lastOpenedAt?.formatAsCompactRelative() ?: "never") }
+            span("world-row__time") { +(world.lastOpenedAt?.formatAsRelative() ?: "never") }
             lucide("arrow-right", 16, false, "world-row__go")
         }
     }

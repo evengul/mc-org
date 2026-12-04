@@ -9,7 +9,7 @@ import app.mcorg.presentation.templated.dsl.Link
 import app.mcorg.presentation.templated.dsl.avatar
 import app.mcorg.presentation.templated.dsl.personRow
 import app.mcorg.presentation.templated.dsl.section
-import app.mcorg.presentation.templated.utils.formatAsRelativeOrDate
+import app.mcorg.presentation.templated.utils.formatAsRelative
 import app.mcorg.presentation.templated.utils.toPrettyEnumName
 import kotlinx.html.*
 
@@ -37,7 +37,7 @@ private fun DIV.membersList(currentUser: TokenProfile, members: List<WorldMember
                                 +member.worldRole.toPrettyEnumName()
                             }
                             +" • "
-                            span { +"Joined: ${member.createdAt.formatAsRelativeOrDate()}" }
+                            span { +"Joined: ${member.createdAt.formatAsRelative()}" }
                         }
                     }
                 }

@@ -1,5 +1,6 @@
 package app.mcorg.presentation.templated.idea
 
+import app.mcorg.presentation.templated.utils.formatAsRelative
 import app.mcorg.presentation.templated.dsl.ghostButton
 import app.mcorg.presentation.templated.dsl.dangerButton
 import app.mcorg.presentation.templated.dsl.linkButton
@@ -24,9 +25,7 @@ import kotlinx.html.id
 import kotlinx.html.main
 import kotlinx.html.p
 import kotlinx.html.span
-import java.time.format.DateTimeFormatter
 
-private val DATE_FMT: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM yyyy")
 
 fun draftListPage(
     user: TokenProfile,
@@ -85,7 +84,7 @@ fun kotlinx.html.FlowContent.draftCard(draft: IdeaDraft) {
                 p("draft-card__meta") {
                     span { +"Stage: ${draft.currentStage.replace("_", " ").lowercase().replaceFirstChar { it.uppercase() }}" }
                     span { +" · " }
-                    span { +"Updated ${draft.updatedAt.format(DATE_FMT)}" }
+                    span { +"Updated ${draft.updatedAt.formatAsRelative()}" }
                 }
             }
         }
