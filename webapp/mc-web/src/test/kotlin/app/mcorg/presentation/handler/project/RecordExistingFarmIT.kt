@@ -3,7 +3,6 @@ package app.mcorg.presentation.handler.project
 import app.mcorg.domain.model.minecraft.Item
 import app.mcorg.domain.model.minecraft.MinecraftVersion
 import app.mcorg.domain.model.minecraft.ServerData
-import app.mcorg.domain.model.project.ProjectStage
 import app.mcorg.domain.model.project.ProjectState
 import app.mcorg.domain.model.resources.ResourceQuantity
 import app.mcorg.domain.model.resources.ResourceSource
@@ -101,7 +100,6 @@ class RecordExistingFarmIT : WithUser() {
         assertEquals(HttpStatusCode.OK, response.status)
         val farm = readProject(worldId, "Iron Farm")!!
         assertEquals("/worlds/$worldId/projects/${farm.id}", response.headers["HX-Redirect"])
-        assertEquals(ProjectStage.COMPLETED.name, farm.stage)
         assertEquals(ProjectState.DONE.name, farm.state)
         assertEquals("Behind the base", farm.description)
         assertEquals(listOf(120, 64, -40), listOf(farm.x, farm.y, farm.z))
@@ -238,7 +236,6 @@ class RecordExistingFarmIT : WithUser() {
 
     private data class ProjectRow(
         val id: Int,
-        val stage: String,
         val state: String,
         val description: String,
         val x: Int?,
@@ -257,7 +254,7 @@ class RecordExistingFarmIT : WithUser() {
     private fun readProject(worldId: Int, name: String): ProjectRow? = runBlocking {
         val result = DatabaseSteps.query<Unit, ProjectRow?>(
             sql = SafeSQL.select(
-                "SELECT id, stage, state, description, location_x, location_y, location_z, location_dimension " +
+                "SELECT id, state, description, location_x, location_y, location_z, location_dimension " +
                     "FROM projects WHERE world_id = ? AND name = ?"
             ),
             parameterSetter = { stmt, _ ->
@@ -267,7 +264,6 @@ class RecordExistingFarmIT : WithUser() {
             resultMapper = { rs ->
                 if (!rs.next()) null else ProjectRow(
                     id = rs.getInt("id"),
-                    stage = rs.getString("stage"),
                     state = rs.getString("state"),
                     description = rs.getString("description") ?: "",
                     x = rs.getInt("location_x").takeIf { !rs.wasNull() },

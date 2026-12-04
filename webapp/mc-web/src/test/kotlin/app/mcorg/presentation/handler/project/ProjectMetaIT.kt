@@ -181,33 +181,33 @@ class ProjectMetaIT : WithUser() {
     // ---- state (inline editor) -------------------------------------------
 
     @Test
-    fun `activating a project via the meta editor succeeds`() = testApplication {
+    fun `resuming a project via the meta editor succeeds`() = testApplication {
         setupRoutes()
-        val projectId = createProject(worldId)
+        val projectId = createProject(worldId, state = "PAUSED")
 
         val response = client.patch("/worlds/$worldId/projects/$projectId/meta/state") {
             addAuthCookie(this)
             contentType(ContentType.Application.FormUrlEncoded)
-            setBody("state=ACTIVE")
+            setBody("state=OPEN")
         }
 
         assertEquals(HttpStatusCode.OK, response.status)
         val body = response.bodyAsText()
         assertContains(body, "project-meta-state-$projectId")
-        assertContains(body, "Active")
-        assertEquals("ACTIVE", getState(projectId))
+        assertContains(body, "Planned")
+        assertEquals("OPEN", getState(projectId))
     }
 
     @Test
     fun `a state change via the meta editor publishes exactly one ProjectStatusChanged (MCO-620)`() = testApplication {
         setupRoutes()
         RecordedEvents.start()
-        val projectId = createProject(worldId)
+        val projectId = createProject(worldId, state = "PAUSED")
 
         val response = client.patch("/worlds/$worldId/projects/$projectId/meta/state") {
             addAuthCookie(this)
             contentType(ContentType.Application.FormUrlEncoded)
-            setBody("state=ACTIVE")
+            setBody("state=OPEN")
         }
 
         assertEquals(HttpStatusCode.OK, response.status)
@@ -217,8 +217,8 @@ class ProjectMetaIT : WithUser() {
         assertEquals(worldId, event.worldId)
         assertEquals(user.id, event.actorId)
         assertEquals(user.actorDisplayName(), event.actorName)
-        assertEquals(ProjectState.PENDING, event.previousState)
-        assertEquals(ProjectState.ACTIVE, event.newState)
+        assertEquals(ProjectState.PAUSED, event.previousState)
+        assertEquals(ProjectState.OPEN, event.newState)
         assertEquals("Meta IT Project", event.projectName)
     }
 
@@ -226,12 +226,12 @@ class ProjectMetaIT : WithUser() {
     fun `a refused state change publishes nothing`() = testApplication {
         setupRoutes()
         RecordedEvents.start()
-        val projectId = createProject(worldId)
+        val projectId = createProject(worldId, state = "PAUSED")
 
         val response = client.patch("/worlds/$worldId/projects/$projectId/meta/state") {
             addAuthCookie(this)
             contentType(ContentType.Application.FormUrlEncoded)
-            setBody("state=PAUSED")
+            setBody("state=DONE")
         }
 
         assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
@@ -241,23 +241,23 @@ class ProjectMetaIT : WithUser() {
     @Test
     fun `invalid state transition via the meta editor is rejected`() = testApplication {
         setupRoutes()
-        val projectId = createProject(worldId)
+        val projectId = createProject(worldId, state = "PAUSED")
 
         val response = client.patch("/worlds/$worldId/projects/$projectId/meta/state") {
             addAuthCookie(this)
             contentType(ContentType.Application.FormUrlEncoded)
-            setBody("state=PAUSED")
+            setBody("state=DONE")
         }
 
         assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
-        assertEquals("PENDING", getState(projectId))
+        assertEquals("PAUSED", getState(projectId))
     }
 
     @Test
     fun `the state editor asks why only when decommissioning is an option`() = testApplication {
         setupRoutes()
         val done = createProject(worldId, state = "DONE")
-        val pending = createProject(worldId, state = "PENDING")
+        val pending = createProject(worldId, state = "OPEN")
 
         val doneForm = client.get("/worlds/$worldId/projects/$done/meta/state?mode=edit") {
             addAuthCookie(this)
@@ -326,7 +326,7 @@ class ProjectMetaIT : WithUser() {
         (result as Result.Success).value
     }
 
-    private fun createProject(worldId: Int, state: String = "PENDING"): Int = runBlocking {
+    private fun createProject(worldId: Int, state: String = "OPEN"): Int = runBlocking {
         val result = DatabaseSteps.update<Unit>(
             sql = SafeSQL.insert(
                 "INSERT INTO projects (name, world_id, description, stage, state, location_x, location_y, location_z, location_dimension) " +

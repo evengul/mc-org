@@ -122,7 +122,7 @@ fun projectStateEditFragment(project: Project): String =
     }
 
 private fun DIV.stateViewInner(project: Project) {
-    projectStateBadge(project.state)
+    projectStateBadge(project.phase)
     if (project.state == ProjectState.DECOMMISSIONED) decommissionNote(project)
     editTrigger("${metaBase(project)}/state?mode=edit", stateFieldId(project.id), "Change project state")
 }

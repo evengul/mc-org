@@ -44,10 +44,10 @@ data class RecordExistingFarmInput(
 /**
  * MCO-298 — "record an existing farm": a farm that predates Seam enters the world
  * already producing, so it is created directly in the operational state
- * (`stage COMPLETED` + `state DONE`) with its productions attached.
+ * (`state DONE`) with its productions attached.
  *
  * This deliberately bypasses [app.mcorg.domain.model.project.ProjectState.allowedTransitions]
- * (there is no `PENDING -> DONE` edge): the state machine describes a project Seam
+ * (an unstarted project is marked Done only by hand): the state machine describes a project Seam
  * planned and watched get built. A pre-existing farm was never planned here — there is
  * no transition to make, only a fact to record. Under the MCO-287 anchor decision
  * `DONE` *is* the producing condition, so recording it DONE is what makes it supply
@@ -225,8 +225,8 @@ data class CreateExistingFarmStep(val worldId: Int) :
                 override suspend fun process(input: RecordExistingFarmInput): Result<AppFailure.DatabaseError, Int> {
                     val projectIdResult = DatabaseSteps.update<RecordExistingFarmInput>(
                         sql = SafeSQL.insert("""
-                            INSERT INTO projects (world_id, name, description, stage, state, location_x, location_y, location_z, location_dimension)
-                            VALUES (?, ?, ?, 'COMPLETED', 'DONE', ?, ?, ?, ?)
+                            INSERT INTO projects (world_id, name, description, state, location_x, location_y, location_z, location_dimension)
+                            VALUES (?, ?, ?, 'DONE', ?, ?, ?, ?)
                             RETURNING id
                         """.trimIndent()),
                         parameterSetter = { statement, farm ->

@@ -121,7 +121,7 @@ class DemandInvalidationIT : WithUser() {
         val response = client.patch("/worlds/$worldId/projects/$farmId/meta/state") {
             addAuthCookie(this)
             contentType(ContentType.Application.FormUrlEncoded)
-            setBody("state=ACTIVE")
+            setBody("state=OPEN")
         }
 
         assertEquals(HttpStatusCode.OK, response.status, response.bodyAsText())
@@ -133,7 +133,7 @@ class DemandInvalidationIT : WithUser() {
     @Test
     fun `a farm reaching DONE invalidates them too`() = testApplication {
         setupRoutes()
-        setProjectState(farmId, "ACTIVE")
+        setProjectState(farmId, "OPEN")
         stampFingerprint(consumerId)
 
         val response = client.patch("/worlds/$worldId/projects/$farmId/meta/state") {
@@ -149,7 +149,7 @@ class DemandInvalidationIT : WithUser() {
     @Test
     fun `a transition that does not cross DONE leaves stored demand alone`() = testApplication {
         setupRoutes()
-        setProjectState(farmId, "ACTIVE")
+        setProjectState(farmId, "OPEN")
         stampFingerprint(consumerId)
 
         val response = client.patch("/worlds/$worldId/projects/$farmId/meta/state") {
@@ -203,7 +203,7 @@ class DemandInvalidationIT : WithUser() {
     @Test
     fun `adding a produced item to a farm that is not operational invalidates nothing`() = testApplication {
         setupRoutes()
-        setProjectState(farmId, "ACTIVE")
+        setProjectState(farmId, "OPEN")
         stampFingerprint(consumerId)
 
         val response = client.post("/worlds/$worldId/projects/$farmId/productions") {

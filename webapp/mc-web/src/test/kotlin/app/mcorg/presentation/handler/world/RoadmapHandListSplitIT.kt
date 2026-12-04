@@ -85,7 +85,7 @@ class RoadmapHandListSplitIT : WithUser() {
     /** The shared world: a storage build, a running log farm, an unbuilt cobblestone farm. */
     private fun world(name: String): Pair<Int, Int> {
         val worldId = createWorld(name)
-        val storage = createProject(worldId, "Storage System", state = "ACTIVE")
+        val storage = createProject(worldId, "Storage System", state = "OPEN")
         gather(storage, furnace, 10)
         gather(storage, sand, 20)
         gather(storage, log, 16)
@@ -225,7 +225,7 @@ class RoadmapHandListSplitIT : WithUser() {
         ).process(worldId)
     }
 
-    private fun createProject(worldId: Int, name: String, state: String = "PENDING"): Int = runBlocking {
+    private fun createProject(worldId: Int, name: String, state: String = "OPEN"): Int = runBlocking {
         val result = DatabaseSteps.update<Unit>(
             SafeSQL.insert(
                 "INSERT INTO projects (name, world_id, description, stage, state, location_x, location_y, location_z, location_dimension) " +

@@ -4,7 +4,6 @@ import app.mcorg.pipeline.minecraft.StackSizes
 import app.mcorg.domain.model.idea.IdeaVisibility
 import app.mcorg.domain.model.project.ImportedIdea
 import app.mcorg.domain.model.project.Project
-import app.mcorg.domain.model.project.ProjectStage
 import app.mcorg.domain.model.project.ProjectState
 import app.mcorg.domain.model.user.TokenProfile
 import app.mcorg.test.fixtures.TestDataFactory
@@ -34,8 +33,7 @@ class ImportedFromIdeaLinkTest {
         worldId = 1,
         name = "Iron Farm",
         description = "",
-        stage = ProjectStage.PLANNING,
-        state = ProjectState.ACTIVE,
+        state = ProjectState.OPEN,
         location = null,
         tasksTotal = 0,
         tasksCompleted = 0,

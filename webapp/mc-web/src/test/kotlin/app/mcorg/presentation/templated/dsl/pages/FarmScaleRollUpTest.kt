@@ -3,7 +3,6 @@ package app.mcorg.presentation.templated.dsl.pages
 import app.mcorg.pipeline.minecraft.StackSizes
 import app.mcorg.domain.model.minecraft.Item
 import app.mcorg.domain.model.project.Project
-import app.mcorg.domain.model.project.ProjectStage
 import app.mcorg.domain.model.project.ProjectState
 import app.mcorg.domain.model.resources.ResourceSource
 import app.mcorg.domain.model.world.World
@@ -48,8 +47,7 @@ class FarmScaleRollUpTest {
         worldId = 1,
         name = "Storage System",
         description = "",
-        stage = ProjectStage.PLANNING,
-        state = ProjectState.ACTIVE,
+        state = ProjectState.OPEN,
         location = null,
         tasksTotal = 0,
         tasksCompleted = 0,

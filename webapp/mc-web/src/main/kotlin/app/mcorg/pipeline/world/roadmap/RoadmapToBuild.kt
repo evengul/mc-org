@@ -42,7 +42,7 @@ object RoadmapToBuild {
         /**
          * Whether anything has been collected for it or any of its tasks done. "Building" is read
          * from this rather than from [state]: a project's state is set by the door it came in
-         * through, and every import arrives ACTIVE whether or not anyone has touched it (MCO-579).
+         * through, and every import arrives open whether or not anyone has touched it (MCO-579).
          */
         val started: Boolean,
         /** What it feeds: the goals, in panel order, or the farms when it feeds none. */
@@ -303,7 +303,7 @@ object RoadmapToBuild {
 
     /**
      * Building first, then paused, then planned: finishing what is open needs no prices. "Building"
-     * is a started project, not an ACTIVE one — see [Row.started].
+     * is a started project, not merely an open one — see [Row.started].
      */
     internal fun progressRank(state: ProjectState, started: Boolean): Int = when {
         state == ProjectState.PAUSED -> 1
@@ -323,7 +323,7 @@ object RoadmapToBuild {
      * planned by [progressLabel]'s rule, like every farm, and any other state by its name.
      */
     fun stateLabel(state: ProjectState, started: Boolean): String = when (state) {
-        ProjectState.ACTIVE, ProjectState.PENDING, ProjectState.PAUSED -> progressLabel(state, started)
+        ProjectState.OPEN, ProjectState.PAUSED -> progressLabel(state, started)
         else -> state.name.lowercase()
     }
 

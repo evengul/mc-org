@@ -100,14 +100,11 @@ enum class Role(val level: Int) {
 
 ```kotlin
 data class Project(val id: Int, val worldId: Int, val name: String, val description: String,
-                   val stage: ProjectStage, val ideaId: Int?, val createdBy: Int, ...)
+                   val ideaId: Int?, val createdBy: Int, ...)
 
-// Stage = where the project is in its build journey (ordered)
-enum class ProjectStage { IDEA, DESIGN, PLANNING, RESOURCE_GATHERING, BUILDING, TESTING, COMPLETED }
-
-// State = lifecycle/activity status, separate from stage. Has an allowedTransitions()
-// state machine — check ProjectState.kt before writing transition logic.
-enum class ProjectState { PENDING, ACTIVE, PAUSED, DONE, CANCELLED, ARCHIVED, DECOMMISSIONED }
+// State = what only the player knows. Has an allowedTransitions() state machine — check
+// ProjectState.kt before writing transition logic. Planned vs building is derived: ProjectPhase.of(state, started).
+enum class ProjectState { OPEN, PAUSED, DONE, SHELVED, DECOMMISSIONED }
 ```
 
 ### Tasks

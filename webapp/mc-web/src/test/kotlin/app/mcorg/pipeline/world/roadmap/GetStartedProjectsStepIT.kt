@@ -27,7 +27,7 @@ class GetStartedProjectsStepIT : WithUser() {
     @Test
     fun `a project is started by something collected or a task done, not by its declared state`() = runBlocking {
         val worldId = createWorld("Started World")
-        val untouchedImport = createProject(worldId, "Untouched Import", state = "ACTIVE")
+        val untouchedImport = createProject(worldId, "Untouched Import", state = "OPEN")
         val collecting = createProject(worldId, "Collecting").also { collect(it, "minecraft:stone", 12) }
         val zeroRow = createProject(worldId, "Zero Row").also { collect(it, "minecraft:stone", 0) }
         val taskDone = createProject(worldId, "Task Done").also { task(it, completed = true) }
@@ -57,7 +57,7 @@ class GetStartedProjectsStepIT : WithUser() {
         ).process(worldId)
     }
 
-    private suspend fun createProject(worldId: Int, name: String, state: String = "PENDING"): Int =
+    private suspend fun createProject(worldId: Int, name: String, state: String = "OPEN"): Int =
         (DatabaseSteps.update<Unit>(
             SafeSQL.insert(
                 "INSERT INTO projects (name, world_id, description, stage, state, location_x, location_y, location_z, location_dimension) " +

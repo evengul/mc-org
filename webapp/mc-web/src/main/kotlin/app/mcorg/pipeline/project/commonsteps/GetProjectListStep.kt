@@ -1,7 +1,6 @@
 package app.mcorg.pipeline.project.commonsteps
 
 import app.mcorg.domain.model.project.ProjectListItem
-import app.mcorg.domain.model.project.ProjectStage
 import app.mcorg.domain.model.project.ProjectState
 import app.mcorg.pipeline.Step
 import app.mcorg.pipeline.DatabaseSteps
@@ -16,8 +15,11 @@ data class GetProjectListStep(val worldId: Int) : Step<Unit, AppFailure.Database
                 SELECT
                   p.id,
                   p.name,
-                  p.stage,
                   p.state,
+                  (
+                    EXISTS (SELECT 1 FROM resource_gathering_progress g WHERE g.project_id = p.id AND g.collected > 0)
+                    OR EXISTS (SELECT 1 FROM action_task st WHERE st.project_id = p.id AND st.completed)
+                  ) AS started,
                   p.storage_tracked,
                   COUNT(DISTINCT t.id) FILTER (WHERE t.completed = false) AS tasks_remaining,
                   COUNT(DISTINCT t.id)                                      AS tasks_total,
@@ -45,14 +47,12 @@ data class GetProjectListStep(val worldId: Int) : Step<Unit, AppFailure.Database
                 WHERE p.world_id = ?
                 GROUP BY p.id
                 ORDER BY
-                  CASE p.stage
-                    WHEN 'RESOURCE_GATHERING' THEN 1
-                    WHEN 'BUILDING'           THEN 2
-                    WHEN 'TESTING'            THEN 3
-                    WHEN 'IDEA'               THEN 4
-                    WHEN 'DESIGN'             THEN 5
-                    WHEN 'PLANNING'           THEN 6
-                    WHEN 'COMPLETED'          THEN 7
+                  CASE p.state
+                    WHEN 'OPEN'           THEN 1
+                    WHEN 'PAUSED'         THEN 2
+                    WHEN 'DONE'           THEN 3
+                    WHEN 'DECOMMISSIONED' THEN 4
+                    WHEN 'SHELVED'        THEN 5
                   END,
                   p.name ASC
             """.trimIndent()),
@@ -66,7 +66,6 @@ data class GetProjectListStep(val worldId: Int) : Step<Unit, AppFailure.Database
                             ProjectListItem(
                                 id = resultSet.getInt("id"),
                                 name = resultSet.getString("name"),
-                                stage = ProjectStage.valueOf(resultSet.getString("stage")),
                                 state = ProjectState.valueOf(resultSet.getString("state")),
                                 tasksTotal = resultSet.getInt("tasks_total"),
                                 tasksDone = resultSet.getInt("tasks_total") - resultSet.getInt("tasks_remaining"),
@@ -76,6 +75,7 @@ data class GetProjectListStep(val worldId: Int) : Step<Unit, AppFailure.Database
                                 nextTaskName = resultSet.getString("next_task_name"),
                                 producesCount = resultSet.getInt("produces_count"),
                                 storageTracked = resultSet.getBoolean("storage_tracked"),
+                                started = resultSet.getBoolean("started"),
                             )
                         )
                     }

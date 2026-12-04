@@ -221,7 +221,7 @@ class RoadmapCycleIT : WithUser() {
     private fun createProject(
         worldId: Int,
         name: String,
-        state: ProjectState = ProjectState.ACTIVE,
+        state: ProjectState = ProjectState.OPEN,
     ): Int = runBlocking {
         val result = DatabaseSteps.update<Unit>(
             sql = SafeSQL.insert(

@@ -1,11 +1,11 @@
 package app.mcorg.presentation.handler.world
 
+import app.mcorg.domain.model.project.ProjectState
 import app.mcorg.domain.model.minecraft.MinecraftVersion
-import app.mcorg.domain.model.project.ProjectStage
 import app.mcorg.pipeline.DatabaseSteps
 import app.mcorg.pipeline.Result
 import app.mcorg.pipeline.SafeSQL
-import app.mcorg.pipeline.project.commonsteps.UpdateProjectStageStep
+import app.mcorg.pipeline.project.UpdateProjectStateStep
 import app.mcorg.pipeline.world.CreateWorldInput
 import app.mcorg.pipeline.world.CreateWorldStep
 import app.mcorg.domain.model.world.Roadmap
@@ -91,7 +91,7 @@ class WorldRoadmapIT : WithUser() {
         createRequirement(consumer, "minecraft:iron_ingot", "Iron Ingot")
         createDemand(consumer, "minecraft:iron_ingot", "Iron Ingot", 32)
         createProduction(farm, "minecraft:iron_ingot", "Iron Ingot")
-        runBlocking { UpdateProjectStageStep(farm).process(ProjectStage.COMPLETED) }
+        runBlocking { UpdateProjectStateStep(farm).process(ProjectState.DONE) }
 
         val roadmap = roadmapOf(worldId)
 
@@ -120,7 +120,7 @@ class WorldRoadmapIT : WithUser() {
         createDemand(consumer, "minecraft:gunpowder", "Gunpowder", 5)
         createProduction(running, "minecraft:gunpowder", "Gunpowder")
         createProduction(planned, "minecraft:gunpowder", "Gunpowder")
-        runBlocking { UpdateProjectStageStep(running).process(ProjectStage.COMPLETED) }
+        runBlocking { UpdateProjectStateStep(running).process(ProjectState.DONE) }
 
         val roadmap = roadmapOf(worldId)
 
@@ -148,8 +148,8 @@ class WorldRoadmapIT : WithUser() {
         createDemand(consumer, "minecraft:iron_ingot", "Iron Ingot", 32)
         createProduction(slow, "minecraft:iron_ingot", "Iron Ingot", ratePerHour = 400)
         createProduction(fast, "minecraft:iron_ingot", "Iron Ingot", ratePerHour = 3_800)
-        runBlocking { UpdateProjectStageStep(slow).process(ProjectStage.COMPLETED) }
-        runBlocking { UpdateProjectStageStep(fast).process(ProjectStage.COMPLETED) }
+        runBlocking { UpdateProjectStateStep(slow).process(ProjectState.DONE) }
+        runBlocking { UpdateProjectStateStep(fast).process(ProjectState.DONE) }
 
         val roadmap = roadmapOf(worldId)
 
@@ -170,8 +170,8 @@ class WorldRoadmapIT : WithUser() {
         createDemand(consumer, "minecraft:ender_pearl", "Ender Pearl", 6)
         createProduction(ender, "minecraft:ender_pearl", "Ender Pearl", ratePerHour = 1_000)
         createProduction(barter, "minecraft:ender_pearl", "Ender Pearl", ratePerHour = 1_000)
-        runBlocking { UpdateProjectStageStep(ender).process(ProjectStage.COMPLETED) }
-        runBlocking { UpdateProjectStageStep(barter).process(ProjectStage.COMPLETED) }
+        runBlocking { UpdateProjectStateStep(ender).process(ProjectState.DONE) }
+        runBlocking { UpdateProjectStateStep(barter).process(ProjectState.DONE) }
 
         val roadmap = roadmapOf(worldId)
 
@@ -193,8 +193,8 @@ class WorldRoadmapIT : WithUser() {
         createDemand(consumer, "minecraft:iron_ingot", "Iron Ingot", 32)
         createProduction(slow, "minecraft:iron_ingot", "Iron Ingot", ratePerHour = 400)
         createProduction(fast, "minecraft:iron_ingot", "Iron Ingot", ratePerHour = 3_800)
-        runBlocking { UpdateProjectStageStep(slow).process(ProjectStage.COMPLETED) }
-        runBlocking { UpdateProjectStageStep(fast).process(ProjectStage.COMPLETED) }
+        runBlocking { UpdateProjectStateStep(slow).process(ProjectState.DONE) }
+        runBlocking { UpdateProjectStateStep(fast).process(ProjectState.DONE) }
         setAside(worldId, consumer = consumer, producer = fast)
 
         val roadmap = roadmapOf(worldId)
@@ -221,7 +221,7 @@ class WorldRoadmapIT : WithUser() {
         createDemand(consumer, "minecraft:iron_ingot", "Iron Ingot", 32)
         createProduction(running, "minecraft:gunpowder", "Gunpowder")
         createProduction(planned, "minecraft:iron_ingot", "Iron Ingot")
-        runBlocking { UpdateProjectStageStep(running).process(ProjectStage.COMPLETED) }
+        runBlocking { UpdateProjectStateStep(running).process(ProjectState.DONE) }
 
         val roadmap = roadmapOf(worldId)
 
@@ -311,7 +311,7 @@ class WorldRoadmapIT : WithUser() {
         val worldId = createWorld("Many Finals World")
         val farm = createProject(worldId, "Cobble Farm")
         createProduction(farm, "minecraft:cobblestone", "Cobblestone")
-        runBlocking { UpdateProjectStageStep(farm).process(ProjectStage.COMPLETED) }
+        runBlocking { UpdateProjectStateStep(farm).process(ProjectState.DONE) }
         val builds = (1..4).map { n ->
             createProject(worldId, "Build $n").also { createDemand(it, "minecraft:cobblestone", "Cobblestone", 1_000L * n) }
         }
@@ -673,7 +673,7 @@ class WorldRoadmapIT : WithUser() {
         val castle = createProject(worldId, "Deepslate Castle")
         createDemand(storage, "minecraft:cobblestone", "Cobblestone", 51_575, status = "SUPPLIED")
         createProduction(farm, "minecraft:cobblestone", "Cobblestone")
-        runBlocking { UpdateProjectStageStep(farm).process(ProjectStage.COMPLETED) }
+        runBlocking { UpdateProjectStateStep(farm).process(ProjectState.DONE) }
         createDemand(castle, "minecraft:cobbled_deepslate", "Cobbled Deepslate", 12_000, status = "RAW_GATHER")
 
         val body = client.get("/worlds/$worldId/roadmap") { addAuthCookie(this) }.bodyAsText()
@@ -697,7 +697,7 @@ class WorldRoadmapIT : WithUser() {
         createDemand(storage, "minecraft:iron_ingot", "Iron Ingot", 1_856)
         createProduction(cobble, "minecraft:cobblestone", "Cobblestone")
         createProduction(iron, "minecraft:iron_ingot", "Iron Ingot")
-        runBlocking { UpdateProjectStageStep(cobble).process(ProjectStage.COMPLETED) }
+        runBlocking { UpdateProjectStateStep(cobble).process(ProjectState.DONE) }
 
         val body = client.get("/worlds/$worldId/roadmap") { addAuthCookie(this) }.bodyAsText()
 
@@ -796,7 +796,7 @@ class WorldRoadmapIT : WithUser() {
         createProduction(cobble, "minecraft:cobblestone", "Cobblestone")
         createProduction(iron, "minecraft:iron_ingot", "Iron Ingot")
         createProduction(moss, "minecraft:moss_block", "Moss Block")
-        runBlocking { UpdateProjectStageStep(moss).process(ProjectStage.COMPLETED) }
+        runBlocking { UpdateProjectStateStep(moss).process(ProjectState.DONE) }
 
         val body = client.get("/worlds/$worldId/roadmap") { addAuthCookie(this) }.bodyAsText()
 

@@ -334,7 +334,7 @@ class ManualOrderingIT : WithUser() {
         // A finished farm is a legitimate prerequisite, so it is offered — and its state is on
         // the row, because picking the wrong one of two similar names is undetectable later.
         assertContains(body, ">done<")
-        assertContains(body, "pending")
+        assertContains(body, "open")
     }
 
     @Test
@@ -498,7 +498,7 @@ class ManualOrderingIT : WithUser() {
     private fun createProject(
         worldId: Int,
         name: String,
-        state: ProjectState = ProjectState.PENDING,
+        state: ProjectState = ProjectState.OPEN,
     ): Int = runBlocking {
         val result = DatabaseSteps.update<Unit>(
             sql = SafeSQL.insert(

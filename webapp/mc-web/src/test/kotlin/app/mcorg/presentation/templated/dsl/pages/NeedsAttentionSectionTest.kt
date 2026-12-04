@@ -5,7 +5,6 @@ import app.mcorg.domain.model.minecraft.Item
 import app.mcorg.domain.model.minecraft.MinecraftId
 import app.mcorg.domain.model.minecraft.MinecraftTag
 import app.mcorg.domain.model.project.Project
-import app.mcorg.domain.model.project.ProjectStage
 import app.mcorg.domain.model.project.ProjectState
 import app.mcorg.engine.plan.GatheringPlan
 import app.mcorg.engine.plan.PlanNode
@@ -43,8 +42,7 @@ class NeedsAttentionSectionTest {
         worldId = 1,
         name = "Storage System",
         description = "",
-        stage = ProjectStage.PLANNING,
-        state = ProjectState.ACTIVE,
+        state = ProjectState.OPEN,
         location = null,
         tasksTotal = 0,
         tasksCompleted = 0,

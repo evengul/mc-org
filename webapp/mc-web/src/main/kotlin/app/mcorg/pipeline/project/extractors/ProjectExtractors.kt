@@ -5,16 +5,9 @@ import app.mcorg.domain.model.minecraft.Dimension
 import app.mcorg.domain.model.minecraft.MinecraftLocation
 import app.mcorg.domain.model.project.ImportedIdea
 import app.mcorg.domain.model.project.Project
-import app.mcorg.domain.model.project.ProjectStage
 import app.mcorg.domain.model.project.ProjectState
 import java.sql.ResultSet
 import java.time.ZoneOffset
-
-fun ResultSet.toProjects() = buildList {
-    while (next()) {
-        add(toProject())
-    }
-}
 
 /**
  * Reads the project location columns as an optional [MinecraftLocation].
@@ -36,7 +29,6 @@ fun ResultSet.toProject() = Project(
     worldId = getInt("world_id"),
     name = getString("name"),
     description = getString("description") ?: "",
-    stage = ProjectStage.valueOf(getString("stage")),
     state = ProjectState.valueOf(getString("state")),
     location = readNullableLocation(),
     tasksTotal = getInt("tasks_total"),
@@ -54,6 +46,7 @@ fun ResultSet.toProject() = Project(
             )
         } else null
     },
+    started = getBoolean("started"),
     decommissionReason = getString("decommission_reason"),
     decommissionedAt = getTimestamp("decommissioned_at")?.toInstant()?.atZone(ZoneOffset.UTC),
     createdAt = getTimestamp("created_at").toInstant().atZone(ZoneOffset.UTC),

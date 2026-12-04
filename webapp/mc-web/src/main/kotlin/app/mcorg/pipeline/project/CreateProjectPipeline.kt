@@ -94,8 +94,8 @@ data class CreateProjectStep(val worldId: Int) : Step<CreateProjectInput, AppFai
     override suspend fun process(input: CreateProjectInput): Result<AppFailure.DatabaseError, Int> {
         return DatabaseSteps.update<CreateProjectInput>(
             sql = SafeSQL.insert("""
-                INSERT INTO projects (world_id, name, description, stage, state, location_x, location_y, location_z, location_dimension)
-                VALUES (?, ?, ?, 'IDEA', 'PENDING', NULL, NULL, NULL, NULL)
+                INSERT INTO projects (world_id, name, description, state, location_x, location_y, location_z, location_dimension)
+                VALUES (?, ?, ?, 'OPEN', NULL, NULL, NULL, NULL)
                 RETURNING id
             """.trimIndent()),
             parameterSetter = { statement, (name, description) ->

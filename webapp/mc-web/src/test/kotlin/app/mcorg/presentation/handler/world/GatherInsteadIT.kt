@@ -108,7 +108,7 @@ class GatherInsteadIT : WithUser() {
         setState(w.iron, "PAUSED")
         assertTrue(isGatheredInstead(w.iron), "still a farm to build")
 
-        setState(w.iron, "ACTIVE")
+        setState(w.iron, "OPEN")
         setState(w.iron, "DONE")
         assertFalse(isGatheredInstead(w.iron), "a running farm supplies whatever was decided")
 
@@ -340,7 +340,7 @@ class GatherInsteadIT : WithUser() {
         ).process(worldId)
     }
 
-    private fun createProject(worldId: Int, name: String, state: String = "PENDING"): Int = runBlocking {
+    private fun createProject(worldId: Int, name: String, state: String = "OPEN"): Int = runBlocking {
         val result = DatabaseSteps.update<Unit>(
             SafeSQL.insert(
                 "INSERT INTO projects (name, world_id, description, stage, state, location_x, location_y, location_z, location_dimension) " +

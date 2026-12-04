@@ -13,16 +13,16 @@ class ValidateStateTransitionStepTest {
 
     @Test
     fun `a refused transition names both states in words, never the enum`() = runBlocking {
-        val result = ValidateStateTransitionStep(ProjectState.PENDING).process(ProjectState.DONE)
+        val result = ValidateStateTransitionStep(ProjectState.PAUSED).process(ProjectState.DONE)
 
         val failure = assertIs<Result.Failure<AppFailure.ValidationError>>(result).error
         val message = (failure.errors.single() as ValidationFailure.CustomValidation).message
-        assertEquals("A pending project can't be done.", message)
+        assertEquals("A paused project can't be done.", message)
     }
 
     @Test
     fun `an allowed transition passes the target through`() = runBlocking {
-        val result = ValidateStateTransitionStep(ProjectState.ACTIVE).process(ProjectState.DONE)
+        val result = ValidateStateTransitionStep(ProjectState.OPEN).process(ProjectState.DONE)
         assertEquals(ProjectState.DONE, assertIs<Result.Success<ProjectState>>(result).value)
     }
 }

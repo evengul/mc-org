@@ -704,14 +704,14 @@ private data class CreateProjectFromIdeaStep(
     // anything the request carries, and SafeSQL takes a constant.
     private val insertProject = if (alreadyBuilt) {
         SafeSQL.insert("""
-            INSERT INTO projects (world_id, name, description, stage, state, location_x, location_y, location_z, location_dimension, project_idea_id)
-            VALUES (?, ?, ?, 'COMPLETED', 'DONE', NULL, NULL, NULL, NULL, ?)
+            INSERT INTO projects (world_id, name, description, state, location_x, location_y, location_z, location_dimension, project_idea_id)
+            VALUES (?, ?, ?, 'DONE', NULL, NULL, NULL, NULL, ?)
             RETURNING id
         """.trimIndent())
     } else {
         SafeSQL.insert("""
-            INSERT INTO projects (world_id, name, description, stage, state, location_x, location_y, location_z, location_dimension, project_idea_id)
-            VALUES (?, ?, ?, 'RESOURCE_GATHERING', 'ACTIVE', NULL, NULL, NULL, NULL, ?)
+            INSERT INTO projects (world_id, name, description, state, location_x, location_y, location_z, location_dimension, project_idea_id)
+            VALUES (?, ?, ?, 'OPEN', NULL, NULL, NULL, NULL, ?)
             RETURNING id
         """.trimIndent())
     }

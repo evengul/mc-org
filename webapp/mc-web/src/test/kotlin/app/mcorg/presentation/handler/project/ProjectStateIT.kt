@@ -49,42 +49,42 @@ class ProjectStateIT : WithUser() {
     }
 
     @Test
-    fun `activating a pending project succeeds and returns the state field`() = testApplication {
+    fun `resuming a paused project succeeds and returns the state field`() = testApplication {
         setupRoutes()
-        val projectId = createProject(worldId)
+        val projectId = createProject(worldId, state = "PAUSED")
 
         val response = client.patch("/worlds/$worldId/projects/$projectId/meta/state") {
             addAuthCookie(this)
             contentType(ContentType.Application.FormUrlEncoded)
-            setBody("state=ACTIVE")
+            setBody("state=OPEN")
         }
 
         assertEquals(HttpStatusCode.OK, response.status)
         val body = response.bodyAsText()
         assertContains(body, "project-meta-state-$projectId")
-        assertContains(body, "Active")
-        assertEquals("ACTIVE", getState(projectId))
+        assertContains(body, "Planned")
+        assertEquals("OPEN", getState(projectId))
     }
 
     @Test
-    fun `pausing a pending project is an invalid transition`() = testApplication {
+    fun `finishing a paused project is an invalid transition`() = testApplication {
         setupRoutes()
-        val projectId = createProject(worldId)
+        val projectId = createProject(worldId, state = "PAUSED")
 
         val response = client.patch("/worlds/$worldId/projects/$projectId/meta/state") {
             addAuthCookie(this)
             contentType(ContentType.Application.FormUrlEncoded)
-            setBody("state=PAUSED")
+            setBody("state=DONE")
         }
 
         assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
-        assertEquals("PENDING", getState(projectId))
+        assertEquals("PAUSED", getState(projectId))
     }
 
     @Test
-    fun `completing an active project sets completed_at`() = testApplication {
+    fun `completing an open project sets completed_at`() = testApplication {
         setupRoutes()
-        val projectId = createProject(worldId, state = "ACTIVE")
+        val projectId = createProject(worldId, state = "OPEN")
         assertNull(getCompletedAt(projectId))
 
         val response = client.patch("/worlds/$worldId/projects/$projectId/meta/state") {
@@ -103,7 +103,7 @@ class ProjectStateIT : WithUser() {
     @Test
     fun `decommissioning records why and when, and coming back keeps the completion date`() = testApplication {
         setupRoutes()
-        val projectId = createProject(worldId, state = "ACTIVE")
+        val projectId = createProject(worldId, state = "OPEN")
         assertEquals(HttpStatusCode.OK, patchState(projectId, "state=DONE").status)
         val completedAt = assertNotNull(getCompletedAt(projectId))
 
@@ -128,12 +128,12 @@ class ProjectStateIT : WithUser() {
     @Test
     fun `a project that was never finished cannot be decommissioned`() = testApplication {
         setupRoutes()
-        val projectId = createProject(worldId, state = "ACTIVE")
+        val projectId = createProject(worldId, state = "OPEN")
 
         val response = patchState(projectId, "state=DECOMMISSIONED")
 
         assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
-        assertEquals("ACTIVE", getState(projectId))
+        assertEquals("OPEN", getState(projectId))
     }
 
     @Test
@@ -185,11 +185,11 @@ class ProjectStateIT : WithUser() {
         val response = client.patch("/worlds/$worldId/projects/$projectId/meta/state") {
             addAuthCookie(this, outsider)
             contentType(ContentType.Application.FormUrlEncoded)
-            setBody("state=ACTIVE")
+            setBody("state=PAUSED")
         }
 
         assertEquals(HttpStatusCode.Forbidden, response.status)
-        assertEquals("PENDING", getState(projectId))
+        assertEquals("OPEN", getState(projectId))
     }
 
     @Test
@@ -200,7 +200,7 @@ class ProjectStateIT : WithUser() {
         val unauthClient = createClient { followRedirects = false }
         val response = unauthClient.patch("/worlds/$worldId/projects/$projectId/meta/state") {
             contentType(ContentType.Application.FormUrlEncoded)
-            setBody("state=ACTIVE")
+            setBody("state=PAUSED")
         }
 
         assertEquals(HttpStatusCode.Found, response.status)
@@ -240,7 +240,7 @@ class ProjectStateIT : WithUser() {
         (result as Result.Success).value
     }
 
-    private fun createProject(worldId: Int, state: String = "PENDING"): Int = runBlocking {
+    private fun createProject(worldId: Int, state: String = "OPEN"): Int = runBlocking {
         val result = DatabaseSteps.update<Unit>(
             sql = SafeSQL.insert(
                 "INSERT INTO projects (name, world_id, description, stage, state, location_x, location_y, location_z, location_dimension) " +

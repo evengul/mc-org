@@ -139,7 +139,7 @@ class ProductionModesIT : WithUser() {
 
     @Test
     fun `a farm that is not Done supplies nothing from any mode`() {
-        setProjectState(treeFarmId, "ACTIVE")
+        setProjectState(treeFarmId, "OPEN")
 
         val supplied = suppliedItems()
 

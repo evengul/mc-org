@@ -1,5 +1,6 @@
 package app.mcorg.presentation.templated.dsl.pages
 
+import app.mcorg.domain.model.project.ProjectPhase
 import app.mcorg.presentation.templated.dsl.label
 import app.mcorg.presentation.templated.dsl.sectionHeading
 import app.mcorg.domain.model.project.ProjectState
@@ -1154,14 +1155,14 @@ private fun FlowContent.shelvedSection(view: RoadmapGraphView) {
         id = "roadmap-shelved"
         summary("rmg-shelved__head") {
             sectionHeading { +"SHELVED ${view.shelved.size}" }
-            span("section-note") { +"Cancelled or archived, kept for the record." }
+            span("section-note") { +"Left off the roadmap, kept for the record." }
         }
         div("rmg-chips") {
             view.shelved.forEach { project ->
                 a(classes = "rmg-chip") {
                     href = "/worlds/${view.roadmap.worldId}/projects/${project.projectId}"
                     span("rmg-chip__name") { +project.name }
-                    span("rmg-chip__note ${toneClass(Tone.MUTED)}") { +project.state.label.lowercase() }
+                    span("rmg-chip__note ${toneClass(Tone.MUTED)}") { +ProjectPhase.of(project.state, false).label.lowercase() }
                 }
             }
         }

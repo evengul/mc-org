@@ -187,7 +187,7 @@ class WorldAdminGatesIT : WithUser() {
     // docs-business, "Admin is for the real hard stuff": these are project work, not world work.
 
     @Test
-    fun `a member renames, moves and starts a project`() = testApplication {
+    fun `a member renames, moves and pauses a project`() = testApplication {
         val client = setupRoutes()
         val target = insertProject("Member Edits This")
 
@@ -201,7 +201,7 @@ class WorldAdminGatesIT : WithUser() {
         }
         val start = client.patch("/worlds/$worldId/projects/$target/meta/state") {
             addAuthCookie(this, member)
-            form("state=ACTIVE")
+            form("state=PAUSED")
         }
 
         assertEquals(HttpStatusCode.OK, rename.status)
@@ -209,7 +209,7 @@ class WorldAdminGatesIT : WithUser() {
         assertEquals(HttpStatusCode.OK, start.status)
         assertEquals("Member Renamed", projectColumn("name", target))
         assertEquals("7", projectColumn("location_x", target))
-        assertEquals("ACTIVE", projectColumn("state", target))
+        assertEquals("PAUSED", projectColumn("state", target))
     }
 
     @Test
@@ -390,7 +390,7 @@ class WorldAdminGatesIT : WithUser() {
         val result = DatabaseSteps.update<Unit>(
             sql = SafeSQL.insert(
                 "INSERT INTO projects (name, world_id, description, stage, state, location_x, location_y, location_z, location_dimension) " +
-                    "VALUES (?, ?, '', 'PLANNING', 'PENDING', 0, 0, 0, 'OVERWORLD') RETURNING id"
+                    "VALUES (?, ?, '', 'PLANNING', 'OPEN', 0, 0, 0, 'OVERWORLD') RETURNING id"
             ),
             parameterSetter = { stmt, _ ->
                 stmt.setString(1, name)

@@ -1,6 +1,5 @@
 package app.mcorg.domain.model.world
 
-import app.mcorg.domain.model.project.ProjectStage
 import app.mcorg.domain.model.project.ProjectState
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
@@ -90,9 +89,9 @@ class RoadmapTest {
     @Test
     fun `should calculate roadmap statistics correctly`() {
         // Given
-        val node1 = createTestNode(1, "Foundation", stage = ProjectStage.COMPLETED, layer = 0)
-        val node2 = createTestNode(2, "Building", stage = ProjectStage.BUILDING, isBlocked = true, layer = 1)
-        val node3 = createTestNode(3, "Decoration", stage = ProjectStage.IDEA, layer = 2)
+        val node1 = createTestNode(1, "Foundation", state = ProjectState.DONE, layer = 0)
+        val node2 = createTestNode(2, "Building", state = ProjectState.OPEN, isBlocked = true, layer = 1)
+        val node3 = createTestNode(3, "Decoration", state = ProjectState.OPEN, layer = 2)
 
         val roadmap = Roadmap(
             worldId = 1,
@@ -154,49 +153,6 @@ class RoadmapTest {
     }
 
     @Test
-    fun `node should identify ready to start status correctly`() {
-        // Given
-        val readyNode = createTestNode(
-            id = 1,
-            name = "Ready Project",
-            stage = ProjectStage.IDEA,
-            isBlocked = false
-        )
-        val blockedNode = createTestNode(
-            id = 2,
-            name = "Blocked Project",
-            stage = ProjectStage.IDEA,
-            isBlocked = true
-        )
-        val inProgressNode = createTestNode(
-            id = 3,
-            name = "In Progress Project",
-            stage = ProjectStage.BUILDING,
-            isBlocked = false
-        )
-
-        // Then
-        assertTrue(readyNode.isReadyToStart())
-        assertFalse(blockedNode.isReadyToStart())
-        assertFalse(inProgressNode.isReadyToStart())
-    }
-
-    @Test
-    fun `node should identify in-progress status correctly`() {
-        // Given
-        val designNode = createTestNode(id = 1, name = "Design", stage = ProjectStage.DESIGN)
-        val buildingNode = createTestNode(id = 2, name = "Building", stage = ProjectStage.BUILDING)
-        val ideaNode = createTestNode(id = 3, name = "Idea", stage = ProjectStage.IDEA)
-        val completedNode = createTestNode(id = 4, name = "Done", stage = ProjectStage.COMPLETED)
-
-        // Then
-        assertTrue(designNode.isInProgress())
-        assertTrue(buildingNode.isInProgress())
-        assertFalse(ideaNode.isInProgress())
-        assertFalse(completedNode.isInProgress())
-    }
-
-    @Test
     fun `node should count blocking dependencies correctly`() {
         // Given
         val node = createTestNode(
@@ -247,7 +203,7 @@ class RoadmapTest {
     private fun createTestNode(
         id: Int,
         name: String,
-        stage: ProjectStage = ProjectStage.IDEA,
+        state: ProjectState = ProjectState.OPEN,
         tasksTotal: Int = 0,
         tasksCompleted: Int = 0,
         isBlocked: Boolean = false,
@@ -257,8 +213,7 @@ class RoadmapTest {
     ): RoadmapNode = RoadmapNode(
         projectId = id,
         projectName = name,
-        stage = stage,
-        state = ProjectState.fromStage(stage),
+        state = state,
         tasksTotal = tasksTotal,
         tasksCompleted = tasksCompleted,
         isBlocked = isBlocked,

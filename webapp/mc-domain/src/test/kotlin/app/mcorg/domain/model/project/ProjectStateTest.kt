@@ -8,66 +8,38 @@ import kotlin.test.assertTrue
 class ProjectStateTest {
 
     @Test
-    fun `fromStage maps planning stages to pending`() {
-        assertEquals(ProjectState.PENDING, ProjectState.fromStage(ProjectStage.IDEA))
-        assertEquals(ProjectState.PENDING, ProjectState.fromStage(ProjectStage.DESIGN))
-        assertEquals(ProjectState.PENDING, ProjectState.fromStage(ProjectStage.PLANNING))
+    fun `open can pause, finish or shelve`() {
+        assertEquals(
+            setOf(ProjectState.PAUSED, ProjectState.DONE, ProjectState.SHELVED),
+            ProjectState.OPEN.allowedTransitions(),
+        )
     }
 
     @Test
-    fun `fromStage maps work stages to active`() {
-        assertEquals(ProjectState.ACTIVE, ProjectState.fromStage(ProjectStage.RESOURCE_GATHERING))
-        assertEquals(ProjectState.ACTIVE, ProjectState.fromStage(ProjectStage.BUILDING))
-        assertEquals(ProjectState.ACTIVE, ProjectState.fromStage(ProjectStage.TESTING))
-    }
-
-    @Test
-    fun `fromStage maps completed to done`() {
-        assertEquals(ProjectState.DONE, ProjectState.fromStage(ProjectStage.COMPLETED))
-    }
-
-    @Test
-    fun `pending can activate cancel or archive`() {
-        assertTrue(ProjectState.PENDING.canTransitionTo(ProjectState.ACTIVE))
-        assertTrue(ProjectState.PENDING.canTransitionTo(ProjectState.CANCELLED))
-        assertTrue(ProjectState.PENDING.canTransitionTo(ProjectState.ARCHIVED))
-        assertFalse(ProjectState.PENDING.canTransitionTo(ProjectState.PAUSED))
-        assertFalse(ProjectState.PENDING.canTransitionTo(ProjectState.DONE))
-    }
-
-    @Test
-    fun `active can pause complete or cancel`() {
-        assertTrue(ProjectState.ACTIVE.canTransitionTo(ProjectState.PAUSED))
-        assertTrue(ProjectState.ACTIVE.canTransitionTo(ProjectState.DONE))
-        assertTrue(ProjectState.ACTIVE.canTransitionTo(ProjectState.CANCELLED))
-        assertFalse(ProjectState.ACTIVE.canTransitionTo(ProjectState.PENDING))
-        assertFalse(ProjectState.ACTIVE.canTransitionTo(ProjectState.ARCHIVED))
-    }
-
-    @Test
-    fun `paused can resume cancel or archive`() {
-        assertTrue(ProjectState.PAUSED.canTransitionTo(ProjectState.ACTIVE))
-        assertTrue(ProjectState.PAUSED.canTransitionTo(ProjectState.CANCELLED))
-        assertTrue(ProjectState.PAUSED.canTransitionTo(ProjectState.ARCHIVED))
+    fun `paused can resume or shelve, not finish`() {
+        assertTrue(ProjectState.PAUSED.canTransitionTo(ProjectState.OPEN))
+        assertTrue(ProjectState.PAUSED.canTransitionTo(ProjectState.SHELVED))
         assertFalse(ProjectState.PAUSED.canTransitionTo(ProjectState.DONE))
     }
 
     @Test
-    fun `done can reopen, archive or decommission`() {
-        assertTrue(ProjectState.DONE.canTransitionTo(ProjectState.ACTIVE))
-        assertTrue(ProjectState.DONE.canTransitionTo(ProjectState.ARCHIVED))
+    fun `done can reopen, shelve or decommission`() {
+        assertTrue(ProjectState.DONE.canTransitionTo(ProjectState.OPEN))
+        assertTrue(ProjectState.DONE.canTransitionTo(ProjectState.SHELVED))
         assertTrue(ProjectState.DONE.canTransitionTo(ProjectState.DECOMMISSIONED))
         assertFalse(ProjectState.DONE.canTransitionTo(ProjectState.PAUSED))
-        assertFalse(ProjectState.DONE.canTransitionTo(ProjectState.CANCELLED))
     }
 
     @Test
-    fun `decommissioned can come back online or be archived`() {
+    fun `shelved can only come back to open`() {
+        assertEquals(setOf(ProjectState.OPEN), ProjectState.SHELVED.allowedTransitions())
+    }
+
+    @Test
+    fun `decommissioned can come back online or be shelved`() {
         assertTrue(ProjectState.DECOMMISSIONED.canTransitionTo(ProjectState.DONE))
-        assertTrue(ProjectState.DECOMMISSIONED.canTransitionTo(ProjectState.ARCHIVED))
-        assertFalse(ProjectState.DECOMMISSIONED.canTransitionTo(ProjectState.ACTIVE))
-        assertFalse(ProjectState.DECOMMISSIONED.canTransitionTo(ProjectState.PENDING))
-        assertFalse(ProjectState.DECOMMISSIONED.canTransitionTo(ProjectState.CANCELLED))
+        assertTrue(ProjectState.DECOMMISSIONED.canTransitionTo(ProjectState.SHELVED))
+        assertFalse(ProjectState.DECOMMISSIONED.canTransitionTo(ProjectState.OPEN))
     }
 
     @Test
@@ -86,13 +58,25 @@ class ProjectStateTest {
     }
 
     @Test
-    fun `terminal states are done cancelled archived and decommissioned`() {
-        assertTrue(ProjectState.DONE.isTerminal)
-        assertTrue(ProjectState.CANCELLED.isTerminal)
-        assertTrue(ProjectState.ARCHIVED.isTerminal)
-        assertTrue(ProjectState.DECOMMISSIONED.isTerminal)
-        assertFalse(ProjectState.PENDING.isTerminal)
-        assertFalse(ProjectState.ACTIVE.isTerminal)
-        assertFalse(ProjectState.PAUSED.isTerminal)
+    fun `terminal states are done, shelved and decommissioned`() {
+        assertEquals(
+            setOf(ProjectState.DONE, ProjectState.SHELVED, ProjectState.DECOMMISSIONED),
+            ProjectState.entries.filter { it.isTerminal }.toSet(),
+        )
+    }
+
+    @Test
+    fun `an open project is planned until it has started, then building`() {
+        assertEquals(ProjectPhase.PLANNED, ProjectPhase.of(ProjectState.OPEN, started = false))
+        assertEquals(ProjectPhase.BUILDING, ProjectPhase.of(ProjectState.OPEN, started = true))
+    }
+
+    @Test
+    fun `a declared state reads as itself whatever the progress`() {
+        assertEquals(ProjectPhase.PAUSED, ProjectPhase.of(ProjectState.PAUSED, started = true))
+        assertEquals(ProjectPhase.PAUSED, ProjectPhase.of(ProjectState.PAUSED, started = false))
+        assertEquals(ProjectPhase.DONE, ProjectPhase.of(ProjectState.DONE, started = false))
+        assertEquals(ProjectPhase.SHELVED, ProjectPhase.of(ProjectState.SHELVED, started = true))
+        assertEquals(ProjectPhase.DECOMMISSIONED, ProjectPhase.of(ProjectState.DECOMMISSIONED, started = false))
     }
 }

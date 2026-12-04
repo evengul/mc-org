@@ -14,7 +14,6 @@ import app.mcorg.domain.model.project.Project
 import app.mcorg.pipeline.resources.synthesizeTagNode
 import kotlinx.html.div
 import kotlinx.html.stream.createHTML
-import app.mcorg.domain.model.project.ProjectStage
 import app.mcorg.domain.model.project.ProjectState
 import org.junit.jupiter.api.Test
 import java.time.ZonedDateTime
@@ -57,8 +56,7 @@ class DrillViewTest {
         worldId = worldId,
         name = "Test Project",
         description = "",
-        stage = ProjectStage.PLANNING,
-        state = ProjectState.ACTIVE,
+        state = ProjectState.OPEN,
         location = null,
         tasksTotal = 0,
         tasksCompleted = 0,

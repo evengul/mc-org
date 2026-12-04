@@ -247,10 +247,10 @@ internal suspend fun graphViewOf(roadmap: Roadmap): RoadmapGraphView {
         // from a farm's output meeting a project's demand; nobody typed it, and it cannot be
         // deleted from the roster — which is what the section's footer note says.
         generatedEdgeCount = roadmap.edges.count { it.itemName != null },
-        // Every cancelled and archived project, chained or not: no other section lists them, and the
+        // Every shelved project, chained or not: no other section lists them, and the
         // Projects tab, which did, is gone (MCO-692). Decommissioned ones are under STOPPED already.
         shelved = roadmap.nodes
-            .filter { it.state == ProjectState.CANCELLED || it.state == ProjectState.ARCHIVED }
+            .filter { it.state == ProjectState.SHELVED }
             .map { RoadmapGraphView.ShelvedRow(it.projectId, it.projectName, it.state) },
     )
 }

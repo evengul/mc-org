@@ -1,13 +1,13 @@
 package app.mcorg.pipeline.world.roadmap
 
 import app.mcorg.domain.model.minecraft.MinecraftVersion
-import app.mcorg.domain.model.project.ProjectStage
+import app.mcorg.domain.model.project.ProjectState
 import app.mcorg.pipeline.Result
 import app.mcorg.pipeline.DatabaseSteps
 import app.mcorg.pipeline.SafeSQL
 import app.mcorg.pipeline.project.CreateProjectInput
 import app.mcorg.pipeline.project.CreateProjectStep
-import app.mcorg.pipeline.project.commonsteps.UpdateProjectStageStep
+import app.mcorg.pipeline.project.UpdateProjectStateStep
 import app.mcorg.pipeline.world.CreateWorldInput
 import app.mcorg.pipeline.world.CreateWorldStep
 import app.mcorg.test.WithUser
@@ -48,7 +48,7 @@ class GetWorldRoadMapStepTest : WithUser() {
     fun `should build roadmap with single project`(): Unit = runBlocking {
         // Given
         val worldId = createTestWorld("Single Project World")
-        val projectId = createTestProject(worldId, "Foundation", ProjectStage.BUILDING)
+        val projectId = createTestProject(worldId, "Foundation", ProjectState.OPEN)
 
         // When
         val result = GetWorldRoadMapStep(worldId).process(Unit)
@@ -63,7 +63,7 @@ class GetWorldRoadMapStepTest : WithUser() {
         val node = roadmap.nodes.first()
         assertEquals(projectId, node.projectId)
         assertEquals("Foundation", node.projectName)
-        assertEquals(ProjectStage.BUILDING, node.stage)
+        assertEquals(ProjectState.OPEN, node.state)
         assertEquals(0, node.layer)
         assertFalse(node.isBlocked)
 
@@ -75,8 +75,8 @@ class GetWorldRoadMapStepTest : WithUser() {
     fun `should identify root nodes correctly`(): Unit = runBlocking {
         // Given
         val worldId = createTestWorld("Root Nodes Test")
-        val foundation = createTestProject(worldId, "Foundation", ProjectStage.COMPLETED)
-        val building = createTestProject(worldId, "Building", ProjectStage.BUILDING)
+        val foundation = createTestProject(worldId, "Foundation", ProjectState.DONE)
+        val building = createTestProject(worldId, "Building", ProjectState.OPEN)
         createDependency(building, foundation)
 
         // When
@@ -99,8 +99,8 @@ class GetWorldRoadMapStepTest : WithUser() {
     fun `should identify leaf nodes correctly`(): Unit = runBlocking {
         // Given
         val worldId = createTestWorld("Leaf Nodes Test")
-        val foundation = createTestProject(worldId, "Foundation", ProjectStage.COMPLETED)
-        val building = createTestProject(worldId, "Building", ProjectStage.BUILDING)
+        val foundation = createTestProject(worldId, "Foundation", ProjectState.DONE)
+        val building = createTestProject(worldId, "Building", ProjectState.OPEN)
         createDependency(building, foundation)
 
         // When
@@ -123,9 +123,9 @@ class GetWorldRoadMapStepTest : WithUser() {
     fun `should calculate layers correctly for linear dependency chain`(): Unit = runBlocking {
         // Given
         val worldId = createTestWorld("Linear Chain Test")
-        val p1 = createTestProject(worldId, "Layer 0", ProjectStage.COMPLETED)
-        val p2 = createTestProject(worldId, "Layer 1", ProjectStage.COMPLETED)
-        val p3 = createTestProject(worldId, "Layer 2", ProjectStage.BUILDING)
+        val p1 = createTestProject(worldId, "Layer 0", ProjectState.DONE)
+        val p2 = createTestProject(worldId, "Layer 1", ProjectState.DONE)
+        val p3 = createTestProject(worldId, "Layer 2", ProjectState.OPEN)
 
         createDependency(p2, p1)
         createDependency(p3, p2)
@@ -156,9 +156,9 @@ class GetWorldRoadMapStepTest : WithUser() {
     fun `should detect blocked projects correctly`(): Unit = runBlocking {
         // Given
         val worldId = createTestWorld("Blocked Projects Test")
-        val foundation = createTestProject(worldId, "Foundation", ProjectStage.BUILDING)
-        val walls = createTestProject(worldId, "Walls", ProjectStage.IDEA)
-        val roof = createTestProject(worldId, "Roof", ProjectStage.IDEA)
+        val foundation = createTestProject(worldId, "Foundation", ProjectState.OPEN)
+        val walls = createTestProject(worldId, "Walls", ProjectState.OPEN)
+        val roof = createTestProject(worldId, "Roof", ProjectState.OPEN)
 
         createDependency(walls, foundation)
         createDependency(roof, walls)
@@ -189,9 +189,9 @@ class GetWorldRoadMapStepTest : WithUser() {
     fun `should handle multiple dependencies correctly`(): Unit = runBlocking {
         // Given
         val worldId = createTestWorld("Multiple Dependencies Test")
-        val resource1 = createTestProject(worldId, "Resource 1", ProjectStage.COMPLETED)
-        val resource2 = createTestProject(worldId, "Resource 2", ProjectStage.COMPLETED)
-        val building = createTestProject(worldId, "Building", ProjectStage.BUILDING)
+        val resource1 = createTestProject(worldId, "Resource 1", ProjectState.DONE)
+        val resource2 = createTestProject(worldId, "Resource 2", ProjectState.DONE)
+        val building = createTestProject(worldId, "Building", ProjectState.OPEN)
 
         createDependency(building, resource1)
         createDependency(building, resource2)
@@ -221,10 +221,10 @@ class GetWorldRoadMapStepTest : WithUser() {
     fun `should calculate correct layer for project with multiple dependencies at different levels`(): Unit = runBlocking {
         // Given
         val worldId = createTestWorld("Multi-Level Dependencies Test")
-        val p1 = createTestProject(worldId, "P1", ProjectStage.COMPLETED)
-        val p2 = createTestProject(worldId, "P2", ProjectStage.COMPLETED)
-        val p3 = createTestProject(worldId, "P3", ProjectStage.COMPLETED)
-        val p4 = createTestProject(worldId, "P4", ProjectStage.BUILDING)
+        val p1 = createTestProject(worldId, "P1", ProjectState.DONE)
+        val p2 = createTestProject(worldId, "P2", ProjectState.DONE)
+        val p3 = createTestProject(worldId, "P3", ProjectState.DONE)
+        val p4 = createTestProject(worldId, "P4", ProjectState.OPEN)
 
         // P2 depends on P1
         createDependency(p2, p1)
@@ -252,9 +252,9 @@ class GetWorldRoadMapStepTest : WithUser() {
     fun `should calculate statistics correctly`(): Unit = runBlocking {
         // Given
         val worldId = createTestWorld("Statistics Test")
-        createTestProject(worldId, "Completed", ProjectStage.COMPLETED)
-        val inProgress = createTestProject(worldId, "In Progress", ProjectStage.BUILDING)
-        val blocked = createTestProject(worldId, "Blocked", ProjectStage.IDEA)
+        createTestProject(worldId, "Completed", ProjectState.DONE)
+        val inProgress = createTestProject(worldId, "In Progress", ProjectState.OPEN)
+        val blocked = createTestProject(worldId, "Blocked", ProjectState.OPEN)
 
         createDependency(blocked, inProgress)
 
@@ -304,9 +304,9 @@ class GetWorldRoadMapStepTest : WithUser() {
     private fun createTestProject(
         worldId: Int,
         name: String,
-        stage: ProjectStage
+        state: ProjectState
     ): Int = runBlocking {
-        // Create project with default IDEA stage
+        // Create project, open by default
         val result = CreateProjectStep(worldId).process(
             CreateProjectInput(
                 name = name,
@@ -319,19 +319,18 @@ class GetWorldRoadMapStepTest : WithUser() {
             is Result.Failure -> throw IllegalStateException("Failed to create test project: $result")
         }
 
-        // Update to desired stage if not IDEA
-        if (stage != ProjectStage.IDEA) {
-            updateProjectStage(projectId, stage)
+        if (state != ProjectState.OPEN) {
+            updateProjectState(projectId, state)
         }
 
         projectId
     }
 
-    private fun updateProjectStage(projectId: Int, stage: ProjectStage) = runBlocking {
-        val result = UpdateProjectStageStep(projectId).process(stage)
+    private fun updateProjectState(projectId: Int, state: ProjectState) = runBlocking {
+        val result = UpdateProjectStateStep(projectId).process(state)
         when (result) {
             is Result.Success -> Unit
-            is Result.Failure -> throw IllegalStateException("Failed to update project stage: $result")
+            is Result.Failure -> throw IllegalStateException("Failed to update project state: $result")
         }
     }
 
@@ -358,8 +357,8 @@ class GetWorldRoadMapStepTest : WithUser() {
     @Test
     fun `an item-level solved-by link is a roadmap edge naming the resource`(): Unit = runBlocking {
         val worldId = createTestWorld("Solved-by World")
-        val consumer = createTestProject(worldId, "Beacon", ProjectStage.PLANNING)
-        val producer = createTestProject(worldId, "Iron Farm", ProjectStage.BUILDING)
+        val consumer = createTestProject(worldId, "Beacon", ProjectState.OPEN)
+        val producer = createTestProject(worldId, "Iron Farm", ProjectState.OPEN)
         val requirementId = createRequirement(consumer, "minecraft:iron_ingot", "Iron Ingot", 32)
         solveRequirementBy(requirementId, producer)
 
@@ -381,8 +380,8 @@ class GetWorldRoadMapStepTest : WithUser() {
         // Nobody set solved_by_project_id and there is no project_dependencies row: the farm
         // simply produces an item the other project requires (MCO-287).
         val worldId = createTestWorld("Farm Supply World")
-        val consumer = createTestProject(worldId, "Beacon", ProjectStage.PLANNING)
-        val farm = createTestProject(worldId, "Iron Farm", ProjectStage.BUILDING)
+        val consumer = createTestProject(worldId, "Beacon", ProjectState.OPEN)
+        val farm = createTestProject(worldId, "Iron Farm", ProjectState.OPEN)
         createRequirement(consumer, "minecraft:iron_ingot", "Iron Ingot", 32)
         createDemand(consumer, "minecraft:iron_ingot", "Iron Ingot", 32)
         createProduction(farm, "minecraft:iron_ingot", "Iron Ingot")
@@ -401,8 +400,8 @@ class GetWorldRoadMapStepTest : WithUser() {
     @Test
     fun `an operational farm supplies without blocking`(): Unit = runBlocking {
         val worldId = createTestWorld("Operational Farm World")
-        val consumer = createTestProject(worldId, "Beacon", ProjectStage.PLANNING)
-        val farm = createTestProject(worldId, "Iron Farm", ProjectStage.COMPLETED)
+        val consumer = createTestProject(worldId, "Beacon", ProjectState.OPEN)
+        val farm = createTestProject(worldId, "Iron Farm", ProjectState.DONE)
         createRequirement(consumer, "minecraft:iron_ingot", "Iron Ingot", 32)
         createDemand(consumer, "minecraft:iron_ingot", "Iron Ingot", 32)
         createProduction(farm, "minecraft:iron_ingot", "Iron Ingot")
@@ -418,8 +417,8 @@ class GetWorldRoadMapStepTest : WithUser() {
     @Test
     fun `a requirement solved by the same farm produces one edge, not two`(): Unit = runBlocking {
         val worldId = createTestWorld("Dedupe World")
-        val consumer = createTestProject(worldId, "Beacon", ProjectStage.PLANNING)
-        val farm = createTestProject(worldId, "Iron Farm", ProjectStage.BUILDING)
+        val consumer = createTestProject(worldId, "Beacon", ProjectState.OPEN)
+        val farm = createTestProject(worldId, "Iron Farm", ProjectState.OPEN)
         val requirementId = createRequirement(consumer, "minecraft:iron_ingot", "Iron Ingot", 32)
         solveRequirementBy(requirementId, farm)
         createProduction(farm, "minecraft:iron_ingot", "Iron Ingot")
@@ -434,8 +433,8 @@ class GetWorldRoadMapStepTest : WithUser() {
     @Test
     fun `an ignored requirement is not demand`(): Unit = runBlocking {
         val worldId = createTestWorld("Ignored Requirement World")
-        val consumer = createTestProject(worldId, "Beacon", ProjectStage.PLANNING)
-        val farm = createTestProject(worldId, "Iron Farm", ProjectStage.BUILDING)
+        val consumer = createTestProject(worldId, "Beacon", ProjectState.OPEN)
+        val farm = createTestProject(worldId, "Iron Farm", ProjectState.OPEN)
         val requirementId = createRequirement(consumer, "minecraft:iron_ingot", "Iron Ingot", 32)
         ignoreRequirement(requirementId)
         createProduction(farm, "minecraft:iron_ingot", "Iron Ingot")
@@ -461,7 +460,7 @@ class GetWorldRoadMapStepTest : WithUser() {
     @Test
     fun `task counts distinguish completed from total`(): Unit = runBlocking {
         val worldId = createTestWorld("Task Count World")
-        val projectId = createTestProject(worldId, "Beacon", ProjectStage.BUILDING)
+        val projectId = createTestProject(worldId, "Beacon", ProjectState.OPEN)
         createTask(projectId, "Dig out area", completed = true)
         createTask(projectId, "Place hoppers", completed = false)
         createTask(projectId, "Wire redstone", completed = false)

@@ -81,12 +81,10 @@ private val CountProjectDeletionStep = DatabaseSteps.query<Int, ProjectDeletionC
 /**
  * POST /worlds/{worldId}/projects/{projectId}/settings/shelve (MCO-732)
  *
- * Sets the project aside. The state vocabulary has two shelved states and no new one is added:
- * CANCELLED for a project that was never finished, ARCHIVED for a Done farm that is put away.
- * Either way it lands under Shelved on the roadmap, and "Take off the shelf" goes back to PENDING.
- * Anything already shelved, and a decommissioned farm (it is under Stopped, not in the plan, and
- * archiving it would only hide it), is refused: a stale tab or a double POST must not move a
- * shelved project between the two shelved states or publish a second event.
+ * Sets the project aside: one SHELVED state for an open, paused or Done project alike (MCO-579
+ * replaced Cancelled and Archived), and "Take off the shelf" goes back to OPEN. Anything already
+ * shelved, and a decommissioned farm (it is under Stopped, not in the plan, and shelving it would
+ * only hide it), is refused: a stale tab or a double POST must not publish a second event.
  */
 suspend fun ApplicationCall.handleShelveProject() {
     val projectId = getProjectId()
@@ -99,10 +97,10 @@ suspend fun ApplicationCall.handleShelveProject() {
 }
 
 /** Where Shelve takes a project, or null when it cannot be shelved from [current]. The page offers Shelve exactly when this is not null. */
-fun shelveTarget(current: ProjectState): ProjectState? = when (current) {
-    ProjectState.PENDING, ProjectState.ACTIVE, ProjectState.PAUSED -> ProjectState.CANCELLED
-    ProjectState.DONE -> ProjectState.ARCHIVED
-    ProjectState.CANCELLED, ProjectState.ARCHIVED, ProjectState.DECOMMISSIONED -> null
+fun shelveTarget(current: ProjectState): ProjectState? = when {
+    current == ProjectState.SHELVED || current == ProjectState.DECOMMISSIONED -> null
+    current.canTransitionTo(ProjectState.SHELVED) -> ProjectState.SHELVED
+    else -> null
 }
 
 internal data class ShelveTargetStep(val current: ProjectState) : Step<Unit, AppFailure.ValidationError, ProjectState> {
