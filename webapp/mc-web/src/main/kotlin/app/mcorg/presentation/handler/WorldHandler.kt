@@ -65,12 +65,8 @@ import app.mcorg.pipeline.project.handleUpdateProjectLocation
 import app.mcorg.pipeline.world.handleCreateWorld
 import app.mcorg.pipeline.world.handleDeleteWorld
 import app.mcorg.pipeline.world.handleTogglePin
-import app.mcorg.pipeline.world.settings.general.handleUpdateWorldDescription
-import app.mcorg.pipeline.world.settings.general.handleUpdateFarmScaleThreshold
-import app.mcorg.pipeline.world.settings.general.handleUpdatePreferredWoodSpecies
 import app.mcorg.pipeline.world.settings.general.handleGetWorldVersionImpact
 import app.mcorg.pipeline.world.settings.general.handleUpdateWorldGeneral
-import app.mcorg.pipeline.world.settings.general.handleUpdateWorldName
 import app.mcorg.pipeline.world.settings.general.handleUpdateWorldVersion
 import app.mcorg.pipeline.world.settings.handleConnectDiscord
 import app.mcorg.pipeline.world.settings.handleDisconnectDiscord
@@ -412,28 +408,16 @@ class WorldHandler {
                     get {
                         call.handleGetWorldSettings()
                     }
-                    // The General section's one Save (MCO-731). The per-field routes below it
-                    // are what that replaced; nothing in the page calls them any more.
+                    // The General section's one Save (MCO-731). It replaced the per-field routes
+                    // for name, description, threshold and wood species, which are gone.
                     patch("/general") {
                         call.handleUpdateWorldGeneral()
-                    }
-                    patch("/name") {
-                        call.handleUpdateWorldName()
-                    }
-                    patch("/description") {
-                        call.handleUpdateWorldDescription()
                     }
                     patch("/version") {
                         call.handleUpdateWorldVersion()
                     }
                     get("/version/impact") {
                         call.handleGetWorldVersionImpact()
-                    }
-                    patch("/farm-scale-threshold") {
-                        call.handleUpdateFarmScaleThreshold()
-                    }
-                    patch("/preferred-wood-species") {
-                        call.handleUpdatePreferredWoodSpecies()
                     }
                     method(HttpMethod.Delete) {
                         install(WorldOwnerPlugin)

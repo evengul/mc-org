@@ -6,37 +6,7 @@ import app.mcorg.pipeline.DatabaseSteps
 import app.mcorg.pipeline.SafeSQL
 import app.mcorg.pipeline.ValidationSteps
 import app.mcorg.pipeline.failure.AppFailure
-import app.mcorg.presentation.handler.handlePipeline
-import app.mcorg.presentation.templated.dsl.AlertType
-import app.mcorg.presentation.templated.dsl.createAlert
-import app.mcorg.presentation.utils.getWorldId
-import app.mcorg.presentation.utils.respondHtml
 import io.ktor.http.*
-import io.ktor.server.application.*
-import io.ktor.server.request.*
-import kotlinx.html.li
-import kotlinx.html.stream.createHTML
-
-suspend fun ApplicationCall.handleUpdateWorldDescription() {
-    val parameters = this.receiveParameters()
-    val worldId = this.getWorldId()
-
-    handlePipeline(
-        onSuccess = {
-            respondHtml(createHTML().li {
-                createAlert(
-                    id = "world-description-updated-success-alert",
-                    type = AlertType.SUCCESS,
-                    title = "World description updated",
-                    autoClose = true
-                )
-            })
-        },
-    ) {
-        val description = ValidateWorldDescriptionInputStep.run(parameters)
-        UpdateWorldDescriptionStep(worldId).run(description)
-    }
-}
 
 object ValidateWorldDescriptionInputStep : Step<Parameters, AppFailure.ValidationError, String> {
     override suspend fun process(input: Parameters): Result<AppFailure.ValidationError, String> {

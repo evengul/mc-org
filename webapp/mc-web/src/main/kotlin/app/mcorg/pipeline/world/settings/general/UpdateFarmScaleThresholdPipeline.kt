@@ -6,45 +6,11 @@ import app.mcorg.pipeline.Result
 import app.mcorg.pipeline.SafeSQL
 import app.mcorg.pipeline.failure.AppFailure
 import app.mcorg.pipeline.failure.ValidationFailure
-import app.mcorg.presentation.handler.handlePipeline
-import app.mcorg.presentation.templated.dsl.AlertType
-import app.mcorg.presentation.templated.dsl.createAlert
-import app.mcorg.presentation.utils.getWorldId
-import app.mcorg.presentation.utils.respondHtml
 import io.ktor.http.*
-import io.ktor.server.application.*
-import io.ktor.server.request.*
 import java.util.Locale
-import kotlinx.html.li
-import kotlinx.html.stream.createHTML
 
 /** Same ceiling as the input's `max` — a threshold nothing can reach is a disabled feature. */
 private const val MAX_FARM_SCALE_THRESHOLD = 10_000_000
-
-/**
- * Updates a world's farm-scale threshold (MCO-401) — the raw-gather quantity at or above which
- * a plan marks a material as worth building a farm for.
- */
-suspend fun ApplicationCall.handleUpdateFarmScaleThreshold() {
-    val parameters = receiveParameters()
-    val worldId = getWorldId()
-
-    handlePipeline(
-        onSuccess = {
-            respondHtml(createHTML().li {
-                createAlert(
-                    id = "farm-scale-threshold-updated-success-alert",
-                    type = AlertType.SUCCESS,
-                    title = "Farm-scale threshold updated",
-                    autoClose = true
-                )
-            })
-        },
-    ) {
-        val threshold = ValidateFarmScaleThresholdStep.run(parameters)
-        UpdateFarmScaleThresholdStep(worldId).run(threshold)
-    }
-}
 
 /**
  * A whole number of items, at least 1.

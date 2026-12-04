@@ -7,42 +7,8 @@ import app.mcorg.pipeline.Result
 import app.mcorg.pipeline.SafeSQL
 import app.mcorg.pipeline.failure.AppFailure
 import app.mcorg.pipeline.failure.ValidationFailure
-import app.mcorg.presentation.handler.handlePipeline
-import app.mcorg.presentation.templated.dsl.AlertType
-import app.mcorg.presentation.templated.dsl.createAlert
-import app.mcorg.presentation.utils.getWorldId
-import app.mcorg.presentation.utils.respondHtml
 import io.ktor.http.*
-import io.ktor.server.application.*
-import io.ktor.server.request.*
-import kotlinx.html.li
-import kotlinx.html.stream.createHTML
 import java.sql.Types
-
-/**
- * Updates which tree a world farms (MCO-409) — the one answer that settles `#planks`,
- * `#wooden_slabs` and `#logs` instead of asking three times per project.
- */
-suspend fun ApplicationCall.handleUpdatePreferredWoodSpecies() {
-    val parameters = receiveParameters()
-    val worldId = getWorldId()
-
-    handlePipeline(
-        onSuccess = {
-            respondHtml(createHTML().li {
-                createAlert(
-                    id = "preferred-wood-species-updated-success-alert",
-                    type = AlertType.SUCCESS,
-                    title = "Wood preference updated",
-                    autoClose = true
-                )
-            })
-        },
-    ) {
-        val species = ValidatePreferredWoodSpeciesStep.run(parameters)
-        UpdatePreferredWoodSpeciesStep(worldId).run(species)
-    }
-}
 
 /**
  * One of [MemberPrior.SPECIES], or empty for "ask me".
