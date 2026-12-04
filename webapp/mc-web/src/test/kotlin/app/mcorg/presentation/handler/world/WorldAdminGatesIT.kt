@@ -207,6 +207,8 @@ class WorldAdminGatesIT : WithUser() {
         assertEquals("Member Renamed", projectColumn("name", target))
         assertEquals("7", projectColumn("location_x", target))
         assertEquals("PAUSED", projectColumn("state", target))
+        // The world's project count is asserted elsewhere in this class; do not leave a second one behind.
+        deleteProject(target)
     }
 
     @Test
@@ -391,6 +393,13 @@ class WorldAdminGatesIT : WithUser() {
             }
         ).process(Unit)
         (result as Result.Success).value
+    }
+
+    private fun deleteProject(id: Int) = runBlocking {
+        DatabaseSteps.update<Int>(
+            sql = SafeSQL.delete("DELETE FROM projects WHERE id = ?"),
+            parameterSetter = { stmt, projectId -> stmt.setInt(1, projectId) },
+        ).process(id)
     }
 
     private fun countProjects(): Int = runBlocking {
