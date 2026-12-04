@@ -40,7 +40,7 @@ object GetWorldStep : Step<Int, AppFailure.DatabaseError, World> {
             world.farm_scale_threshold,
             world.preferred_wood_species,
             COALESCE(COUNT(projects.id), 0) as total_projects,
-            COALESCE(SUM(CASE WHEN projects.state = 'DONE' THEN 1 ELSE 0 END), 0) as completed_projects,
+            COALESCE(SUM(CASE WHEN projects.state IN ('DONE', 'DECOMMISSIONED') THEN 1 ELSE 0 END), 0) as completed_projects,
             ${projectTallyColumns("projects")}
         FROM world 
         LEFT JOIN projects ON world.id = projects.world_id

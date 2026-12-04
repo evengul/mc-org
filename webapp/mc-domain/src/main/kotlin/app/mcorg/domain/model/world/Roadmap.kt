@@ -72,7 +72,8 @@ data class Roadmap(
      */
     fun getStatistics(): RoadmapStatistics = RoadmapStatistics(
         totalProjects = nodes.size,
-        completedProjects = nodes.count { it.state == ProjectState.DONE },
+        // Built counts, whether or not it still runs: DECOMMISSIONED was DONE first (the old COMPLETED stage).
+        completedProjects = nodes.count { it.state == ProjectState.DONE || it.state == ProjectState.DECOMMISSIONED },
         blockedProjects = nodes.count { it.isBlocked },
         rootProjects = getRootNodes().size,
         leafProjects = getLeafNodes().size,

@@ -221,5 +221,21 @@ class RoadmapTest {
         dependentProjectIds = dependentProjectIds,
         layer = layer
     )
-}
 
+    @Test
+    fun `a decommissioned project still counts as completed`() {
+        val roadmap = Roadmap(
+            worldId = 1,
+            worldName = "Test World",
+            nodes = listOf(
+                createTestNode(1, "Ran", state = ProjectState.DONE, layer = 0),
+                createTestNode(2, "Stopped", state = ProjectState.DECOMMISSIONED, layer = 0),
+                createTestNode(3, "Shelved", state = ProjectState.SHELVED, layer = 0),
+            ),
+            edges = emptyList(),
+            layers = listOf(RoadmapLayer(0, listOf(1, 2, 3), 3)),
+        )
+
+        assertEquals(2, roadmap.getStatistics().completedProjects)
+    }
+}
