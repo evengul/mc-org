@@ -33,15 +33,29 @@ data class DataGeneratorInput(
  * directory, stays inside the extraction directory, so the existing [app.mcorg.data.minecraft.DeleteFileStep]
  * removes it with the rest.
  *
- * It runs as a second JVM beside the ingest JVM, which is why the heap is capped. Measured on one
- * core (as on the ingest machine): 512 MB gives 417–466 MB peak RSS and 10–26 s from 1.18 to 26.3.
- * At 1 GB, 1.18 peaked at 1.25 GB RSS, which does not fit beside the 768 MB ingest JVM on a 2 GB
- * machine. At 256 MB, it spent 138 s collecting garbage.
+ * It runs as a second JVM beside the ingest JVM, which is why the heap is capped. At 1 GB, 1.18
+ * peaked at 1.25 GB RSS, which does not fit beside the 768 MB ingest JVM on a 2 GB machine. At
+ * 256 MB it spent 138 s collecting garbage. 384 MB used no less memory than 512 MB: the run never
+ * fills its heap, and most of its footprint is classes, compiled code and the game's data.
+ *
+ * [JVM_FLAGS] stop at the C1 compiler. A run this short spends much of its time in C2 compiling
+ * code that never pays it back. Measured on one core (as on the ingest machine), per version:
+ *
+ * | flags                    | 1.18            | 26.3            |
+ * |--------------------------|-----------------|-----------------|
+ * | 512 MB, SerialGC         | 425 MB, 9.6 s   | 465 MB, 15.7 s  |
+ * | + C1 only, smaller cache | 397 MB, 6.5 s   | 426 MB, 8.3 s   |
  */
 data object RunDataGeneratorStep : Step<DataGeneratorInput, ExtractionFailure, Unit> {
     private val logger = LoggerFactory.getLogger(this.javaClass)
 
-    private const val HEAP = "-Xmx512m"
+    private val JVM_FLAGS = listOf(
+        "-Xmx512m",
+        "-XX:+UseSerialGC",
+        "-XX:TieredStopAtLevel=1",
+        "-XX:ReservedCodeCacheSize=48m",
+        "-Xss512k",
+    )
     private const val TIMEOUT_MINUTES = 5L
 
     /**
@@ -66,8 +80,7 @@ data object RunDataGeneratorStep : Step<DataGeneratorInput, ExtractionFailure, U
         // The JVM this process runs on, not whatever `java` is on PATH: the image has one JDK,
         // and a developer's shell may point somewhere else.
         val java = Path.of(System.getProperty("java.home"), "bin", "java").toString()
-        val command = listOf(
-            java, HEAP, "-XX:+UseSerialGC",
+        val command = listOf(java) + JVM_FLAGS + listOf(
             "-DbundlerMainClass=net.minecraft.data.Main",
             "-jar", input.serverJar.toAbsolutePath().toString(),
             "--reports",
