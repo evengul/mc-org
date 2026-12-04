@@ -71,7 +71,7 @@ fun taskRowFragment(worldId: Int, projectId: Int, task: ActionTask): String =
         taskRowItem(worldId, projectId, task)
     }
 
-fun FlowContent.addTaskInline(worldId: Int, projectId: Int) {
+fun FlowContent.addTaskInline(worldId: Int, projectId: Int, label: String = "+ Add task") {
     div("add-task-inline") {
         id = "add-task-inline"
         secondaryButton(small = true, classes = "add-task-inline__trigger") {
@@ -81,7 +81,7 @@ fun FlowContent.addTaskInline(worldId: Int, projectId: Int) {
                 f.classList.toggle('add-task-inline--visible');
                 if(f.classList.contains('add-task-inline--visible'))f.querySelector('input').focus();
             """.trimIndent()
-            +"+ Add task"
+            +label
         }
         form(classes = "add-task-inline__form") {
             id = "add-task-form"

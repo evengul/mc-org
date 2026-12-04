@@ -80,7 +80,7 @@ private fun DIV.productionsFieldInner(worldId: Int, projectId: Int, view: Produc
             span("production-chip__label") { +"⚙ Produces:" }
             val first = productions.first()
             itemName(first.itemId, first.name, ItemSize.CHIP, classes = "production-chip__item") {
-                if (first.ratePerHour > 0) +"${"%,d".format(Locale.ROOT, first.ratePerHour)}/hr"
+                if (first.ratePerHour > 0) +ratePerHourText(first.ratePerHour)
             }
             if (productions.size > 1) {
                 span("production-chip__more") { +"+${productions.size - 1} more" }

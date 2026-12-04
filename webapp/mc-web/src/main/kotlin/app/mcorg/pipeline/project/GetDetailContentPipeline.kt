@@ -56,8 +56,8 @@ suspend fun ApplicationCall.respondGatheringPlannerContent(
 ) {
     val worldId = getWorldId()
     val projectId = getProjectId()
-    // There is one lens (MCO-481, MCO-740): `?lens=` is not read, and old
-    // links carrying it are inert rather than an error.
+    // There is one lens now (MCO-481). DrillView still returns here with ?lens=list, and old
+    // links may carry ?lens=next — both are inert rather than an error.
 
     val project = when (val result = GetProjectByIdStep.process(projectId)) {
         is Result.Success -> result.value
@@ -118,6 +118,8 @@ suspend fun ApplicationCall.respondGatheringPlannerContent(
     // needs the same role answer the full page computes.
     val isAdmin = ValidateWorldMemberRole<Unit>(getUser(), Role.ADMIN, worldId).process(Unit) is Result.Success
 
+    val built = builtExtrasFor(project)
+
     respondHtml(
         gatheringPlannerFragment(
             project, resources, tasks, plan, progressMap,
@@ -131,6 +133,7 @@ suspend fun ApplicationCall.respondGatheringPlannerContent(
             stackSizesForWorld(worldId),
             outOfBand = outOfBand,
             arrange = arrange,
+            productions = built.productions, farmAsks = built.asks,
         ) + extra
     )
 }
