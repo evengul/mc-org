@@ -11,6 +11,7 @@ import app.mcorg.pipeline.project.handleUpdateProjectStateInline
 import app.mcorg.pipeline.resources.commonsteps.UpsertProgressByRgIdInput
 import app.mcorg.pipeline.resources.commonsteps.UpsertProgressStep
 import app.mcorg.pipeline.task.handleCompleteActionTask
+import app.mcorg.pipeline.task.handleCreateActionTask
 import app.mcorg.pipeline.task.handleDeleteActionTask
 import app.mcorg.pipeline.world.CreateWorldInput
 import app.mcorg.pipeline.world.CreateWorldStep
@@ -180,6 +181,28 @@ class ReadyToMarkDoneIT : WithUser() {
     }
 
     @Test
+    fun `creating a task on a ready project asks for a redraw, and the offer and header Mark done go`() = testApplication {
+        setupRoutes()
+        val project = createProject()
+        gather(project, required = 5, collected = 5)
+        createTask(project, "Done already", completed = true)
+        val before = page(project)
+        assertContains(before, "ready-mark-done")
+        assertContains(before, "Mark done")
+
+        val created = client.post("/worlds/$worldId/projects/$project/tasks") {
+            addAuthCookie(this)
+            setBody(FormDataContent(parameters { append("name", "A brand new task") }))
+        }
+
+        assertEquals(HttpStatusCode.OK, created.status)
+        assertEquals("true", created.headers["HX-Refresh"], "the header's Mark done sits outside the planner swap")
+        val after = page(project)
+        assertFalse(after.contains("ready-mark-done"), "an open task withdraws the offer")
+        assertFalse(after.contains("Mark done"), "and the header's Mark done")
+    }
+
+    @Test
     fun `a non-member cannot dismiss the offer`() = testApplication {
         setupRoutes()
         val project = createProject()
@@ -210,6 +233,7 @@ class ReadyToMarkDoneIT : WithUser() {
                     get("/detail-content") { call.handleGetDetailContent() }
                     patch("/meta/state") { call.handleUpdateProjectStateInline() }
                     post("/plan/ready/dismiss") { call.handleDismissReadyOffer() }
+                    post("/tasks") { call.handleCreateActionTask() }
                     route("/tasks/{taskId}") {
                         install(ActionTaskParamPlugin)
                         patch("/complete") { call.handleCompleteActionTask() }
