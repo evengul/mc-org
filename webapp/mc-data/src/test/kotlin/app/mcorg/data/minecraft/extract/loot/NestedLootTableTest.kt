@@ -5,7 +5,9 @@ import app.mcorg.data.minecraft.extract.ExtractionContext
 import app.mcorg.domain.model.minecraft.MinecraftVersion
 import app.mcorg.domain.model.resources.ResourceQuantity
 import app.mcorg.domain.model.resources.ResourceSource
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
+import org.junit.jupiter.api.Timeout
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 import kotlin.test.Test
@@ -91,6 +93,79 @@ class NestedLootTableTest {
         val quantity = source.producedItems.single { it.first.id == itemId }.second
         assertIs<ResourceQuantity.ExpectedYield>(quantity, "$itemId in ${source.filename}")
         return quantity.expected
+    }
+
+    // MCO-648: a reference cycle used to recurse until the stack overflowed. Vanilla has no such
+    // pair today; a data pack, or a future version, could.
+
+    private fun writeReferencing(relativePath: String, vararg references: String) {
+        val entries = references.joinToString(",\n") { ref ->
+            """{"type": "minecraft:loot_table", "value": "$ref", "weight": 1}"""
+        }
+        writeLootTable(
+            relativePath,
+            """
+            {
+              "type": "minecraft:fishing",
+              "pools": [
+                {
+                  "rolls": 1.0,
+                  "entries": [
+                    {"type": "minecraft:item", "name": "minecraft:cod", "weight": 1},
+                    $entries
+                  ]
+                }
+              ]
+            }
+            """.trimIndent()
+        )
+    }
+
+    private fun parseTable(relativePath: String) = runBlocking {
+        val file = tempDir.resolve("loot_table").resolve(relativePath)
+        LootTableParser(tempDir, version).parse(Json.parseToJsonElement(file.toFile().readText()), relativePath)
+    }
+
+    @Test
+    @Timeout(10)
+    fun `two tables that reference each other fail instead of recursing`() {
+        writeReferencing("gameplay/a.json", "minecraft:gameplay/b")
+        writeReferencing("gameplay/b.json", "minecraft:gameplay/a")
+
+        val failure = TestUtils.assertResultFailure(parseTable("gameplay/a.json"))
+        assertTrue(
+            failure.toString().contains("minecraft:gameplay/a") && failure.toString().contains("minecraft:gameplay/b"),
+            "The failure should name the tables in the cycle. Got: $failure",
+        )
+    }
+
+    @Test
+    @Timeout(10)
+    fun `a table that references itself fails instead of recursing`() {
+        writeReferencing("gameplay/a.json", "minecraft:gameplay/a")
+
+        TestUtils.assertResultFailure(parseTable("gameplay/a.json"))
+    }
+
+    @Test
+    @Timeout(10)
+    fun `a cycle reached from an ordinary table fails the extraction`() {
+        writeReferencing("gameplay/root.json", "minecraft:gameplay/a")
+        writeReferencing("gameplay/a.json", "minecraft:gameplay/b")
+        writeReferencing("gameplay/b.json", "minecraft:gameplay/a")
+
+        TestUtils.executeAndAssertFailure(ExtractLootTables, context())
+    }
+
+    @Test
+    fun `a table referenced twice by the same parent is not a cycle`() {
+        writeReferencing("gameplay/root.json", "minecraft:gameplay/leaf", "minecraft:gameplay/leaf")
+        writeLootTable(
+            "gameplay/leaf.json",
+            """{"type": "minecraft:fishing", "pools": [{"rolls": 1.0, "entries": [{"type": "minecraft:item", "name": "minecraft:bone"}]}]}"""
+        )
+
+        TestUtils.assertResultSuccess(parseTable("gameplay/root.json"))
     }
 
     @Test
