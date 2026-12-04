@@ -94,16 +94,27 @@ internal object LootNumbers {
                 ExtractionFailure.JsonFailure.UnsupportedType(holder.javaClass.simpleName, holderKey, obj, filename)
             )
         }
-        var count = 1.0
+        var count: Double? = 1.0
         for (modifier in modifiers) {
             val modifierObj = modifier as? JsonObject
                 ?: return Result.failure(ExtractionFailure.JsonFailure.NotAnObject(modifier, filename))
-            val id = (modifierObj[discriminator] as? JsonPrimitive)?.takeIf { it.isString }?.content
+            val idElement = modifierObj[discriminator]
                 ?: return Result.failure(ExtractionFailure.JsonFailure.KeyNotFound(modifierObj, discriminator, filename))
+            val id = (idElement as? JsonPrimitive)?.takeIf { it.isString }?.content
+                ?: return Result.failure(
+                    ExtractionFailure.JsonFailure.UnknownValue(idElement.toString(), discriminator, modifierObj, filename)
+                )
             if (id != "minecraft:set_count") continue
-            val avg = average(modifierObj["count"]) ?: return Result.success(null)
+            val countElement = modifierObj["count"]
+                ?: return Result.failure(ExtractionFailure.JsonFailure.KeyNotFound(modifierObj, "count", filename))
+            // An unknown provider makes the count unknown, but the remaining modifiers are still checked.
+            val avg = average(countElement)
             val add = (modifierObj["add"] as? JsonPrimitive)?.content == "true"
-            count = if (add) count + avg else avg
+            count = when {
+                avg == null -> null
+                add -> count?.plus(avg)
+                else -> avg
+            }
         }
         return Result.success(count)
     }
