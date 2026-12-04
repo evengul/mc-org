@@ -37,6 +37,9 @@ sealed interface ExtractionFailure {
     data class MissingFile(val filename: String, val version: MinecraftVersion) : ExtractionFailure
     data class MissingContent(val filename: String) : ExtractionFailure
 
+    /** Files in a folder a parser reads by name, that no one has decided to read or to ignore. */
+    data class UnexpectedFiles(val directory: String, val names: List<String>, val version: MinecraftVersion) : ExtractionFailure
+
     data class FileExtractionFailed(val version: MinecraftVersion, val message: String) : ExtractionFailure
 
     /** Mojang's data generator did not finish, or finished without writing its reports. */

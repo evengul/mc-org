@@ -80,7 +80,15 @@ package app.mcorg.data.minecraft
  *       sizes come from the committed table `stack-sizes/1.18-1.20.4.tsv`. On 1.21.11, 163 of the
  *       1,668 catalog ids are blocks with no item form (wall signs, crop blocks, candle cakes) and
  *       become `is_item = false`.
+ *  - 11: from 26.3, axe-stripping, hoe-tilling and shovel-flattening come from the jar's
+ *       `data/minecraft/block_transformer/` (axe, hoe, shovel) instead of `SyntheticSources`, which
+ *       keeps them for 26.2 and earlier (MCO-711). The data adds what the hardcoded list lacked:
+ *       the `*_wood`/`*_hyphae` strips, poplar, farmland from grass and from a path, paths from
+ *       podzol/mycelium/coarse and rooted dirt, dirt from coarse dirt, and rooted dirt to dirt with
+ *       its hanging roots (the `till/rooted_dirt` loot table folds into that transform rather than
+ *       standing alone). Scrape and wax-off are skipped (MCO-314), and 26.4's `honeycomb.json` is
+ *       never read.
  */
 object ExtractionVersion {
-    const val CURRENT = 10
+    const val CURRENT = 11
 }
