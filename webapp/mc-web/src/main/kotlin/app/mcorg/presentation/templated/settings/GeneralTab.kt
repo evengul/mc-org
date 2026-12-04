@@ -274,7 +274,7 @@ fun FORM.preferredWoodSpeciesForm(world: World) {
     }
     p("settings-form__helper subtle") {
         +"Used wherever a recipe accepts any wood, so the plan stops asking once per tag. "
-        +"It never changes what a project asked for \u2014 a build that needs oak planks still needs oak planks. "
+        +"A project keeps what it asked for: a build that needs oak planks still needs oak planks. "
         +"Bamboo answers plank and slab recipes but not ones needing a log, so those keep asking."
     }
     fieldError("preferredWoodSpecies")

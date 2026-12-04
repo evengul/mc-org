@@ -135,7 +135,7 @@ fun FORM.filterMinecraftVersion() {
     div("ideas-filter__group") {
         label("ideas-filter__label") {
             htmlFor = "filter-minecraft-version"
-            +"Minecraft Version"
+            +"Minecraft version"
         }
         input(type = InputType.text, classes = "form-control ideas-filter__input") {
             id = "filter-minecraft-version"

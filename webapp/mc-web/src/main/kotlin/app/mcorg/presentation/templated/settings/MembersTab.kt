@@ -37,7 +37,7 @@ private fun DIV.membersList(currentUser: TokenProfile, members: List<WorldMember
                                 +member.worldRole.toPrettyEnumName()
                             }
                             +" · "
-                            span { +"Joined: ${member.createdAt.formatAsRelative()}" }
+                            span { +"Joined ${member.createdAt.formatAsRelative()}" }
                         }
                     }
                 }

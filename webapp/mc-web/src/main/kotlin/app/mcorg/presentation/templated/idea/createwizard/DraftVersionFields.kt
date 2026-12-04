@@ -35,7 +35,7 @@ fun FlowContent.draftVersionFields(draft: IdeaDraft, supportedVersions: List<Min
     div {
         label {
             htmlFor = "draft-version-type"
-            +"Works in Minecraft Version"
+            +"Works in Minecraft version"
             span("required-indicator") { +"*" }
         }
         select(classes = "form-control") {

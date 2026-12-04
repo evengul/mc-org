@@ -1199,7 +1199,7 @@ private fun FlowContent.unchainedSection(view: RoadmapGraphView) {
     div("rmg-section rmg-unchained") {
         div("rmg-unchained__head") {
             sectionHeading { +"NOT IN ANY CHAIN · ${view.unchained.size}" }
-            span("section-note") { +"nothing supplies them and they supply nothing. Do them whenever" }
+            span("section-note") { +"nothing supplies them and they supply nothing, so do them whenever" }
         }
         div("rmg-chips") {
             view.unchained.forEach { row ->

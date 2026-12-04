@@ -54,7 +54,7 @@ fun DIV.sendInvitationForm(worldId: Int) {
                 div("input-group") {
                     label {
                         htmlFor = "invite-username-input"
-                        +"Minecraft Username"
+                        +"Minecraft username"
                         span("required-indicator") { +"*" }
                     }
                     input(type = InputType.text, name = "toUsername", classes = "form-control") {
@@ -171,7 +171,7 @@ fun UL.worldInvitations(invitations: List<Invite>) {
     classes = classes + "person-row-list"
     if (invitations.isEmpty()) {
         personRow(rowId = "empty-invitations-list", empty = true) {
-            start { p("subtle") { +"No invitations found with this status." } }
+            start { p("subtle") { +"No invitations." } }
         }
         return
     }
