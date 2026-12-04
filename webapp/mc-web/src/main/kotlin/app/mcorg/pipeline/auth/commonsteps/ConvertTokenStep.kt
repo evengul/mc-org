@@ -36,6 +36,9 @@ data class ConvertTokenStep(val issuer: String = ISSUER) : Step<String, AppFailu
                 .verify(input)
         } catch (e: Exception) {
             return when(e) {
+                // A cookie that is not a JWT at all: anyone can send one to /privacy or a 404, so it
+                // is an invalid token, not an error worth a stack trace (documentation/logging.md).
+                is JWTDecodeException,
                 is AlgorithmMismatchException,
                 is SignatureVerificationException -> Result.failure(AppFailure.AuthError.ConvertTokenError.invalidToken())
                 is TokenExpiredException -> Result.failure(AppFailure.AuthError.ConvertTokenError.expiredToken())
