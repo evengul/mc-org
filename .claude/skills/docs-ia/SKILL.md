@@ -50,7 +50,7 @@ that was never built. Each design round updates this file in the same PR as its 
 /ideas                                                   → idea library
 /ideas/:ideaId                                           → one idea
 /ideas/create, /ideas/drafts/:draftId/edit               → draft list, draft form
-/profile                                                 → profile (sign out, delete account)
+/profile                                                 → profile (your worlds, admin, sign out, delete account)
 /admin                                                   → superadmin only; 404 for everyone else
 /link                                                    → device-code approval for the Seam Notebook mod
 /api/v1/...                                              → the mod's JSON API (the one JSON carve-out)
@@ -355,6 +355,10 @@ Project delete has already moved into project settings. How each tier is built i
 Why two of them sit where they do: a task's undo could not put it back in place, because tasks list in creation order and a re-created task goes last, so it asks first. A removed ordering answers with a full reload, which would take the toast with it.
 
 The design pages keep their own confirms (idea delete, "Edit this design", comment delete, draft Discard and Cancel editing). They moved to the Idea System Overhaul with MCO-640.
+
+### Profile (MCO-734)
+
+`/profile` is headed by the username alone: no "'s Profile", no subtitle. Sections in order: **Your worlds** (a row per world the player is in: name linking to its roadmap, "30 projects · 2 members", and their role on the right; no avatars; with none, "You are not in any world yet." and a link to Worlds; pending invitations are not repeated, they live on the Worlds page), **Admin** (superadmins only), **Sign out** ("Sign out on this device"), **Delete account** last.
 
 ### Admin (Q9)
 
