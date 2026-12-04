@@ -53,5 +53,7 @@ data class TokenProfile(
 data class MinecraftProfile(
     val uuid: String,
     val username: String,
-    val isDemoUser: Boolean = false
+    val isDemoUser: Boolean = false,
+    /** The URL of the player's active skin, from their own Minecraft profile at sign-in (MCO-722). */
+    val skinUrl: String? = null,
 )

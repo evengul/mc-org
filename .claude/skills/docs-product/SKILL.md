@@ -479,8 +479,11 @@ build still breaks it until that issue lands.
 4. **Side stripes:** a coloured left edge marks a selection (the current drill node, the open
    row), never a notice or a card. Notices follow "Notice (callout)" above.
 5. **Danger zone:** see "Destructive actions".
-6. **Avatars:** no letter-in-a-circle avatars. Names alone, until player heads are rendered
-   server-side from Mojang's skin data; never from a third-party head service (privacy).
+6. **Avatars:** no letter-in-a-circle avatars. The player's head is built (MCO-722): the face and hat
+   layer of their Minecraft skin, drawn server-side from Mojang's skin data, square with no radius,
+   24 px in the header and 32 px in the drawer, served from our own origin and never from a
+   third-party head service (privacy). Where there is no skin the name stands alone: no image, no
+   placeholder letter.
 7. **Copy, sentence by sentence:** no em dash as the joint of a sentence; use a period or a colon,
    and don't swap it for a comma. "·" only between short values ("0% gathered · 813,669 to go"),
    at most three. No *rather than* or *X, not Y* correctives: say the positive. Don't pad lists to

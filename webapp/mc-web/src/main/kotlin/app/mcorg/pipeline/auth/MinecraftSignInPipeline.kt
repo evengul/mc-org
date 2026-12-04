@@ -14,6 +14,7 @@ import app.mcorg.pipeline.auth.commonsteps.CreateTokenStep
 import app.mcorg.pipeline.auth.commonsteps.CreateUserIfNotExistsStep
 import app.mcorg.pipeline.auth.commonsteps.UpdateLastSignInStep
 import app.mcorg.pipeline.auth.domain.*
+import app.mcorg.pipeline.head.RecordSkinUrlStep
 import app.mcorg.pipeline.failure.AppFailure
 import app.mcorg.pipeline.failure.SignOutReason
 import app.mcorg.presentation.security.OAUTH_STATE_COOKIE
@@ -93,6 +94,8 @@ suspend fun ApplicationCall.handleSignIn() {
         val mcToken = GetMinecraftToken.run(xstsToken)
         val mcProfile = GetMinecraftProfileStep.run(mcToken)
         val user = CreateUserIfNotExistsStep.run(mcProfile)
+        // The player's head (MCO-722). The result is ignored: a skin we could not record never fails a sign-in.
+        RecordSkinUrlStep.process(mcProfile)
         val token = CreateTokenStep.run(user)
         AddCookieStep(response.cookies, getHost() ?: "false").run(token)
         UpdateLastSignInStep.run(user.minecraftUsername)
@@ -244,7 +247,8 @@ object GetMinecraftProfileStep : Step<String, AppFailure.ApiError, MinecraftProf
             MinecraftProfile(
                 username = response.name,
                 uuid = response.id,
-                isDemoUser = false
+                isDemoUser = false,
+                skinUrl = response.activeSkinUrl(),
             )
         }
     }

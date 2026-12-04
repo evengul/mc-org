@@ -52,6 +52,10 @@ object AppConfig {
     var minecraftBaseUrl: String = ""
     var launcherMetaBaseUrl: String = ""
 
+    // Where player skins (MCO-722) are downloaded from. Not an environment variable: it is Mojang's
+    // public texture host and only a test has a reason to move it (to WireMock). `apply` leaves it be.
+    var mojangTexturesBaseUrl: String = "https://textures.minecraft.net"
+
     // Username for the demo sign-in bypass. No default: when unset, demo sign-in fails closed.
     var demoUser: String? = null
 

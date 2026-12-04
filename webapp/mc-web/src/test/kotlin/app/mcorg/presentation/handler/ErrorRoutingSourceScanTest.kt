@@ -117,6 +117,8 @@ class ErrorRoutingSourceScanTest {
             "app/mcorg/presentation/handler/link/LinkHandler.kt",
             // A row that no longer exists is left as it is on purpose.
             "app/mcorg/pipeline/resources/PlanRowPipeline.kt",
+            // The player head image (MCO-722) is an <img> source, not a swap: a 404 means "no image", and the slot never emits one.
+            "app/mcorg/presentation/handler/ProfileHandler.kt",
             // Machine and edge endpoints: no browser, no htmx.
             "app/mcorg/presentation/handler/ReadinessHandler.kt",
             "app/mcorg/presentation/plugins/MachineEndpointAuthPlugin.kt",

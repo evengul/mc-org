@@ -115,3 +115,13 @@ To rotate without an outage the app would have to accept two values for a while;
 today. Rotate in a quiet moment: set the new value in Cloudflare and Fly within a minute of each
 other (`flyctl secrets set` without `--stage` restarts the machine), and expect a few refused
 requests in between.
+
+## Player heads: the one outbound call a signed-in route can cause (MCO-722)
+
+`GET /profile/head` and `/profile/head.png` are signed-in routes, so they are not limited per address
+(see "Not limited, deliberately"). They can still cause an outbound call, to `textures.minecraft.net`
+for the skin PNG, so that call is bounded by what it is: one download per skin (the stored head is
+current while `head_skin_url = skin_url`, and skin URLs are content-addressed), a failed attempt is
+not retried for an hour, and `FetchBudget` caps downloads at 60 per two minutes across all players.
+The skin URL itself comes from the player's own Minecraft profile at sign-in, so `sessionserver.mojang.com`
+is never called. The stored URL is checked against the texture host before every fetch.

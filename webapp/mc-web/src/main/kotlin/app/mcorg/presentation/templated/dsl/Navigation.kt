@@ -147,8 +147,9 @@ fun FlowContent.appHeader(
                         href = "/ideas"
                         +"Designs"
                     }
-                    a(classes = "app-header__link") {
+                    a(classes = "app-header__link app-header__profile") {
                         href = "/profile"
+                        playerHeadSlot("player-head--header")
                         +"Profile"
                     }
                 }
@@ -214,7 +215,10 @@ private fun FlowContent.navDrawer(
         attributes["aria-label"] = "Menu"
         div("nav-drawer__panel") {
             div("nav-drawer__top") {
-                span("nav-drawer__player") { +user.minecraftUsername }
+                span("nav-drawer__identity") {
+                    playerHeadSlot("player-head--drawer")
+                    span("nav-drawer__player") { +user.minecraftUsername }
+                }
                 button(classes = "nav-drawer__close") {
                     type = ButtonType.button
                     attributes["aria-label"] = "Close menu"
@@ -243,6 +247,21 @@ private fun FlowContent.navDrawer(
                 }
             }
         }
+    }
+}
+
+/**
+ * Where the player's head goes (MCO-722): 24 px before "Profile" in the header, 32 px before the
+ * name in the drawer. The slot is empty until it asks `/profile/head` on load, and stays empty
+ * (`:empty` hides it) when there is no head, so the name stands alone and no page render waits on
+ * Mojang. The image it receives is served from our own origin.
+ */
+private fun FlowOrPhrasingContent.playerHeadSlot(sizeClass: String) {
+    span("player-head $sizeClass") {
+        attributes["hx-get"] = "/profile/head"
+        attributes["hx-trigger"] = "load"
+        attributes["hx-swap"] = "innerHTML"
+        attributes["aria-hidden"] = "true"
     }
 }
 
