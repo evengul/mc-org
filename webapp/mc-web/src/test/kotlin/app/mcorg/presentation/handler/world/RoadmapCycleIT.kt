@@ -169,7 +169,7 @@ class RoadmapCycleIT : WithUser() {
 
         val open = client.get("/worlds/$world/roadmap") { addAuthCookie(this) }.bodyAsText()
         assertContains(open, "id=\"roadmap-cycles\"")
-        assertFalse(open.contains("SETTLED LOOPS"))
+        assertFalse(open.contains("SET BY HAND 1"), "an open loop is a question, not an order somebody chose")
 
         saveOrder(world, first = witch, waiting = cobble)
 
@@ -177,11 +177,13 @@ class RoadmapCycleIT : WithUser() {
         // pixels every time I load the roadmap page."
         val settled = client.get("/worlds/$world/roadmap") { addAuthCookie(this) }.bodyAsText()
         assertFalse(settled.contains("id=\"roadmap-cycles\""), "an answered loop is no longer a question")
-        val section = settled.substringAfter("SETTLED LOOPS · 1").substringBefore("rmg-section rmg-")
+        val section = settled.substringAfter("SET BY HAND 1").substringBefore("rmg-section rmg-")
         assertContains(section, "Witch Hut Farm")
         assertContains(section, "/worlds/$world/roadmap/cycle-order/clear", message = "still undoable")
+        assertContains(section, "Add ordering", message = "a settled loop and an added ordering share the one panel")
+        assertFalse(settled.contains("SETTLED LOOPS"), "the two panels became one")
         assertTrue(
-            settled.indexOf("SETTLED LOOPS") > settled.indexOf("id=\"roadmap-graph\""),
+            settled.indexOf("SET BY HAND") > settled.indexOf("id=\"roadmap-graph\""),
             "inside the card, not above it",
         )
     }

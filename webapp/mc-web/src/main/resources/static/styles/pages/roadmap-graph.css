@@ -39,71 +39,14 @@
 /* The roadmap's title and meta line are `pageHeading()`, above this card
    (MCO-505). The Graph / Table switcher beside them went with the Table view (MCO-529). */
 
-/* 2. Start here + graph shape ------------------------------------------------------- */
+/* 2. Graph shape --------------------------------------------------------------------- */
 
-.rmg-start {
-    display: grid;
-    grid-template-columns: 1fr 340px;
-    gap: var(--space-5);
-    align-items: start;
-}
-
-.rmg-start__main { display: flex; flex-direction: column; gap: 10px; }
-
-.rmg-start__name-row { display: flex; align-items: baseline; gap: 10px; }
-
-.rmg-start__name {
-    font-family: var(--font-ui);
-    font-size: 20px;
-    font-weight: 600;
-    color: var(--accent);
-    text-decoration: none;
-}
-
-.rmg-start__name:hover { color: var(--accent-hover); text-decoration: underline; }
-
-.rmg-start__note {
-    margin: 0;
-    font-family: var(--font-body);
-    font-size: var(--text-sm);
-    color: var(--text-muted);
-    max-width: 52ch;
-    text-wrap: pretty;
-}
-
-.rmg-start__tasks {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    max-width: 360px;
-    padding-top: var(--space-1);
-}
-
-.rmg-start__tasks-label { min-width: 44px; flex: none; }
-
-/* The bar is the flexible half of both rows: as a plain flex child it has no basis and
-   collapses to zero width, which reads as a missing component rather than a full one.
-   Layout only — the bar's appearance comes from components/progress.css, which this
-   page loads. (Both call sites pass large = true, so the height is `.progress--lg`.) */
-.rmg-start__tasks .progress,
+/* The bar is the flexible half of the terminal's progress row: as a plain flex child it has no basis
+   and collapses to zero width, which reads as a missing component rather than a full one.
+   Layout only - the bar's appearance comes from components/progress.css, which this page loads. */
 .rmg-terminal__progress .progress {
     flex: 1 1 auto;
     min-width: 0;
-}
-
-.rmg-start__tasks-count {
-    font-family: var(--font-ui);
-    font-size: 12px;
-    color: var(--text-primary);
-    white-space: nowrap;
-}
-
-.rmg-start__aside {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
-    border-left: 1px solid var(--border);
-    padding-left: var(--space-5);
 }
 
 .rmg-deflist {
@@ -253,7 +196,6 @@ a.rmg-node:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-mut
    that wrapped would push its own last line outside the box — "Small-ish netherwart farm" did
    exactly that. One line, clipped; the full name is on the project page a click away. The order
    band's nodes are fixed-height for the same reason. */
-.rmg-order .rmg-node__title,
 .rmg-node--supply .rmg-node__title,
 .rmg-node--bundle .rmg-node__title,
 .rmg-node--hand .rmg-node__title {
@@ -374,25 +316,8 @@ a.rmg-node:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-mut
 
 /* 2b. Finish these first / order / to build (MCO-571) ------------------------------------ */
 
-.rmg-finish__names { flex-wrap: wrap; }
-
-.rmg-finish__joiner {
-    font-family: var(--font-ui);
-    font-size: 15px;
-    color: var(--text-muted);
-}
-
-.rmg-finish__none {
-    font-family: var(--font-ui);
-    font-size: 20px;
-    font-weight: 600;
-    color: var(--text-primary);
-}
-
-.rmg-order,
 .rmg-tobuild { display: flex; flex-direction: column; gap: var(--space-3); }
 
-.rmg-order__head,
 .rmg-tobuild__head {
     display: flex;
     align-items: baseline;
@@ -401,7 +326,6 @@ a.rmg-node:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-mut
     flex-wrap: wrap;
 }
 
-.rmg-order__note,
 .rmg-tobuild__caveat {
     margin: 0;
     font-family: var(--font-ui);
@@ -420,12 +344,21 @@ a.rmg-node:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-mut
     font-family: var(--font-ui);
 }
 
-/* SUPPLIES is wider than the design's 156px: it names final projects in full ("Storage System
-   YAMS + Copper Library"), where the frame used hand-shortened ones. */
+/* The columns by what the table shows: a numbering and the hand list left after each step when the
+   order is total, and the action when the viewer can edit. Every row reads the one variable, so the
+   head and the rows line up. */
+.rmg-tobuild__table {
+    --rmg-mid: minmax(0, 1.1fr) 104px minmax(0, 1fr) minmax(0, 1fr) 110px;
+    --rmg-cols: var(--rmg-mid);
+}
+.rmg-tobuild__table--chain { --rmg-cols: 32px var(--rmg-mid) 120px; }
+.rmg-tobuild__table--actions { --rmg-cols: var(--rmg-mid) 120px; }
+.rmg-tobuild__table--chain.rmg-tobuild__table--actions { --rmg-cols: 32px var(--rmg-mid) 120px 120px; }
+
 .rmg-tobuild__row,
 .rmg-tobuild__sub {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 104px minmax(0, 1fr) 172px;
+    grid-template-columns: var(--rmg-cols);
     gap: 14px;
     padding: 10px 14px;
     font-size: 12px;
@@ -435,9 +368,8 @@ a.rmg-node:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-mut
 
 .rmg-tobuild__row--head {
     padding: var(--space-2) 14px;
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 600;
-    letter-spacing: 0.08em;
     color: var(--text-muted);
     background: var(--bg-raised);
 }
@@ -483,14 +415,21 @@ a.rmg-node:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-mut
 .rmg-tobuild__sub--depth-2 { padding-left: 58px; }
 .rmg-tobuild__sub--depth-3 { padding-left: 80px; }
 
-.rmg-tobuild__chain {
-    position: absolute;
-    left: 4px;
-    color: var(--text-muted);
+/* Where the order starts: the accent wash, and the words above the name. */
+.rmg-tobuild__row--start { background: var(--accent-muted); }
+.rmg-tobuild__start-label {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--accent);
 }
 
-.rmg-tobuild__name--depth-2 .rmg-tobuild__chain { left: 26px; }
-.rmg-tobuild__name--depth-3 .rmg-tobuild__chain { left: 48px; }
+.rmg-tobuild__row--before { padding-block: var(--space-2); }
+
+.rmg-tobuild__wait + .rmg-tobuild__wait { margin-top: var(--space-1); }
+.rmg-tobuild__wait-item { font-size: 11px; }
+
+/* A cell with nothing in it takes no line when the row stacks on a phone. */
+.rmg-tobuild__row > :empty { min-height: 0; }
 
 .rmg-tobuild__link {
     color: var(--text-primary);
@@ -500,15 +439,8 @@ a.rmg-node:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-mut
 .rmg-tobuild__link:hover { color: var(--accent); text-decoration: underline; }
 .rmg-tobuild__link:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-muted); }
 
-/* `gather instead ▸` (MCO-574): a fifth column, 4B's 120px, fixed so every row's grid lines up with
-   the head's. */
-.rmg-tobuild__table--actions .rmg-tobuild__row {
-    grid-template-columns: minmax(0, 1fr) 104px minmax(0, 1fr) 172px 120px;
-}
-
-.rmg-tobuild__table--grouped.rmg-tobuild__table--actions .rmg-tobuild__row {
-    grid-template-columns: minmax(0, 1fr) 172px 120px;
-}
+.rmg-tobuild__table--grouped { --rmg-cols: minmax(0, 1fr) 172px; }
+.rmg-tobuild__table--grouped.rmg-tobuild__table--actions { --rmg-cols: minmax(0, 1fr) 172px 120px; }
 
 .rmg-tobuild__gather { display: flex; justify-content: flex-end; margin: 0; }
 
@@ -548,51 +480,17 @@ a.rmg-node:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-mut
 .rmg-tobuild__unsettled { text-decoration: none; }
 .rmg-tobuild__unsettled:hover { text-decoration: underline; }
 
-/* 2c. A total order as a numbered list (MCO-544, frame 5B) ---------------------------- */
+/* The number a farm carries in a total order. */
+.rmg-tobuild__step { color: var(--text-muted); }
 
-.rmg-orderlist {
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    overflow: hidden;
-    background: var(--bg-surface);
+/* One line under the label, about the order. */
+.rmg-tobuild__order,
+.rmg-ordering__lead {
+    margin: 0;
     font-family: var(--font-ui);
-}
-
-.rmg-orderlist__row {
-    display: grid;
-    grid-template-columns: 36px minmax(0, 1fr) minmax(0, 200px) 180px;
-    gap: 14px;
-    padding: 10px 14px;
     font-size: 12px;
-    align-items: center;
-    border-bottom: 1px solid var(--border);
-    font-variant-numeric: tabular-nums;
-}
-
-.rmg-orderlist__row:last-child { border-bottom: none; }
-
-.rmg-orderlist__row--head {
-    padding: var(--space-2) 14px;
-    font-size: 10px;
-    font-weight: 600;
-    letter-spacing: 0.08em;
     color: var(--text-muted);
-    background: var(--bg-raised);
-}
-
-.rmg-orderlist__row--before { padding: var(--space-2) 14px; }
-
-/* Where the line starts: an inset accent rule rather than a fill, so the row still reads as one
-   of the list. */
-.rmg-orderlist__row--first { box-shadow: inset 3px 0 0 var(--accent); }
-.rmg-orderlist__row--first .rmg-tobuild__link,
-.rmg-orderlist__final { font-weight: 600; }
-
-/* The number a farm carries in the order list, repeated in TO BUILD so the two agree. */
-.rmg-tobuild__step {
-    display: inline-block;
-    min-width: 1.6em;
-    color: var(--text-muted);
+    text-wrap: pretty;
 }
 
 /* 3b. Nothing produces yet (MCO-544, frame 5A) ----------------------------------------
@@ -688,10 +586,7 @@ a.rmg-panelrow__card:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--
     margin-top: var(--space-1);
 }
 
-/* Grouped TO BUILD: FARM and ITEMS SUPPLIED only — the group heading says where it goes. */
-.rmg-tobuild__table--grouped .rmg-tobuild__row {
-    grid-template-columns: minmax(0, 1fr) 172px;
-}
+/* Grouped TO BUILD: farm and items supplied only; the group heading says where it goes. */
 
 .rmg-tobuild__group {
     padding: var(--space-2) 14px;
@@ -858,15 +753,6 @@ a.rmg-panelrow__card:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--
 @media (max-width: 768px) {
     .rmg-section { padding: var(--space-4); }
 
-    .rmg-start { grid-template-columns: 1fr; }
-
-    .rmg-start__aside {
-        border-left: none;
-        padding-left: 0;
-        border-top: 1px solid var(--border);
-        padding-top: var(--space-3);
-    }
-
     /* The graph panel becomes a plain vertical list: absolute positioning is dropped,
        the SVG is hidden, and the nodes fall back into document order — which is
        already sequence-then-supply. */
@@ -903,18 +789,6 @@ a.rmg-panelrow__card:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--
     .rmg-grid { grid-template-columns: 1fr; }
 
     .rmg-panel__note { position: static; width: auto !important; }
-
-    /* 5C: the numbered list needs no change at this width but the waits-on column, which folds
-       under the farm. */
-    .rmg-orderlist__row { grid-template-columns: 28px minmax(0, 1fr) auto; }
-    .rmg-orderlist__row > :nth-child(3) { grid-column: 2; grid-row: 2; }
-    .rmg-orderlist__row > :nth-child(4) { grid-column: 3; grid-row: 1; }
-    /* Nothing to fold on the header and the "before any of them" row, whose rows' "↑" reads alone. */
-    .rmg-orderlist__row--head > :nth-child(3),
-    .rmg-orderlist__row--before > :nth-child(3) { display: none; }
-    /* "67,942 yours either way" is too wide to share a line with the final project's name. */
-    .rmg-orderlist__row--final > :nth-child(2) { grid-column: 2 / 4; }
-    .rmg-orderlist__row--final > :nth-child(4) { grid-row: 2; }
 
     /* 5C: the panels stack, each keeping its bar on the shared scale. */
     .rmg-panelrow { flex-direction: column; }

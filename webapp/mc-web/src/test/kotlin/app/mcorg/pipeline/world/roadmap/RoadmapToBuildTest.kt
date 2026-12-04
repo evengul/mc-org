@@ -110,7 +110,6 @@ class RoadmapToBuildTest {
         )
         assertTrue(toBuild.rows.none { it.name == "Moss farm" }, "a finished farm is supply, not work")
         assertTrue(toBuild.rows.all { it.depth == 0 && it.waitsOn.isEmpty() }, "nothing orders them")
-        assertNull(toBuild.band, "no order, no band")
         assertTrue(toBuild.ordered.isEmpty())
     }
 
@@ -143,15 +142,11 @@ class RoadmapToBuildTest {
     }
 
     @Test
-    fun `the in-progress farms are what to finish first, and the copy says why there is no ranking`() {
+    fun `the order line says there is none when nothing orders the farms`() {
         val toBuild = toBuildOf(partiallyBuilt())
 
         assertEquals(listOf("Cobble farm", "Witch hut farm"), toBuild.inProgress.map { it.name })
-        assertEquals("◐ Both building", RoadmapToBuild.finishBadge(2))
-        val (lead, order) = RoadmapToBuild.finishNotes(toBuild)
-        assertTrue(lead.startsWith("Two of the six are already in progress."), lead)
-        assertTrue(lead.endsWith("The other four are planned or paused."), lead)
-        assertTrue(order.startsWith("None of them waits on another"), order)
+        assertEquals("They can be built in any order.", RoadmapToBuild.orderLine(toBuild, goals = 2))
     }
 
     @Test
@@ -162,7 +157,6 @@ class RoadmapToBuildTest {
         assertTrue(toBuild.inProgress.isEmpty())
         assertEquals("○ planned", toBuild.rows.single { it.name == "Witch hut farm" }.label)
         assertEquals("‖ paused", toBuild.rows.single { it.name == "Earlygame iron farm" }.label, "paused is declared")
-        assertTrue(RoadmapToBuild.finishNotes(toBuild).first().startsWith("None of the six is started yet."))
     }
 
     @Test
@@ -264,7 +258,8 @@ class RoadmapToBuildTest {
             "the paused iron farm leaves its state group to follow the cobble farm",
         )
         assertEquals(listOf(1, 2, null, null, null, null), rows.map { it.step })
-        assertEquals("waits on Cobble farm for 3,787 Cobblestone", RoadmapToBuild.waitsText(rows[1].waitsOn))
+        assertEquals("for 3,787 Cobblestone", RoadmapToBuild.waitLine(rows[1].waitsOn.single()))
+        assertEquals("Cobble farm", rows[1].waitsOn.single().name)
     }
 
     @Test
@@ -281,9 +276,7 @@ class RoadmapToBuildTest {
         val toBuild = toBuildOf(chained())
 
         assertEquals(setOf(cobble.projectId, iron.projectId), toBuild.ordered)
-        assertEquals(1, toBuild.chains)
         assertEquals(listOf("Cobble farm", "Earlygame iron farm"), toBuild.chain?.map { it.name })
-        assertNull(toBuild.band, "a numbering needs no columns")
     }
 
     @Test
@@ -338,7 +331,6 @@ class RoadmapToBuildTest {
         val toBuild = toBuildOf(partiallyBuilt(extra = listOf(covered)))
 
         assertTrue(toBuild.ordered.isEmpty())
-        assertNull(toBuild.band)
         assertTrue(toBuild.rows.all { it.depth == 0 })
     }
 
@@ -352,20 +344,17 @@ class RoadmapToBuildTest {
                 )
             )
         )
-        val band = assertNotNull(toBuild.band, "a fork is a partial order, so it keeps the band")
-        assertNull(toBuild.chain)
-        val byName = band.nodes.associateBy { it.title }
+        assertNull(toBuild.chain, "a fork is a partial order, so it is not numbered")
+        val byName = toBuild.rows.associateBy { it.name }
 
-        assertEquals(byName.getValue("Earlygame iron farm").x, byName.getValue("Wither rose farm").x)
-        assertTrue(byName.getValue("Earlygame iron farm").y != byName.getValue("Wither rose farm").y)
-        assertEquals(2, band.edges.size, "one arrow per wait, none between the two that wait")
-
-        val cobbleNode = byName.getValue("Cobble farm")
-        assertEquals(RoadmapGraphLayout.NodeKind.START, cobbleNode.kind, "where the order starts")
-        assertEquals("◐ building · nothing before it", cobbleNode.subLines.single().text)
-        assertEquals("‖ paused · waits on Cobble farm", byName.getValue("Earlygame iron farm").subLines.single().text)
-        assertTrue(band.edges.all { !it.dashed }, "derived edges are solid")
-        assertEquals("SEQUENCE · 3 OF THE 6 FARMS", band.bandCaption?.text)
+        assertEquals(0, byName.getValue("Cobble farm").depth, "where the order starts")
+        assertEquals(1, byName.getValue("Earlygame iron farm").depth)
+        assertEquals(1, byName.getValue("Wither rose farm").depth, "two farms waiting on the same one sit side by side, not under each other")
+        assertEquals("Cobble farm", byName.getValue("Earlygame iron farm").waitsOn.single().name)
+        assertEquals(
+            "A farm sits under the one it waits on. The other three can be built in any order.",
+            RoadmapToBuild.orderLine(toBuild, goals = 2),
+        )
     }
 
     @Test
@@ -381,97 +370,6 @@ class RoadmapToBuildTest {
         assertEquals((1..8).toList(), toBuild.rows.map { it.step })
     }
 
-    @Test
-    fun `a deep partial order wraps to another row of columns instead of hiding farms`() {
-        // Two roots make it partial; five levels deep is one past the four columns a row holds.
-        val links = (30..34).map { node(it, "Link $it") }
-        val other = node(40, "Side farm")
-        val final = node(99, "Megabase", ProjectState.ACTIVE)
-        val done = node(98, "Old farm", ProjectState.DONE)
-        val edges = listOf(
-            edge(final, done, "Stone", 10),
-            edge(final, links.last(), "Thing", 10),
-            edge(links[1], other, "Thing", 10),
-        ) + links.zipWithNext().map { (a, b) -> edge(b, a, "Thing", 10) }
-        val toBuild = RoadmapToBuild.of(roadmap(links + other + final + done, edges), listOf(final))
-
-        assertNull(toBuild.chain)
-        val band = assertNotNull(toBuild.band)
-        assertEquals(0, toBuild.bandHidden, "every ordered farm is drawn")
-        val deepest = band.nodes.single { it.title == "Link 34" }
-        assertTrue(deepest.y > band.nodes.single { it.title == "Link 30" }.y, "the fifth level starts a new row")
-        band.nodes.forEach { assertTrue(it.x + it.width <= band.width, "${it.title} runs off the band") }
-        assertTrue(
-            band.height - (deepest.y + deepest.height) < 62,
-            "the wrapped block holds one row, so the band ends there rather than a row lower",
-        )
-        assertTrue(band.edges.all { it.label == null }, "four columns leave no room between them for a label")
-    }
-
-    @Test
-    fun `no arrow in the band runs through a farm, whether it skips a column or wraps to the next row`() {
-        // Six deep, so it wraps; three farms at the first level, so the columns have rows; one wait
-        // skipping a column inside the first row of columns (Hopper → Link 32), and one crossing into
-        // the second row of columns to a column further right (Side farm → Link 35).
-        val links = (30..35).map { node(it, "Link $it") }
-        val side = node(40, "Side farm")
-        val hopper = node(41, "Hopper farm")
-        val final = node(99, "Megabase", ProjectState.ACTIVE)
-        val edges = listOf(
-            edge(final, links.last(), "Thing", 10),
-            edge(links[5], side, "Thing", 10),
-            edge(links[2], hopper, "Thing", 10),
-        ) + links.zipWithNext().map { (a, b) -> edge(b, a, "Thing", 10) }
-        val band = assertNotNull(RoadmapToBuild.of(roadmap(links + side + hopper + final, edges), listOf(final)).band)
-        assertEquals(8, band.nodes.size)
-
-        band.edges.forEach { edge ->
-            pointsAlong(edge.path).forEach { (x, y) ->
-                band.nodes.forEach { node ->
-                    val inside = x > node.x + 1 && x < node.x + node.width - 1 && y > node.y + 1 && y < node.y + node.height - 1
-                    assertTrue(!inside, "${edge.key} runs through ${node.title} at ($x, $y): ${edge.path}")
-                }
-            }
-            pointsAlong(edge.path).forEach { (_, y) -> assertTrue(y <= band.height, "${edge.key} runs below the band") }
-        }
-    }
-
-    /** Points every pixel or so along an SVG path made of `M`, `L` and `C`. */
-    private fun pointsAlong(path: String): List<Pair<Double, Double>> {
-        val tokens = path.split(" ").filter { it.isNotBlank() }
-        val points = mutableListOf<Pair<Double, Double>>()
-        var at = 0.0 to 0.0
-        var i = 0
-        fun num() = tokens[i++].toDouble()
-        while (i < tokens.size) {
-            when (tokens[i++]) {
-                "M" -> at = num() to num()
-                "L" -> {
-                    val to = num() to num()
-                    val steps = maxOf(1, maxOf(kotlin.math.abs(to.first - at.first), kotlin.math.abs(to.second - at.second)).toInt())
-                    (0..steps).forEach { s ->
-                        val t = s.toDouble() / steps
-                        points += (at.first + (to.first - at.first) * t) to (at.second + (to.second - at.second) * t)
-                    }
-                    at = to
-                }
-                "C" -> {
-                    val c1 = num() to num()
-                    val c2 = num() to num()
-                    val to = num() to num()
-                    (0..200).forEach { s ->
-                        val t = s / 200.0
-                        val u = 1 - t
-                        points += (u * u * u * at.first + 3 * u * u * t * c1.first + 3 * u * t * t * c2.first + t * t * t * to.first) to
-                            (u * u * u * at.second + 3 * u * u * t * c1.second + 3 * u * t * t * c2.second + t * t * t * to.second)
-                    }
-                    at = to
-                }
-                else -> error("unexpected path token in $path")
-            }
-        }
-        return points
-    }
 
     @Test
     fun `a farm feeding only another farm says which, rather than nothing`() {
@@ -505,8 +403,7 @@ class RoadmapToBuildTest {
         assertEquals(setOf("Cobble farm", "Earlygame iron farm"), unsettled)
         assertTrue(toBuild.rows.all { it.depth == 0 }, "neither is indented")
         assertTrue(toBuild.rows.all { it.waitsOn.isEmpty() })
-        assertNull(toBuild.band, "the band appears the moment the cycle becomes a chain, not before")
-        assertTrue(RoadmapToBuild.finishNotes(toBuild)[1].contains("the question above"))
+        assertEquals("Which farm comes first is not settled yet, so none of them has an order.", RoadmapToBuild.orderLine(toBuild, goals = 2))
     }
 
     @Test

@@ -384,6 +384,14 @@ private fun kotlinx.html.FlowContent.createProjectModal(worldId: Int) {
  */
 fun kotlinx.html.FlowContent.newProjectAffordance(worldId: Int, showMenu: Boolean = true) {
     if (showMenu) newProjectMenu(worldId)
+    newProjectDialogs(worldId)
+}
+
+/**
+ * The three dialogs the doors open, without the menu - for a page that draws the menu in its
+ * heading's action slot (the roadmap, MCO-725).
+ */
+fun kotlinx.html.FlowContent.newProjectDialogs(worldId: Int) {
     createProjectModal(worldId)
     schematicProjectModal(worldId)
     recordFarmModal(worldId)

@@ -17,7 +17,11 @@ import kotlinx.html.summary
 fun FlowContent.newProjectMenu(worldId: Int) {
     details("np-menu") {
         attributes["id"] = "new-project-menu"
-        summary(buttonClasses(ButtonVariant.PRIMARY, classes = "np-menu__trigger")) { +"+ New project" }
+        summary(buttonClasses(ButtonVariant.PRIMARY, classes = "np-menu__trigger")) {
+            // "+ New" on a phone, where the heading's action has a quarter of the line.
+            +"+ New"
+            span("np-menu__trigger-more") { +" project" }
+        }
         div("np-menu__panel") {
             div("np-menu__header") {
                 sectionHeading("New project · pick a door")

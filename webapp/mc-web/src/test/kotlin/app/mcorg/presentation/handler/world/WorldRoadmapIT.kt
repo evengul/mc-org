@@ -538,7 +538,8 @@ class WorldRoadmapIT : WithUser() {
         val body = client.get("/worlds/$worldId/roadmap") { addAuthCookie(this) }.bodyAsText()
 
         assertContains(body, "new-project-menu")
-        assertContains(body, "+ New project")
+        assertContains(body, "New project")
+        assertContains(body, "page-heading__actions", message = "the heading's action slot, not the world bar")
         assertContains(body, "create-project-modal")
         assertContains(body, "schematic-project-modal")
 
@@ -689,7 +690,8 @@ class WorldRoadmapIT : WithUser() {
         val table = body.substringAfter("id=\"roadmap-to-build\"", missingDelimiterValue = "")
             .substringBefore("rmg-section rmg-graph")
         // One farm, one state: grouped by where its output goes (frame 5A).
-        assertContains(table, "TO BUILD · 1 FARM · ALL PLANNED · ANY ORDER")
+        assertContains(table, "TO BUILD 1")
+        assertContains(table, "All planned. It waits on nothing.")
         assertContains(table, "/worlds/$worldId/projects/$iron")
         assertContains(table, "FEEDS STORAGE SYSTEM ONLY · 1")
         assertContains(table, "1,856 Iron Ingot")
@@ -720,9 +722,9 @@ class WorldRoadmapIT : WithUser() {
 
             val body = client.get("/worlds/$worldId/roadmap") { addAuthCookie(this) }.bodyAsText()
 
-            assertContains(body, "0 producing farms")
-            assertContains(body, "NOTHING STARTED")
-            assertContains(body, "TO BUILD · 2 FARMS · ALL PLANNED · ANY ORDER")
+            assertContains(body, "3 projects · Minecraft 1.20.1")
+            assertContains(body, "TO BUILD 2")
+            assertContains(body, "All planned. They can be built in any order.")
             assertContains(body, "FEEDS STORAGE SYSTEM ONLY · 2")
             assertContains(body, "SUPPLY · NO FARM PRODUCES YET")
             assertContains(body, "rmg-panelrow__card")
@@ -730,9 +732,67 @@ class WorldRoadmapIT : WithUser() {
             assertFalse(body.contains("from 0 farms"), "a panel no farm produces for says so in words")
             assertFalse(body.contains("class=\"rmg-panel\""), "no column, so no absolutely-positioned graph")
             assertFalse(body.contains("START HERE"), "two unordered farms have no first")
+            assertFalse(body.contains("THIS WORLD"))
 
             deleteWorld(worldId)
         }
+
+    /** MCO-725: a total order is one list, the first row says where to start, and no other panel repeats it. */
+    @Test
+    fun `a line of farms is one numbered list with the start on row one and no order panel`() = testApplication {
+        setupRoutes()
+        val worldId = createWorld("Chain World")
+        val storage = createProject(worldId, "Storage System")
+        val cobble = createProject(worldId, "Cobble Farm")
+        val iron = createProject(worldId, "Iron Farm")
+        createDemand(storage, "minecraft:iron_ingot", "Iron Ingot", 51_575)
+        createDemand(iron, "minecraft:cobblestone", "Cobblestone", 51_575)
+        createProduction(cobble, "minecraft:cobblestone", "Cobblestone")
+        createProduction(iron, "minecraft:iron_ingot", "Iron Ingot")
+
+        val body = client.get("/worlds/$worldId/roadmap") { addAuthCookie(this) }.bodyAsText()
+
+        val table = body.substringAfter("id=\"roadmap-to-build\"", missingDelimiterValue = "")
+            .substringBefore("rmg-section rmg-graph")
+        assertContains(table, "TO BUILD 2")
+        assertContains(table, "Build them in this order, before the goal.")
+        assertContains(table, "Before any of them")
+        assertContains(table, "Start here")
+        assertTrue(table.indexOf("Cobble Farm") < table.indexOf("Iron Farm"), "the farm the other waits on comes first")
+        assertContains(table, "for 51,575 Cobblestone", message = "what the iron farm waits for, under the farm's name")
+        for (gone in listOf("START HERE", "THIS WORLD", "ORDER AMONG", "rmg-start", "rmg-order\"", "rmg-orderlist")) {
+            assertFalse(body.contains(gone), "$gone is gone")
+        }
+
+        deleteWorld(worldId)
+    }
+
+    /** MCO-725: farms with no edge between them say so in one line, and nothing is numbered. */
+    @Test
+    fun `farms in any order are a list without numbers or a start`() = testApplication {
+        setupRoutes()
+        val worldId = createWorld("Any Order World")
+        val storage = createProject(worldId, "Storage System")
+        val cobble = createProject(worldId, "Cobble Farm")
+        val iron = createProject(worldId, "Iron Farm")
+        val moss = createProject(worldId, "Moss Farm")
+        createDemand(storage, "minecraft:cobblestone", "Cobblestone", 51_575)
+        createDemand(storage, "minecraft:iron_ingot", "Iron Ingot", 1_856)
+        createDemand(storage, "minecraft:moss_block", "Moss Block", 900)
+        createProduction(cobble, "minecraft:cobblestone", "Cobblestone")
+        createProduction(iron, "minecraft:iron_ingot", "Iron Ingot")
+        createProduction(moss, "minecraft:moss_block", "Moss Block")
+        runBlocking { UpdateProjectStageStep(moss).process(ProjectStage.COMPLETED) }
+
+        val body = client.get("/worlds/$worldId/roadmap") { addAuthCookie(this) }.bodyAsText()
+
+        assertContains(body, "They can be built in any order.")
+        assertFalse(body.contains("Start here"))
+        assertFalse(body.contains("Before any of them"))
+        assertFalse(body.contains("ORDER AMONG"))
+
+        deleteWorld(worldId)
+    }
 
     // ---- routing — mirrors WorldHandler ------------------------------------------
 

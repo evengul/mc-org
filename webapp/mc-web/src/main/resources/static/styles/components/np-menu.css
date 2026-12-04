@@ -97,3 +97,10 @@
         width: auto;
     }
 }
+
+/* "+ New project" reads "+ New" on a phone, where the heading's action has little of the line. */
+@media (max-width: 768px) {
+    .np-menu__trigger-more {
+        display: none;
+    }
+}

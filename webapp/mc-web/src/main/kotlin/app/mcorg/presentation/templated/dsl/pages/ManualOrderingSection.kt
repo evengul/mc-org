@@ -1,12 +1,14 @@
 package app.mcorg.presentation.templated.dsl.pages
 
 import app.mcorg.presentation.templated.dsl.sectionHeading
-import app.mcorg.presentation.templated.dsl.emptyNote
 import app.mcorg.presentation.templated.dsl.primaryButton
 import app.mcorg.presentation.templated.dsl.secondaryButton
 import app.mcorg.domain.model.project.ProjectState
 import app.mcorg.domain.model.world.ManualOrdering
 import app.mcorg.domain.model.world.OrderingCandidate
+import app.mcorg.domain.model.world.RoadmapCycleOrder
+import app.mcorg.presentation.templated.dsl.ghostButton
+import kotlinx.html.FormMethod
 import app.mcorg.domain.model.world.OrderingSource
 import app.mcorg.pipeline.world.roadmap.ordering.OrderingField
 import app.mcorg.presentation.hxDeleteWithConfirm
@@ -59,27 +61,19 @@ import kotlinx.html.textArea
 fun FlowContent.manualOrderingSection(
     worldId: Int,
     orderings: List<ManualOrdering>,
+    settledLoops: List<RoadmapCycleOrder>,
     generatedEdgeCount: Int,
     projectCount: Int,
     canEdit: Boolean,
 ) {
     val canOrder = projectCount >= 2
-    if (!canOrder && orderings.isEmpty()) return
+    val count = orderings.size + settledLoops.size
+    if (!canOrder && count == 0) return
 
     div("rmg-section rmg-ordering") {
         id = "rmg-ordering"
         div("rmg-ordering__head") {
-            sectionHeading { +"MANUAL ORDERING · ${orderings.size}" }
-            if (orderings.isNotEmpty()) {
-                span("section-note") {
-                    +if (generatedEdgeCount == 1) {
-                        "1 edge is generated from farm output. These are the ones you added by hand"
-                    } else {
-                        "$generatedEdgeCount edges are generated from farm output. " +
-                            "These are the ones you added by hand"
-                    }
-                }
-            }
+            sectionHeading { +"SET BY HAND $count" }
             if (canEdit && canOrder) {
                 secondaryButton(small = true, classes = "rmg-ordering__add") {
                     type = ButtonType.button
@@ -90,43 +84,32 @@ fun FlowContent.manualOrderingSection(
                 }
             }
         }
+        generatedLine(generatedEdgeCount, canEdit && canOrder, count == 0)?.let { line ->
+            p("rmg-ordering__lead") { +line }
+        }
 
         // The collapsed form is an empty anchor, not a hidden form: it is swapped for the real
         // thing and swapped back, so there is only ever one place the form can be.
         orderingFormSlot()
 
-        if (orderings.isEmpty()) {
-            emptyNote(emptyLine(generatedEdgeCount, canEdit))
-            return@div
-        }
-
-        orderingList(worldId, orderings, canEdit)
-
-        // Load-bearing. Without it people try to delete the generated supply edges from this
-        // roster, and the real levers are somewhere else entirely.
-        p("rmg-ordering__footer") {
-            +"A generated edge can't be removed here. Change what the farm produces, "
-            +"or what the project needs."
-        }
+        if (count > 0) orderingList(worldId, orderings, settledLoops, canEdit)
     }
 }
 
 /**
- * The empty section's one line. With generated edges on the page it carries the footer's
- * point too — where those edges are changed — since that is what someone opening an empty
- * roster is most likely looking for. The invitation to add one goes only to someone who has
- * the button.
+ * The one line under the label: where the orderings that are not here come from. With nothing set
+ * by hand it also says when to add one, to someone who has the button.
  */
-private fun emptyLine(generatedEdgeCount: Int, canEdit: Boolean): String = when (generatedEdgeCount) {
-    0 -> if (canEdit) {
-        "Nothing ordered by hand. Add one when a project has to wait for another that supplies it nothing."
-    } else {
-        "Nothing ordered by hand."
+private fun generatedLine(generatedEdgeCount: Int, canAdd: Boolean, none: Boolean): String? {
+    val parts = buildList {
+        if (none) add(if (canAdd) "Nothing is set by hand yet. Add one when a project has to wait for another that supplies it nothing." else "Nothing is set by hand.")
+        when (generatedEdgeCount) {
+            0 -> {}
+            1 -> add("The other ordering comes from farm output.")
+            else -> add("The other $generatedEdgeCount orderings come from farm output.")
+        }
     }
-    1 -> "Nothing ordered by hand. The 1 generated edge comes from farm output. Change what the farm " +
-        "produces, or what the project needs."
-    else -> "Nothing ordered by hand. The $generatedEdgeCount generated edges come from farm output. " +
-        "Change what the farm produces, or what the project needs."
+    return parts.joinToString(" ").ifEmpty { null }
 }
 
 /** The form is addressed from three other files, so its id is the one worth naming. */
@@ -336,10 +319,44 @@ fun orderingResultsFragment(
 private fun FlowContent.orderingList(
     worldId: Int,
     orderings: List<ManualOrdering>,
+    settledLoops: List<RoadmapCycleOrder>,
     canEdit: Boolean,
 ) {
     div("rmg-ordering__list") {
-        orderings.forEachIndexed { index, ordering ->
+        // A loop the player settled is an order the player chose, like the ones added below it.
+        settledLoops.forEachIndexed { index, order ->
+            div("rmg-ordering__row${if (index % 2 == 1) " rmg-ordering__row--alt" else ""}") {
+                div("rmg-ordering__pair") {
+                    a(classes = "rmg-ordering__project") {
+                        href = "/worlds/$worldId/projects/${order.firstProjectId}"
+                        +order.firstProjectName
+                    }
+                    span("rmg-ordering__arrow") { +"┄▸" }
+                    a(classes = "rmg-ordering__project") {
+                        href = "/worlds/$worldId/projects/${order.waitingProjectId}"
+                        +order.waitingProjectName
+                    }
+                }
+                div("rmg-ordering__reason-text") { span("rmg-tone-muted") { +"Settled loop. The two farms supply each other." } }
+                div("rmg-ordering__row-actions") {
+                    // The route is admin-only; a button that can only refuse is noise.
+                    if (canEdit) {
+                        form(classes = "rmg-gathering__undo") {
+                            method = FormMethod.post
+                            action = "/worlds/$worldId/roadmap/cycle-order/clear"
+                            hiddenInput { name = "first"; value = order.firstProjectId.toString() }
+                            hiddenInput { name = "waiting"; value = order.waitingProjectId.toString() }
+                            ghostButton(small = true) {
+                                type = ButtonType.submit
+                                +"Undo"
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        orderings.forEachIndexed { rawIndex, ordering ->
+            val index = rawIndex + settledLoops.size
             div("rmg-ordering__row${if (index % 2 == 1) " rmg-ordering__row--alt" else ""}") {
                 id = "rmg-ordering-row-${ordering.id}"
                 div("rmg-ordering__pair") {

@@ -157,7 +157,7 @@ class GatherInsteadIT : WithUser() {
 
         assertFalse(isGatheredInstead(w.iron))
         val body = page(w.id)
-        assertContains(body, "TO BUILD · 1 FARM")
+        assertContains(body, "TO BUILD 1")
         assertFalse(body.contains("GATHERING INSTEAD"))
 
         deleteWorld(w.id)
@@ -174,7 +174,7 @@ class GatherInsteadIT : WithUser() {
 
         val table = page(w.id).substringAfter("id=\"roadmap-to-build\"").substringBefore("rmg-section rmg-graph")
 
-        assertContains(table, "STATE")
+        assertContains(table, "State")
         assertEquals(2, table.split("Gather instead of building").size - 1)
 
         deleteWorld(w.id)

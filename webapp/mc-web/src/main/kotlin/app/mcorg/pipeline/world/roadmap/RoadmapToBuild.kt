@@ -3,11 +3,6 @@ package app.mcorg.pipeline.world.roadmap
 import app.mcorg.domain.model.project.ProjectState
 import app.mcorg.domain.model.world.Roadmap
 import app.mcorg.domain.model.world.RoadmapNode
-import app.mcorg.pipeline.world.roadmap.RoadmapGraphLayout.GraphEdge
-import app.mcorg.pipeline.world.roadmap.RoadmapGraphLayout.GraphNode
-import app.mcorg.pipeline.world.roadmap.RoadmapGraphLayout.NodeKind
-import app.mcorg.pipeline.world.roadmap.RoadmapGraphLayout.SubLine
-import app.mcorg.pipeline.world.roadmap.RoadmapGraphLayout.Tone
 import app.mcorg.pipeline.world.roadmap.RoadmapGraphLayout.format
 
 /**
@@ -33,39 +28,6 @@ import app.mcorg.pipeline.world.roadmap.RoadmapGraphLayout.format
  * the band and the graph's promised-supply ropes cannot disagree about which farms are in play.
  */
 object RoadmapToBuild {
-
-    // ---- band geometry, on the band panel's own coordinate system --------------------------
-
-    /** The card's content width: the band sits inside a section, not edge to edge. */
-    private const val BAND_WIDTH = 976
-
-    private const val BAND_LEFT = 12
-    private const val BAND_TOP = 34
-    private const val BAND_NODE_WIDTH = 240
-    private const val BAND_NODE_HEIGHT = 56
-    private const val BAND_PITCH = 62
-
-    /** Wide enough between two columns for "3,787 Cobblestone" to sit over the arrow. */
-    private const val BAND_GAP = 116
-
-    /** The tighter gap a fourth column forces; its labels are dropped rather than clipped. */
-    private const val BAND_GAP_TIGHT = 56
-    private const val BAND_BOTTOM_PADDING = 18
-
-    /** Between one row of columns and the next, when the depth wraps. */
-    private const val BAND_BLOCK_GAP = 28
-    private const val MAX_BAND_STROKE = 2.2
-
-    /** Room the in-band note needs beside the last column before it moves below the panel. */
-    private const val BAND_NOTE_MIN_WIDTH = 260
-
-    /**
-     * The band is bounded like every other strip on the page. A chain deeper than this, or a
-     * column taller, still lists every farm in the table; only the drawing stops.
-     */
-    const val MAX_BAND_COLUMNS = 4
-    const val MAX_BAND_ROWS = 4
-    const val MAX_BAND_BLOCKS = 3
 
     // ---- outputs -------------------------------------------------------------------------
 
@@ -112,12 +74,6 @@ object RoadmapToBuild {
         val promisedByTerminal: Map<Int, Long>,
         /** Farms with an edge to or from another farm still to build. */
         val ordered: Set<Int>,
-        /** Weakly connected pieces of [ordered] — "1 CHAIN OF 2". */
-        val chains: Int,
-        /** The order drawn as columns by depth; null when there is none, or when it is a [chain]. */
-        val band: RoadmapGraphLayout.Graph?,
-        /** Ordered farms the band had no room for; the table still lists them. */
-        val bandHidden: Int,
         /** How many of [rows] feed each final project directly, by project id — "16 of the 22 feed it". */
         val feedersByTerminal: Map<Int, Int> = emptyMap(),
         /**
@@ -248,19 +204,10 @@ object RoadmapToBuild {
             .mapValues { (_, edges) -> edges.sumOf { it.quantity ?: 0L } }
             .filterValues { it > 0 }
 
-        val band = if (chainIds == null) {
-            bandOf(farms.filter { it.projectId in ordered }, waitsOn, immediateBefore, farms.size, sortKey, started)
-        } else {
-            null
-        }
-
         return ToBuild(
             rows = rows,
             promisedByTerminal = promised,
             ordered = ordered,
-            chains = chainsOf(ordered, orderEdges.map { it.fromNodeId to it.toNodeId }),
-            band = band?.graph,
-            bandHidden = band?.hidden ?: 0,
             feedersByTerminal = roadmap.edges
                 .filter { it.toNodeId in farmIds && it.fromNodeId in terminalIds }
                 .groupBy { it.fromNodeId }
@@ -390,10 +337,10 @@ object RoadmapToBuild {
     fun itemsText(row: Row): String =
         row.singleItem?.let { "${format(row.items)} ${shortItemName(it)}" } ?: format(row.items)
 
-    /** "waits on Cobble farm for 3,787 Cobblestone" — one clause per farm it waits on. */
-    fun waitsText(waits: List<Wait>): String = "waits on " + waits.joinToString("; ") { wait ->
+    /** "for 3,787 Cobblestone" - what a farm waits for, under the farm's name; null for a hand-made ordering. */
+    fun waitLine(wait: Wait): String? = wait.itemName?.let { item ->
         val amount = wait.quantity?.let { "${format(it)} " } ?: ""
-        wait.itemName?.let { "${wait.name} for $amount${shortItemName(it)}" } ?: wait.name
+        "for $amount${shortItemName(item)}"
     }
 
     // ---- grouping by destination (frame 5A) ------------------------------------------------
@@ -442,242 +389,36 @@ object RoadmapToBuild {
 
     // ---- copy -----------------------------------------------------------------------------
 
+    /**
+     * The one line under TO BUILD's label, about the order among the farms. Plain sentences, no
+     * colon joints. [goals] is how many goals the world has, for "before the three goals".
+     */
+    fun orderLine(toBuild: ToBuild, goals: Int): String {
+        val total = toBuild.rows.size
+        val chain = toBuild.chain
+        return when {
+            toBuild.unsettled > 0 -> "Which farm comes first is not settled yet, so none of them has an order."
+            chain != null && chain.size == total -> "Build them in this order" + beforeGoals(goals) + "."
+            chain != null -> "Build the first ${countWord(chain.size)} in this order" + beforeGoals(goals) +
+                ". The other ${countWord(total - chain.size)} can be built in any order."
+            toBuild.ordered.isNotEmpty() && toBuild.ordered.size == total ->
+                "Each farm sits under the one it waits on."
+            toBuild.ordered.isNotEmpty() ->
+                "A farm sits under the one it waits on. The other ${countWord(total - toBuild.ordered.size)} " +
+                    "can be built in any order."
+            total == 1 -> "It waits on nothing."
+            else -> "They can be built in any order."
+        }
+    }
+
+    private fun beforeGoals(goals: Int): String = when (goals) {
+        0 -> ""
+        1 -> ", before the goal"
+        else -> ", before the ${countWord(goals)} goals"
+    }
+
     /** "six" for counts a reader takes in at a glance, digits past twelve. */
     fun countWord(n: Int): String = listOf(
         "none", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve",
     ).getOrElse(n) { n.toString() }
-
-    /** "◐ Building", "◐ Both building", "◐ All three building". */
-    fun finishBadge(inProgress: Int): String = "◐ " + when (inProgress) {
-        1 -> "Building"
-        2 -> "Both building"
-        else -> "All ${countWord(inProgress)} building"
-    }
-
-    /**
-     * The paragraphs under FINISH THESE FIRST — or, with nothing started, under the section that
-     * stands in for it.
-     *
-     * The recommendation is the one that needs no cost model: finish what is open before starting
-     * another. Which farm saves the most is a question about prices, and Seam's are only relatively
-     * calibrated (MCO-564), so the copy says that rather than ranking anyway.
-     */
-    fun finishNotes(toBuild: ToBuild): List<String> {
-        val total = toBuild.rows.size
-        val active = toBuild.inProgress.size
-        val of = countWord(total)
-        val prices = "Which of the $of takes the most off your hands is a question about prices, and the " +
-            "prices are not calibrated yet"
-        val lead = when {
-            active == 0 && total == 1 -> "The one farm left to build is not started yet."
-            active == 0 -> "${if (total == 2) "Neither of the two" else "None of the $of"} is started yet. $prices, " +
-                "so the table does not rank them. Any of them is a fine place to start."
-            active == total && total == 1 -> "The only farm left to build is already in progress."
-            active == total -> "All $of farms left to build are already in progress. $prices. Finishing " +
-                "what is open before starting another needs no prices at all."
-            else -> {
-                val rest = toBuild.rows - toBuild.inProgress.toSet()
-                val what = when (rest.map { it.label }.toSet()) {
-                    setOf(progressLabel(ProjectState.PENDING, started = false)) -> "planned"
-                    setOf(progressLabel(ProjectState.PAUSED, started = false)) -> "paused"
-                    else -> "planned or paused"
-                }
-                "${countWord(active).replaceFirstChar { it.uppercase() }} of the $of " +
-                    "${if (active == 1) "is" else "are"} already in progress. $prices. Finishing what is " +
-                    "open before starting another needs no prices at all. The other ${countWord(rest.size)} " +
-                    "${if (rest.size == 1) "is" else "are"} $what."
-            }
-        }
-
-        val waiting = toBuild.rows.count { it.waitsOn.isNotEmpty() }
-        val order = when {
-            toBuild.unsettled > 0 && waiting == 0 -> {
-                val who = if (toBuild.unsettled == total && total == 2) {
-                    "The two farms each need the other"
-                } else {
-                    "${countWord(toBuild.unsettled).replaceFirstChar { it.uppercase() }} of them need each other"
-                }
-                "$who, and which comes first is the question above. Until it is answered, nothing here has an order."
-            }
-            waiting > 0 -> {
-                val rest = if (toBuild.ordered.size < total) ", and nothing orders the rest" else ""
-                val where = if (toBuild.chain != null) "the list below numbers that order" else "the band below draws that order"
-                "${countWord(waiting).replaceFirstChar { it.uppercase() }} of them " +
-                    "${if (waiting == 1) "waits" else "wait"} on another farm still to build; $where$rest."
-            }
-            total == 1 -> "It waits on nothing, so the only question is where to spend the next session."
-            else -> "None of them waits on another, so the only question is where to " +
-                "spend the next session."
-        }
-        return listOf(lead, order)
-    }
-
-    private fun chainsOf(nodes: Set<Int>, pairs: List<Pair<Int, Int>>): Int {
-        val parent = nodes.associateWith { it }.toMutableMap()
-        fun find(x: Int): Int {
-            var root = x
-            while (parent.getValue(root) != root) root = parent.getValue(root)
-            return root
-        }
-        pairs.forEach { (a, b) -> parent[find(a)] = find(b) }
-        return nodes.map { find(it) }.toSet().size
-    }
-
-    // ---- the band (4C, 5B) -----------------------------------------------------------------
-
-    private data class Band(val graph: RoadmapGraphLayout.Graph, val hidden: Int)
-
-    /**
-     * A partial order, laid out by how many farms stand before each.
-     *
-     * Columns, not one row: a partial order can fork, and two farms waiting on the same one are
-     * not sequenced relative to each other — putting them side by side in a row would draw the
-     * very order the band exists to withhold. Past [MAX_BAND_COLUMNS] the depth wraps to another
-     * row of columns (5B) rather than being cut off. Null when nothing has order.
-     *
-     * Arrows and sub-lines follow [immediateBefore] only. Every wait is still in the table; drawn,
-     * the ones a longer path already implies ran behind the nodes between, with their labels landing
-     * between farms they had nothing to do with.
-     */
-    private fun bandOf(
-        ordered: List<RoadmapNode>,
-        waitsOn: Map<Int, List<Wait>>,
-        immediateBefore: Map<Int, List<Int>>,
-        farmCount: Int,
-        sortKey: Comparator<RoadmapNode>,
-        started: Set<Int>,
-    ): Band? {
-        if (ordered.isEmpty()) return null
-        val ids = ordered.mapTo(mutableSetOf()) { it.projectId }
-        val names = ordered.associate { it.projectId to it.projectName }
-        val before = ordered.associate { farm ->
-            farm.projectId to immediateBefore[farm.projectId].orEmpty().filter { it in ids }
-        }
-
-        val depth = depthsOf(ids, before)
-
-        val depths = (depth.values.maxOrNull() ?: 0) + 1
-        val columns = depths.coerceAtMost(MAX_BAND_COLUMNS)
-        val gap = if (columns < MAX_BAND_COLUMNS) BAND_GAP else BAND_GAP_TIGHT
-        val width = if (columns < MAX_BAND_COLUMNS) {
-            BAND_NODE_WIDTH
-        } else {
-            (BAND_WIDTH - 2 * BAND_LEFT - (columns - 1) * gap) / columns
-        }
-
-        // Rows within a depth follow the farms they wait on, so a fork does not cross itself.
-        val rowOf = mutableMapOf<Int, Int>()
-        (0 until depths.coerceAtMost(MAX_BAND_COLUMNS * MAX_BAND_BLOCKS)).forEach { level ->
-            ordered
-                .filter { depth[it.projectId] == level }
-                .sortedWith(
-                    compareBy<RoadmapNode> { farm ->
-                        before.getValue(farm.projectId).mapNotNull { rowOf[it] }.minOrNull() ?: -1
-                    }.then(sortKey)
-                )
-                .take(MAX_BAND_ROWS)
-                .forEachIndexed { row, farm -> rowOf[farm.projectId] = row }
-        }
-        val rows = (rowOf.values.maxOrNull() ?: 0) + 1
-        val blockStride = rows * BAND_PITCH + BAND_BLOCK_GAP
-
-        val nodes = ordered.filter { it.projectId in rowOf }.map { farm ->
-            val id = farm.projectId
-            val waits = before.getValue(id).mapNotNull { names[it] }.sortedBy { it.lowercase() }
-            val tail = when (waits.size) {
-                0 -> "nothing before it"
-                1 -> "waits on ${waits.single()}"
-                else -> "waits on ${waits.first()} + ${waits.size - 1} more"
-            }
-            val level = depth.getValue(id)
-            GraphNode(
-                key = "order-$id",
-                // The accent border marks where a chain starts.
-                kind = if (waits.isEmpty()) NodeKind.START else NodeKind.SEQUENCE,
-                projectId = id,
-                title = farm.projectName,
-                subLines = listOf(SubLine("${progressLabel(farm.state, id in started)} · $tail")),
-                x = BAND_LEFT + (level % MAX_BAND_COLUMNS) * (width + gap),
-                y = BAND_TOP + (level / MAX_BAND_COLUMNS) * blockStride + rowOf.getValue(id) * BAND_PITCH,
-                width = width,
-                height = BAND_NODE_HEIGHT,
-            )
-        }
-        val placed = nodes.associateBy { it.projectId!! }
-
-        fun laneBelow(block: Int) =
-            BAND_TOP + block * blockStride + (rows - 1) * BAND_PITCH + BAND_NODE_HEIGHT + BAND_BLOCK_GAP / 2
-        var lowestLane = 0
-        val edges = nodes.flatMap { to ->
-            before.getValue(to.projectId!!).mapNotNull { fromId ->
-                val from = placed[fromId] ?: return@mapNotNull null
-                val wait = waitsOn[to.projectId].orEmpty().firstOrNull { it.projectId == fromId }
-                val x1 = from.x + from.width
-                val y1 = from.y + from.height / 2
-                val x2 = to.x - 2
-                val y2 = to.y + to.height / 2
-                val fromLevel = depth.getValue(fromId)
-                val toLevel = depth.getValue(to.projectId)
-                val adjacent = fromLevel / MAX_BAND_COLUMNS == toLevel / MAX_BAND_COLUMNS && toLevel == fromLevel + 1
-                val path = when {
-                    // Anything but the next column of the same block — a wait that skips a column,
-                    // or crosses into the next row of columns — would cut through the farms in
-                    // between. It runs only where no farm is: out into the column gap beside the
-                    // source, along the gap under the source's block, and back along the column gap
-                    // beside the target.
-                    !adjacent -> {
-                        val xr = x1 + minOf(gap / 2, (BAND_WIDTH - x1) / 2)
-                        val xl = to.x - minOf(gap / 2, to.x / 2)
-                        val lane = laneBelow(fromLevel / MAX_BAND_COLUMNS).also { lowestLane = maxOf(lowestLane, it) }
-                        "M $x1 $y1 L $xr $y1 L $xr $lane L $xl $lane L $xl $y2 L $x2 $y2"
-                    }
-                    y1 == y2 -> "M $x1 $y1 L $x2 $y2"
-                    else -> {
-                        val bend = (x2 - x1) / 2
-                        "M $x1 $y1 C ${x1 + bend} $y1 ${x2 - bend} $y2 $x2 $y2"
-                    }
-                }
-                GraphEdge(
-                    key = "order-$fromId-${to.projectId}",
-                    path = path,
-                    // Lighter than the supply graph's ropes: the band's arrows say "before", not "how
-                    // much", and at full weight a 3,787-item hop carried an arrowhead half a node tall.
-                    strokeWidth = RoadmapGraphLayout.strokeWidthFor(wait?.quantity).coerceAtMost(MAX_BAND_STROKE),
-                    // A hand-made ordering carries no material — the legend's ┄, as everywhere else.
-                    dashed = wait?.itemName == null,
-                    label = wait?.itemName?.takeIf { adjacent && y1 == y2 && gap == BAND_GAP }?.let { item ->
-                        val amount = wait.quantity?.let { "${format(it)} " } ?: ""
-                        RoadmapGraphLayout.EdgeLabel("$amount${shortItemName(item)}", (x1 + x2) / 2, y1 - 10, "middle")
-                    },
-                )
-            }
-        }
-
-        // To the lowest farm drawn — a wrapped block can hold fewer rows than the first — or the
-        // lowest lane an edge runs along, whichever is further down.
-        val height = maxOf(nodes.maxOf { it.y + it.height } + BAND_BOTTOM_PADDING, lowestLane + BAND_BOTTOM_PADDING / 2)
-        val right = nodes.filter { it.y < BAND_TOP + blockStride }.maxOf { it.x + it.width }
-        val noteInside = BAND_WIDTH - right - 28 - BAND_LEFT >= BAND_NOTE_MIN_WIDTH
-
-        val graph = RoadmapGraphLayout.Graph(
-            nodes = nodes,
-            edges = RoadmapGraphLayout.dropCollidingLabels(edges, nodes),
-            groups = emptyList(),
-            rails = emptyList(),
-            width = BAND_WIDTH,
-            height = height,
-            bandCaption = RoadmapGraphLayout.BandCaption(
-                "SEQUENCE · ${ordered.size} OF THE ${farmCount} FARMS",
-                x = BAND_LEFT,
-                y = 10,
-            ),
-            bundled = false,
-            note = if (noteInside) {
-                RoadmapGraphLayout.BandNote(x = right + 28, y = BAND_TOP + 6, width = BAND_WIDTH - right - 28 - BAND_LEFT)
-            } else {
-                null
-            },
-        )
-        return Band(graph, hidden = ordered.size - nodes.size)
-    }
 }
