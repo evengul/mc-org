@@ -44,7 +44,8 @@ suspend fun ApplicationCall.handleGetWorldSettings() {
         return
     }
 
-    val statusFilter = status ?: InvitationStatusFilter.PENDING
+    // The page lists pending invitations as rows among the members; the history is fetched on demand.
+    val statusFilter = InvitationStatusFilter.PENDING
 
     val dataResult = handleGetSettingsPageData(worldId, statusFilter)
     if (dataResult is Result.Failure) {

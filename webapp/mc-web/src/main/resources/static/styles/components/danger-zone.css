@@ -5,6 +5,7 @@
    ======================================== */
 
 .danger-zone {
+    scroll-margin-top: calc(56px + var(--space-4));
     border-top: 1px solid var(--border);
     padding-top: var(--space-5);
     display: flex;

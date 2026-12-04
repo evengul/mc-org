@@ -8,7 +8,7 @@ import app.mcorg.presentation.templated.dsl.fieldError
 import app.mcorg.presentation.templated.dsl.BadgeVariant
 import app.mcorg.presentation.templated.dsl.Link
 import app.mcorg.presentation.templated.dsl.badge
-import app.mcorg.presentation.templated.dsl.section
+import app.mcorg.presentation.templated.dsl.settingsSection
 import app.mcorg.webhook.WebhookDeliveryScope
 import app.mcorg.webhook.WebhookSubscription
 import kotlinx.html.*
@@ -54,9 +54,10 @@ fun discordConnections(subscriptions: List<WebhookSubscription>, seamDiscordUrl:
 }
 
 fun DIV.discordSection(data: SettingsPageData) {
-    section(
+    settingsSection(
+        id = "discord",
         title = "Discord",
-        subtitle = "Connect this world's notifications to a Discord channel.",
+        subtitle = "Posts this world's events to a Discord channel.",
     ) {
         div("section__card") {
             id = "discord-section"
@@ -99,7 +100,7 @@ private fun FlowContent.connectDiscordForm(worldId: Int) {
                 div("input-group") {
                     label {
                         htmlFor = "discord-channel-id-input"
-                        +"Discord Channel ID"
+                        +"Discord channel ID"
                         span("required-indicator") { +"*" }
                     }
                     input(type = InputType.text, name = "channel_id", classes = "form-control") {
@@ -144,7 +145,7 @@ private fun FlowContent.discordConnectionsList(worldId: Int, connections: List<D
                 li("person-row") {
                     id = "empty-discord-connections-list"
                     div("person-row__start") {
-                        p("subtle") { +"No Discord channels connected yet." }
+                        p("subtle") { +"No channel is connected." }
                     }
                 }
                 return@ul

@@ -2,6 +2,7 @@ package app.mcorg.presentation.templated.dsl
 
 import kotlinx.html.FlowContent
 import kotlinx.html.div
+import kotlinx.html.id
 import kotlinx.html.p
 
 /**
@@ -16,9 +17,11 @@ import kotlinx.html.p
 fun FlowContent.dangerZone(
     title: String,
     sentence: String,
+    id: String? = null,
     block: FlowContent.() -> Unit,
 ) {
     div("danger-zone") {
+        if (id != null) this.id = id
         sectionHeading(title, classes = "danger-zone__title")
         p("danger-zone__sentence") { +sentence }
         div("danger-zone__content") {

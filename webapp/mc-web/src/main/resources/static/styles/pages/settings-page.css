@@ -1,7 +1,78 @@
 /* ==========================================================================
    WORLD SETTINGS PAGE
-   Stacked sections: General · Invitations · Members · Danger zone
+   Stacked sections behind an index: General · Members · Discord · Connected server · Delete world
    ========================================================================== */
+
+/* --- Index and layout (MCO-731) ---
+   From three sections up the page has an index: a left column on desktop, a row of jump links
+   under the heading on a phone. Without one the sections stack as they always did. */
+
+.settings-layout--indexed {
+    display: grid;
+    grid-template-columns: 180px minmax(0, 1fr);
+    gap: var(--space-6);
+    align-items: start;
+}
+
+.settings-index {
+    position: sticky;
+    top: calc(56px + var(--space-4));
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.settings-index__link {
+    display: block;
+    padding: var(--space-2) var(--space-3);
+    border-left: 2px solid transparent;
+    font-family: var(--font-ui);
+    font-size: var(--text-sm);
+    color: var(--text-muted);
+    text-decoration: none;
+}
+
+.settings-index__link:hover {
+    color: var(--text-primary);
+}
+
+/* The current section: bolder and ruled, so it does not rest on colour alone. */
+.settings-index__link[aria-current="true"] {
+    border-left-color: var(--accent);
+    color: var(--text-primary);
+    font-weight: 600;
+}
+
+@media (max-width: 767px) {
+    .settings-layout--indexed {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-4);
+    }
+
+    .settings-index {
+        position: static;
+        flex-direction: row;
+        gap: var(--space-2);
+        overflow-x: auto;
+        padding-bottom: var(--space-1);
+    }
+
+    .settings-index__link {
+        flex-shrink: 0;
+        min-height: 44px;
+        display: inline-flex;
+        align-items: center;
+        border-left: none;
+        border-bottom: 2px solid transparent;
+        padding-inline: var(--space-3);
+        white-space: nowrap;
+    }
+
+    .settings-index__link[aria-current="true"] {
+        border-bottom-color: var(--accent);
+    }
+}
 
 /* --- Sections (stacked) --- */
 
@@ -53,30 +124,100 @@
     line-height: 1.5;
 }
 
-/* --- Send invitation form --- */
+/* --- One Save per section (MCO-731) --- */
 
-.send-invitation {
+.settings-form--general {
+    gap: var(--space-4);
+}
+
+.settings-form--general .input-group {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+}
+
+.settings-form__save {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    flex-wrap: wrap;
+}
+
+/* Amber, and the words carry the state: colour is never the only signal. */
+.settings-form__unsaved {
+    font-family: var(--font-ui);
+    font-size: var(--text-sm);
+    color: var(--amber);
+}
+
+.settings-form__saved {
+    font-family: var(--font-ui);
+    font-size: var(--text-sm);
+    color: var(--text-muted);
+}
+
+/* --- Members: names in mono, a role select that answers in words --- */
+
+.person-row__name--mono {
+    font-family: var(--font-ui);
+}
+
+.person-row__role {
+    font-family: var(--font-ui);
+    font-size: var(--text-sm);
+    color: var(--text-muted);
+}
+
+.member-role-form {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: var(--space-2);
+    flex-wrap: wrap;
+}
+
+.member-role-form__status {
+    font-family: var(--font-ui);
+    font-size: var(--text-sm);
+    color: var(--text-muted);
+}
+
+.member-role-form .form-error:empty {
+    display: none;
+}
+
+/* --- Invite a player --- */
+
+.section__card > .person-row-list + .invite-player {
+    margin-top: var(--space-5);
+    padding-top: var(--space-4);
+    border-top: 1px solid var(--border);
+}
+
+.invite-player {
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
 }
 
-.send-invitation h3 {
-    margin: 0;
+.invite-player__label {
+    display: block;
     font-family: var(--font-ui);
-    font-size: 15px;
-    font-weight: 500;
-    color: var(--text-primary);
+    font-size: var(--text-label);
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-muted);
 }
 
-.send-invitation__inputs {
+.invite-player__inputs {
     display: flex;
     flex-direction: row;
     flex-wrap: wrap;
     gap: var(--space-4);
 }
 
-.send-invitation__inputs .input-group {
+.invite-player__inputs .input-group {
     display: flex;
     flex-direction: column;
     flex-grow: 1;
@@ -84,36 +225,26 @@
     gap: var(--space-1);
 }
 
-.send-invitation__inputs .input-group label {
+.invite-player__inputs .input-group label {
     font-size: var(--text-sm);
     color: var(--text-primary);
     font-weight: 500;
 }
 
-.send-invitation__actions {
+.invite-player__actions {
     display: flex;
-    justify-content: flex-end;
+    align-items: center;
+    gap: var(--space-3);
+    flex-wrap: wrap;
     margin-top: var(--space-2);
 }
 
-/* --- Invitation list section --- */
-
-.invitations-list-section {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-3);
+.invite-player__history {
+    font-size: var(--text-sm);
 }
 
-.invitations-list-section h3 {
-    margin: 0;
-    font-family: var(--font-ui);
-    font-size: 15px;
-    font-weight: 500;
-    color: var(--text-primary);
-}
-
-.invitation-status-filter {
-    margin: var(--space-1) 0 var(--space-2);
+#invitation-history:empty {
+    display: none;
 }
 
 .person-row__info > .row {
@@ -159,7 +290,7 @@
     color: var(--text-primary);
 }
 
-/* .send-invitation__form, .connect-discord__form and .connect-server__form are left unstyled on
+/* .invite-player__form, .connect-discord__form and .connect-server__form are left unstyled on
    purpose: plain blocks. A flex column with a gap stacks with .form-error's reserved
    height and margin and the actions' margin, roughly doubling the space above each button. That
    rule existed, never applied while the class was mis-set as the form's action, and was dropped
@@ -248,14 +379,10 @@
     }
 }
 
-/* --- Mobile collapse for send-invitation actions --- */
+/* --- Mobile: the invite button spans the row --- */
 
 @media (max-width: 767px) {
-    .send-invitation__actions {
-        justify-content: stretch;
-    }
-
-    .send-invitation__actions .btn {
+    .invite-player__actions .btn--primary {
         width: 100%;
     }
 }

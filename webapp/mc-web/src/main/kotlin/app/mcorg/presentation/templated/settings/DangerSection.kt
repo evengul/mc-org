@@ -14,6 +14,7 @@ import kotlinx.html.classes
 fun DIV.dangerSection(world: World, projectCount: Int, memberCount: Int) {
     dangerZone(
         title = "Delete world",
+        id = "delete",
         sentence = worldDeletionSentence(projectCount, memberCount),
     ) {
         dangerButton {

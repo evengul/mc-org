@@ -8,7 +8,7 @@ import app.mcorg.pipeline.world.invitations.InvitationStatusFilter
 import app.mcorg.pipeline.world.settings.getStatusFromURL
 import app.mcorg.presentation.handler.handlePipeline
 import app.mcorg.presentation.hxOutOfBands
-import app.mcorg.presentation.templated.settings.renderInvitationStatusFilterOob
+import app.mcorg.presentation.templated.settings.invitationHistoryControlOob
 import app.mcorg.presentation.utils.getInviteId
 import app.mcorg.presentation.utils.getWorldId
 import app.mcorg.presentation.utils.respondHtml
@@ -20,27 +20,11 @@ suspend fun ApplicationCall.handleCancelInvitation() {
     val worldId = this.getWorldId()
     val invitationId = this.getInviteId()
 
-    val selectedStatus = this.getStatusFromURL()
-
     handlePipeline(
+        // The row leaves by hx-swap="delete"; this redraws the count of past invitations, which
+        // the cancelled one has just joined.
         onSuccess = { result ->
-            val mainContent = renderInvitationStatusFilterOob(worldId, result, selectedStatus)
-            if ((selectedStatus == InvitationStatusFilter.PENDING && result.pending == 0) ||
-                (selectedStatus == InvitationStatusFilter.ALL && result.all == 0)) {
-                respondHtml(
-                    mainContent + createHTML().ul {
-                        hxOutOfBands("afterbegin:#invitation-list")
-                        li {
-                            id = "empty-invitations-list"
-                            p("subtle") {
-                                +"No invitations found with this status."
-                            }
-                        }
-                    }
-                )
-            } else {
-                respondHtml(mainContent)
-            }
+            respondHtml(invitationHistoryControlOob(worldId, result.all - result.pending))
         }
     ) {
         cancelInviteStep.run(worldId to invitationId)
