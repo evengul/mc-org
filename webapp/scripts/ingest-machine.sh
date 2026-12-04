@@ -31,6 +31,10 @@ APP="mcorg"
 REGION="arn"
 # Match the web container's heap ceiling; the original ENTRYPOINT's -Xmx is
 # dropped when we override it, so set it here. Ingestion parses server jars.
+#
+# The machine is 2 GB (--vm-memory 2048 below, and in prod.yml's ingest-scheduler)
+# because ingestion runs Mojang's data generator as a second JVM beside this one,
+# capped at -Xmx512m and measured at <= 470 MB RSS (RunDataGeneratorStep, MCO-706).
 ENTRYPOINT_CMD="java -Xmx768m -cp /app/mcorg.jar app.mcorg.cli.IngestServerFilesKt"
 
 # Non-secret env. DB_PASSWORD is an app secret and is injected automatically —
@@ -115,7 +119,7 @@ if [[ "$MODE" == "once" ]]; then
     --region "$REGION" \
     --restart no \
     --rm \
-    --vm-memory 1024 \
+    --vm-memory 2048 \
     --entrypoint "$ENTRYPOINT_CMD" \
     "${ENV_ARGS[@]}"
 else
@@ -125,7 +129,7 @@ else
     --region "$REGION" \
     --schedule daily \
     --restart no \
-    --vm-memory 1024 \
+    --vm-memory 2048 \
     --entrypoint "$ENTRYPOINT_CMD" \
     "${ENV_ARGS[@]}"
 fi

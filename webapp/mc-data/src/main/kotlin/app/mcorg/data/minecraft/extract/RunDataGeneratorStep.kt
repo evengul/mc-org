@@ -1,0 +1,107 @@
+package app.mcorg.data.minecraft.extract
+
+import app.mcorg.data.minecraft.failure.ExtractionFailure
+import app.mcorg.domain.model.minecraft.MinecraftVersion
+import app.mcorg.pipeline.Result
+import app.mcorg.pipeline.Step
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.slf4j.LoggerFactory
+import java.nio.file.Files
+import java.nio.file.Path
+import java.util.concurrent.TimeUnit
+import kotlin.io.path.exists
+import kotlin.io.path.readLines
+
+/** Where the server jar is, and the extraction directory the reports are written under. */
+data class DataGeneratorInput(
+    val version: MinecraftVersion.Release,
+    val serverJar: Path,
+    val extractionRoot: Path,
+)
+
+/**
+ * Runs Mojang's data generator (`net.minecraft.data.Main --reports`) on a server jar, writing its
+ * reports to [DataGeneratorReports.reportsDir] inside the extraction directory (MCO-706).
+ *
+ * The reports carry what the jar's `data/` folder does not: the item registry (`registries.json`,
+ * every version) and each item's default components, stack size among them (1.20.5 and later).
+ *
+ * Everything the run writes, including the libraries the bundler unpacks into its working
+ * directory, stays inside the extraction directory, so the existing [app.mcorg.data.minecraft.DeleteFileStep]
+ * removes it with the rest.
+ *
+ * It runs as a second JVM beside the ingest JVM, which is why the heap is capped. Measured on one
+ * core (as on the ingest machine): 512 MB gives 417–466 MB peak RSS and 10–26 s from 1.18 to 26.3.
+ * At 1 GB, 1.18 peaked at 1.25 GB RSS, which does not fit beside the 768 MB ingest JVM on a 2 GB
+ * machine. At 256 MB, it spent 138 s collecting garbage.
+ */
+data object RunDataGeneratorStep : Step<DataGeneratorInput, ExtractionFailure, Unit> {
+    private val logger = LoggerFactory.getLogger(this.javaClass)
+
+    private const val HEAP = "-Xmx512m"
+    private const val TIMEOUT_MINUTES = 5L
+
+    override suspend fun process(input: DataGeneratorInput): Result<ExtractionFailure, Unit> = withContext(Dispatchers.IO) {
+        val workDir = DataGeneratorReports.workDir(input.extractionRoot)
+        Files.createDirectories(workDir)
+        val log = workDir.resolve("generator.log")
+
+        // The JVM this process runs on, not whatever `java` is on PATH: the image has one JDK,
+        // and a developer's shell may point somewhere else.
+        val java = Path.of(System.getProperty("java.home"), "bin", "java").toString()
+        val command = listOf(
+            java, HEAP, "-XX:+UseSerialGC",
+            "-DbundlerMainClass=net.minecraft.data.Main",
+            "-jar", input.serverJar.toAbsolutePath().toString(),
+            "--reports",
+            "--output", DataGeneratorReports.outputDir(input.extractionRoot).toAbsolutePath().toString(),
+        )
+
+        val started = System.nanoTime()
+        val process = try {
+            ProcessBuilder(command)
+                .directory(workDir.toFile())
+                .redirectErrorStream(true)
+                // To a file, never an undrained pipe: a full pipe buffer blocks the child forever.
+                .redirectOutput(log.toFile())
+                .start()
+        } catch (e: Exception) {
+            logger.error("Could not start the data generator for {}", input.version, e)
+            return@withContext Result.failure(ExtractionFailure.DataGeneratorFailed(input.version, "could not start: ${e.message}"))
+        }
+
+        val finished = try {
+            process.waitFor(TIMEOUT_MINUTES, TimeUnit.MINUTES)
+        } finally {
+            if (process.isAlive) process.destroyForcibly()
+        }
+        val seconds = (System.nanoTime() - started) / 1_000_000_000
+
+        when {
+            !finished -> failure(input, "timed out after $TIMEOUT_MINUTES minutes", log)
+            process.exitValue() != 0 -> failure(input, "exited with ${process.exitValue()}", log)
+            !DataGeneratorReports.registries(input.extractionRoot).exists() ->
+                failure(input, "finished without writing registries.json", log)
+            else -> {
+                logger.info("Data generator wrote the reports for {} in {} s.", input.version, seconds)
+                Result.success()
+            }
+        }
+    }
+
+    private fun failure(input: DataGeneratorInput, reason: String, log: Path): Result<ExtractionFailure, Unit> {
+        // The generator's own output is Minecraft's log: public game data, no user content.
+        val tail = runCatching { log.readLines().takeLast(20).joinToString("\n") }.getOrDefault("(no log)")
+        logger.error("Data generator for {} {}. Last lines of its log:\n{}", input.version, reason, tail)
+        return Result.failure(ExtractionFailure.DataGeneratorFailed(input.version, reason))
+    }
+}
+
+/** Where [RunDataGeneratorStep] puts things inside an extraction directory. */
+object DataGeneratorReports {
+    fun workDir(extractionRoot: Path): Path = extractionRoot.resolve("generator")
+    fun outputDir(extractionRoot: Path): Path = workDir(extractionRoot).resolve("out")
+    fun reportsDir(extractionRoot: Path): Path = outputDir(extractionRoot).resolve("reports")
+    fun registries(extractionRoot: Path): Path = reportsDir(extractionRoot).resolve("registries.json")
+}

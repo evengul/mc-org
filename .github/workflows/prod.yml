@@ -109,7 +109,7 @@ jobs:
             | xargs -r -n1 flyctl machine destroy -a mcorg --force
           flyctl machine run ghcr.io/${{ github.repository }}:sha-${{ github.sha }} \
             --app mcorg --name ingest-scheduler \
-            --region arn --schedule daily --restart no --vm-memory 1024 \
+            --region arn --schedule daily --restart no --vm-memory 2048 \
             --entrypoint "java -Xmx768m -cp /app/mcorg.jar app.mcorg.cli.IngestServerFilesKt" \
             --env DB_URL="${{ vars.DB_URL }}" \
             --env DB_USER="${{ vars.DB_USER }}" \

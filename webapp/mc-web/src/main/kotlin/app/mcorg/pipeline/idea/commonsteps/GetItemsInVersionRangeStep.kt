@@ -44,11 +44,17 @@ object GetItemsInVersionRangeStep : Step<MinecraftVersionRange, AppFailure.Datab
 }
 
 
+/**
+ * Only ids that are items (MCO-706). This catalog is what search and the design wizard offer as
+ * things to gather, and a block with no item form (a wall sign, `beetroots`, a candle cake) is not
+ * one: it can only ever be planned as creative-only. `IS NOT FALSE` rather than `IS TRUE` because
+ * a version not yet re-ingested has `is_item` NULL and should keep every id it had.
+ */
 private fun getQuery(range: MinecraftVersionRange): String {
     @Language("SQL")
     val sql = when (range) {
-        is MinecraftVersionRange.Unbounded -> "select distinct item_id, item_name from minecraft_items order by item_name"
-        else -> "select distinct item_id, item_name, version from minecraft_items order by item_name"
+        is MinecraftVersionRange.Unbounded -> "select distinct item_id, item_name from minecraft_items where is_item is not false order by item_name"
+        else -> "select distinct item_id, item_name, version from minecraft_items where is_item is not false order by item_name"
     }
 
     return sql

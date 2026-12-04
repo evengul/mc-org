@@ -10,12 +10,14 @@ import com.github.tomakehurst.wiremock.junit5.WireMockTest
 import com.github.tomakehurst.wiremock.stubbing.Scenario
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.BeforeEach
-import java.io.InputStream
 import java.net.URI
 import java.nio.file.Path
 import java.security.MessageDigest
+import kotlin.io.path.deleteIfExists
+import kotlin.io.path.exists
 import kotlin.io.path.listDirectoryEntries
 import kotlin.io.path.name
+import kotlin.io.path.readBytes
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -62,34 +64,43 @@ class GetServerFileStepTest {
     fun `accepts a download whose SHA-1 matches and serves the verified bytes`() = runBlocking {
         val result = GetServerFileStep.process(resolvedJar(sha1Of(payload)))
 
-        val success = assertIs<Result.Success<Pair<MinecraftVersion.Release, InputStream>>>(result)
-        val (resolvedVersion, stream) = success.value
-        assertEquals(version, resolvedVersion)
-        stream.use { assertContentEquals(payload, it.readAllBytes()) }
+        val jar = assertIs<Result.Success<Path>>(result).value
+        try {
+            assertContentEquals(payload, jar.readBytes())
+        } finally {
+            jar.deleteIfExists()
+        }
     }
 
     @Test
     fun `SHA-1 comparison is case-insensitive`() = runBlocking {
         val result = GetServerFileStep.process(resolvedJar(sha1Of(payload).uppercase()))
 
-        val success = assertIs<Result.Success<Pair<MinecraftVersion.Release, InputStream>>>(result)
-        success.value.second.use { assertContentEquals(payload, it.readAllBytes()) }
+        val jar = assertIs<Result.Success<Path>>(result).value
+        try {
+            assertContentEquals(payload, jar.readBytes())
+        } finally {
+            jar.deleteIfExists()
+        }
     }
 
+    /**
+     * The verified jar outlives the step because extraction reads it and the data generator then
+     * runs on it (MCO-706). So the caller owns it: it is the only temp file the step leaves, and
+     * it is still there for the caller to delete.
+     */
     @Test
-    fun `no temp file survives consuming and closing the stream`() = runBlocking {
-        // On Linux DELETE_ON_CLOSE unlinks the file already at open (the fd stays readable),
-        // on other platforms at close — either way nothing may remain afterwards.
+    fun `a verified download is left on disk for the caller, and is the only temp file`() = runBlocking {
         val before = downloadTempFiles()
 
-        val result = GetServerFileStep.process(resolvedJar(sha1Of(payload)))
-        val success = assertIs<Result.Success<Pair<MinecraftVersion.Release, InputStream>>>(result)
-        success.value.second.use { it.readAllBytes() }
+        val jar = assertIs<Result.Success<Path>>(GetServerFileStep.process(resolvedJar(sha1Of(payload)))).value
 
-        assertTrue(
-            (downloadTempFiles() - before).isEmpty(),
-            "Expected no temp file to remain after the stream is consumed and closed"
-        )
+        try {
+            assertTrue(jar.exists(), "the caller deletes the jar, so the step must not")
+            assertEquals(setOf(jar.name), downloadTempFiles() - before)
+        } finally {
+            jar.deleteIfExists()
+        }
     }
 
     @Test
@@ -155,8 +166,12 @@ class GetServerFileStepTest {
 
         val result = GetServerFileStep.process(resolvedJar(sha1Of(payload), path = "/flaky.jar"))
 
-        val success = assertIs<Result.Success<Pair<MinecraftVersion.Release, InputStream>>>(result)
-        success.value.second.use { assertContentEquals(payload, it.readAllBytes()) }
+        val jar = assertIs<Result.Success<Path>>(result).value
+        try {
+            assertContentEquals(payload, jar.readBytes())
+        } finally {
+            jar.deleteIfExists()
+        }
         wireMock.verifyThat(2, WireMock.getRequestedFor(WireMock.urlEqualTo("/flaky.jar")))
     }
 }

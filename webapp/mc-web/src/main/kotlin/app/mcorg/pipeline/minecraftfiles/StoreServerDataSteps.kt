@@ -11,6 +11,7 @@ import app.mcorg.pipeline.SafeSQL
 import app.mcorg.pipeline.TransactionConnection
 import app.mcorg.pipeline.failure.AppFailure
 import org.slf4j.LoggerFactory
+import java.sql.Types
 
 data object StoreMinecraftDataStep : Step<ServerData, AppFailure.DatabaseError, Unit> {
     override suspend fun process(input: ServerData): Result<AppFailure.DatabaseError, Unit> {
@@ -21,7 +22,7 @@ data object StoreMinecraftDataStep : Step<ServerData, AppFailure.DatabaseError, 
                 override suspend fun process(input: ServerData): Result<AppFailure.DatabaseError, Unit> {
                     StoreMinecraftVersionStep(connection).process(input.version)
 
-                    StoreMinecraftItemDataStep(connection).process(input.version to input.items)
+                    StoreMinecraftItemDataStep(connection).process(StoredItems(input.version, input.items, input.itemFacts))
 
                     StoreResourceSourcesStep(connection).process(input.version to input.sources)
 
@@ -52,11 +53,17 @@ private data class StoreMinecraftVersionStep(val connection: TransactionConnecti
     }
 }
 
-private data class StoreMinecraftItemDataStep(val connection: TransactionConnection) : Step<Pair<MinecraftVersion.Release, List<MinecraftId>>, AppFailure.DatabaseError, Unit> {
-    override suspend fun process(input: Pair<MinecraftVersion.Release, List<MinecraftId>>): Result<AppFailure.DatabaseError, Unit> {
+private data class StoredItems(
+    val version: MinecraftVersion.Release,
+    val itemsAndTags: List<MinecraftId>,
+    val itemFacts: ItemFacts?,
+)
+
+private data class StoreMinecraftItemDataStep(val connection: TransactionConnection) : Step<StoredItems, AppFailure.DatabaseError, Unit> {
+    override suspend fun process(input: StoredItems): Result<AppFailure.DatabaseError, Unit> {
         val logger = LoggerFactory.getLogger(javaClass)
         return try {
-            val (version, itemsAndTags) = input
+            val (version, itemsAndTags, itemFacts) = input
 
             val tags = itemsAndTags.filterIsInstance<MinecraftTag>().distinctBy { it.id }
             val tagItems = tags.flatMap { it.content }
@@ -114,17 +121,29 @@ private data class StoreMinecraftItemDataStep(val connection: TransactionConnect
             // filter, and it buys the ability to ever correct a name. It is not a nightly cost
             // either: an unchanged version is skipped in GetServerFilesPipeline long before this
             // statement, so this only runs on the forced re-ingest a rename needs anyway.
+            //
+            // max_stack_size and is_item (MCO-706) are in both the SET and the guard. With only
+            // item_name in the guard, the re-ingest that fills them would match every existing row,
+            // find its name unchanged, and leave both columns empty.
             DatabaseSteps.batchUpdate<Item>(
                 sql = SafeSQL.insert("""
-                    INSERT INTO minecraft_items (version, item_id, item_name)
-                    VALUES (?, ?, ?)
-                    ON CONFLICT (version, item_id) DO UPDATE SET item_name = EXCLUDED.item_name
-                    WHERE minecraft_items.item_name IS DISTINCT FROM EXCLUDED.item_name
+                    INSERT INTO minecraft_items (version, item_id, item_name, max_stack_size, is_item)
+                    VALUES (?, ?, ?, ?, ?)
+                    ON CONFLICT (version, item_id) DO UPDATE SET
+                        item_name = EXCLUDED.item_name,
+                        max_stack_size = EXCLUDED.max_stack_size,
+                        is_item = EXCLUDED.is_item
+                    WHERE (minecraft_items.item_name, minecraft_items.max_stack_size, minecraft_items.is_item)
+                        IS DISTINCT FROM (EXCLUDED.item_name, EXCLUDED.max_stack_size, EXCLUDED.is_item)
                 """.trimIndent()),
                 parameterSetter = { statement, item ->
                     statement.setString(1, version.toString())
                     statement.setString(2, item.id)
                     statement.setString(3, item.name)
+                    val stackSize = itemFacts?.maxStackSizeOf(item.id)
+                    if (stackSize == null) statement.setNull(4, Types.SMALLINT) else statement.setShort(4, stackSize.toShort())
+                    val isItem = itemFacts?.isItem(item.id)
+                    if (isItem == null) statement.setNull(5, Types.BOOLEAN) else statement.setBoolean(5, isItem)
                 },
                 transactionConnection = connection
             ).process(allItems).map {
@@ -175,7 +194,7 @@ private data class StoreMinecraftItemDataStep(val connection: TransactionConnect
                 logger.info("Stored tag-item relationships for minecraft version $version in the database.")
             }
         } catch (e: Exception) {
-            logger.error("Error while storing minecraft item data for version ${input.first}", e)
+            logger.error("Error while storing minecraft item data for version ${input.version}", e)
             Result.failure(AppFailure.DatabaseError.UnknownError)
         }
     }

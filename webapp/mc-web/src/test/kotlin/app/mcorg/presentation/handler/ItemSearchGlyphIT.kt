@@ -65,6 +65,10 @@ class ItemSearchGlyphIT {
             // truncate-then-rank search never shows the exact match at all.
             (1..25).forEach { item("minecraft:rankit_variant_$it", "Rankit Variant $it (Block)") }
             item(rankitId, "Rankit (Block)")
+            // MCO-706: one of each is_item state, under a query nothing else matches.
+            item("minecraft:isitemit_item", "Isitemit Item", isItem = true)
+            item("minecraft:isitemit_wall_block", "Isitemit Wall Block", isItem = false)
+            item("minecraft:isitemit_not_reingested", "Isitemit Not Reingested", isItem = null)
         }
     }
 
@@ -126,6 +130,20 @@ class ItemSearchGlyphIT {
         assertContains(body, "aria-label=\"glyphit_no_rule_covers_this\"")
     }
 
+    /**
+     * A block with no item form (a wall sign, a crop block) is not something to gather, so search
+     * does not offer it (MCO-706). A version not yet re-ingested has no answer, and keeps its ids.
+     */
+    @Test
+    fun `search offers items and not-yet-known ids, never a block with no item form`() = testApplication {
+        setupRoutes()
+
+        val body = client.get("/items/search?q=isitemit&versionRangeType=unbounded").bodyAsText()
+        val ids = Regex("data-item-id=\"([^\"]+)\"").findAll(body).map { it.groupValues[1] }.toSet()
+
+        assertEquals(setOf("minecraft:isitemit_item", "minecraft:isitemit_not_reingested"), ids)
+    }
+
     @Test
     fun `an empty query still returns nothing`() = testApplication {
         setupRoutes()
@@ -169,16 +187,17 @@ class ItemSearchGlyphIT {
      * violation here and every test failed on "No items found" — a message about the assertion,
      * not about the seed. A failed fixture should say so.
      */
-    private suspend fun item(itemId: String, name: String) {
+    private suspend fun item(itemId: String, name: String, isItem: Boolean? = true) {
         val result = DatabaseSteps.update<Unit>(
             sql = SafeSQL.insert(
-                "INSERT INTO minecraft_items (version, item_id, item_name) VALUES (?, ?, ?) " +
+                "INSERT INTO minecraft_items (version, item_id, item_name, is_item) VALUES (?, ?, ?, ?) " +
                     "ON CONFLICT (version, item_id) DO NOTHING"
             ),
             parameterSetter = { stmt, _ ->
                 stmt.setString(1, version)
                 stmt.setString(2, itemId)
                 stmt.setString(3, name)
+                if (isItem == null) stmt.setNull(4, java.sql.Types.BOOLEAN) else stmt.setBoolean(4, isItem)
             }
         ).process(Unit)
         if (result is Result.Failure) fail("could not seed $itemId: ${result.error}")
