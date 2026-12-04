@@ -11,6 +11,7 @@ import app.mcorg.pipeline.project.handleUpdateProjectStateInline
 import app.mcorg.pipeline.resources.commonsteps.UpsertProgressByRgIdInput
 import app.mcorg.pipeline.resources.commonsteps.UpsertProgressStep
 import app.mcorg.pipeline.task.handleCompleteActionTask
+import app.mcorg.pipeline.task.handleDeleteActionTask
 import app.mcorg.pipeline.world.CreateWorldInput
 import app.mcorg.pipeline.world.CreateWorldStep
 import app.mcorg.presentation.plugins.ActionTaskParamPlugin
@@ -22,6 +23,7 @@ import app.mcorg.presentation.plugins.WorldParticipantPlugin
 import app.mcorg.test.WithUser
 import app.mcorg.test.postgres.DatabaseTestExtension
 import io.ktor.client.request.forms.FormDataContent
+import io.ktor.client.request.delete
 import io.ktor.client.request.get
 import io.ktor.client.request.patch
 import io.ktor.client.request.post
@@ -29,6 +31,7 @@ import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.parameters
+import io.ktor.server.routing.delete
 import io.ktor.server.routing.get
 import io.ktor.server.routing.patch
 import io.ktor.server.routing.post
@@ -154,6 +157,29 @@ class ReadyToMarkDoneIT : WithUser() {
     }
 
     @Test
+    fun `ticking the last task asks for a redraw, and the offer and header Mark done are there`() = testApplication {
+        setupRoutes()
+        val project = createProject()
+        gather(project, required = 5, collected = 5)
+        val task = createTask(project, "Last thing", completed = false)
+        assertFalse(page(project).contains("ready-mark-done"))
+
+        val ticked = client.patch("/worlds/$worldId/projects/$project/tasks/$task/complete") { addAuthCookie(this) }
+        assertEquals("true", ticked.headers["HX-Refresh"], "Next up, the offer and the header read the tasks")
+        val after = page(project)
+        assertContains(after, "ready-mark-done")
+        assertContains(after, "Mark done")
+
+        val unticked = client.patch("/worlds/$worldId/projects/$project/tasks/$task/complete") { addAuthCookie(this) }
+        assertEquals("true", unticked.headers["HX-Refresh"])
+        assertFalse(page(project).contains("ready-mark-done"))
+
+        val deleted = client.delete("/worlds/$worldId/projects/$project/tasks/$task") { addAuthCookie(this) }
+        assertEquals("true", deleted.headers["HX-Refresh"])
+        assertContains(page(project), "ready-mark-done", message = "deleting the only open task leaves nothing outstanding")
+    }
+
+    @Test
     fun `a non-member cannot dismiss the offer`() = testApplication {
         setupRoutes()
         val project = createProject()
@@ -187,6 +213,7 @@ class ReadyToMarkDoneIT : WithUser() {
                     route("/tasks/{taskId}") {
                         install(ActionTaskParamPlugin)
                         patch("/complete") { call.handleCompleteActionTask() }
+                        delete { call.handleDeleteActionTask() }
                     }
                 }
             }
