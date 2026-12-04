@@ -45,9 +45,7 @@ suspend fun ApplicationCall.handleGetWorldSettings() {
     }
 
     // The page lists pending invitations as rows among the members; the history is fetched on demand.
-    val statusFilter = InvitationStatusFilter.PENDING
-
-    val dataResult = handleGetSettingsPageData(worldId, statusFilter)
+    val dataResult = handleGetSettingsPageData(worldId)
     if (dataResult is Result.Failure) {
         // The status page with its reference: a bare status renders as a blank page.
         defaultHandleError(dataResult.error)
@@ -61,7 +59,6 @@ suspend fun ApplicationCall.handleGetWorldSettings() {
 
 suspend fun ApplicationCall.handleGetSettingsPageData(
     worldId: Int,
-    statusFilter: InvitationStatusFilter,
 ): Result<AppFailure.DatabaseError, SettingsPageData> {
     val user = this.getUser()
     val supportedVersions = GetSupportedVersionsStep.getSupportedVersions()
@@ -80,7 +77,7 @@ suspend fun ApplicationCall.handleGetSettingsPageData(
     return pipelineResult {
         val (world, invitations, counts, members) = parallel(
             { GetWorldStep.run(worldId) },
-            { GetWorldInvitationsStep(worldId).run(statusFilter) },
+            { GetWorldInvitationsStep(worldId).run(InvitationStatusFilter.PENDING) },
             { CountWorldInvitationsStep(worldId).run(Unit) },
             { getWorldMembersStep.run(worldId) },
         )
@@ -94,7 +91,6 @@ suspend fun ApplicationCall.handleGetSettingsPageData(
             projectCount = projectCount,
             invitations = invitations,
             invitationCounts = counts,
-            statusFilter = statusFilter,
             discordConfigured = discordConfigured,
             discordConnections = connections,
             reporterTokens = reporterTokens,

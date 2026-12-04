@@ -9,7 +9,6 @@ import app.mcorg.domain.model.user.WorldMember
 import app.mcorg.domain.model.world.World
 import app.mcorg.pipeline.world.invitations.CountWorldInvitationsResult
 import app.mcorg.pipeline.world.settings.general.WorldVersionImpact
-import app.mcorg.pipeline.world.invitations.InvitationStatusFilter
 import app.mcorg.presentation.templated.dsl.appHeader
 import app.mcorg.presentation.templated.dsl.container
 import app.mcorg.presentation.templated.dsl.pageHeading
@@ -32,7 +31,6 @@ data class SettingsPageData(
     val projectCount: Int = 0,
     val invitations: List<Invite>,
     val invitationCounts: CountWorldInvitationsResult,
-    val statusFilter: InvitationStatusFilter,
     val discordConfigured: Boolean,
     val discordConnections: List<DiscordConnection>,
     /**

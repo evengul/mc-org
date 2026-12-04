@@ -1,5 +1,6 @@
 package app.mcorg.presentation.templated.settings
 
+import app.mcorg.presentation.templated.dsl.Link
 import app.mcorg.presentation.templated.dsl.sectionHeading
 import app.mcorg.presentation.templated.dsl.primaryButton
 import app.mcorg.domain.model.minecraft.MinecraftVersion
@@ -29,7 +30,7 @@ fun FlowContent.worldGeneralForm(world: World, saved: Boolean = false) {
         id = GENERAL_FORM_ID
         encType = FormEncType.applicationXWwwFormUrlEncoded
         attributes["data-dirty-form"] = ""
-        hxPatch("/worlds/${world.id}/settings/general")
+        hxPatch(Link.Worlds.world(world.id).settings().to + "/general")
         hxTarget("this")
         hxSwap("outerHTML")
 
