@@ -81,6 +81,7 @@ import app.mcorg.pipeline.world.commonsteps.GetWorldProjectPeekStep
 import app.mcorg.pipeline.world.settings.members.handleRemoveWorldMember
 import app.mcorg.pipeline.world.settings.members.handleUpdateWorldMemberRole
 import app.mcorg.presentation.plugins.ActionTaskParamPlugin
+import app.mcorg.pipeline.project.handleDismissReadyOffer
 import app.mcorg.pipeline.task.handleMoveGathering
 import app.mcorg.pipeline.task.handleMoveTask
 import app.mcorg.presentation.plugins.CountsFollowChestsPlugin
@@ -383,6 +384,8 @@ class WorldHandler {
                         route("/plan") {
                             // The Gathering block's own step up or down the plan (MCO-736).
                             patch("/order/gathering") { call.handleMoveGathering() }
+                            // "Not yet" on the Ready to mark done offer (MCO-737).
+                            post("/ready/dismiss") { call.handleDismissReadyOffer() }
                             route("/progress") {
                                 install(CountsFollowChestsPlugin)
                                 patch { call.handleUpdatePlanProgress() }

@@ -48,6 +48,7 @@ fun ResultSet.toProject() = Project(
     },
     started = getBoolean("started"),
     gatheringPosition = getInt("gathering_position"),
+    readyDismissedSignature = getString("ready_dismissed_signature"),
     decommissionReason = getString("decommission_reason"),
     decommissionedAt = getTimestamp("decommissioned_at")?.toInstant()?.atZone(ZoneOffset.UTC),
     createdAt = getTimestamp("created_at").toInstant().atZone(ZoneOffset.UTC),

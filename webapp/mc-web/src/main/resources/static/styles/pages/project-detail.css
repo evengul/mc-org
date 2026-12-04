@@ -1046,6 +1046,17 @@
     text-decoration: underline;
 }
 
+.next-up__task {
+    font-size: var(--text-lg);
+    color: var(--text-primary);
+}
+
+.next-up__actions {
+    display: flex;
+    gap: var(--space-2);
+    margin-top: var(--space-3);
+}
+
 .next-up__why {
     font-family: var(--font-body);
     font-size: var(--text-sm);

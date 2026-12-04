@@ -1,10 +1,13 @@
 package app.mcorg.presentation.templated.dsl.pages
 
+import app.mcorg.domain.model.task.ActionTask
 import app.mcorg.engine.plan.Activity
 import app.mcorg.engine.plan.ActivityGroup
 import app.mcorg.engine.plan.GatheringPlan
 import app.mcorg.engine.plan.PlanNodeStatus
 import app.mcorg.pipeline.resources.FarmRun
+import app.mcorg.pipeline.task.PlanItem
+import app.mcorg.pipeline.task.PlanOrder
 import java.util.Locale
 
 /**
@@ -41,6 +44,20 @@ import java.util.Locale
  * That withdraws MCO-482's inline picker, and keeps what MCO-482 was actually for: a decision is
  * answerable where it is named. It is now named in exactly one place.
  */
+/**
+ * One thing Next up can name (MCO-737): an item to gather, or an open task. Next up walks the plan
+ * in its stored order (MCO-736), so a task that comes before the Gathering block is named first.
+ */
+sealed interface NextUpCard {
+    data class Gather(val activity: Activity) : NextUpCard
+
+    /**
+     * [isFirst]: the first open task in the plan. [gatherAfter] is today's gathering pick when the
+     * Gathering block comes after this task, so the card can say where the work goes next.
+     */
+    data class TaskCard(val task: ActionTask, val isFirst: Boolean, val gatherAfter: Activity?) : NextUpCard
+}
+
 object NextUpPick {
 
     /** Enough alternatives that "something else" is useful, few enough to render inline. */
@@ -79,6 +96,47 @@ object NextUpPick {
     }
 
     /**
+     * What Next up shows, best first: the first stop of the plan that has something left in it (the
+     * first open task, or at the Gathering block today's gathering pick), then the rest for
+     * "Something else", open tasks first and in plan order, then the other gathering picks.
+     * Tasks count as candidates (MCO-737). Empty when nothing is left.
+     *
+     * [tasks] are in plan order; [gatheringPosition] and [hasGathering] place the block among them
+     * the way the plan panel does.
+     */
+    fun cards(
+        plan: GatheringPlan?,
+        progress: Map<String, Int>,
+        tasks: List<ActionTask>,
+        gatheringPosition: Int,
+        hasGathering: Boolean,
+    ): List<NextUpCard> {
+        val gather = of(plan, progress)
+        val items = PlanOrder.of(tasks, gatheringPosition, hasGathering)
+        val gatheringAt = items.indexOf(PlanItem.Gathering)
+
+        val taskCards = items.withIndex()
+            .filter { (_, item) -> item is PlanItem.Task && !item.task.completed }
+            .mapIndexed { n, (index, item) ->
+                NextUpCard.TaskCard(
+                    task = (item as PlanItem.Task).task,
+                    isFirst = n == 0,
+                    gatherAfter = gather.firstOrNull().takeIf { gatheringAt > index },
+                )
+            }
+        val gatherCards = gather.map { NextUpCard.Gather(it) }
+
+        // The first stop in the plan that has anything left: the block counts only if it has a pick.
+        val firstStop = items.firstOrNull { (it is PlanItem.Task && !it.task.completed) || (it == PlanItem.Gathering && gather.isNotEmpty()) }
+        val primary: NextUpCard = when (firstStop) {
+            null -> return emptyList()
+            PlanItem.Gathering -> gatherCards.first()
+            else -> taskCards.first()
+        }
+        return (listOf(primary) + (taskCards + gatherCards).filter { it != primary }).take(CANDIDATES)
+    }
+
+    /**
      * A short reason the pick is the pick, shown under it.
      *
      * A farm-supplied pick says which farm and how long it runs for this line (MCO-604): "go and
@@ -91,6 +149,12 @@ object NextUpPick {
         activity.status == PlanNodeStatus.RAW_GATHER -> "Nothing has to happen first."
         isFirst -> "The largest thing left."
         else -> "Its ingredients are accounted for."
+    }
+
+    /** The sentence under a task: "The first open task. Gathering comes after it, starting with 11 sb of Sand." */
+    fun reasonFor(card: NextUpCard.TaskCard, gatherAfterText: String?): String {
+        val lead = if (card.isFirst) "The first open task." else "An open task."
+        return if (gatherAfterText == null) lead else "$lead Gathering comes after it, starting with $gatherAfterText."
     }
 
     private fun farmReason(itemId: String, farmRuns: List<FarmRun>): String? {
