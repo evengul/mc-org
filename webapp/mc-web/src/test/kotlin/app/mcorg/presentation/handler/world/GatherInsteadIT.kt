@@ -109,8 +109,28 @@ class GatherInsteadIT : WithUser() {
         assertTrue(isGatheredInstead(w.iron), "still a farm to build")
 
         setState(w.iron, "OPEN")
+        assertTrue(isGatheredInstead(w.iron), "Resume (PAUSED to OPEN) keeps the decision")
+
         setState(w.iron, "DONE")
         assertFalse(isGatheredInstead(w.iron), "a running farm supplies whatever was decided")
+
+        deleteWorld(w.id)
+    }
+
+    @Test
+    fun `taking a farm off the shelf is a move into OPEN and clears nothing that is not already gone`() {
+        val w = world("Shelf World")
+        gatherInstead(w.iron)
+
+        setState(w.iron, "SHELVED")
+        assertFalse(isGatheredInstead(w.iron), "shelved is out of the plan, so the decision goes")
+
+        // The decision recorded after the farm is back is what a later SHELVED -> OPEN must not touch.
+        setState(w.iron, "OPEN")
+        gatherInstead(w.iron)
+        setState(w.iron, "PAUSED")
+        setState(w.iron, "OPEN")
+        assertTrue(isGatheredInstead(w.iron), "OPEN keeps the decision")
 
         deleteWorld(w.id)
     }

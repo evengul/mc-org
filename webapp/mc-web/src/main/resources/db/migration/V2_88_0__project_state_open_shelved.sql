@@ -11,6 +11,21 @@
 -- them needs the owner's go-ahead (MCO-579, MCO-367). NOT NULL goes so new rows need not carry it.
 ALTER TABLE projects DROP CONSTRAINT chk_projects_state;
 
+-- V2_78_0's trigger clears a gather-instead decision whenever a project's new state is not one of the
+-- three unfinished ones. Left as it was, the UPDATE below (PENDING/ACTIVE -> OPEN) would wipe every
+-- decision, and so would every later move into OPEN (Resume, Take off the shelf). OPEN and PAUSED are
+-- the unfinished states now.
+CREATE OR REPLACE FUNCTION clear_gather_instead_when_finished() RETURNS trigger
+    LANGUAGE plpgsql AS
+$$
+BEGIN
+    IF NEW.state NOT IN ('OPEN', 'PAUSED') THEN
+        DELETE FROM project_gather_instead WHERE project_id = NEW.id;
+    END IF;
+    RETURN NULL;
+END;
+$$;
+
 UPDATE projects SET state = 'OPEN' WHERE state IN ('PENDING', 'ACTIVE');
 UPDATE projects SET state = 'SHELVED' WHERE state IN ('CANCELLED', 'ARCHIVED');
 
