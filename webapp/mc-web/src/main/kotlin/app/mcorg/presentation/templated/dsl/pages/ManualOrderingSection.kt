@@ -100,13 +100,14 @@ fun FlowContent.manualOrderingSection(
  * The one line under the label: where the orderings that are not here come from. With nothing set
  * by hand it also says when to add one, to someone who has the button.
  */
-private fun generatedLine(generatedEdgeCount: Int, canAdd: Boolean, none: Boolean): String? {
+internal fun generatedLine(generatedEdgeCount: Int, canAdd: Boolean, none: Boolean): String? {
     val parts = buildList {
         if (none) add(if (canAdd) "Nothing is set by hand yet. Add one when a project has to wait for another that supplies it nothing." else "Nothing is set by hand.")
         when (generatedEdgeCount) {
             0 -> {}
-            1 -> add("The other ordering comes from farm output.")
-            else -> add("The other $generatedEdgeCount orderings come from farm output.")
+            // "The other" needs something set by hand to be other than; with nothing, it is just the count.
+            1 -> add(if (none) "One ordering comes from farm output." else "The other ordering comes from farm output.")
+            else -> add(if (none) "$generatedEdgeCount orderings come from farm output." else "The other $generatedEdgeCount orderings come from farm output.")
         }
     }
     return parts.joinToString(" ").ifEmpty { null }

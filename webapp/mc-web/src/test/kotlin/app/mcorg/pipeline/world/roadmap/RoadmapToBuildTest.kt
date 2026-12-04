@@ -371,7 +371,7 @@ class RoadmapToBuildTest {
         assertEquals(1, byName.getValue("Wither rose farm").depth, "two farms waiting on the same one sit side by side, not under each other")
         assertEquals("Cobble farm", byName.getValue("Earlygame iron farm").waitsOn.single().name)
         assertEquals(
-            "A farm sits under the one it waits on. The other three can be built in any order.",
+            "A farm that waits is indented below the farms it waits on. The other three can be built in any order.",
             RoadmapToBuild.orderLine(toBuild, goals = 2),
         )
     }
