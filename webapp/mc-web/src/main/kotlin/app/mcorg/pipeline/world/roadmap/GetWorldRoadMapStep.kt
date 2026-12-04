@@ -205,7 +205,7 @@ data class GetWorldRoadMapStep(val worldId: Int) : Step<Unit, AppFailure, Roadma
         // A farm gathered instead is out of the plan (MCO-574). GetFarmSupplyEdgesStep has already
         // dropped its supply edges; a hand-declared ordering naming it goes too, and the node with
         // them. Left in, a farm with demand of its own and nothing consuming from it is exactly
-        // what a final project looks like, and it would get a panel.
+        // what a goal looks like, and it would get a panel.
         val (outOfPlan, projects) = allProjects.partition { it.gatheringInstead }
         val outOfPlanIds = outOfPlan.mapTo(mutableSetOf()) { it.id }
         val edges = allEdges.filterNot { it.consumerId in outOfPlanIds || it.producerId in outOfPlanIds }

@@ -226,7 +226,7 @@ class FarmSupplySurfacingIT : WithUser() {
         assertEquals(HttpStatusCode.OK, response.status)
         val body = response.bodyAsText()
 
-        assertContains(body.substringAfter("PRODUCING · 1").substringBefore("rmg-section rmg-"), "Iron Farm")
+        assertContains(body.substringAfter("PRODUCING 1").substringBefore("rmg-section rmg-"), "Iron Farm")
         assertFalse(body.contains("SHELVED"), "a running farm is not shelf material")
 
         setProjectState(farmId, ProjectState.ACTIVE)
@@ -243,7 +243,7 @@ class FarmSupplySurfacingIT : WithUser() {
 
         val shelf = body.substringAfter("id=\"roadmap-shelved\"").substringBefore("</details>")
         assertContains(body, "<details class=\"rmg-section rmg-shelved\" id=\"roadmap-shelved\">", message = "not open")
-        assertContains(shelf, "SHELVED · 2")
+        assertContains(shelf, "SHELVED 2")
         assertContains(shelf, "/worlds/$worldId/projects/$cancelled")
         assertContains(shelf, "/worlds/$worldId/projects/$archived")
         assertContains(shelf, "cancelled")
@@ -269,8 +269,8 @@ class FarmSupplySurfacingIT : WithUser() {
         assertFalse(plan.contains("comes first"), "so it is not a prerequisite")
 
         val roadmap = client.get("/worlds/$worldId/roadmap") { addAuthCookie(this) }.bodyAsText()
-        assertContains(roadmap.substringAfter("STOPPED · 1").substringBefore("rmg-section rmg-"), "Iron Farm")
-        assertFalse(roadmap.contains("PRODUCING ·"), "it is not producing")
+        assertContains(roadmap.substringAfter("STOPPED 1").substringBefore("rmg-section rmg-"), "Iron Farm")
+        assertFalse(roadmap.contains("PRODUCING "), "it is not producing")
         assertFalse(roadmap.contains("SHELVED"), "and it is listed once, under STOPPED")
 
         setProjectState(farmId, ProjectState.ACTIVE)

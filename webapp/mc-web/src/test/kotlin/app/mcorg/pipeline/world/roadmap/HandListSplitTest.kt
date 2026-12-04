@@ -19,11 +19,11 @@ class HandListSplitTest {
     private val oldSandFarm = 30
 
     @Test
-    fun `promised and yours either way add up to the hand list now`() {
+    fun `upcoming and by hand after them add up to the hand list now`() {
         val split = HandListSplit.split(byHandNow = 224_573, asIfBuilt = 60_454)
 
-        assertEquals(HandListSplit.Split(promised = 164_119, eitherWay = 60_454), split)
-        assertEquals(224_573, split!!.promised + split.eitherWay)
+        assertEquals(HandListSplit.Split(upcoming = 164_119, eitherWay = 60_454), split)
+        assertEquals(224_573, split!!.upcoming + split.eitherWay)
     }
 
     @Test
@@ -32,10 +32,10 @@ class HandListSplitTest {
     }
 
     @Test
-    fun `a hand list that grew is nothing promised, not a negative`() {
+    fun `a hand list that grew is nothing upcoming, not a negative`() {
         // A supplied item can make a different recipe the cheapest, one wanting a raw material the
         // old one did not. Rare, but the two halves must still add up.
-        assertEquals(HandListSplit.Split(promised = 0, eitherWay = 100), HandListSplit.split(100, 140))
+        assertEquals(HandListSplit.Split(upcoming = 0, eitherWay = 100), HandListSplit.split(100, 140))
     }
 
     @Test

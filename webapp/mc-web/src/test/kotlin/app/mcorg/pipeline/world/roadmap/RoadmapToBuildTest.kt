@@ -97,7 +97,7 @@ class RoadmapToBuildTest {
     // ---- 4B: a set, sorted by state then name -----------------------------------------------
 
     @Test
-    fun `every unbuilt farm feeding a final project is listed, building first, then paused, then planned`() {
+    fun `every unbuilt farm feeding a goal is listed, building first, then paused, then planned`() {
         val toBuild = toBuildOf(partiallyBuilt())
 
         assertEquals(
@@ -127,6 +127,25 @@ class RoadmapToBuildTest {
     }
 
     @Test
+    fun `one item is a figure in shulker boxes, and a wait names it under the farm`() {
+        val stacks = app.mcorg.pipeline.minecraft.StackSizes(mapOf("Prismarine Shard" to 64, "Cobblestone" to 64))
+        val guardianRow = toBuildOf(partiallyBuilt()).rows.single { it.name == "Guardian farm" }
+        assertEquals("2 st Prismarine Shard", RoadmapToBuild.itemsText(guardianRow, stacks))
+
+        val rows = toBuildOf(chained()).rows
+        assertEquals("for 3 sb Cobblestone", RoadmapToBuild.waitLine(rows[1].waitsOn.single(), stacks))
+    }
+
+    @Test
+    fun `the order line says how the farms are ordered in one plain sentence`() {
+        assertEquals(
+            "Build the first two in this order, before the three goals. The other four can be built in any order.",
+            RoadmapToBuild.orderLine(toBuildOf(chained()), goals = 3),
+        )
+        assertEquals("They can be built in any order.", RoadmapToBuild.orderLine(toBuildOf(partiallyBuilt()), goals = 3))
+    }
+
+    @Test
     fun `a farm sending one material names it, so a small number keeps its unit`() {
         val guardianRow = toBuildOf(partiallyBuilt()).rows.single { it.name == "Guardian farm" }
 
@@ -134,11 +153,11 @@ class RoadmapToBuildTest {
     }
 
     @Test
-    fun `promised supply is what the unbuilt farms together send each panel`() {
+    fun `upcoming supply is what the unbuilt farms together send each panel`() {
         val toBuild = toBuildOf(partiallyBuilt())
 
-        assertEquals(84_194L + 51_092 + 30_000 + 19_000 + 85 + 2_000, toBuild.promisedByTerminal[yams.projectId])
-        assertEquals(983L + 2_999 + 891 + 828, toBuild.promisedByTerminal[library.projectId])
+        assertEquals(84_194L + 51_092 + 30_000 + 19_000 + 85 + 2_000, toBuild.upcomingByTerminal[yams.projectId])
+        assertEquals(983L + 2_999 + 891 + 828, toBuild.upcomingByTerminal[library.projectId])
     }
 
     @Test
@@ -168,7 +187,7 @@ class RoadmapToBuildTest {
     }
 
     @Test
-    fun `a final project past the panels reads planned or building by the same rule as a farm`() {
+    fun `a goal past the panels reads planned or building by the same rule as a farm`() {
         assertEquals("○ planned", RoadmapToBuild.stateLabel(ProjectState.ACTIVE, started = false), "an untouched import")
         assertEquals("◐ building", RoadmapToBuild.stateLabel(ProjectState.PENDING, started = true))
         assertEquals("‖ paused", RoadmapToBuild.stateLabel(ProjectState.PAUSED, started = true))
@@ -195,7 +214,7 @@ class RoadmapToBuildTest {
                 listOf("Storage System YAMS") to listOf("Cobble farm", "Guardian farm"),
             ),
             grouped.groups.map { it.supplies to it.rows.map { row -> row.name } },
-            "the farms feeding most first, then one group per final project, name order inside",
+            "the farms feeding most first, then one group per goal, name order inside",
         )
         assertEquals(listOf("Copper Library"), grouped.emptyFinals, "no farm feeds the Library alone")
     }
@@ -216,9 +235,9 @@ class RoadmapToBuildTest {
     }
 
     @Test
-    fun `with nothing producing, final projects rank by what the farms being built will supply`() {
+    fun `with nothing producing, goals rank by what the farms being built will supply`() {
         val slime = node(12, "New slime farm", ProjectState.ACTIVE)
-        // The moss farm too: nothing produces, so every final project's supply ties at zero.
+        // The moss farm too: nothing produces, so every goal's supply ties at zero.
         val world = nothingBuilt().let { w ->
             w.copy(nodes = w.nodes.map { if (it.projectId == moss.projectId) it.copy(state = ProjectState.PENDING) else it } + slime)
         }
@@ -232,7 +251,7 @@ class RoadmapToBuildTest {
     }
 
     @Test
-    fun `each final project knows how many of the farms being built will feed it`() {
+    fun `each goal knows how many of the farms being built will feed it`() {
         val toBuild = toBuildOf(nothingBuilt())
 
         assertEquals(6, toBuild.feedersByTerminal[yams.projectId])
@@ -266,7 +285,7 @@ class RoadmapToBuildTest {
     fun `waiting on a farm does not change what a row says it supplies`() {
         val cobbleRow = toBuildOf(chained()).rows.single { it.name == "Cobble farm" }
 
-        assertEquals(listOf("Storage System YAMS"), cobbleRow.supplies, "the iron farm is not a final project")
+        assertEquals(listOf("Storage System YAMS"), cobbleRow.supplies, "the iron farm is not a goal")
         assertEquals(51_092, cobbleRow.items, "3,787 to the iron farm is order, not supply to a build")
     }
 
@@ -432,7 +451,7 @@ class RoadmapToBuildTest {
     // ---- the graph without a band ------------------------------------------------------------
 
     @Test
-    fun `with farms producing, the graph has no band, only a promised tab roped into each panel it feeds`() {
+    fun `with farms producing, the graph has no band, only a upcoming tab roped into each panel it feeds`() {
         val world = partiallyBuilt()
         val toBuild = toBuildOf(world)
         val producers = listOf(
@@ -444,7 +463,7 @@ class RoadmapToBuildTest {
         val graph = assertNotNull(
             RoadmapGraphLayout.of(
                 world, producers, null,
-                promised = RoadmapGraphLayout.Promised(toBuild.rows.size, toBuild.promisedByTerminal),
+                upcoming = RoadmapGraphLayout.Upcoming(toBuild.rows.size, toBuild.upcomingByTerminal),
             )
         )
 
@@ -455,12 +474,13 @@ class RoadmapToBuildTest {
             "the farms still to build are a table now, not a band",
         )
         assertTrue(graph.nodes.none { it.projectId in toBuild.rows.map { row -> row.projectId } }, "nor in the column")
-        val tab = graph.nodes.single { it.kind == RoadmapGraphLayout.NodeKind.PROMISED }
-        assertEquals("PROMISED SUPPLY · THE 6 FARMS YOU'RE BUILDING", tab.title)
+        val tab = graph.nodes.single { it.kind == RoadmapGraphLayout.NodeKind.UPCOMING }
+        assertEquals("Upcoming farms", tab.title)
+        assertEquals("6 farms to build, listed above", tab.subLines.single().text)
 
-        val ropes = graph.edges.filter { it.key.startsWith("promised-") }
-        assertEquals(setOf("promised-10", "promised-11"), ropes.map { it.key }.toSet())
-        assertTrue(ropes.all { it.dashed }, "promised supply is the legend's ┄")
+        val ropes = graph.edges.filter { it.key.startsWith("upcoming-") }
+        assertEquals(setOf("upcoming-10", "upcoming-11"), ropes.map { it.key }.toSet())
+        assertTrue(ropes.all { it.dashed }, "upcoming supply is the legend's ┄")
 
         val panels = graph.nodes.filter { it.kind == RoadmapGraphLayout.NodeKind.TERMINAL }
         assertEquals(RoadmapGraphLayout.TERMINAL_TOP, panels.first().y, "panels rise into the band's old space")
@@ -469,7 +489,7 @@ class RoadmapToBuildTest {
     }
 
     @Test
-    fun `a panel nothing unbuilt feeds gets no promised rope`() {
+    fun `a panel nothing unbuilt feeds gets no upcoming rope`() {
         val castle = node(12, "Deepslate castle", ProjectState.ACTIVE)
         val world = partiallyBuilt().let { it.copy(nodes = it.nodes + castle) }
         val toBuild = RoadmapToBuild.of(world, RoadmapGraphLayout.terminalsOf(world, mapOf(castle.projectId to 23_000L)))
@@ -477,10 +497,10 @@ class RoadmapToBuildTest {
         val graph = assertNotNull(
             RoadmapGraphLayout.of(
                 world, emptyList(), null, mapOf(castle.projectId to 23_000L),
-                promised = RoadmapGraphLayout.Promised(toBuild.rows.size, toBuild.promisedByTerminal),
+                upcoming = RoadmapGraphLayout.Upcoming(toBuild.rows.size, toBuild.upcomingByTerminal),
             )
         )
 
-        assertTrue(graph.edges.none { it.key == "promised-12" })
+        assertTrue(graph.edges.none { it.key == "upcoming-12" })
     }
 }

@@ -63,13 +63,13 @@ data class RoadmapGraphData(
     }
 }
 
-/** One raw material a final project leaves to be gathered by hand. */
+/** One raw material a goal leaves to be gathered by hand. */
 data class HandMaterial(val itemId: String, val name: String, val quantity: Long)
 
 /**
  * Everything [terminalProjectId] leaves to gather by hand, one row per material.
  *
- * All of them rather than the largest two: with more than one final project the by-hand node
+ * All of them rather than the largest two: with more than one goal the by-hand node
  * speaks for all of them at once (MCO-563), and neither its material count nor its two largest
  * materials can be added up from per-project answers — a material both projects need would be
  * counted twice. [handGatheredOf] combines the rows instead.
@@ -155,7 +155,7 @@ data class GetGatherProgressStep(val worldId: Int) :
  * nothing in it is waiting on anything, so an unfinished farm belongs in the sequence band
  * instead, however much it will eventually produce.
  *
- * A farm feeding two final projects is still one node in the column (MCO-563);
+ * A farm feeding two goals is still one node in the column (MCO-563);
  * [RoadmapGraphLayout.Producer.itemsByTerminal] carries what it sends to each, which is what
  * each of its lines is drawn from.
  */
@@ -227,7 +227,7 @@ fun concentrationOf(top: List<Pair<String, Long>>, total: Long): String? {
 }
 
 /**
- * The by-hand node, speaking for every drawn final project at once (MCO-563).
+ * The by-hand node, speaking for every drawn goal at once (MCO-563).
  *
  * Items add across projects: each one's hand list is separate work. Materials do not — a
  * material two projects both need is one thing to go and gather, so it is counted once, and

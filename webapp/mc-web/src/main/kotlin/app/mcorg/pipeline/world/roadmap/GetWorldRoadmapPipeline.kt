@@ -5,6 +5,7 @@ import app.mcorg.domain.model.user.Role
 import app.mcorg.domain.model.world.Roadmap
 import app.mcorg.domain.model.world.RoadmapNode
 import app.mcorg.pipeline.Result
+import app.mcorg.pipeline.minecraft.StackSizes
 import app.mcorg.pipeline.resources.GetUnfinishedProductionsStep
 import app.mcorg.pipeline.resources.ScenarioDemand
 import app.mcorg.pipeline.world.ValidateWorldMemberRole
@@ -55,13 +56,13 @@ suspend fun ApplicationCall.handleGetWorldRoadmap() {
  *
  * Producers, the farms still to build and both list sections all come out of the roadmap's own
  * edges — one derivation, so the graph cannot disagree with the table about what blocks
- * what. Only each final project's plan totals need reads of their own, and those degrade to
+ * what. Only each goal's plan totals need reads of their own, and those degrade to
  * zeroes rather than failing the page.
  */
 internal suspend fun graphViewOf(roadmap: Roadmap): RoadmapGraphView {
     // Every project the world drains into, not the one that won a tie-break (MCO-563). Only the
     // ones drawn as panels need numbers of their own.
-    // Each project's planned demand, farm and hand alike: what ranks the final projects, and what
+    // Each project's planned demand, farm and hand alike: what ranks the goals, and what
     // lets a build that is nothing but hand work count as one. Degrades to ranking by supply lines.
     val demand = GetWorldDemandTotalsStep(roadmap.worldId).process(Unit).getOrNull().orEmpty()
     val terminals = RoadmapGraphLayout.terminalsOf(roadmap, demand)
@@ -70,9 +71,9 @@ internal suspend fun graphViewOf(roadmap: Roadmap): RoadmapGraphView {
     // The roster reads `project_dependencies` directly rather than filtering [roadmap.edges]:
     // the derived edge set carries no row ids and no reasons, so it can say that a hand-made
     // ordering exists but not which row to remove. Degrades to an empty roster rather than
-    // failing the page, exactly as the final projects' totals do.
+    // failing the page, exactly as the goals' totals do.
     val manualOrderings = GetManualOrderingsStep(roadmap.worldId).process(Unit).getOrNull().orEmpty()
-    // The column is about the final projects drawn; the grid below is about the whole world, so a
+    // The column is about the goals drawn; the grid below is about the whole world, so a
     // farm feeding nothing drawn still appears in some section.
     val columnProducers = producersOf(roadmap, drawnIds)
     val allProducers = allProducersOf(roadmap)
@@ -89,13 +90,16 @@ internal suspend fun graphViewOf(roadmap: Roadmap): RoadmapGraphView {
     val toBuild = RoadmapToBuild.of(roadmap, terminals, started)
     val producing = columnProducers.isNotEmpty()
 
+    // One item's figure is in shulker boxes (MCO-726, Q5); plain counts where a stack size is unknown.
+    val stackSizes = GetStackSizesByNameStep.process(roadmap.worldId).getOrNull() ?: StackSizes.UNKNOWN
+
     // Whatever makes something; the rows of TO BUILD that are not farms have nothing to gather instead.
     val farms = GetFarmIdsStep(roadmap.worldId).process(Unit).getOrNull().orEmpty()
 
     // Decommissioned farms have no edges, so nothing above would ever mention them (MCO-541).
     val stoppedFarms = GetStoppedFarmsStep(roadmap.worldId).process(Unit).getOrNull().orEmpty()
 
-    // "promised" and "yours either way", and what each stopped farm costs (MCO-572): differences
+    // "upcoming" and "by hand after them", and what each stopped farm costs (MCO-572): differences
     // between hand lists, so each needs a plan derived as if farms were built. Cached; see
     // [ScenarioDemand]. The split is drawn whichever layout the world gets — a fresh world is where
     // most of its hand list is already spoken for by farms the user has just created.
@@ -145,7 +149,7 @@ internal suspend fun graphViewOf(roadmap: Roadmap): RoadmapGraphView {
     val handGathered = handGatheredOf(
         drawn.associate { it.projectId to GetHandMaterialsStep(it.projectId).process(Unit).getOrNull().orEmpty() }
     )?.let { hand ->
-        hand.copy(promised = splits.values.sumOf { it?.promised ?: 0L })
+        hand.copy(upcoming = splits.values.sumOf { it?.upcoming ?: 0L })
     }
 
     // With no farm producing there is no column to lay out, and the page draws the panels as a row
@@ -158,8 +162,9 @@ internal suspend fun graphViewOf(roadmap: Roadmap): RoadmapGraphView {
             columnProducers,
             handGathered,
             demand,
-            promised = RoadmapGraphLayout.Promised(toBuild.rows.size, toBuild.promisedByTerminal),
-            splitRows = splits.values.any { (it?.promised ?: 0L) > 0 },
+            upcoming = RoadmapGraphLayout.Upcoming(toBuild.rows.size, toBuild.upcomingByTerminal),
+            splitRows = splits.values.any { (it?.upcoming ?: 0L) > 0 },
+            stacks = stackSizes,
         )
     }
 
@@ -169,8 +174,8 @@ internal suspend fun graphViewOf(roadmap: Roadmap): RoadmapGraphView {
     // A project with no edge in either direction is in nobody's chain. Split by state:
     // an unfinished one is work you can do whenever, a *finished* one that supplies
     // nothing is a data gap — it was built, so something should be flowing out of it.
-    // A final project that is nothing but hand work has no edge either, and it is not
-    // do-whenever: it has a panel, or a place in "+N more" past the cap. Every final project is
+    // A goal that is nothing but hand work has no edge either, and it is not
+    // do-whenever: it has a panel, or a place in "+N more" past the cap. Every goal is
     // excluded, not only the drawn ones, so none is listed twice.
     val terminalIds = terminals.mapTo(mutableSetOf()) { it.projectId }
     val connected = roadmap.edges.flatMapTo(mutableSetOf()) { listOf(it.fromNodeId, it.toNodeId) }
@@ -183,6 +188,7 @@ internal suspend fun graphViewOf(roadmap: Roadmap): RoadmapGraphView {
         producing = producing,
         producerCount = allProducers.size,
         // Every project, the ones a farm is gathered instead of included: all of them are in the world.
+        stackSizes = stackSizes,
         projectCount = roadmap.nodes.size + roadmap.gatheringInstead.size,
         minecraftVersion = version,
         finalProjectCount = terminals.size,
@@ -262,7 +268,7 @@ internal fun gatheredText(progress: GatherProgress): String =
 
 private fun taskNoteFor(node: RoadmapNode): String = when {
     node.tasksTotal == 0 -> "no tasks"
-    node.tasksCompleted >= node.tasksTotal -> "✓ ${node.tasksCompleted} / ${node.tasksTotal} tasks · ready to close"
+    node.tasksCompleted >= node.tasksTotal -> "${node.tasksCompleted} / ${node.tasksTotal} tasks, ready to close"
     else -> "${node.tasksCompleted} / ${node.tasksTotal} tasks"
 }
 

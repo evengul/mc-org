@@ -8,9 +8,9 @@ import app.mcorg.pipeline.Step
 import app.mcorg.pipeline.failure.AppFailure
 
 /**
- * A decommissioned farm, and how much of the drawn final projects' hand lists only it would cover.
+ * A decommissioned farm, and how much of the drawn goals' hand lists only it would cover.
  *
- * [uncoveredItems] is null when it could not be measured — the final projects' plans could not be
+ * [uncoveredItems] is null when it could not be measured — the goals' plans could not be
  * derived — which the page shows as no number rather than as zero.
  */
 data class StoppedFarm(val projectId: Int, val name: String, val uncoveredItems: Long?)
@@ -27,7 +27,7 @@ data class StoppedFarm(val projectId: Int, val name: String, val uncoveredItems:
  * between two hand lists — every farm still to build finished, with and without this one running
  * again — and those are plans, not a query. It used to be a sum of demand rows for the items the
  * farm made, which counted crafted items alongside the raw ones under them and overlapped the
- * panels' `yours either way`. So this lists the farms, and [uncoveredItems] arrives unset.
+ * panels' `by hand after them`. So this lists the farms, and [uncoveredItems] arrives unset.
  */
 data class GetStoppedFarmsStep(val worldId: Int) : Step<Unit, AppFailure.DatabaseError, List<StoppedFarm>> {
 
@@ -58,7 +58,7 @@ data class GetStoppedFarmsStep(val worldId: Int) : Step<Unit, AppFailure.Databas
  * Every item id in each of [projectIds]' stored demand, crafted, supplied and gathered alike.
  *
  * What lets the roadmap skip a scenario that cannot change anything: a stopped farm whose output
- * appears nowhere in a final project's plan costs that project nothing, and deriving a plan to
+ * appears nowhere in a goal's plan costs that project nothing, and deriving a plan to
  * prove it would cost most of a second.
  */
 data class GetDemandItemIdsStep(val projectIds: Set<Int>) :
@@ -109,7 +109,7 @@ data class GetStartedProjectsStep(val worldId: Int) : Step<Unit, AppFailure.Data
 
 /**
  * Every project in [worldId] that makes something, whatever its state — what the roadmap calls a
- * farm. A TO BUILD row can be any unfinished project upstream of a final project, a build ordered
+ * farm. A TO BUILD row can be any unfinished project upstream of a goal, a build ordered
  * by hand included, and only a farm can be gathered instead (MCO-574).
  */
 data class GetFarmIdsStep(val worldId: Int) : Step<Unit, AppFailure.DatabaseError, Set<Int>> {

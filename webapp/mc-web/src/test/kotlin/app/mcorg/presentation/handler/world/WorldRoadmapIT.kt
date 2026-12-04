@@ -306,7 +306,7 @@ class WorldRoadmapIT : WithUser() {
     }
 
     @Test
-    fun `final projects past the three panels are listed with links, not sent to another view`() = testApplication {
+    fun `goals past the three panels are listed with links, not sent to another view`() = testApplication {
         setupRoutes()
         val worldId = createWorld("Many Finals World")
         val farm = createProject(worldId, "Cobble Farm")
@@ -318,8 +318,8 @@ class WorldRoadmapIT : WithUser() {
 
         val body = client.get("/worlds/$worldId/roadmap") { addAuthCookie(this) }.bodyAsText()
 
-        assertContains(body, "+1 more final project")
-        val more = body.substringAfter("MORE FINAL PROJECTS · 1", missingDelimiterValue = "")
+        assertContains(body, "+1 more goal")
+        val more = body.substringAfter("MORE GOALS 1", missingDelimiterValue = "")
         // Ranked by supply, so the smallest build is the one past the cap.
         assertContains(more, "/worlds/$worldId/projects/${builds.first()}")
         assertFalse(body.contains("table view"), "there is no other view to send anyone to")
@@ -388,7 +388,7 @@ class WorldRoadmapIT : WithUser() {
 
             val body = client.get("/worlds/$worldId/roadmap") { addAuthCookie(this) }.bodyAsText()
 
-            val chips = body.substringAfter("NOT IN ANY CHAIN").substringBefore("rmg-section rmg-")
+            val chips = body.substringAfter("ON ITS OWN").substringBefore("rmg-section rmg-")
             // 32 of 32 hoppers (50 collected counts as 32), 10 of 32 chests, and no comparators.
             assertContains(chips, "42 / 64 gathered")
             assertFalse(chips.contains("rmg-tone-green"), "not done, so not green")
@@ -407,7 +407,7 @@ class WorldRoadmapIT : WithUser() {
 
         val graph = body.substringAfter("rmg-section rmg-graph", missingDelimiterValue = "")
             .substringBefore("rmg-section rmg-")
-        assertContains(graph, "SUPPLY GRAPH")
+        assertContains(graph, "SUPPLY")
         assertContains(graph, "so there is no chain to draw")
         assertFalse(graph.contains("rmg-legend"), "no legend for a graph that is not drawn")
         assertFalse(graph.contains("LINE WEIGHT"), "no line-weight key either")
@@ -587,8 +587,8 @@ class WorldRoadmapIT : WithUser() {
 
         val body = client.get("/worlds/$worldId/roadmap") { addAuthCookie(this) }.bodyAsText()
 
-        assertContains(body, "STOPPED · 1")
-        val stopped = body.substringAfter("STOPPED · 1")
+        assertContains(body, "STOPPED 1")
+        val stopped = body.substringAfter("STOPPED 1")
         assertContains(stopped, "Old Cobble Farm")
         // What it costs is a hand-list difference (MCO-572), which needs plans this database has no
         // game data to derive. Unmeasured is no number — never the zero that would mean "costs
@@ -651,7 +651,7 @@ class WorldRoadmapIT : WithUser() {
 
     /** Fixture 3b: a build that is nothing but hand work was a "do them whenever" chip. */
     @Test
-    fun `a build nothing but hand work gets a final project panel, not a do-whenever chip`() = testApplication {
+    fun `a build nothing but hand work gets a goal panel, not a do-whenever chip`() = testApplication {
         setupRoutes()
         val worldId = createWorld("Hand Only World")
         val storage = createProject(worldId, "Storage System")
@@ -666,7 +666,7 @@ class WorldRoadmapIT : WithUser() {
 
         val panels = body.split("rmg-node--terminal").drop(1).map { it.substringBefore("</a>") }
         assertTrue(panels.any { it.contains("Deepslate Castle") }, "the castle is somewhere the world is heading")
-        assertFalse(body.contains("NOT IN ANY CHAIN"), "and it is not also listed as do-whenever")
+        assertFalse(body.contains("ON ITS OWN"), "and it is not also listed as do-whenever")
 
         deleteWorld(worldId)
     }
@@ -693,13 +693,13 @@ class WorldRoadmapIT : WithUser() {
         assertContains(table, "TO BUILD 1")
         assertContains(table, "All planned. It waits on nothing.")
         assertContains(table, "/worlds/$worldId/projects/$iron")
-        assertContains(table, "FEEDS STORAGE SYSTEM ONLY · 1")
+        assertContains(table, "Feeds Storage System only · 1")
         assertContains(table, "1,856 Iron Ingot")
         assertFalse(table.contains("Cobble Farm"), "a producing farm is supply, not work")
 
-        assertContains(body, "▬ SUPPLYING NOW", message = "a drawn graph keeps its legend")
+        assertContains(body, "supplying now", message = "a drawn graph keeps its legend")
         assertFalse(body.contains("rmg-node--start") || body.contains("rmg-node--sequence"), "no band in the graph")
-        assertContains(body, "rmg-node--promised", message = "its supply arrives through the promised tab")
+        assertContains(body, "rmg-node--upcoming", message = "its supply arrives through the upcoming tab")
         assertContains(body, "href=\"#roadmap-to-build\"")
         assertFalse(body.contains("START HERE"), "one farm to start would rank a set")
 
@@ -725,8 +725,8 @@ class WorldRoadmapIT : WithUser() {
             assertContains(body, "3 projects · Minecraft 1.20.1")
             assertContains(body, "TO BUILD 2")
             assertContains(body, "All planned. They can be built in any order.")
-            assertContains(body, "FEEDS STORAGE SYSTEM ONLY · 2")
-            assertContains(body, "SUPPLY · NO FARM PRODUCES YET")
+            assertContains(body, "Feeds Storage System only · 2")
+            assertContains(body, "No farm produces yet.")
             assertContains(body, "rmg-panelrow__card")
             assertContains(body, "not started · 2 of the 2 feed it")
             assertFalse(body.contains("from 0 farms"), "a panel no farm produces for says so in words")

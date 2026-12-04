@@ -15,8 +15,8 @@ import io.ktor.server.request.receiveParameters
  *
  * Nothing about the farm's items changes: a plan is supplied by DONE farms only, so they were on
  * the hand list all along. What the decision removes is the *promise* — the farm stops being a
- * prerequisite of anything, stops waiting on anything, and its share of each final project's hand
- * list stops reading as promised. All of that follows from [GetFarmSupplyEdgesStep][app.mcorg.pipeline.project.commonsteps.GetFarmSupplyEdgesStep]
+ * prerequisite of anything, stops waiting on anything, and its share of each goal's hand
+ * list stops reading as upcoming. All of that follows from [GetFarmSupplyEdgesStep][app.mcorg.pipeline.project.commonsteps.GetFarmSupplyEdgesStep]
  * and [GetWorldRoadMapStep] reading `project_gather_instead`; plan derivation never does, so a
  * re-derived plan cannot undo it.
  *

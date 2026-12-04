@@ -8,6 +8,7 @@ import app.mcorg.domain.model.user.TokenProfile
 import app.mcorg.domain.model.world.ManualOrdering
 import app.mcorg.domain.model.world.Roadmap
 import app.mcorg.domain.model.world.RoadmapNode
+import app.mcorg.pipeline.minecraft.StackSizes
 import app.mcorg.pipeline.world.roadmap.GatherProgress
 import app.mcorg.pipeline.world.roadmap.gatheredText
 import app.mcorg.pipeline.world.roadmap.RoadmapGraphLayout
@@ -18,13 +19,11 @@ import app.mcorg.pipeline.world.roadmap.RoadmapGraphLayout.Tone
 import app.mcorg.pipeline.world.roadmap.RoadmapToBuild
 import app.mcorg.pipeline.world.roadmap.HandListSplit
 import app.mcorg.pipeline.world.roadmap.StoppedFarm
-import app.mcorg.presentation.templated.dsl.BadgeStatus
 import app.mcorg.presentation.templated.dsl.appHeader
-import app.mcorg.presentation.templated.dsl.badge
+import app.mcorg.presentation.templated.dsl.ghostButton
 import app.mcorg.presentation.templated.dsl.container
 import app.mcorg.presentation.templated.dsl.pageShell
 import app.mcorg.presentation.templated.dsl.progressBar
-import app.mcorg.presentation.templated.dsl.statusBadge
 import app.mcorg.presentation.templated.dsl.WorldTab
 import app.mcorg.presentation.templated.dsl.worldBar
 import app.mcorg.presentation.templated.dsl.newProjectMenu
@@ -58,27 +57,29 @@ data class RoadmapGraphView(
     /** The farms still to build, as a set (MCO-571). Empty when everything upstream is built. */
     val toBuild: RoadmapToBuild.ToBuild,
     /**
-     * Whether any finished farm feeds a drawn final project. Without one there is no supply column,
+     * Whether any finished farm feeds a drawn goal. Without one there is no supply column,
      * and the panels are drawn as a row with no graph around them (MCO-544, frame 5A).
      */
     val producing: Boolean = true,
     val producerCount: Int,
+    /** Stack sizes by item display name, for figures that name one item (MCO-726, Q5). */
+    val stackSizes: StackSizes = StackSizes.UNKNOWN,
     /** Every project in the world, shelved ones included - the heading's "12 projects". */
     val projectCount: Int = 0,
     /** The world's Minecraft version, for the heading's "Minecraft 1.21.4". Null when it could not be read. */
     val minecraftVersion: String? = null,
-    /** Every final project in the world, drawn or past the cap — "3, none first". */
+    /** Every goal in the world, drawn or past the cap — "3, none first". */
     val finalProjectCount: Int = 0,
     /** What is left by hand across the drawn panels — the graph's by-hand node, or 5A's strip. */
     val handTotals: RoadmapGraphLayout.HandGathered? = null,
-    /** Final projects past the panel cap — listed under the graph, since no other view does now. */
+    /** Goals past the panel cap — listed under the graph, since no other view does now. */
     val hiddenTerminals: List<RoadmapNode> = emptyList(),
     /**
-     * For a total order (5B): the drawn final projects' hand list with each prefix of the order
+     * For a total order (5B): the drawn goals' hand list with each prefix of the order
      * built, step by step. Null where it could not be measured.
      */
     val chainLeftAfter: List<Long?> = emptyList(),
-    /** The drawn final projects' hand list now — the "before any of them" row. */
+    /** The drawn goals' hand list now — the "before any of them" row. */
     val byHandNow: Long = 0,
     /** Projects with anything collected or any task done — "building" rather than "planned". */
     val started: Set<Int> = emptySet(),
@@ -88,9 +89,9 @@ data class RoadmapGraphView(
     val farms: Set<Int> = emptySet(),
     val producerRows: List<ProducerRow>,
     val unchained: List<UnchainedRow>,
-    /** The final projects drawn as panels, largest demand first (MCO-563). */
+    /** The goals drawn as panels, largest demand first (MCO-563). */
     val terminals: List<RoadmapNode>,
-    /** Each drawn final project's plan totals, by project id. */
+    /** Each drawn goal's plan totals, by project id. */
     val terminalStats: Map<Int, RoadmapGraphLayout.TerminalStats>,
     val manualEdgeNote: String?,
     val dataGaps: List<DataGap>,
@@ -170,7 +171,7 @@ fun roadmapGraphPage(
                     id = "roadmap-graph"
                     // The work, then the picture of it (MCO-725): one list of the farms still to
                     // build, in the order that really exists among them, and then the graph, whose
-                    // promised-supply tab links back up to it.
+                    // upcoming-supply tab links back up to it.
                     view.toBuild.takeIf { !it.isEmpty }?.let { toBuild ->
                         toBuildSection(view, toBuild, canEdit = isWorldAdmin)
                     }
@@ -285,10 +286,10 @@ private fun FlowContent.toBuildSection(view: RoadmapGraphView, toBuild: RoadmapT
                             div("rmg-tobuild__gathered") { +gatheredText(it) }
                         }
                     }
-                    ariaCell("rmg-tobuild__waits") { waitsCell(row) }
+                    ariaCell("rmg-tobuild__waits") { waitsCell(row, view.stackSizes) }
                     ariaCell("rmg-tone-muted") { +RoadmapToBuild.suppliesText(row.supplies) }
                     ariaCell("rmg-tobuild__num${if (row.singleItem != null) " rmg-tobuild__num--named" else ""}") {
-                        +RoadmapToBuild.itemsText(row)
+                        +RoadmapToBuild.itemsText(row, view.stackSizes)
                     }
                     if (chain) {
                         ariaCell("rmg-tobuild__num") {
@@ -319,7 +320,7 @@ private fun FlowContent.toBuildSection(view: RoadmapGraphView, toBuild: RoadmapT
  * unanswered loop says so instead, and links to the question; both are shown when both are true,
  * since a farm in a loop can still wait on a farm outside it.
  */
-private fun SPAN.waitsCell(row: RoadmapToBuild.Row) {
+private fun SPAN.waitsCell(row: RoadmapToBuild.Row, stacks: StackSizes) {
     if (row.waitsOn.isEmpty() && !row.unsettled) {
         span("rmg-tone-muted") { +"nothing" }
         return
@@ -327,7 +328,7 @@ private fun SPAN.waitsCell(row: RoadmapToBuild.Row) {
     row.waitsOn.forEach { wait ->
         div("rmg-tobuild__wait") {
             span { +wait.name }
-            RoadmapToBuild.waitLine(wait)?.let { line -> div("rmg-tone-muted rmg-tobuild__wait-item") { +line } }
+            RoadmapToBuild.waitLine(wait, stacks)?.let { line -> div("rmg-tone-muted rmg-tobuild__wait-item") { +line } }
         }
     }
     if (row.unsettled) {
@@ -342,25 +343,24 @@ private fun FlowContent.gatherInsteadForm(worldId: Int, row: RoadmapToBuild.Row)
     classes = "rmg-tobuild__gather",
     action = "/worlds/$worldId/roadmap/gather-instead",
     projectId = row.projectId,
-    text = "gather instead",
+    text = "Gather instead",
     label = "Gather instead of building ${row.name}",
 )
 
 /**
- * A `▸` action on one project — a plain post, as the cycle answers are: the roadmap re-renders as a
- * whole. Lapis text as 4B draws it, like the page's other `▸` actions. [label] names the project,
- * since a screen reader's list of buttons would otherwise read the same words once per row.
+ * A button for one project: a plain post, as the cycle answers are, and the roadmap re-renders as a
+ * whole. [label] names the project, since a screen reader's list of buttons would otherwise read the
+ * same words once per row.
  */
 private fun FlowContent.projectActionForm(classes: String, action: String, projectId: Int, text: String, label: String) {
     form(classes = classes) {
         method = FormMethod.post
         this.action = action
         hiddenInput { name = "project"; value = projectId.toString() }
-        button(classes = "rmg-act") {
+        ghostButton(small = true) {
             type = ButtonType.submit
             attributes["aria-label"] = label
-            +"$text "
-            span { attributes["aria-hidden"] = "true"; +"▸" }
+            +text
         }
     }
 }
@@ -370,7 +370,7 @@ private fun FlowContent.projectActionForm(classes: String, action: String, proje
  *
  * Out of TO BUILD, FINISH THESE FIRST and every count those make, but not out of sight: the farm is
  * one the world could still build, and this is where that is undone. Its items were on the hand
- * list all along; what changed is that the panels no longer count them as promised.
+ * list all along; what changed is that the panels no longer count them as upcoming.
  */
 private fun FlowContent.gatheringInsteadSection(view: RoadmapGraphView, canEdit: Boolean) {
     val farms = view.roadmap.gatheringInstead
@@ -378,8 +378,8 @@ private fun FlowContent.gatheringInsteadSection(view: RoadmapGraphView, canEdit:
     div("rmg-section rmg-gathering") {
         id = "roadmap-gathering-instead"
         div("rmg-gathering__head") {
-            sectionHeading { +"GATHERING INSTEAD · ${farms.size}" }
-            span("section-note") { +"out of the plan: what they make is yours to gather, and nothing waits on them" }
+            sectionHeading { +"GATHERING INSTEAD ${farms.size}" }
+            span("section-note") { +"Out of the plan. What they make is yours to gather, and nothing waits on them." }
         }
         div("rmg-chips") {
             farms.forEach { farm ->
@@ -396,7 +396,7 @@ private fun FlowContent.gatheringInsteadSection(view: RoadmapGraphView, canEdit:
                             classes = "rmg-gathering__undo",
                             action = "/worlds/${view.roadmap.worldId}/roadmap/gather-instead/clear",
                             projectId = farm.projectId,
-                            text = "build it after all",
+                            text = "Build it after all",
                             label = "Build ${farm.projectName} after all",
                         )
                     }
@@ -407,12 +407,13 @@ private fun FlowContent.gatheringInsteadSection(view: RoadmapGraphView, canEdit:
 }
 
 private fun FlowContent.itemsCaveat() {
-    p("rmg-tobuild__caveat") {
-        span("rmg-tone-amber") { +"⚠ " }
-        span("rmg-tobuild__caveat-term") { +"Items supplied" }
-        +" sums supply lines, so it mixes crafted items with the raw ones underneath them. A farm's "
-        +"total can count ingots that were never on the hand list. It says how much of the plan a farm "
-        +"carries, not what gathering it would cost you, which is why the table is not sorted by it."
+    details("rmg-tobuild__caveat") {
+        summary { +"How these totals are counted" }
+        p {
+            span("rmg-tobuild__caveat-term") { +"Items supplied" }
+            +" sums a farm's supply lines, crafted items and the raw ones under them alike. It shows how "
+            +"much of the plan a farm carries."
+        }
     }
 }
 
@@ -440,14 +441,14 @@ private fun FlowContent.groupedToBuild(
     val classes = "rmg-tobuild__table rmg-tobuild__table--grouped${if (canEdit) " rmg-tobuild__table--actions" else ""}"
     ariaTable(classes, "Farms to build, by what they feed") {
         ariaRow("rmg-tobuild__row rmg-tobuild__row--head") {
-            ariaCell(header = true) { +"FARM" }
-            ariaCell("rmg-tobuild__num", header = true) { +"ITEMS SUPPLIED" }
+            ariaCell(header = true) { +"Farm" }
+            ariaCell("rmg-tobuild__num", header = true) { +"Items supplied" }
             if (canEdit) ariaCell(header = true) { span("visually-hidden") { +"Action" } }
         }
         grouped.groups.forEach { group ->
             ariaRow("rmg-tobuild__group") {
                 ariaCell(span = columns, rowHeader = true) {
-                    +"FEEDS ${RoadmapToBuild.suppliesText(group.supplies).uppercase()} · ${group.rows.size}"
+                    +"Feeds ${RoadmapToBuild.suppliesText(group.supplies)} · ${group.rows.size}"
                 }
             }
             group.rows.forEachIndexed { index, row ->
@@ -460,7 +461,7 @@ private fun FlowContent.groupedToBuild(
                         }
                     }
                     ariaCell("rmg-tobuild__num${if (row.singleItem != null) " rmg-tobuild__num--named" else ""}") {
-                        +RoadmapToBuild.itemsText(row)
+                        +RoadmapToBuild.itemsText(row, view.stackSizes)
                     }
                     if (canEdit) ariaCell("rmg-tobuild__action") { if (row.projectId in view.farms) gatherInsteadForm(view.roadmap.worldId, row) }
                 }
@@ -476,12 +477,12 @@ private fun FlowContent.groupedToBuild(
                 }
             }
         }
-        // Stated rather than omitted, as the supply column states them: a final project nothing
+        // Stated rather than omitted, as the supply column states them: a goal nothing
         // here feeds on its own is a fact about the world, not a group the page forgot.
         if (grouped.emptyFinals.isNotEmpty()) {
             ariaRow("rmg-tobuild__group rmg-tobuild__group--empty") {
                 ariaCell(span = columns) {
-                    +grouped.emptyFinals.joinToString("  ·  ") { "FEEDS ${it.uppercase()} ONLY · none" }
+                    +grouped.emptyFinals.joinToString("  ·  ") { "Feeds $it only · none" }
                 }
             }
         }
@@ -526,7 +527,7 @@ private inline fun DIV.ariaCell(
 
 private fun FlowContent.graphSection(view: RoadmapGraphView) {
     val graph = view.graph
-    // No farm produces yet, but there are final projects to report on: 5A's panel row.
+    // No farm produces yet, but there are goals to report on: 5A's panel row.
     if (graph == null && view.terminals.isNotEmpty()) {
         panelRowSection(view)
         return
@@ -536,7 +537,7 @@ private fun FlowContent.graphSection(view: RoadmapGraphView) {
             // No legend and no line-weight key: they explain how to read a graph, and there is
             // none here. The section is its name and the one sentence (MCO-700).
             div("rmg-graph__head") {
-                sectionHeading { +"SUPPLY GRAPH" }
+                sectionHeading { +"SUPPLY" }
             }
             emptyNote(
                 "No project in this world supplies another yet, so there is no chain to draw. " +
@@ -546,18 +547,31 @@ private fun FlowContent.graphSection(view: RoadmapGraphView) {
         }
 
         div("rmg-graph__head") {
-            // Nothing in the graph is a dependency: it is supply, drawn now or promised (MCO-571),
-            // and its line weight is the per-panel rank MCO-566 shipped.
-            sectionHeading { +"SUPPLY GRAPH · LINE WEIGHT = RANK BY ITEMS, PER PANEL" }
+            // Nothing in the graph is a dependency: it is supply, drawn now or from upcoming farms
+            // (MCO-571), and its line weight is the per-panel rank MCO-566 shipped. Inside the graph
+            // every label is sentence case (MCO-726).
+            sectionHeading { +"SUPPLY" }
             span("rmg-legend") {
-                span { +"▬ SUPPLYING NOW" }
-                span { +"┄ PROMISED / BY HAND" }
-                span { +"▸ TAP A PROJECT TO OPEN IT" }
+                span("rmg-legend__key") {
+                    span("rmg-swatch rmg-swatch--line") {}
+                    +"supplying now"
+                }
+                span("rmg-legend__key") {
+                    span("rmg-swatch rmg-swatch--line rmg-swatch--dashed") {}
+                    +"from upcoming farms, or by hand"
+                }
+                span { +"line weight is rank by items, per panel" }
+                span { +"tap a project to open it" }
             }
         }
 
         graphPanel(view, graph)
-        splitNote(view)?.let { note -> p("rmg-graph__note") { +note } }
+        splitNote(view)?.let { note ->
+            details("rmg-graph__note") {
+                summary { +"How the hand list splits" }
+                p { +note }
+            }
+        }
 
         view.manualEdgeNote?.let { note ->
             div("callout callout--info") {
@@ -573,7 +587,7 @@ private fun FlowContent.graphSection(view: RoadmapGraphView) {
  * What a nothing-built world lacks is the supply column, so that is the one thing that goes: the
  * section keeps its panels and loses its left half. With no column there are no ropes and no
  * rails to draw, so the panels stand as a plain row of cards rather than absolutely-positioned
- * nodes, and each carries a bar: promised and yours either way, on one scale across the row, so
+ * nodes, and each carries a bar: upcoming and by hand after them, on one scale across the row, so
  * the bars compare panels as well as halves.
  *
  * When the first farm is done the column and its ropes appear and the panels move to the graph's
@@ -583,19 +597,21 @@ private fun FlowContent.graphSection(view: RoadmapGraphView) {
 private fun FlowContent.panelRowSection(view: RoadmapGraphView) {
     div("rmg-section rmg-graph") {
         div("rmg-graph__head") {
-            sectionHeading { +"SUPPLY · NO FARM PRODUCES YET" }
+            sectionHeading { +"SUPPLY" }
             span("rmg-legend") {
                 span("rmg-legend__key") {
-                    span("rmg-swatch rmg-swatch--promised") {}
-                    +"PROMISED"
+                    span("rmg-swatch rmg-swatch--upcoming") {}
+                    +"from upcoming farms"
                 }
                 span("rmg-legend__key") {
                     span("rmg-swatch rmg-swatch--yours") {}
-                    +"YOURS EITHER WAY"
+                    +"by hand after them"
                 }
-                span { +"BAR LENGTH = BY HAND NOW, SHARED SCALE" }
+                span { +"bar length is by hand now, on one scale" }
             }
         }
+
+        p("rmg-graph__note") { +"No farm produces yet." }
 
         // The by-hand node, as a strip: there is no column to stand in, and it speaks for every
         // panel at once.
@@ -610,16 +626,16 @@ private fun FlowContent.panelRowSection(view: RoadmapGraphView) {
                         +" · ${RoadmapGraphLayout.format(hand.items)} items · ${hand.materials} materials"
                     }
                 }
-                RoadmapGraphLayout.promisedShareOf(hand)?.let { share ->
+                RoadmapGraphLayout.upcomingShareOf(hand)?.let { share ->
                     val farms = view.toBuild.rows.size
                     span("rmg-tone-amber") {
-                        +"⚠ $share% of it is promised by the ${if (farms == 1) "farm" else "${RoadmapToBuild.countWord(farms)} farms"}"
+                        +"$share% of it will come from ${if (farms == 1) "the upcoming farm" else "the ${RoadmapToBuild.countWord(farms)} upcoming farms"}"
                     }
                 }
                 if (!view.toBuild.isEmpty) {
                     a(classes = "rmg-handstrip__link") {
                         href = "#roadmap-to-build"
-                        +"SEE TABLE ▸"
+                        +"See the list"
                     }
                 }
             }
@@ -632,7 +648,7 @@ private fun FlowContent.panelRowSection(view: RoadmapGraphView) {
                 a(classes = "rmg-panelrow__card") {
                     href = "/worlds/${view.roadmap.worldId}/projects/${terminal.projectId}"
                     span("rmg-node__eyebrow rmg-tone-muted") {
-                        +"FINAL PROJECT · ${index + 1} OF ${view.finalProjectCount}"
+                        +"Goal ${index + 1} of ${view.finalProjectCount}"
                     }
                     div("rmg-node__title") { +terminal.projectName }
                     if (stats != null && scale != null) handBar(stats, scale)
@@ -642,7 +658,7 @@ private fun FlowContent.panelRowSection(view: RoadmapGraphView) {
             val hidden = view.finalProjectCount - view.terminals.size
             if (hidden > 0) {
                 div("rmg-panelrow__card rmg-panelrow__card--more") {
-                    div("rmg-node__title") { +"+$hidden more final ${if (hidden == 1) "project" else "projects"}" }
+                    div("rmg-node__title") { +"+$hidden more ${if (hidden == 1) "goal" else "goals"}" }
                     div("rmg-node__sub rmg-tone-muted") { +"listed below" }
                 }
             }
@@ -651,15 +667,15 @@ private fun FlowContent.panelRowSection(view: RoadmapGraphView) {
 }
 
 /**
- * Promised then yours either way, as two lengths of one bar. Widths are computed per world and
+ * Upcoming then by hand after them, as two lengths of one bar. Widths are computed per world and
  * are the only thing that reaches `style` — as [progressBar] does with its own width.
  */
 private fun FlowContent.handBar(stats: RoadmapGraphLayout.TerminalStats, scale: Long) {
-    val split = stats.split ?: HandListSplit.Split(promised = 0, eitherWay = stats.byHand)
+    val split = stats.split ?: HandListSplit.Split(upcoming = 0, eitherWay = stats.byHand)
     fun share(value: Long) = "%.2f".format(java.util.Locale.ROOT, value * 100.0 / scale)
     div("rmg-handbar") {
-        if (split.promised > 0) {
-            div("rmg-handbar__part rmg-swatch--promised") { attributes["style"] = "width: ${share(split.promised)}%" }
+        if (split.upcoming > 0) {
+            div("rmg-handbar__part rmg-swatch--upcoming") { attributes["style"] = "width: ${share(split.upcoming)}%" }
         }
         if (split.eitherWay > 0) {
             div("rmg-handbar__part rmg-swatch--yours") { attributes["style"] = "width: ${share(split.eitherWay)}%" }
@@ -673,7 +689,7 @@ private fun FlowContent.handBar(stats: RoadmapGraphLayout.TerminalStats, scale: 
  */
 private fun splitNote(view: RoadmapGraphView): String? {
     val (terminal, split) = view.terminals.firstNotNullOfOrNull { terminal ->
-        view.terminalStats[terminal.projectId]?.split?.takeIf { it.promised > 0 }?.let { terminal to it }
+        view.terminalStats[terminal.projectId]?.split?.takeIf { it.upcoming > 0 }?.let { terminal to it }
     } ?: return null
     val byHand = view.terminalStats.getValue(terminal.projectId).byHand
     val farms = view.toBuild.rows.size
@@ -683,10 +699,9 @@ private fun splitNote(view: RoadmapGraphView): String? {
         "once the ${RoadmapToBuild.countWord(farms)} farms are built"
     }
     val f = RoadmapGraphLayout::format
-    return "Of ${terminal.projectName}'s ${f(byHand)}-item hand list, ${f(split.promised)} disappears $built, " +
-        "and ${f(split.eitherWay)} stays yours either way. Both are differences between two hand lists, so " +
-        "they will not match the per-farm totals in the TO BUILD table, which count crafted items the hand " +
-        "list never had, only the raw materials under them."
+    return "Of ${terminal.projectName}'s ${f(byHand)}-item hand list, ${f(split.upcoming)} will come from " +
+        "upcoming farms $built, and ${f(split.eitherWay)} is by hand after them. Each is the difference " +
+        "between two hand lists."
 }
 
 /**
@@ -703,12 +718,12 @@ private fun FlowContent.graphPanel(
     div("rmg-panel") {
         attributes["style"] = "width: ${graph.width}px; height: ${graph.height}px"
         edgeSvg(graph, markerId)
-        // Document order is promised tab → sequence → terminal → each group with its own nodes.
+        // Document order is upcoming tab → sequence → terminal → each group with its own nodes.
         // Desktop ignores it (everything is absolutely positioned); the mobile fallback drops the
         // positioning and reads exactly this order, which is the linear queue the design asks for
         // below 768px.
         graph.nodes
-            .filter { it.kind == NodeKind.PROMISED }
+            .filter { it.kind == NodeKind.UPCOMING }
             .forEach { node -> graphNode(view, node) }
         graph.nodes
             .filter { it.kind == NodeKind.START || it.kind == NodeKind.SEQUENCE }
@@ -810,11 +825,11 @@ private fun FlowContent.graphNode(view: RoadmapGraphView, node: GraphNode) {
         node.subLines.forEach { line ->
             div("rmg-node__sub ${toneClass(line.tone)}") { +line.text }
         }
-        // A final project's panel carries its own numbers; the "+N more" node carries none.
+        // A goal's panel carries its own numbers; the "+N more" node carries none.
         if (node.kind == NodeKind.TERMINAL && node.projectId != null) terminalBody(view, node.projectId)
     }
 
-    if (node.kind == NodeKind.PROMISED) {
+    if (node.kind == NodeKind.UPCOMING) {
         // The tab stands for the TO BUILD table, so it links there rather than to any one project.
         a(classes = "rmg-node ${kindClass(node.kind)}") {
             href = "#roadmap-to-build"
@@ -866,13 +881,13 @@ private fun FlowContent.terminalBody(view: RoadmapGraphView, projectId: Int) {
         span("rmg-deflist__key") { +"by hand now" }
         span { +RoadmapGraphLayout.format(stats.byHand) }
         // Indented under "by hand now" because these two add up to it (MCO-572, frame 4A). Beside the
-        // graph they are cut when nothing is promised — "yours either way" would only repeat the line
-        // above. With nothing producing (5A) every panel carries them, "promised none" included, so
+        // graph they are cut when nothing is upcoming — "by hand after them" would only repeat the line
+        // above. With nothing producing (5A) every panel carries them, "upcoming none" included, so
         // the row of panels reads as one comparison.
-        stats.split?.takeIf { it.promised > 0 || !view.producing }?.let { split ->
-            span("rmg-deflist__key rmg-deflist__key--sub") { +"promised" }
-            span("rmg-tone-muted") { +if (split.promised > 0) RoadmapGraphLayout.format(split.promised) else "none" }
-            span("rmg-deflist__key rmg-deflist__key--sub") { +"yours either way" }
+        stats.split?.takeIf { it.upcoming > 0 || !view.producing }?.let { split ->
+            span("rmg-deflist__key rmg-deflist__key--sub") { +"from upcoming farms" }
+            span("rmg-tone-muted") { +if (split.upcoming > 0) RoadmapGraphLayout.format(split.upcoming) else "none" }
+            span("rmg-deflist__key rmg-deflist__key--sub") { +"by hand after them" }
             span("rmg-tone-muted") { +RoadmapGraphLayout.format(split.eitherWay) }
         }
         span("rmg-deflist__key") { +"craft steps" }
@@ -886,7 +901,7 @@ private fun FlowContent.terminalBody(view: RoadmapGraphView, projectId: Int) {
 }
 
 /**
- * The final projects past the three panels. The "+N more" node used to point at the table view for
+ * The goals past the three panels. The "+N more" node used to point at the table view for
  * them; with that gone (MCO-529) they are listed here, each a link, so none is unreachable from the
  * page that counted it.
  */
@@ -894,8 +909,8 @@ private fun FlowContent.moreFinalProjectsSection(view: RoadmapGraphView) {
     if (view.hiddenTerminals.isEmpty()) return
     div("rmg-section rmg-unchained") {
         div("rmg-unchained__head") {
-            sectionHeading { +"MORE FINAL PROJECTS · ${view.hiddenTerminals.size}" }
-            span("section-note") { +"past the three drawn above, smallest supply last" }
+            sectionHeading { +"MORE GOALS ${view.hiddenTerminals.size}" }
+            span("section-note") { +"Past the three drawn above, smallest supply last." }
         }
         div("rmg-chips") {
             view.hiddenTerminals.forEach { terminal ->
@@ -915,8 +930,8 @@ private fun FlowContent.unchainedSection(view: RoadmapGraphView) {
     if (view.unchained.isEmpty()) return
     div("rmg-section rmg-unchained") {
         div("rmg-unchained__head") {
-            sectionHeading { +"NOT IN ANY CHAIN · ${view.unchained.size}" }
-            span("section-note") { +"nothing supplies them and they supply nothing, so do them whenever" }
+            sectionHeading { +"ON ITS OWN ${view.unchained.size}" }
+            span("section-note") { +"Nothing waits on these, and they wait on nothing." }
         }
         div("rmg-chips") {
             view.unchained.forEach { row ->
@@ -937,9 +952,9 @@ private fun FlowContent.producingSection(view: RoadmapGraphView) {
     div("rmg-section rmg-producing") {
         div("rmg-producing__head") {
             sectionHeading {
-                +"PRODUCING · ${view.producerCount} ${if (view.producerCount == 1) "FARM" else "FARMS"}"
+                +"PRODUCING ${view.producerCount}"
             }
-            span("section-note") { +"done, and still feeding the roadmap · items · supply lines" }
+            span("section-note") { +"Done, and still feeding the roadmap. Each shows items, then supply lines." }
         }
         div("rmg-grid") {
             view.producerRows.forEachIndexed { index, row ->
@@ -961,7 +976,7 @@ private fun FlowContent.producingSection(view: RoadmapGraphView) {
                 span("rmg-datagap__text") { +gap.message }
                 a(classes = "rmg-datagap__fix") {
                     href = "/worlds/${view.roadmap.worldId}/projects/${gap.projectId}"
-                    +"fix ▸"
+                    +"Fix this"
                 }
             }
         }
@@ -982,22 +997,21 @@ private fun FlowContent.stoppedSection(view: RoadmapGraphView) {
     if (view.stopped.isEmpty()) return
     div("rmg-section rmg-stopped") {
         div("rmg-stopped__head") {
-            sectionHeading { +"STOPPED · ${view.stopped.size}" }
-            span("section-note") { +"decommissioned, so they supply nothing now" }
+            sectionHeading { +"STOPPED ${view.stopped.size}" }
         }
         div("rmg-chips") {
             view.stopped.forEach { farm ->
                 a(classes = "rmg-chip") {
                     href = "/worlds/${view.roadmap.worldId}/projects/${farm.projectId}"
                     span("rmg-chip__name") { +farm.name }
-                    // A hand-list difference (MCO-572): what the final projects would still gather by
+                    // A hand-list difference (MCO-572): what the goals would still gather by
                     // hand with every farm you're building finished, that this one running would take
                     // off. No number when that could not be measured — zero would claim it costs nothing.
                     val uncovered = farm.uncoveredItems
                     when {
                         uncovered == null -> {}
                         uncovered > 0 -> span("rmg-chip__note ${toneClass(Tone.AMBER)}") {
-                            +"⚠ ${RoadmapGraphLayout.format(uncovered)} items no other farm covers, built or planned"
+                            +"${RoadmapGraphLayout.format(uncovered)} items no other farm covers, built or planned"
                         }
                         else -> span("rmg-chip__note ${toneClass(Tone.MUTED)}") { +"nothing it made is missing now" }
                     }
@@ -1019,8 +1033,8 @@ private fun FlowContent.shelvedSection(view: RoadmapGraphView) {
     details("rmg-section rmg-shelved") {
         id = "roadmap-shelved"
         summary("rmg-shelved__head") {
-            sectionHeading { +"SHELVED · ${view.shelved.size}" }
-            span("section-note") { +"cancelled or archived, kept for the record" }
+            sectionHeading { +"SHELVED ${view.shelved.size}" }
+            span("section-note") { +"Cancelled or archived, kept for the record." }
         }
         div("rmg-chips") {
             view.shelved.forEach { project ->
@@ -1036,12 +1050,6 @@ private fun FlowContent.shelvedSection(view: RoadmapGraphView) {
 
 // ---- shared -------------------------------------------------------------------------------
 
-private fun badgeFor(node: RoadmapNode): BadgeStatus = when {
-    node.isBlocked -> BadgeStatus.BLOCKED
-    node.tasksCompleted > 0 -> BadgeStatus.IN_PROGRESS
-    else -> BadgeStatus.NOT_STARTED
-}
-
 private fun kindClass(kind: NodeKind): String = when (kind) {
     NodeKind.SEQUENCE -> "rmg-node--sequence"
     NodeKind.START -> "rmg-node--start"
@@ -1049,7 +1057,7 @@ private fun kindClass(kind: NodeKind): String = when (kind) {
     NodeKind.BUNDLE -> "rmg-node--bundle"
     NodeKind.HAND -> "rmg-node--hand"
     NodeKind.TERMINAL -> "rmg-node--terminal"
-    NodeKind.PROMISED -> "rmg-node--promised"
+    NodeKind.UPCOMING -> "rmg-node--upcoming"
 }
 
 private fun toneClass(tone: Tone): String = when (tone) {

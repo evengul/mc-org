@@ -6,6 +6,7 @@ import app.mcorg.domain.model.world.Roadmap
 import app.mcorg.domain.model.world.RoadmapEdge
 import app.mcorg.domain.model.world.RoadmapLayer
 import app.mcorg.domain.model.world.RoadmapNode
+import app.mcorg.pipeline.minecraft.StackSizes
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -17,7 +18,7 @@ import kotlin.test.assertTrue
  *
  * The design was measured on one world: 26 projects at layer 0, a three-project spine, one
  * terminal. That world is the easy case. These tests lean on the shapes that would break a
- * layout tuned to it — a large producer set, several final projects, no chain at all
+ * layout tuned to it — a large producer set, several goals, no chain at all
  * — because "works on Forever world" is exactly the failure mode a hand-authored prototype
  * invites.
  */
@@ -65,6 +66,40 @@ class RoadmapGraphLayoutTest {
 
     private fun producer(id: Int, name: String, items: Long, edges: Int = 1) =
         RoadmapGraphLayout.Producer(id, name, items, edges)
+
+    // ---- the words (MCO-726) ---------------------------------------------------------
+
+    @Test
+    fun `a farm sending one item says it in shulker boxes, and a split reads as a figure to a goal`() {
+        val farm = node(1, "Cobble farm", ProjectState.DONE)
+        val yams = node(2, "Storage System YAMS", layer = 1)
+        val world = roadmap(listOf(farm, yams), listOf(edge(yams, farm, "Cobblestone", 51_575)))
+        val producers = listOf(
+            RoadmapGraphLayout.Producer(1, "Cobble farm", 51_575, 1, "Cobblestone", 51_575, mapOf(2 to 51_575L)),
+        )
+
+        val graph = assertNotNull(
+            RoadmapGraphLayout.of(world, producers, null, stacks = StackSizes(mapOf("Cobblestone" to 64))),
+        )
+
+        assertEquals("30 sb Cobblestone", graph.nodes.single { it.key == "supply-1" }.subLines.single().text)
+        assertEquals("Goal 1 of 1", graph.nodes.single { it.key == "terminal-2" }.eyebrow)
+        assertTrue(graph.groups.all { it.text == it.text.replaceFirstChar { c -> c.uppercase() } && it.text != it.text.uppercase() })
+    }
+
+    @Test
+    fun `with no stack size known the figure is a plain count`() {
+        val farm = node(1, "Cobble farm", ProjectState.DONE)
+        val yams = node(2, "Storage System YAMS", layer = 1)
+        val world = roadmap(listOf(farm, yams), listOf(edge(yams, farm, "Cobblestone", 51_575)))
+        val producers = listOf(
+            RoadmapGraphLayout.Producer(1, "Cobble farm", 51_575, 1, "Cobblestone", 51_575, mapOf(2 to 51_575L)),
+        )
+
+        val graph = assertNotNull(RoadmapGraphLayout.of(world, producers, null))
+
+        assertEquals("51,575 Cobblestone", graph.nodes.single { it.key == "supply-1" }.subLines.single().text)
+    }
 
     // ---- the shape the design assumes ------------------------------------------------
 
@@ -132,7 +167,7 @@ class RoadmapGraphLayoutTest {
         assertEquals(listOf("Slime farm"), band.map { it.projectName })
     }
 
-    // ---- more than one final project (MCO-563) ------------------------------------------
+    // ---- more than one goal (MCO-563) ------------------------------------------
 
     /**
      * Forever world's shape, cut down: YAMS and Copper Library, both fed by finished farms,
@@ -161,7 +196,7 @@ class RoadmapGraphLayoutTest {
     )
 
     @Test
-    fun `a second project that only consumes is a final project, not a farm to build`() {
+    fun `a second project that only consumes is a goal, not a farm to build`() {
         val world = twoFinalProjects()
         val terminals = RoadmapGraphLayout.terminalsOf(world)
 
@@ -185,7 +220,7 @@ class RoadmapGraphLayoutTest {
     }
 
     @Test
-    fun `each farm draws a line to each final project it feeds, and only those`() {
+    fun `each farm draws a line to each goal it feeds, and only those`() {
         val graph = assertNotNull(RoadmapGraphLayout.of(twoFinalProjects(), producersOfTwo, null))
 
         assertEquals(
@@ -196,7 +231,7 @@ class RoadmapGraphLayoutTest {
     }
 
     @Test
-    fun `an unfinished project upstream of one final project is still a farm to build`() {
+    fun `an unfinished project upstream of one goal is still a farm to build`() {
         val farm = node(1, "Cobble farm", ProjectState.DONE)
         val ghast = node(2, "Ghast farm")
         val yams = node(3, "Storage", layer = 1)
@@ -217,7 +252,7 @@ class RoadmapGraphLayoutTest {
     }
 
     @Test
-    fun `final projects past the cap are counted, not dropped`() {
+    fun `goals past the cap are counted, not dropped`() {
         val farm = node(1, "Cobble farm", ProjectState.DONE)
         val builds = (2..6).map { node(it, "Build $it", layer = 1) }
         val edges = builds.map { edge(it, farm, "Cobblestone", 100L * it.projectId) }
@@ -228,7 +263,7 @@ class RoadmapGraphLayoutTest {
 
         val panels = graph.nodes.filter { it.kind == RoadmapGraphLayout.NodeKind.TERMINAL }
         assertEquals(RoadmapGraphLayout.MAX_TERMINALS, panels.count { it.projectId != null })
-        assertEquals("+2 more final projects", panels.single { it.projectId == null }.title)
+        assertEquals("+2 more goals", panels.single { it.projectId == null }.title)
         panels.forEach { assertTrue(it.y + it.height <= graph.height, "${it.title} escapes the bottom") }
     }
 
@@ -241,11 +276,11 @@ class RoadmapGraphLayoutTest {
         assertEquals(listOf(2), RoadmapGraphLayout.terminalsOf(world).map { it.projectId })
     }
 
-    // ---- final projects no farm feeds -------------------------------------------------
+    // ---- goals no farm feeds -------------------------------------------------
 
     /** Fixture 3b: a castle whose every material is gathered by hand, beside a farm-fed YAMS. */
     @Test
-    fun `a project with nothing but hand work is a final project`() {
+    fun `a project with nothing but hand work is a goal`() {
         val farm = node(1, "Cobble farm", ProjectState.DONE)
         val yams = node(2, "Storage System YAMS", layer = 1)
         val castle = node(3, "Deepslate castle")
@@ -267,7 +302,7 @@ class RoadmapGraphLayoutTest {
      * one farm feeding any of it, so for all its demand it sorts last.
      */
     @Test
-    fun `final projects are ordered by the supply the world already has for them`() {
+    fun `goals are ordered by the supply the world already has for them`() {
         val trading = node(1, "First trading setup", ProjectState.DONE)
         val yams = node(2, "Storage System YAMS", layer = 1)
         val copper = node(3, "Copper Library", layer = 1)
@@ -329,13 +364,13 @@ class RoadmapGraphLayoutTest {
 
         assertEquals(listOf(3, 4, null), groups.map { it.terminalId }, "panel runs in panel order, shared last")
         assertEquals(listOf("Moss farm"), groups[0].producers.map { it.name })
-        assertEquals("FEEDS STORAGE SYSTEM YAMS ONLY", groups[0].header)
+        assertEquals("Feeds Storage System YAMS only", groups[0].header)
         // The numbers live in the note: both in the header ran past the column and truncated.
         assertEquals("1 farm · 2,887 items", groups[0].note)
         assertTrue(groups[1].producers.isEmpty())
         assertEquals("none", groups[1].note, "an empty run is stated, not dropped")
         assertEquals(listOf("First trading setup"), groups[2].producers.map { it.name })
-        assertEquals("FEEDS MORE THAN ONE", groups[2].header)
+        assertEquals("Feeds more than one", groups[2].header)
     }
 
     @Test
@@ -349,7 +384,7 @@ class RoadmapGraphLayoutTest {
         assertEquals(2, graph.rails.size)
         val yamsRail = graph.rails.single { it.key == "rail-3" }
         assertEquals(3, yamsRail.dots.size, "moss, trading and the hand node all feed YAMS")
-        assertEquals("INTAKE · 3 SUPPLIERS", yamsRail.label, "what you gather by hand is intake too")
+        assertEquals("3 suppliers", yamsRail.label, "what you gather by hand is intake too")
 
         val ropes = graph.edges.filter { it.key.startsWith("supply-") }
         assertEquals(5, ropes.size, "three into YAMS, two into the Library")
@@ -376,7 +411,7 @@ class RoadmapGraphLayoutTest {
         )
 
         val castleRail = graph.rails.single { it.key == "rail-3" }
-        assertEquals("NO FARM INTAKE", castleRail.label)
+        assertEquals("No farm feeds it", castleRail.label)
         assertEquals(1, castleRail.dots.size, "what you gather by hand still arrives")
         assertNotNull(castleRail.arrowY)
     }
@@ -460,7 +495,7 @@ class RoadmapGraphLayoutTest {
 
         // Every column node sits under exactly one header, so none is orphaned when the mobile
         // fallback drops absolute positioning and reads document order. A header with no nodes is
-        // allowed and deliberate — "FEEDS X ONLY · NONE" is a fact about the world.
+        // allowed and deliberate — "Feeds X only, none" is a fact about the world.
         graph.nodes
             .filter {
                 it.kind == RoadmapGraphLayout.NodeKind.SUPPLY ||

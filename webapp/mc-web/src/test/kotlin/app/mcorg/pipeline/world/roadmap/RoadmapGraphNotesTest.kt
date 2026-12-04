@@ -13,7 +13,7 @@ import kotlin.test.assertNull
 
 /**
  * MCO-563 - the sentences around the graph, and the by-hand node that speaks for more than one
- * final project.
+ * goal.
  */
 class RoadmapGraphNotesTest {
 
@@ -53,7 +53,7 @@ class RoadmapGraphNotesTest {
 
     /**
      * Fixture 6's shape: a hand-made "YAMS before Copper Library" leaves Copper Library the only
-     * final project drawn. The row printed "34,313 items from 22 farms" — one panel's items over the
+     * goal drawn. The row printed "34,313 items from 22 farms" — one panel's items over the
      * world's farm count — beside a supply column of six.
      */
     @Test
@@ -83,7 +83,7 @@ class RoadmapGraphNotesTest {
     // ---- by hand ------------------------------------------------------------------------
 
     @Test
-    fun `a material two final projects both need is counted once`() {
+    fun `a material two goals both need is counted once`() {
         val hand = assertNotNull(
             handGatheredOf(
                 mapOf(
