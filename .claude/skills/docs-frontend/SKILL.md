@@ -299,9 +299,15 @@ followedLabel(measured, followed)    // "from 4 chests · 2m ago" on a storage-t
 - **Work row** (`pages/WorkRow.kt`): `workRowCollapsed` / `workRowStrip` draw one line of the
   project's work list and its "Log" strip; `smallJobChip` the short tail. Each has an `…Html`
   twin that returns the fragment string for an htmx swap.
-- **Items:** `itemGlyph(itemId, size)` (`ItemGlyphIcon.kt`) draws an item's glyph, tinted by CSS.
-  `formatItemCount(n)` writes "578 sb + 3 stacks + 32", and `formatPlainCount(n)` writes "101,121"
-  (`ItemQuantity.kt`). One item component for glyph, name, kind and quantity is MCO-519 / MCO-608.
+- **Items:** `itemName(itemId, name, size)` (`ItemName.kt`) is how an item is drawn: glyph, name,
+  and the catalog's " (Block)" / " (Item)" suffix as a muted lowercase kind. Pass the stored name;
+  never strip the suffix by hand. `ItemSize.CHIP` (14px, no kind), `ROW` (16px, the default),
+  `FEATURE` (20px, beside a large figure). `nameClasses` keeps a surface's own type class on the
+  name; `flags` are muted attributes ("· farm-scale"), never pills; `trailing` is the slot after
+  the item (a rate today, the shulker-box quantity later). A parent's `text-decoration` does not
+  reach inside it (inline-flex), so strike `.item-name__name`. `itemGlyph(itemId, size)`
+  (`ItemGlyphIcon.kt`) is the bare glyph, for where no name is written. `formatItemCount(n)` writes
+  "578 sb + 3 stacks + 32", and `formatPlainCount(n)` writes "101,121" (`ItemQuantity.kt`).
 - **World empty state** (`pages/NewProjectDoors.kt`): `worldEmptyState(worldId)`, the two equal
   cards; `newProjectMenu(worldId)` (`NewProjectMenu.kt`) is the "+ New project" menu whose three
   doors the first card repeats.
