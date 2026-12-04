@@ -27,13 +27,6 @@
     margin: 0;
 }
 
-.pending-invitations__subheading {
-    font-family: var(--font-body);
-    font-size: var(--text-sm);
-    color: var(--text-muted);
-    margin: 0;
-}
-
 .pending-invitations__list {
     display: flex;
     flex-direction: column;

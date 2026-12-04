@@ -1,16 +1,14 @@
 /* ══════════════════════════════════════════════════════════════════
    WORLDS PAGE — page-specific layout (Seam)
    Built on top of the design-system component layer. Ported from the
-   design handoff; tokens mapped to this app's design-tokens.css. Icon
-   rules are scoped to `svg.icon` so they never touch the app's own
-   `div.icon` (iconComponent) chrome in the header.
+   design handoff; tokens mapped to this app's design-tokens.css. This page
+   draws no icons (MCO-733); `svg.icon` is the breadcrumb's chevron.
    ══════════════════════════════════════════════════════════════════ */
 
-/* ── Lucide inline icons (2px stroke, inherit text colour) ── */
+/* ── The breadcrumb's chevron (2px stroke, inherits text colour) ── */
 svg.icon        { fill: none; stroke: currentColor; stroke-width: 2;
                   stroke-linecap: round; stroke-linejoin: round;
                   display: block; flex: none; }
-svg.icon--fill  { fill: currentColor; stroke: none; }
 
 /* ── App main column ── */
 .worlds-main { padding-block: var(--space-5) var(--space-8); }
@@ -18,9 +16,6 @@ svg.icon--fill  { fill: currentColor; stroke: none; }
 /* ── Page header row (title + New world) ── */
 .worlds-head { margin-bottom: var(--space-4); }
 .worlds-head .page-heading { margin-bottom: 0; }
-
-/* ── Buttons that carry a leading icon ── */
-.btn svg.icon { margin-right: 6px; }
 
 /* ── Form label + optional control (design-system form.css lacks these) ── */
 /* Modal labels/controls get their base treatment from components/modal.css. These are
@@ -42,12 +37,13 @@ svg.icon--fill  { fill: currentColor; stroke: none; }
 /* In the empty state the actions column already spaces it. */
 .empty-state__actions .worlds-demo-notice { margin-top: 0; }
 
-.worlds-features { display: flex; gap: var(--space-6); margin-top: var(--space-8);
-                   flex-wrap: wrap; justify-content: center; }
-.worlds-feature  { display: flex; flex-direction: column; align-items: center;
-                   gap: var(--space-2); width: 130px; color: var(--text-muted); }
-.worlds-feature span { font-family: var(--font-body); font-size: var(--text-xs);
-                       line-height: 1.4; text-align: center; }
+/* No worlds yet: left-aligned like every other page, under the page heading. */
+.worlds-empty          { max-width: 560px; }
+.worlds-empty__body    { font-family: var(--font-body); font-size: var(--text-base);
+                         color: var(--text-primary); margin: 0 0 var(--space-5); }
+.worlds-empty__actions { margin-bottom: var(--space-4); }
+.worlds-empty__note    { font-family: var(--font-body); font-size: var(--text-sm);
+                         color: var(--text-muted); margin: 0; }
 
 /* ════════════════════════ FIRST-RUN SUCCESS ════════════════════════ */
 .worlds-callout { margin-bottom: var(--space-5); }
@@ -76,11 +72,11 @@ svg.icon--fill  { fill: currentColor; stroke: none; }
 .world-hero--fresh .world-name { font-size: 19px; }
 .world-meta          { font-family: var(--font-body); font-size: var(--text-sm);
                        color: var(--text-muted); }
-/* indent the rows under the name, past the 26px pin + 8px gap */
-.world-hero__meta    { margin-left: 34px; margin-bottom: var(--space-5); }
-.world-hero__body    { margin-left: 34px; }
-/* fresh has no pin, so no indent */
+.world-hero__meta    { margin-bottom: var(--space-5); }
 .world-hero__submeta { margin-bottom: var(--space-5); }
+/* The version is muted mono text, not a pill: the state badge is the only pill (MCO-733). */
+.world-version       { font-family: var(--font-ui); font-size: var(--text-sm);
+                       color: var(--text-muted); }
 
 /* multi-world lead hero packs the tally + actions on one row */
 .world-hero__body--row { display: flex; align-items: center; justify-content: space-between;
@@ -97,29 +93,26 @@ svg.icon--fill  { fill: currentColor; stroke: none; }
 .world-peek__name    { font-family: var(--font-body); font-size: var(--text-sm);
                        color: var(--text-primary); overflow: hidden;
                        text-overflow: ellipsis; white-space: nowrap; }
-/* the arrow only surfaces on hover/focus — three of them stacked would be noise */
-.world-peek__go      { color: var(--accent); flex: none; opacity: 0;
-                       transition: opacity 120ms ease; }
 .world-peek__row:hover .world-peek__name,
 .world-peek__row:focus-visible .world-peek__name { color: var(--accent); }
-.world-peek__row:hover .world-peek__go,
-.world-peek__row:focus-visible .world-peek__go { opacity: 1; }
 /* first-run: stacked actions instead of a peek */
 .world-hero__actions { display: flex; flex-direction: column; gap: var(--space-3);
                        justify-content: center; height: 100%; }
 .world-hero__actions .btn { width: 100%; }
-.world-hero__empty   { display: flex; align-items: center; gap: var(--space-2);
-                       color: var(--text-muted); margin-bottom: var(--space-4); }
+.world-hero__empty   { color: var(--text-muted); margin-bottom: var(--space-4); }
 .world-hero__empty span { font-family: var(--font-body); font-size: var(--text-sm); }
 
-/* ── Pin / favourite toggle ── */
-.pin-btn        { display: inline-flex; align-items: center; justify-content: center;
-                  width: 26px; height: 26px; border: none; background: transparent;
+/* ── Pin toggle: the word is the state ("Pin" / "Pinned"), aria-pressed says it too ── */
+.pin-btn        { display: inline-flex; align-items: center; flex: none;
+                  min-height: 28px; padding: 0 var(--space-2);
+                  border: none; background: transparent;
                   border-radius: 4px; cursor: pointer;
-                  color: var(--text-disabled);
+                  font-family: var(--font-ui); font-size: var(--text-sm);
+                  color: var(--text-muted);
                   transition: background 120ms ease, color 120ms ease; }
-.pin-btn:hover  { background: var(--bg-raised); color: var(--text-muted); }
+.pin-btn:hover  { background: var(--bg-raised); color: var(--text-primary); }
 .pin-btn--on    { color: var(--amber); }
+.world-identity .pin-btn { margin-left: auto; }
 
 /* ═══════════════════════════ WORLDS ROSTER ═══════════════════════════ */
 /* "Other worlds" — dense rows below the hero; scales toward many worlds. */
@@ -133,7 +126,10 @@ svg.icon--fill  { fill: currentColor; stroke: none; }
 .world-row:last-child { border-bottom: none; }
 .world-row:hover     { background: var(--bg-raised); }
 .world-row__link     { flex: 1; display: flex; align-items: center; gap: var(--space-4);
-                       color: inherit; text-decoration: none; }
+                       min-width: 0; }
+/* The world's name is the link; the rest of the row is plain text. */
+.world-row__name     { color: var(--text-primary); text-decoration: none; }
+.world-row__name:hover, .world-row__name:focus-visible { color: var(--accent); text-decoration: underline; }
 .world-row__id       { width: 230px; flex: none; }
 .world-row__id .world-name { font-size: var(--text-sm); }
 .world-row__id .world-meta { font-size: var(--text-xs); margin-top: 2px;
@@ -141,41 +137,16 @@ svg.icon--fill  { fill: currentColor; stroke: none; }
 .world-row__tally    { flex: 1; display: flex; align-items: center; min-width: 0; }
 .world-row__time     { font-family: var(--font-body); font-size: var(--text-xs);
                        color: var(--text-muted); width: 64px; text-align: right; flex: none; }
-.world-row__go       { color: var(--text-disabled); flex: none; }
-
-/* ═════════════════════ CREATE MODAL — version select ═════════════════ */
-/* Custom dropdown over the fixed set of supported Minecraft versions. */
-.version-field       { position: relative; }
-.version-control     { position: relative; }
-.version-select      { display: flex; align-items: center; justify-content: space-between;
-                       cursor: pointer; }
-.version-select svg.icon { color: var(--text-muted); }
-.version-select--open { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-muted); }
-.version-menu        { position: absolute; top: calc(100% + 4px); left: 0; right: 0;
-                       background: var(--bg-surface); border: 1px solid var(--border);
-                       border-radius: var(--radius);
-                       box-shadow: var(--shadow-pop);
-                       padding: var(--space-1); z-index: 5; max-height: 240px; overflow-y: auto; }
-.version-menu[hidden] { display: none; }
-.version-menu__row   { display: flex; align-items: center; justify-content: space-between;
-                       padding: 7px 10px; border-radius: 4px;
-                       font-family: var(--font-ui); font-size: var(--text-sm);
-                       color: var(--text-primary); cursor: pointer; }
-.version-menu__row:hover { background: var(--bg-raised); }
-.version-menu__row--selected { background: var(--accent-muted); color: var(--accent); }
 
 /* ── Responsive: hero stacks under aside below the mobile breakpoint ── */
 @media (max-width: 767px) {
     .world-hero        { flex-direction: column; }
     .world-hero__aside { width: auto; border-left: none; border-top: 1px solid var(--border); }
-    /* Two icon buttons side by side are wider than a phone-width card, so they stack full-width
-       like the first-run actions; the pin-aligned indent goes too, since it only buys width. */
-    .world-hero__meta,
-    .world-hero__body  { margin-left: 0; }
+    /* The hero's two buttons each take the full width of a phone-width card (MCO-694, MCO-733). */
     .world-hero__cta   { flex-direction: column; align-items: stretch; width: 100%; }
     .world-hero__cta .btn { width: 100%; }
     /* Roster rows reflow instead of overflowing: identity takes the first line,
-       tally + time + arrow wrap onto the next so nothing is clipped off-canvas. */
+       tally + time wrap onto the next so nothing is clipped off-canvas. */
     .world-row__link     { flex-wrap: wrap; column-gap: var(--space-3); row-gap: var(--space-1); }
     .world-row__id       { width: 100%; }
     .world-row__tally    { flex: 1 1 auto; }

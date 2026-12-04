@@ -34,7 +34,6 @@ object ScriptBundle : AssetBundle(dir = "/static/scripts", extension = "js") {
         "plan-view",
         "resource-panel",
         "settings-index",
-        "worlds",
     )
 
     override fun wrap(content: String): String = "(function () {\n$content\n})();"

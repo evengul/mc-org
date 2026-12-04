@@ -20,7 +20,7 @@ private const val UNMAPPED_BODY =
  *
  * Emitted as a bare `<svg>` carrying the drawing's stroke attributes, because the tint works by
  * inheriting `currentColor` from a CSS class. An `<img src="…svg">` cannot do that: the referenced
- * document is isolated and never sees the page's colour. Same reasoning as [lucide].
+ * document is isolated and never sees the page's colour. Same reasoning as [lucideSvg].
  *
  * The tint class comes from the id's own prefix (`cyan_wool` → `.item-glyph--cyan`), so no caller
  * has to know which axis a glyph varies along. Colours live in

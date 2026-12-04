@@ -53,7 +53,7 @@ class AssetBundleRouteTest {
         val js = response.bodyAsText()
         assertContains(js, "/* ==== confirmation-modal.js ==== */")
         assertContains(js, "window.selectSearchedItem = function")
-        assertContains(js, "/* ==== worlds.js ==== */")
+        assertContains(js, "/* ==== nav-drawer.js ==== */")
     }
 
     @Test
