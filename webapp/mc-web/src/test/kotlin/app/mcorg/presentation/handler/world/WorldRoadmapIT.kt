@@ -601,7 +601,7 @@ class WorldRoadmapIT : WithUser() {
 
     /**
      * A built farm whose output nothing in the plan needs right now has no edge, and was reported as
-     * declaring no productions. It does declare them; what it lacks is a consumer — which gathering
+     * declaring no productions. It does declare them, so it is PRODUCING; what it lacks is a consumer — which gathering
      * the only consumer instead (MCO-574) makes an ordinary state to be in.
      */
     @Test
@@ -611,8 +611,7 @@ class WorldRoadmapIT : WithUser() {
         val storage = createProject(worldId, "Storage System")
         val hoppers = createProject(worldId, "Hopper Farm")
         val bamboo = createProject(worldId, "Bamboo Farm")
-        // Data gaps are listed under PRODUCING, so something has to be feeding the plan.
-        val cobble = createProject(worldId, "Cobble Farm")
+                val cobble = createProject(worldId, "Cobble Farm")
         createDemand(storage, "minecraft:cobblestone", "Cobblestone", 51_575, status = "SUPPLIED")
         createProduction(cobble, "minecraft:cobblestone", "Cobblestone")
         createProduction(hoppers, "minecraft:hopper", "Hopper")
@@ -622,8 +621,11 @@ class WorldRoadmapIT : WithUser() {
 
         val body = client.get("/worlds/$worldId/roadmap") { addAuthCookie(this) }.bodyAsText()
 
-        assertFalse(body.contains("Hopper Farm is done but declares no productions"), "it declares hoppers")
-        assertContains(body, "Bamboo Farm is done but declares no productions", message = "the real gap is still named")
+        assertFalse(body.contains("declares no productions"), "no warning claims what a finished project should make (MCO-727)")
+        val producing = body.substringAfter("PRODUCING 2").substringBefore("rmg-section rmg-")
+        assertContains(producing, "Hopper Farm")
+        assertContains(producing, "supplies nothing right now", message = "it declares hoppers, nothing needs them yet")
+        assertContains(body.substringAfter("DONE 1"), "Bamboo Farm", message = "declares nothing, so it is asked about")
 
         deleteWorld(worldId)
     }

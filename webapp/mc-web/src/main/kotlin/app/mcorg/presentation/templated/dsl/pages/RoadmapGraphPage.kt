@@ -94,7 +94,8 @@ data class RoadmapGraphView(
     /** Each drawn goal's plan totals, by project id. */
     val terminalStats: Map<Int, RoadmapGraphLayout.TerminalStats>,
     val manualEdgeNote: String?,
-    val dataGaps: List<DataGap>,
+    /** Finished projects that declare nothing and feed nothing - the DONE panel (MCO-727). */
+    val done: List<DoneRow> = emptyList(),
     /** Decommissioned farms and what no farm covers since they stopped — see [stoppedSection]. */
     val stopped: List<StoppedFarm> = emptyList(),
     /** The world's hand-made orderings, for § 4's roster — see [manualOrderingSection]. */
@@ -104,14 +105,22 @@ data class RoadmapGraphView(
     /** Cancelled and archived projects — see [shelvedSection]. */
     val shelved: List<ShelvedRow> = emptyList(),
 ) {
-    data class ProducerRow(val projectId: Int, val name: String, val items: Long, val edges: Int)
+    /** [suppliesNothing]: declares a production, but no project needs it yet, so there are no figures. */
+    data class ProducerRow(
+        val projectId: Int,
+        val name: String,
+        val items: Long,
+        val edges: Int,
+        val suppliesNothing: Boolean = false,
+    )
+
+    /** [makesNothing]: the player said so, so the row loses its two actions. */
+    data class DoneRow(val projectId: Int, val name: String, val makesNothing: Boolean)
 
     data class ShelvedRow(val projectId: Int, val name: String, val state: ProjectState)
 
     data class UnchainedRow(val projectId: Int, val name: String, val note: String, val tone: Tone)
 
-    /** A finished farm that declares no productions — it supplies nothing and nobody notices. */
-    data class DataGap(val projectId: Int, val message: String)
 }
 
 /**
@@ -193,6 +202,7 @@ fun roadmapGraphPage(
                     )
                     unchainedSection(view)
                     producingSection(view)
+                    doneSection(view, canEdit = isWorldAdmin)
                     stoppedSection(view)
                     shelvedSection(view)
                 }
@@ -1037,17 +1047,50 @@ private fun FlowContent.producingSection(view: RoadmapGraphView) {
                     href = "/worlds/${view.roadmap.worldId}/projects/${row.projectId}"
                     span { +row.name }
                     span("rmg-grid__meta") {
-                        +"${RoadmapGraphLayout.format(row.items)} · ${row.edges}"
+                        +if (row.suppliesNothing) "supplies nothing right now" else "${RoadmapGraphLayout.format(row.items)} · ${row.edges}"
                     }
                 }
             }
         }
-        view.dataGaps.forEach { gap ->
-            div("rmg-datagap") {
-                span("rmg-datagap__text") { +gap.message }
-                a(classes = "rmg-datagap__fix") {
-                    href = "/worlds/${view.roadmap.worldId}/projects/${gap.projectId}"
-                    +"Fix this"
+    }
+}
+
+// ---- 5b. done ----------------------------------------------------------------------------
+
+/**
+ * DONE: finished projects that declare nothing and feed nothing (MCO-727). Seam cannot tell a farm
+ * from a build, so it asks instead of warning: add what the project makes, or say it makes nothing.
+ */
+private fun FlowContent.doneSection(view: RoadmapGraphView, canEdit: Boolean) {
+    if (view.done.isEmpty()) return
+    div("rmg-section rmg-done") {
+        id = "roadmap-done"
+        div("rmg-done__head") {
+            sectionHeading { +"DONE ${view.done.size}" }
+        }
+        div("rmg-done__rows") {
+            view.done.forEach { project ->
+                div("rmg-done__row") {
+                    a(classes = "rmg-done__name") {
+                        href = "/worlds/${view.roadmap.worldId}/projects/${project.projectId}"
+                        +project.name
+                    }
+                    span("rmg-tone-muted") { +if (project.makesNothing) "makes nothing" else "makes nothing Seam knows of" }
+                    if (canEdit && !project.makesNothing) {
+                        span("rmg-done__actions") {
+                            a(classes = "btn btn--ghost btn--sm") {
+                                href = "/worlds/${view.roadmap.worldId}/projects/${project.projectId}#project-productions-field-${project.projectId}"
+                                +"Add what it makes"
+                            }
+                            projectActionForm(
+                                classes = "rmg-done__makes-nothing",
+                                action = "/worlds/${view.roadmap.worldId}/roadmap/makes-nothing",
+                                projectId = project.projectId,
+                                text = "It makes nothing",
+                                label = "${project.name} makes nothing",
+                            )
+                        }
+                    }
                 }
             }
         }

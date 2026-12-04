@@ -181,12 +181,31 @@ internal suspend fun graphViewOf(roadmap: Roadmap): RoadmapGraphView {
     val connected = roadmap.edges.flatMapTo(mutableSetOf()) { listOf(it.fromNodeId, it.toNodeId) }
     val isolated = roadmap.nodes.filter { it.projectId !in connected && it.projectId !in terminalIds }
 
+    // PRODUCING is every finished project that declares a production, with an edge or without one
+    // (MCO-727): a farm whose output nothing needs yet still has a home, and says so.
+    val producerRows = allProducers
+        .sortedWith(compareByDescending<RoadmapGraphLayout.Producer> { it.items }.thenBy { it.name })
+        .map { RoadmapGraphView.ProducerRow(projectId = it.projectId, name = it.name, items = it.items, edges = it.edges) } +
+        roadmap.nodes
+            .filter { it.state == ProjectState.DONE && it.projectId in farms && allProducers.none { p -> p.projectId == it.projectId } }
+            .sortedBy { it.projectName }
+            .map { RoadmapGraphView.ProducerRow(it.projectId, it.projectName, items = 0, edges = 0, suppliesNothing = true) }
+
+    // DONE is the rest of the finished projects: they declare nothing and feed nothing. The player
+    // either adds what they make or says they make nothing (MCO-727).
+    val makesNothing = GetMakesNothingStep(roadmap.worldId).process(Unit).getOrNull().orEmpty()
+    val producerIds = producerRows.mapTo(mutableSetOf()) { it.projectId }
+    val doneRows = roadmap.nodes
+        .filter { it.state == ProjectState.DONE && it.projectId !in producerIds && it.projectId !in farms }
+        .sortedBy { it.projectName }
+        .map { RoadmapGraphView.DoneRow(it.projectId, it.projectName, makesNothing = it.projectId in makesNothing) }
+
     return RoadmapGraphView(
         roadmap = roadmap,
         graph = graph,
         toBuild = toBuild,
         producing = producing,
-        producerCount = allProducers.size,
+        producerCount = producerRows.size,
         // Every project, the ones a farm is gathered instead of included: all of them are in the world.
         stackSizes = stackSizes,
         projectCount = roadmap.nodes.size + roadmap.gatheringInstead.size,
@@ -200,16 +219,8 @@ internal suspend fun graphViewOf(roadmap: Roadmap): RoadmapGraphView {
         gathered = gathered,
         farms = farms,
         stopped = stopped,
-        producerRows = allProducers
-            .sortedWith(compareByDescending<RoadmapGraphLayout.Producer> { it.items }.thenBy { it.name })
-            .map {
-                RoadmapGraphView.ProducerRow(
-                    projectId = it.projectId,
-                    name = it.name,
-                    items = it.items,
-                    edges = it.edges,
-                )
-            },
+        producerRows = producerRows,
+        done = doneRows,
         unchained = isolated
             .filter { !it.state.isTerminal }
             .map {
@@ -241,20 +252,6 @@ internal suspend fun graphViewOf(roadmap: Roadmap): RoadmapGraphView {
         shelved = roadmap.nodes
             .filter { it.state == ProjectState.CANCELLED || it.state == ProjectState.ARCHIVED }
             .map { RoadmapGraphView.ShelvedRow(it.projectId, it.projectName, it.state) },
-        // Every one of them, not just the first: the design was drawn against a world with
-        // exactly one such farm, and silently hiding the second would be the same class of bug
-        // the design set out to fix.
-        // Built, with no edge, *and* nothing declared — a farm whose output nothing needs right now
-        // also has no edge, and saying it declares no productions would be false.
-        dataGaps = isolated
-            .filter { it.state == ProjectState.DONE && it.projectId !in farms }
-            .map {
-                RoadmapGraphView.DataGap(
-                    projectId = it.projectId,
-                    message = "${it.projectName} is done but declares no productions. " +
-                        "It supplies nothing, and its output is still on the hand-gathering list",
-                )
-            },
     )
 }
 

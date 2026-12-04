@@ -14,6 +14,7 @@ import app.mcorg.pipeline.world.roadmap.handleClearGatherInstead
 import app.mcorg.pipeline.world.roadmap.handleClearRoadmapCycleOrder
 import app.mcorg.pipeline.world.roadmap.handleGatherInstead
 import app.mcorg.pipeline.world.roadmap.handleGetWorldRoadmap
+import app.mcorg.pipeline.world.roadmap.handleMakesNothing
 import app.mcorg.pipeline.world.roadmap.handleSaveRoadmapCycleOrder
 import app.mcorg.pipeline.world.roadmap.ordering.handleAddManualOrdering
 import app.mcorg.pipeline.world.roadmap.ordering.handleDeleteManualOrdering
@@ -169,6 +170,13 @@ class WorldHandler {
                     }
                     post("/clear") {
                         call.handleClearGatherInstead()
+                    }
+                }
+                // "It makes nothing" on the DONE panel (MCO-727). Admin-only like the two above.
+                route("/roadmap/makes-nothing") {
+                    install(WorldAdminPlugin)
+                    post {
+                        call.handleMakesNothing()
                     }
                 }
                 // The manual ordering editor (MCO-302). Admin-only for the reason above it:
