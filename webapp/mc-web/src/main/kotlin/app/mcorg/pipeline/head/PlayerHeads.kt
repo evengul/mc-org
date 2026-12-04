@@ -25,7 +25,6 @@ import org.slf4j.LoggerFactory
 import java.net.URI
 import java.time.Duration
 import java.time.Instant
-import java.util.concurrent.ConcurrentHashMap
 
 /** What `player_heads` holds for one player. [png] is the finished head, null until one has been made. */
 class StoredHead(
@@ -58,12 +57,13 @@ class PlayerHeads(
     private val clock: () -> Instant = Instant::now,
     private val budget: FetchBudget = FetchBudget.default,
 ) {
-    private val locks = ConcurrentHashMap<String, Mutex>()
+    /** A fixed set, chosen by the uuid's hash: two players may share one, which only serialises them. */
+    private val locks = Array(LOCK_STRIPES) { Mutex() }
 
     /** The head to show, or null when there is none. A database failure is a failure. */
     suspend fun headFor(uuid: String): Result<AppFailure, StoredHead?> {
         // The header and the drawer ask at once; without this both would call Mojang on a first view.
-        return locks.computeIfAbsent(uuid) { Mutex() }.withLock {
+        return locks[Math.floorMod(uuid.hashCode(), LOCK_STRIPES)].withLock {
             when (val read = ReadHeadStep.process(uuid)) {
                 is Result.Failure -> read
                 is Result.Success -> {
@@ -94,6 +94,8 @@ class PlayerHeads(
     }
 
     companion object {
+        private const val LOCK_STRIPES = 64
+
         /** How long a failed attempt is remembered before the next view may try again. */
         val RETRY_AFTER: Duration = Duration.ofHours(1)
         val default = PlayerHeads()

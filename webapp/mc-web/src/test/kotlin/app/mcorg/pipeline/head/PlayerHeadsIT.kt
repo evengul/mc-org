@@ -6,6 +6,9 @@ import app.mcorg.pipeline.Step
 import app.mcorg.pipeline.failure.AppFailure
 import app.mcorg.test.WithUser
 import app.mcorg.test.postgres.DatabaseTestExtension
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
@@ -29,11 +32,12 @@ class PlayerHeadsIT : WithUser() {
     private val skinA = "http://textures.minecraft.net/texture/aaa"
     private val skinB = "http://textures.minecraft.net/texture/bbb"
 
-    private class Fetcher(var answer: ByteArray?) : Step<String, AppFailure, ByteArray> {
+    private class Fetcher(var answer: ByteArray?, val delayMs: Long = 0) : Step<String, AppFailure, ByteArray> {
         val calls = AtomicInteger()
         val urls = mutableListOf<String>()
         override suspend fun process(input: String): Result<AppFailure, ByteArray> {
             calls.incrementAndGet()
+            if (delayMs > 0) kotlinx.coroutines.delay(delayMs)
             urls += input
             return answer?.let { Result.success(it) } ?: Result.failure(AppFailure.ApiError.UnknownError)
         }
@@ -184,5 +188,25 @@ class PlayerHeadsIT : WithUser() {
         now = t0.plus(Duration.ofMinutes(3))
         assertNotNull(headFor(heads, second))
         assertEquals(2, fetcher.calls.get())
+    }
+
+    @Test
+    fun `two views of one player at once make one fetch`() {
+        now = t0
+        val fetcher = Fetcher(byteArrayOf(1), delayMs = 200)
+        val heads = heads(fetcher)
+        val uuid = player(skinA)
+
+        val results = runBlocking {
+            coroutineScope {
+            listOf(
+                async(Dispatchers.Default) { heads.headFor(uuid) },
+                async(Dispatchers.Default) { heads.headFor(uuid) },
+            ).map { it.await() }
+            }
+        }
+
+        assertEquals(1, fetcher.calls.get())
+        results.forEach { assertNotNull((it as Result.Success).value) }
     }
 }
