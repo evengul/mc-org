@@ -16,6 +16,7 @@ import app.mcorg.presentation.hxTarget
 import app.mcorg.presentation.templated.dsl.fieldError
 import app.mcorg.presentation.templated.idea.itemDisplayName
 import app.mcorg.presentation.hxTrigger
+import java.util.Locale
 import kotlinx.html.ButtonType
 import kotlinx.html.FlowContent
 import kotlinx.html.details
@@ -352,7 +353,7 @@ private fun materialsSummary(requirements: Map<String, Int>): String {
     val largest = requirements.maxByOrNull { it.value }!!
     val name = largest.key.substringAfter(':').replace('_', ' ')
     val rest = requirements.size - 1
-    val total = "%,d".format(largest.value)
+    val total = "%,d".format(Locale.ROOT, largest.value)
     return if (rest == 0) "$total $name" else "$total $name, and $rest more"
 }
 

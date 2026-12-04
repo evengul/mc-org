@@ -17,6 +17,7 @@ import app.mcorg.presentation.utils.getUser
 import app.mcorg.presentation.utils.getWorldId
 import app.mcorg.presentation.utils.respondHtml
 import io.ktor.server.application.ApplicationCall
+import java.util.Locale
 
 /**
  * `GET /worlds/{worldId}/roadmap` (MCO-288, graph view MCO-469) — the world's derived
@@ -287,7 +288,7 @@ internal fun startOf(terminals: List<RoadmapNode>): RoadmapNode? =
  * only tasks keeps its task count.
  */
 internal fun gatheredText(progress: GatherProgress): String =
-    "%,d / %,d gathered".format(progress.collected, progress.required)
+    "%,d / %,d gathered".format(Locale.ROOT, progress.collected, progress.required)
 
 private fun taskNoteFor(node: RoadmapNode): String = when {
     node.tasksTotal == 0 -> "no tasks"

@@ -65,6 +65,7 @@ import app.mcorg.presentation.templated.dsl.projectNameField
 import app.mcorg.presentation.templated.dsl.projectStateField
 import app.mcorg.presentation.templated.dsl.tabStrip
 import app.mcorg.presentation.templated.dsl.taskList
+import java.util.Locale
 import kotlinx.html.summary
 import kotlinx.html.details
 import kotlinx.html.*
@@ -941,10 +942,10 @@ private fun FlowContent.farmScaleSection(
                 a(classes = "plan-farm-scale__threshold") {
                     href = "/worlds/$worldId/settings"
                     title = "Change this world's farm-scale threshold"
-                    +"%,d".format(threshold)
+                    +"%,d".format(Locale.ROOT, threshold)
                 }
             } else {
-                +"%,d".format(threshold)
+                +"%,d".format(Locale.ROOT, threshold)
             }
             // Counted apart because they are different news: a design is a decision still to
             // take, a farm project is one already taken. The two never share a line — a line on
@@ -1091,7 +1092,7 @@ private fun FlowContent.farmScaleDemandLine(
     note: String? = null,
 ) {
     div(if (note == null) "plan-farm-scale__item" else "plan-farm-scale__item plan-farm-scale__item--noted") {
-        span("plan-farm-scale__quantity") { +"%,d".format(quantity) }
+        span("plan-farm-scale__quantity") { +"%,d".format(Locale.ROOT, quantity) }
         itemName(itemId, itemName, nameClasses = "plan-farm-scale__name")
         rateLabel?.let { label -> span("plan-farm-scale__rate") { +label } }
         note?.let { text -> span("plan-farm-scale__note") { +text } }
@@ -1173,18 +1174,18 @@ private fun FlowContent.dismissalNote(dismissal: FarmDismissal, currentQuantity:
             span("plan-farm-scale__dismissed-note") { +"not farm-scale in this plan" }
 
         currentQuantity == at ->
-            span("plan-farm-scale__dismissed-note") { +"%,d here".format(currentQuantity) }
+            span("plan-farm-scale__dismissed-note") { +"%,d here".format(Locale.ROOT, currentQuantity) }
 
         // Ten times the demand is a different decision from the one that was made; two times is
         // already worth a glance. Marked rather than acted on — nothing here un-dismisses itself.
         at > 0 && currentQuantity >= at * 2 ->
             span("plan-farm-scale__dismissed-note plan-farm-scale__dismissed-note--grown") {
-                +"%,d here now, dismissed at %,d".format(currentQuantity, at)
+                +"%,d here now, dismissed at %,d".format(Locale.ROOT, currentQuantity, at)
             }
 
         else ->
             span("plan-farm-scale__dismissed-note") {
-                +"%,d here, dismissed at %,d".format(currentQuantity, at)
+                +"%,d here, dismissed at %,d".format(Locale.ROOT, currentQuantity, at)
             }
     }
 }
@@ -1269,7 +1270,7 @@ private fun FlowContent.designChoice(
             p("plan-farm-scale__knock-on") {
                 +"Also removes "
                 +recommended.alsoRemoves.joinToString(", ") {
-                    "${"%,d".format(it.quantity)} ${it.itemName}"
+                    "${"%,d".format(Locale.ROOT, it.quantity)} ${it.itemName}"
                 }
                 +": work that only exists to feed the above."
             }
@@ -1395,8 +1396,8 @@ private fun hoursOfRunning(hours: Double): String = "${runningTime(hours)} runni
  */
 internal fun runningTime(hours: Double): String = when {
     hours < 1.0 -> "~${kotlin.math.max(1, kotlin.math.round(hours * 60).toInt())} min"
-    hours < 24.0 -> "~%.1f h".format(hours)
-    else -> "~%.1f days".format(hours / 24)
+    hours < 24.0 -> "~%.1f h".format(Locale.ROOT, hours)
+    else -> "~%.1f days".format(Locale.ROOT, hours / 24)
 }
 
 /**
@@ -1447,7 +1448,7 @@ private fun itemsPhrase(items: List<PendingFarmItem>): String {
     // Separated, like every other quantity on this page. Unformatted was survivable while
     // this read "32 Iron Ingot"; MCO-461 made it a prerequisite line carrying farm-scale
     // numbers, and "2400" beside the roll-up's "2,400" reads as a different number.
-    val parts = items.map { "%,d %s".format(it.quantity, it.itemName) }
+    val parts = items.map { "%,d %s".format(Locale.ROOT, it.quantity, it.itemName) }
     return when (parts.size) {
         1 -> parts.first()
         2 -> "${parts[0]} and ${parts[1]}"
@@ -1604,8 +1605,8 @@ private fun FlowContent.assumedChoices(project: Project, assumptions: List<TagAs
 private fun shareLabel(share: Double): String {
     val pct = share * 100
     return when {
-        pct >= 1 -> "%.0f%%".format(pct)
-        pct >= 0.01 -> "%.2f%%".format(pct)
+        pct >= 1 -> "%.0f%%".format(Locale.ROOT, pct)
+        pct >= 0.01 -> "%.2f%%".format(Locale.ROOT, pct)
         else -> "under 0.01%"
     }
 }
@@ -1712,7 +1713,7 @@ private fun FlowContent.openTagActivityRow(worldId: Int, projectId: Int, activit
             // import they are not: on the YAMS build one choice carries 110,824 items and the
             // next-but-three carries 2. Same words, four orders of magnitude apart.
             div("plan-attention__line") {
-                span("plan-attention__quantity") { +"%,d".format(activity.quantity) }
+                span("plan-attention__quantity") { +"%,d".format(Locale.ROOT, activity.quantity) }
                 +" "
                 itemName(activity.item.id, activity.item.name)
             }

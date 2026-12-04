@@ -5,6 +5,7 @@ import app.mcorg.engine.plan.ActivityGroup
 import app.mcorg.engine.plan.GatheringPlan
 import app.mcorg.engine.plan.PlanNodeStatus
 import app.mcorg.pipeline.resources.FarmRun
+import java.util.Locale
 
 /**
  * "What do I do right now" (MCO-481).
@@ -98,6 +99,6 @@ object NextUpPick {
         val hours = item.hoursLeft
             ?: return "${run.projectName} makes this. Empty it as it fills."
         val time = runningTime(hours).removePrefix("~")
-        return "${run.projectName} makes this, about $time of running at ${"%,d".format(item.ratePerHour)}/hr. Empty it as it fills."
+        return "${run.projectName} makes this, about $time of running at ${"%,d".format(Locale.ROOT, item.ratePerHour)}/hr. Empty it as it fills."
     }
 }

@@ -1,5 +1,6 @@
 package app.mcorg.presentation.templated.dsl
 
+import java.util.Locale
 import kotlinx.html.FlowOrPhrasingContent
 import kotlinx.html.span
 
@@ -106,4 +107,4 @@ fun FlowOrPhrasingContent.quantity(part: QuantityPart, classes: String? = null) 
  * be noise rather than information — a group header saying "24 · 101,121" reads at a glance,
  * where a sum of rounded boxes would not even be right (MCO-478, MCO-707 rule 3).
  */
-fun formatPlainCount(n: Long): String = "%,d".format(n)
+fun formatPlainCount(n: Long): String = "%,d".format(Locale.ROOT, n)

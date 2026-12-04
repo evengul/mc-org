@@ -8,6 +8,7 @@ import app.mcorg.pipeline.Result
 import app.mcorg.pipeline.SafeSQL
 import app.mcorg.pipeline.Step
 import app.mcorg.pipeline.failure.AppFailure
+import java.util.Locale
 import kotlinx.coroutines.withContext
 import org.slf4j.LoggerFactory
 import java.security.MessageDigest
@@ -119,7 +120,7 @@ object ScenarioDemand {
             "$id:" + productions[id].orEmpty().sorted().joinToString(",")
         }
         val digest = MessageDigest.getInstance("SHA-256").digest("v1\n$payload".toByteArray())
-        return digest.joinToString("") { "%02x".format(it) }
+        return digest.joinToString("") { "%02x".format(Locale.ROOT, it) }
     }
 
     private val logger = LoggerFactory.getLogger(ScenarioDemand::class.java)

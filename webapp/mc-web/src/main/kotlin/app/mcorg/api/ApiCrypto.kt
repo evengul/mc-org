@@ -3,6 +3,7 @@ package app.mcorg.api
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.Base64
+import java.util.Locale
 
 /**
  * Token generation and hashing for the mod-facing API (MCO-236).
@@ -38,6 +39,6 @@ object ApiCrypto {
     /** Lowercase hex SHA-256 of [value]; the stored form of a bearer token. */
     fun sha256Hex(value: String): String {
         val digest = MessageDigest.getInstance("SHA-256").digest(value.toByteArray(Charsets.UTF_8))
-        return digest.joinToString("") { "%02x".format(it) }
+        return digest.joinToString("") { "%02x".format(Locale.ROOT, it) }
     }
 }

@@ -21,6 +21,7 @@ import app.mcorg.presentation.hxPost
 import app.mcorg.presentation.hxPut
 import app.mcorg.presentation.hxSwap
 import app.mcorg.presentation.hxTarget
+import java.util.Locale
 import kotlinx.html.stream.createHTML
 import app.mcorg.presentation.templated.dsl.Link
 import app.mcorg.presentation.templated.dsl.appHeader
@@ -167,7 +168,7 @@ private fun SECTION.ratingDistributionContent(total: Int, average: Double, count
     } else {
         div("idea-ratings-layout") {
             div("idea-ratings__summary") {
-                p("idea-ratings__average") { +"${"%.1f".format(average)}" }
+                p("idea-ratings__average") { +"${"%.1f".format(Locale.ROOT, average)}" }
                 p { +"${"★".repeat(min(average.toInt().coerceAtLeast(0), 5))}" }
                 p("idea-ratings__count") { +"$total rating${if (total != 1) "s" else ""}" }
             }

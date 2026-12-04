@@ -31,6 +31,7 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.isSuccess
 import io.ktor.utils.io.ByteReadChannel
 import io.ktor.utils.io.readAvailable
+import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -586,7 +587,7 @@ data object GetServerFileStep : Step<ResolvedServerJar, AppFailure, Path> {
                             }
                             response.status
                         }
-                        val actualSha = digest.digest().joinToString("") { "%02x".format(it) }
+                        val actualSha = digest.digest().joinToString("") { "%02x".format(Locale.ROOT, it) }
                         when {
                             !status.isSuccess() -> {
                                 logger.error("Mojang answered {} for the {} server.jar at {}", status.value, input.version, input.url)
