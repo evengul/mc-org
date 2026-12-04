@@ -18,16 +18,17 @@ fun FlowContent.lucide(
     filled: Boolean = false,
     vararg extraClasses: String,
 ) {
+    consumer.onTagContentUnsafe { +lucideSvg(name, size, filled, *extraClasses) }
+}
+
+/** The same icon as a string, for a parent that is phrasing content (a `span`) and so cannot call [lucide]. */
+fun lucideSvg(name: String, size: Int = 16, filled: Boolean = false, vararg extraClasses: String): String {
     val classes = buildList {
         add("icon")
         if (filled) add("icon--fill")
         addAll(extraClasses)
     }.joinToString(" ")
-
-    val body = lucidePath(name)
-    consumer.onTagContentUnsafe {
-        +"""<svg class="$classes" width="${size}px" height="${size}px" viewBox="0 0 24 24" aria-hidden="true">$body</svg>"""
-    }
+    return """<svg class="$classes" width="${size}px" height="${size}px" viewBox="0 0 24 24" aria-hidden="true">${lucidePath(name)}</svg>"""
 }
 
 private fun lucidePath(name: String): String = when (name) {
@@ -38,6 +39,7 @@ private fun lucidePath(name: String): String = when (name) {
     "route" -> """<circle cx="6" cy="19" r="3"/><circle cx="18" cy="5" r="3"/><path d="M9 19h4a4 4 0 0 0 4-4V8"/>"""
     "lightbulb" -> """<path d="M9 18h6M10 22h4"/><path d="M12 2a6 6 0 0 0-4 10.5c.8.8 1.2 1.3 1.4 2.2l.1.3h5l.1-.3c.2-.9.6-1.4 1.4-2.2A6 6 0 0 0 12 2z"/>"""
     "star" -> """<path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9 6.8 19.2l1-5.8L3.5 9.2l5.9-.9z"/>"""
+    "chevron-right" -> """<path d="m9 18 6-6-6-6"/>"""
     "chevron-down" -> """<path d="m6 9 6 6 6-6"/>"""
     "check" -> """<path d="M20 6 9 17l-5-5"/>"""
     "clock" -> """<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>"""

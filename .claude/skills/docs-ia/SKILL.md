@@ -146,6 +146,14 @@ The breadcrumb locates the *world*; which section of it you are in is the tab. S
 | Project settings | Worlds › [World Name] › [Project Name] › Settings |
 | Design library | Designs |
 | One design | Designs › [Design Name] |
+| My drafts | Designs › My drafts |
+| A draft | Designs › My drafts › [Draft Name] |
+| Import review, from a schematic | Worlds › [World Name] › Review import |
+| Import review, from a design (single or the farm-suggestion wizard) | Designs › [Design Name] › Review import |
+| Profile | Profile |
+| Admin | Profile › Admin |
+
+The separator is Lucide `chevron-right` at 16 px in `--text-disabled`, `aria-hidden`. The import review follows the route it was reached by: the page takes `origin = ImportOrigin.Design(id, name)` from the design door's handler and none from the schematic door.
 
 ---
 

@@ -31,6 +31,7 @@ class ImportReviewPageTest {
         placedCounts: Map<String, Int> = emptyMap(),
         containerCounts: Map<String, Int> = emptyMap(),
         warnings: ImportWarnings = ImportWarnings(),
+        origin: ImportOrigin? = null,
     ) = importReviewPage(
         user = user,
         worldId = 1,
@@ -41,7 +42,32 @@ class ImportReviewPageTest {
         regions = regions,
         containerCounts = containerCounts,
         warnings = warnings,
+        origin = origin,
     )
+
+    private fun breadcrumb(html: String): String =
+        html.substringAfter("<nav class=\"breadcrumb\"").substringBefore("</nav>")
+
+    @Test
+    fun `a review reached from a schematic reads Worlds, world, Review import`() {
+        val crumb = breadcrumb(render(requirements = mapOf(item("glass") to 1)))
+        assertContains(crumb, "href=\"/worlds\"")
+        assertContains(crumb, ">World<")
+        assertFalse(crumb.contains("Designs"))
+        assertContains(crumb, "Review import")
+    }
+
+    @Test
+    fun `a review reached from a design reads Designs, design, Review import`() {
+        val crumb = breadcrumb(
+            render(requirements = mapOf(item("glass") to 1), origin = ImportOrigin.Design(42, "Iron farm"))
+        )
+        assertContains(crumb, "href=\"/ideas\"")
+        assertContains(crumb, "href=\"/ideas/42\"")
+        assertContains(crumb, ">Iron farm<")
+        assertFalse(crumb.contains("Worlds"))
+        assertFalse(crumb.contains(">World<"))
+    }
 
     private val frame = ResolvedRegion(
         name = "Functional frame",
