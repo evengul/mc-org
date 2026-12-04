@@ -9,6 +9,7 @@ import app.mcorg.domain.model.project.Project
 import app.mcorg.domain.model.project.ProjectState
 import app.mcorg.domain.model.user.TokenProfile
 import app.mcorg.pipeline.resources.StorageTracking
+import app.mcorg.pipeline.project.shelveTarget
 import app.mcorg.presentation.hxConfirm
 import app.mcorg.presentation.hxDeleteWithConfirm
 import app.mcorg.presentation.hxPatch
@@ -93,7 +94,7 @@ fun projectSettingsPage(user: TokenProfile, data: ProjectSettingsData): String =
                 // asks for no confirmation and draws no warning (MCO-732).
                 if (project.state == ProjectState.DONE) {
                     decommissionSection(project, data.deletion.outputs)
-                } else if (!project.state.isShelved) {
+                } else if (shelveTarget(project.state) != null) {
                     shelveSection(project)
                 }
                 if (data.isWorldAdmin) {
@@ -122,9 +123,6 @@ fun projectSettingsPage(user: TokenProfile, data: ProjectSettingsData): String =
         }
     }
 }
-
-private val ProjectState.isShelved: Boolean
-    get() = this == ProjectState.CANCELLED || this == ProjectState.ARCHIVED
 
 private fun FlowContent.shelveSection(project: Project) {
     section(title = "Shelve project", card = true) {

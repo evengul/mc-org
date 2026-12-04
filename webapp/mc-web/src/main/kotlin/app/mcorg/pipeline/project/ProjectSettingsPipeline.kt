@@ -15,6 +15,7 @@ import app.mcorg.pipeline.resources.SetStorageTrackedInput
 import app.mcorg.pipeline.resources.SetStorageTrackedStep
 import app.mcorg.pipeline.world.ValidateWorldMemberRole
 import app.mcorg.presentation.handler.handlePipeline
+import app.mcorg.presentation.templated.dsl.label
 import app.mcorg.presentation.templated.dsl.pages.ProjectDeletionCounts
 import app.mcorg.presentation.templated.dsl.pages.ProjectSettingsData
 import app.mcorg.presentation.templated.dsl.pages.projectSettingsPage
@@ -81,23 +82,39 @@ private val CountProjectDeletionStep = DatabaseSteps.query<Int, ProjectDeletionC
  * POST /worlds/{worldId}/projects/{projectId}/settings/shelve (MCO-732)
  *
  * Sets the project aside. The state vocabulary has two shelved states and no new one is added:
- * CANCELLED where the project's state allows it (it was never finished), ARCHIVED where it does not
- * (a Done farm that is put away). Either way it lands under Shelved on the roadmap, and "Take off
- * the shelf" is a transition back to PENDING from both. A project already shelved, or one
- * with no way to either state, is refused by the same transition check the inline editor uses.
+ * CANCELLED for a project that was never finished, ARCHIVED for a Done farm that is put away.
+ * Either way it lands under Shelved on the roadmap, and "Take off the shelf" goes back to PENDING.
+ * Anything already shelved, and a decommissioned farm (it is under Stopped, not in the plan, and
+ * archiving it would only hide it), is refused: a stale tab or a double POST must not move a
+ * shelved project between the two shelved states or publish a second event.
  */
 suspend fun ApplicationCall.handleShelveProject() {
     val projectId = getProjectId()
     val settings = settingsPath()
     handlePipeline<Project>(onSuccess = { redirectClientOrBrowser(settings) }) {
         val current = GetProjectStateStep.run(projectId)
-        changeProjectState(this@handleShelveProject, projectId, shelveTarget(current), null)
+        val target = ShelveTargetStep(current).run(Unit)
+        changeProjectState(this@handleShelveProject, projectId, target, null)
     }
 }
 
-/** CANCELLED where allowed, else ARCHIVED; a state that allows neither falls through to the transition refusal. */
-internal fun shelveTarget(current: ProjectState): ProjectState =
-    if (current.canTransitionTo(ProjectState.CANCELLED)) ProjectState.CANCELLED else ProjectState.ARCHIVED
+/** Where Shelve takes a project, or null when it cannot be shelved from [current]. The page offers Shelve exactly when this is not null. */
+fun shelveTarget(current: ProjectState): ProjectState? = when (current) {
+    ProjectState.PENDING, ProjectState.ACTIVE, ProjectState.PAUSED -> ProjectState.CANCELLED
+    ProjectState.DONE -> ProjectState.ARCHIVED
+    ProjectState.CANCELLED, ProjectState.ARCHIVED, ProjectState.DECOMMISSIONED -> null
+}
+
+internal data class ShelveTargetStep(val current: ProjectState) : Step<Unit, AppFailure.ValidationError, ProjectState> {
+    override suspend fun process(input: Unit): Result<AppFailure.ValidationError, ProjectState> {
+        val target = shelveTarget(current) ?: return Result.failure(
+            AppFailure.ValidationError(
+                listOf(ValidationFailure.CustomValidation("state", "A ${current.label.lowercase()} project can't be shelved."))
+            )
+        )
+        return Result.success(target)
+    }
+}
 
 /**
  * POST /worlds/{worldId}/projects/{projectId}/settings/decommission (MCO-732)
