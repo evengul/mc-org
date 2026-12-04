@@ -129,7 +129,7 @@ object GenerateGatheringPlanStep : Step<GatheringPlanInput, AppFailure, Gatherin
         }
         derivation.write?.let { store(it) }
         return derivation.plan?.let { Result.success(it) } ?: Result.failure(
-            AppFailure.customValidationError("targets", "Everything is collected. There is nothing left to plan")
+            AppFailure.customValidationError("targets", "Everything is collected, so there is nothing left to plan")
         )
     }
 

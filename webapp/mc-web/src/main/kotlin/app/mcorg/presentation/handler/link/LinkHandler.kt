@@ -89,7 +89,7 @@ suspend fun ApplicationCall.handleApproveLinkPage() {
 
     when (val approved = ApproveDeviceCodeStep.process(ApproveDeviceCodeInput(userCode, user.id))) {
         is Result.Success -> if (approved.value > 0) {
-            respondHtml(linkPage(user = user, success = "Device linked. Return to the mod. It finishes connecting on its own."))
+            respondHtml(linkPage(user = user, success = "Device linked. Go back to the mod and it will finish connecting on its own."))
         } else {
             respondHtml(linkPage(user = user, prefillCode = rawCode, error = "That code has expired or was already used. Request a new one in the mod."))
         }

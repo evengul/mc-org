@@ -505,8 +505,8 @@ object RoadmapToBuild {
                 "${countWord(waiting).replaceFirstChar { it.uppercase() }} of them " +
                     "${if (waiting == 1) "waits" else "wait"} on another farm still to build; $where$rest."
             }
-            total == 1 -> "It waits on nothing, so this is only where to spend the next session."
-            else -> "None of them waits on another, so this is only where to " +
+            total == 1 -> "It waits on nothing, so the only question is where to spend the next session."
+            else -> "None of them waits on another, so the only question is where to " +
                 "spend the next session."
         }
         return listOf(lead, order)

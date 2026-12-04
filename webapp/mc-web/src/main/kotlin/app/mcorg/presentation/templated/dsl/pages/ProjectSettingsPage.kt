@@ -77,7 +77,6 @@ fun projectSettingsPage(user: TokenProfile, data: ProjectSettingsData): String =
             div("settings-page__sections") {
                 section(
                     title = "Chest counts",
-                    subtitle = "Where this project's gathered counts come from",
                     card = true,
                 ) {
                     storageTrackingSection(project.worldId, project.id, data.tracking)

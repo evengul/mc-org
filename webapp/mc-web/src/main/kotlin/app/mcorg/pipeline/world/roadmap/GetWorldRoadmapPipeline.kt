@@ -249,8 +249,8 @@ internal suspend fun graphViewOf(roadmap: Roadmap): RoadmapGraphView {
             .map {
                 RoadmapGraphView.DataGap(
                     projectId = it.projectId,
-                    message = "${it.projectName} is done but declares no productions, so " +
-                        "it supplies nothing, and its output is still on the hand-gathering list",
+                    message = "${it.projectName} is done but declares no productions. " +
+                        "It supplies nothing, and its output is still on the hand-gathering list",
                 )
             },
     )

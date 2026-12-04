@@ -419,7 +419,7 @@ private fun FlowContent.orderListSection(
             sectionHeading { +"ORDER AMONG THE FARMS YOU'RE BUILDING · 1 CHAIN OF ${chain.size}$to" }
             span("section-note") {
                 +if (others > 0) {
-                    "a total order, so numbered. The other ${RoadmapToBuild.countWord(others)} are in any order"
+                    "a total order, so numbered; the other ${RoadmapToBuild.countWord(others)} are in any order"
                 } else {
                     "a total order, so numbered"
                 }
@@ -506,7 +506,7 @@ private fun FlowContent.toBuildSection(view: RoadmapGraphView, toBuild: RoadmapT
                 +if (toBuild.chain != null) {
                     if (toBuild.chain.size == count) "numbered in the order above" else "numbered in the order above, then state and name"
                 } else if (inOrder > 0) {
-                    "state, then name. A chained farm sits under the one it waits on"
+                    "state, then name; a chained farm sits under the one it waits on"
                 } else {
                     "sorted by state, then name"
                 }
@@ -622,7 +622,7 @@ private fun FlowContent.gatheringInsteadSection(view: RoadmapGraphView, canEdit:
         id = "roadmap-gathering-instead"
         div("rmg-gathering__head") {
             sectionHeading { +"GATHERING INSTEAD · ${farms.size}" }
-            span("section-note") { +"out of the plan. What they make is yours to gather, and nothing waits on them" }
+            span("section-note") { +"out of the plan: what they make is yours to gather, and nothing waits on them" }
         }
         div("rmg-chips") {
             farms.forEach { farm ->
