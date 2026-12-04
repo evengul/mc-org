@@ -30,11 +30,11 @@
     /* Seven columns, and the chests one (MCO-539) is FIXED rather than auto. Each row is its own
        grid, so an auto column is measured per row: a chip on one line would shrink that line's
        name column and shift every column after it, which reads as the section losing its grid. */
-    grid-template-columns: 20px minmax(0, 1fr) 190px 130px 0 auto 96px;
+    grid-template-columns: 20px minmax(0, 1fr) minmax(220px, 300px) 170px 0 auto 96px;
     align-items: center;
     gap: var(--space-3);
     padding: 0 14px;
-    height: 40px;
+    min-height: 40px;
 }
 
 .work-row--done {
@@ -94,6 +94,9 @@
     gap: 6px;
     font-size: 11px;
     padding: 3px 8px;
+    border-radius: var(--radius);
+    height: auto;
+    text-align: left;
     overflow: hidden;
 }
 
@@ -101,10 +104,11 @@
     color: var(--accent);
 }
 
+/* Wraps rather than truncating: "Crafting 1 Black Dye + 8 Glass makes 8" is the whole answer. */
 .work-row__method {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
 }
 
 .work-row__remaining {
@@ -290,9 +294,15 @@
 }
 
 .work-strip__steps {
-    display: flex;
+    display: grid;
+    grid-template-columns: repeat(6, minmax(54px, auto));
     gap: 6px;
-    flex-wrap: wrap;
+}
+
+.work-strip,
+.work-strip__actions,
+.work-strip__logged {
+    min-width: 0;
 }
 
 .work-strip__step {
@@ -430,8 +440,41 @@
         font-size: 13px;
     }
 
-    .work-row__source,
+    /* Name, what is left and Log on the first line; the source under the name (MCO-741).
+       Log is the main thing done on a phone, so it is a 44px target and never hidden. */
+    .work-row:not(.work-row--working) {
+        grid-template-columns: 44px minmax(0, 1fr) auto auto;
+        row-gap: 2px;
+        padding-block: var(--space-2);
+    }
+
+    .work-row__tick {
+        grid-row: 1 / span 2;
+        align-self: start;
+        margin-top: 11px;
+    }
+
+    .work-row__source {
+        grid-row: 2;
+        grid-column: 2 / -1;
+        max-width: none;
+        justify-self: start;
+    }
+
     .work-row__action {
+        grid-column: 4;
+        grid-row: 1;
+        min-width: 56px;
+        min-height: 44px;
+    }
+
+    .work-row__chests {
+        grid-row: 3;
+        grid-column: 2 / -1;
+        justify-content: flex-start;
+    }
+
+    .work-row__chests:empty {
         display: none;
     }
 
@@ -495,22 +538,17 @@
         display: none;
     }
 
-    /* No minus steps: that space is the count field, and typing the number is
-       how you correct a mis-tap. */
+    /* Three to a row: +1 sb, +1 st, +1 and the three minus steps under them. */
     .work-strip__steps {
         grid-column: 1 / -1;
         display: grid;
-        grid-template-columns: repeat(3, 1fr);
+        grid-template-columns: repeat(3, minmax(0, 1fr));
         gap: var(--space-2);
     }
 
     .work-strip__step {
         height: 44px;
         font-size: 15px;
-    }
-
-    .work-strip__step--minus {
-        display: none;
     }
 
     .work-strip__done {
@@ -557,7 +595,7 @@
    container would give up name space to an empty column. 172px holds "from 12 chests · 59m ago"
    (MCO-540) without running into the badge column. */
 .work-panel--chests .work-row:not(.work-row--working) {
-    grid-template-columns: 20px minmax(0, 1fr) 190px 130px 172px auto 96px;
+    grid-template-columns: 20px minmax(0, 1fr) minmax(220px, 300px) 170px 172px auto 96px;
 }
 
 /* Below the width those seven columns need, the chests cell goes under the name instead of taking
@@ -565,7 +603,7 @@
    the names 0px wide at 768 (MCO-540). */
 @media (max-width: 960px) {
     .work-panel--chests .work-row:not(.work-row--working) {
-        grid-template-columns: 20px minmax(0, 1fr) 190px 130px auto 96px;
+        grid-template-columns: 20px minmax(0, 1fr) minmax(220px, 300px) 170px auto 96px;
         height: auto;
         min-height: 40px;
         padding-block: var(--space-2);
@@ -582,7 +620,7 @@
 /* And on a phone, the one-handed grid again, with the chests line under the name. */
 @media (max-width: 640px) {
     .work-panel--chests .work-row:not(.work-row--working) {
-        grid-template-columns: 44px minmax(0, 1fr) auto;
+        grid-template-columns: 44px minmax(0, 1fr) auto auto;
         padding: var(--space-2) 12px var(--space-2) 6px;
         min-height: 56px;
     }
