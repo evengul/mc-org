@@ -71,7 +71,10 @@ fun checklistPage(
     )
     main {
         container {
-            checklistContent(project, resources, plan, measurements, stackSizes, editing)
+            div(checklistClasses(editing)) {
+                id = CHECKLIST_ID
+                checklistBody(project, resources, plan, measurements, stackSizes, editing)
+            }
         }
     }
     // The row-detail panel the edit table opens (resource-panel.js).
@@ -94,62 +97,55 @@ fun checklistFragment(
     stackSizes: StackSizes,
     editing: Boolean,
     outOfBand: Boolean = false,
-): String = createHTML().div {
+): String = createHTML().div(checklistClasses(editing)) {
+    id = CHECKLIST_ID
     if (outOfBand) {
         hxOutOfBands("true")
         attributes["data-out-of-band"] = "true"
     }
-    checklistContent(project, resources, plan, measurements, stackSizes, editing, outOfBand)
+    checklistBody(project, resources, plan, measurements, stackSizes, editing)
 }
 
-private fun FlowContent.checklistContent(
+private const val CHECKLIST_ID = "project-content"
+
+private fun checklistClasses(editing: Boolean) = "checklist${if (editing) " checklist--editing" else ""}"
+
+/** What goes inside the checklist's root element: the page wraps it, and so does the swap response. */
+private fun FlowContent.checklistBody(
     project: Project,
     resources: List<ResourceGatheringItem>,
     plan: GatheringPlan?,
     measurements: ProjectMeasurements,
     stackSizes: StackSizes,
     editing: Boolean,
-    alreadyRoot: Boolean = false,
 ) {
     val worldId = project.worldId
     val projectId = project.id
     val lines = checklistLines(resources)
     val ticked = lines.count { it.isTicked() }
 
-    // The fragment's own div is the root when it is the response; the page wraps it here.
-    val body: FlowContent.() -> Unit = {
-        pageHeading(
-            title = "Checklist",
-            meta = "${project.name} · $ticked of ${lines.size} ticked",
-        ) {
-            if (editing) {
-                secondaryButton(small = true) {
-                    type = ButtonType.button
-                    swapToChecklist(worldId, projectId, editing = false)
-                    +"Done editing"
-                }
-            } else {
-                secondaryButton(small = true) {
-                    type = ButtonType.button
-                    swapToChecklist(worldId, projectId, editing = true)
-                    +"Edit resources"
-                }
+    pageHeading(
+        title = "Checklist",
+        meta = "${project.name} · $ticked of ${lines.size} ticked",
+    ) {
+        if (editing) {
+            secondaryButton(small = true) {
+                type = ButtonType.button
+                swapToChecklist(worldId, projectId, editing = false)
+                +"Done editing"
+            }
+        } else {
+            secondaryButton(small = true) {
+                type = ButtonType.button
+                swapToChecklist(worldId, projectId, editing = true)
+                +"Edit resources"
             }
         }
-        if (editing) {
-            resourceEditor(project, resources, plan, measurements)
-        } else {
-            checklistList(project, lines, measurements, stackSizes)
-        }
     }
-
-    if (alreadyRoot) {
-        body()
+    if (editing) {
+        resourceEditor(project, resources, plan, measurements)
     } else {
-        div("checklist${if (editing) " checklist--editing" else ""}") {
-            id = "project-content"
-            body()
-        }
+        checklistList(project, lines, measurements, stackSizes)
     }
 }
 
@@ -223,8 +219,7 @@ private fun FlowContent.checklistList(
 
 /**
  * Edit mode: the add form, then the resource table with a quantity input and Ignore and Remove
- * per row, then the ignored section and the schematic upload. What used to be the project page's
- * "What I need" view.
+ * per row, then the ignored section and the schematic upload (MCO-740).
  */
 private fun FlowContent.resourceEditor(
     project: Project,

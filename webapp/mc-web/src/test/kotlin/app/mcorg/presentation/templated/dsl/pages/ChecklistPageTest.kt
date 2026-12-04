@@ -8,6 +8,7 @@ import app.mcorg.pipeline.resources.ProjectMeasurements
 import java.time.ZonedDateTime
 import kotlin.test.Test
 import kotlin.test.assertContains
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -37,6 +38,26 @@ class ChecklistPageTest {
         assertContains(html, """<h1 class="page-heading__title">Checklist</h1>""")
         assertContains(html, "Copper Library · 1 of 2 ticked")
         assertContains(html, """id="project-content"""")
+    }
+
+    @Test
+    fun `the fragment's root element is the project-content swap target, with no wrapper`() {
+        val html = render(listOf(res(1, "minecraft:glass", "Glass", 10)))
+
+        assertTrue(html.trimStart().startsWith("""<div class="checklist" id="project-content">"""), html.take(120))
+        assertEquals(1, Regex("""id="project-content"""").findAll(html).count())
+        assertFalse(html.contains("hx-swap-oob"))
+    }
+
+    @Test
+    fun `an out-of-band fragment carries the id, the swap attribute and the editing class on one root`() {
+        val html = checklistFragment(project, listOf(res(1, "minecraft:glass", "Glass", 10)), null, ProjectMeasurements.NONE, stacks, editing = true, outOfBand = true)
+
+        val root = html.trimStart().substringBefore(">")
+        assertContains(root, """id="project-content"""")
+        assertContains(root, "hx-swap-oob=\"true\"")
+        assertContains(root, "checklist checklist--editing")
+        assertEquals(1, Regex("""id="project-content"""").findAll(html).count())
     }
 
     @Test
