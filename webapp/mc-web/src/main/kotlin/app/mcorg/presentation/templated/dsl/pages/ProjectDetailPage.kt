@@ -7,6 +7,7 @@ import app.mcorg.presentation.templated.dsl.emptyState
 import app.mcorg.presentation.templated.dsl.modal
 import app.mcorg.presentation.templated.dsl.modalActions
 import app.mcorg.presentation.templated.dsl.primaryButton
+import app.mcorg.presentation.templated.dsl.toText
 import app.mcorg.presentation.templated.dsl.secondaryButton
 import app.mcorg.presentation.templated.dsl.ghostButton
 import app.mcorg.presentation.templated.dsl.linkButton
@@ -18,6 +19,7 @@ import app.mcorg.domain.model.project.Project
 import app.mcorg.domain.model.project.ProjectProduction
 import app.mcorg.domain.model.resources.ResourceGatheringItem
 import app.mcorg.domain.model.task.ActionTask
+import app.mcorg.pipeline.project.ProjectReadiness
 import app.mcorg.pipeline.task.PlanItem
 import app.mcorg.pipeline.task.PlanOrder
 import app.mcorg.presentation.hxPatch
@@ -375,12 +377,17 @@ fun FlowContent.gatheringPlannerContent(
     //
     // MCO-410 (auto-resolving questions that barely affect the plan) is still worth doing; this
     // stops the tail being a UI problem in the meantime, without pre-empting how it answers.
-    val candidates = NextUpPick.of(plan, progressMap)
+    val readiness = ProjectReadiness.factsOf(resources, tasks)
+    val cards = NextUpPick.cards(plan, progressMap, tasks, project.gatheringPosition, planHasGathering(plan, resources, tasks))
     val largestQuestion = plan?.activityList
         ?.filter { it.status == PlanNodeStatus.OPEN_TAG }
         ?.maxOfOrNull { it.quantity } ?: 0L
-    val topPick = candidates.firstOrNull()?.quantity ?: 0L
-    if (largestQuestion < topPick) nextUpWidget(project, candidates, farmRuns, stackSizes)
+    val topPick = NextUpPick.of(plan, progressMap).firstOrNull()?.quantity ?: 0L
+    val questionsFirst = largestQuestion > 0 && largestQuestion >= topPick
+    // Everything gathered and every task ticked is an offer, not a state change: Seam cannot see
+    // the build (MCO-737). "Not yet" hides it until the facts it was made on change.
+    if (ProjectReadiness.isOffered(project, readiness)) readyToMarkDone(project, readiness)
+    else if (!questionsFirst) nextUpWidget(project, cards, farmRuns, stackSizes)
     listLensContent(project, resources, tasks, plan, progressMap, measurements, pendingFarms, farmScaleThreshold, farmSuggestions, versionGaps, isWorldAdmin, farmDismissals, farmRuns, isRenewable, stackSizes, arrange)
 }
 
@@ -389,21 +396,22 @@ fun FlowContent.gatheringPlannerContent(
  *
  * Every candidate is rendered and all but one hidden, so cycling is a class swap rather than a
  * round trip; there is no server state to keep and nothing to lose on a re-render. See
- * [NextUpPick] for why the order is what it is.
+ * [NextUpPick] for why the order is what it is. A candidate is an item to gather or an open task
+ * (MCO-737), in the order the plan stores them.
  */
 private fun FlowContent.nextUpWidget(
     project: Project,
-    candidates: List<Activity>,
+    cards: List<NextUpCard>,
     farmRuns: List<FarmRun>,
     stackSizes: StackSizes,
 ) {
-    if (candidates.isEmpty()) return
+    if (cards.isEmpty()) return
 
     div("next-up") {
         id = "next-up"
         div("next-up__head") {
             sectionHeading("NEXT UP")
-            if (candidates.size > 1) {
+            if (cards.size > 1) {
                 ghostButton(small = true, classes = "next-up__shuffle") {
                     id = "next-up-shuffle"
                     type = ButtonType.button
@@ -411,29 +419,102 @@ private fun FlowContent.nextUpWidget(
                 }
             }
         }
-        candidates.forEachIndexed { index, activity ->
-            val figure = stackSizes.quantityOf(activity.item.id, activity.quantity).rounded()
+        cards.forEachIndexed { index, card ->
             div(if (index == 0) "next-up__card" else "next-up__card next-up__card--hidden") {
                 attributes["data-next-up-index"] = index.toString()
-                div("next-up__what") {
-                    // The 18px figure, rounded like a list row: "172 sb Iron Nugget" (MCO-707).
-                    quantity(figure, classes = "next-up__qty")
-                    a(classes = "next-up__item") {
-                        href = "/worlds/${project.worldId}/projects/${project.id}" +
-                            "?drill=" + URLEncoder.encode(activity.item.id, StandardCharsets.UTF_8)
-                        itemName(activity.item.id, activity.item.name, ItemSize.FEATURE)
+                when (card) {
+                    is NextUpCard.Gather -> {
+                        val activity = card.activity
+                        val figure = stackSizes.quantityOf(activity.item.id, activity.quantity).rounded()
+                        div("next-up__what") {
+                            // The 18px figure, rounded like a list row: "172 sb Iron Nugget" (MCO-707).
+                            quantity(figure, classes = "next-up__qty")
+                            a(classes = "next-up__item") {
+                                href = "/worlds/${project.worldId}/projects/${project.id}" +
+                                    "?drill=" + URLEncoder.encode(activity.item.id, StandardCharsets.UTF_8)
+                                itemName(activity.item.id, activity.item.name, ItemSize.FEATURE)
+                            }
+                        }
+                        div("next-up__why") {
+                            // A figure in boxes is rounded, so the exact count leads the reason: "296,800 items."
+                            if (figure.unit != null) +"${formatPlainCount(activity.quantity)} items. "
+                            +NextUpPick.reasonFor(activity, index == 0, farmRuns)
+                        }
+                    }
+                    is NextUpCard.TaskCard -> {
+                        div("next-up__what") {
+                            span("next-up__task") { +card.task.name }
+                        }
+                        div("next-up__why") {
+                            val after = card.gatherAfter?.let {
+                                "${stackSizes.quantityOf(it.item.id, it.quantity).rounded().toText()} of ${it.item.name}"
+                            }
+                            +NextUpPick.reasonFor(card, after)
+                        }
                     }
                 }
-                div("next-up__why") {
-                    // A figure in boxes is rounded, so the exact count leads the reason: "296,800 items."
-                    if (figure.unit != null) +"${formatPlainCount(activity.quantity)} items. "
-                    +NextUpPick.reasonFor(activity, index == 0, farmRuns)
-                }
-
             }
         }
     }
 }
+
+/**
+ * The words of the Ready to mark done offer for [facts]: what is finished, and why it is still
+ * only an offer. Gathering and tasks are named only when the project has them.
+ */
+internal fun readyOfferText(facts: ProjectReadiness.Facts): String {
+    val done = when {
+        facts.required > 0 && facts.tasksTotal > 0 ->
+            "Everything is gathered and ${if (facts.tasksTotal == 1) "the task is" else "all ${facts.tasksTotal} tasks are"} ticked."
+        facts.tasksTotal > 0 ->
+            if (facts.tasksTotal == 1) "The task is ticked." else "All ${facts.tasksTotal} tasks are ticked."
+        else -> "Everything is gathered."
+    }
+    return "$done Seam can't see the build, so it stays Building until you say it stands."
+}
+
+/**
+ * Next up when the project is ready (MCO-737): the offer to mark it done, with Not yet. Mark done
+ * is the one state change Seam asks the player for and never makes itself. It goes through the
+ * ordinary state route, so the event and the demand invalidation are the same as the header's.
+ */
+private fun FlowContent.readyToMarkDone(project: Project, facts: ProjectReadiness.Facts) {
+    val base = "/worlds/${project.worldId}/projects/${project.id}"
+    div("next-up next-up--ready") {
+        id = "next-up"
+        div("next-up__head") { sectionHeading("NEXT UP") }
+        div("next-up__card") {
+            div("next-up__what") { span("next-up__task") { +"Ready to mark done." } }
+            div("next-up__why") { +readyOfferText(facts) }
+            div("next-up__actions") {
+                primaryButton(small = true) {
+                    id = "ready-mark-done"
+                    type = ButtonType.button
+                    hxPatch("$base/meta/state")
+                    attributes["hx-vals"] = """{"state":"DONE","refresh":"true"}"""
+                    hxSwap("none")
+                    +"Mark done"
+                }
+                ghostButton(small = true) {
+                    id = "ready-not-yet"
+                    type = ButtonType.button
+                    hxPost("$base/plan/ready/dismiss")
+                    hxTarget("#project-content")
+                    hxSwap("outerHTML")
+                    +"Not yet"
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Whether the plan has a Gathering block: when there is a plan, anything to gather is defined, or
+ * there are no tasks either (so an empty project keeps its empty state). One answer for the panel
+ * and for Next up, so they place the block the same way.
+ */
+internal fun planHasGathering(plan: GatheringPlan?, resources: List<ResourceGatheringItem>, tasks: List<ActionTask>): Boolean =
+    plan != null || resources.isNotEmpty() || tasks.isEmpty()
 
 /**
  * The List lens. Renders two resolutions of the same plan behind a client-side toggle
@@ -598,7 +679,7 @@ private fun FlowContent.planPanel(
     arrange: Boolean,
     gathering: FlowContent.() -> Unit,
 ) {
-    val hasGathering = plan != null || resources.isNotEmpty() || tasks.isEmpty()
+    val hasGathering = planHasGathering(plan, resources, tasks)
     val items = PlanOrder.of(tasks, project.gatheringPosition, hasGathering)
     val base = "/worlds/${project.worldId}/projects/${project.id}"
     val done = tasks.filter { it.completed }

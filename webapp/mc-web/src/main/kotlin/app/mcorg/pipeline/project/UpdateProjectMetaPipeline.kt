@@ -28,9 +28,11 @@ import app.mcorg.presentation.utils.getProjectId
 import app.mcorg.presentation.utils.getUser
 import app.mcorg.presentation.utils.getWorldId
 import app.mcorg.presentation.utils.respondHtml
+import io.ktor.http.HttpStatusCode
 import io.ktor.http.Parameters
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.request.receiveParameters
+import io.ktor.server.response.respond
 
 // ---------------------------------------------------------------------------
 // GET field fragments (view / edit toggle)
@@ -109,8 +111,18 @@ suspend fun ApplicationCall.handleUpdateProjectStateInline() {
     val parameters = receiveParameters()
     val projectId = getProjectId()
 
+    // A button that changes what the whole page says (Mark done on Next up) asks for a refresh
+    // instead of the meta field's fragment, so the header and the plan cannot disagree (MCO-737).
+    val refresh = parameters["refresh"] == "true"
     handlePipeline<Project>(
-        onSuccess = { respondHtml(projectStateViewFragment(it)) }
+        onSuccess = {
+            if (refresh) {
+                response.headers.append("HX-Refresh", "true")
+                respond(HttpStatusCode.OK, "")
+            } else {
+                respondHtml(projectStateViewFragment(it))
+            }
+        }
     ) {
         val target = ValidateProjectStateInputStep.run(parameters)
         val reason = ValidateStateReasonInputStep.run(parameters)

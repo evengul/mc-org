@@ -25,6 +25,8 @@ data class Project(
     val started: Boolean = false,
     /** How many of the project's tasks come before the Gathering block in its plan (MCO-736). */
     val gatheringPosition: Int = 0,
+    /** What the player last said "Not yet" to on the Ready to mark done offer; the offer is hidden while it still matches (MCO-737). */
+    val readyDismissedSignature: String? = null,
     val createdAt: ZonedDateTime,
     val updatedAt: ZonedDateTime
 ) {

@@ -218,4 +218,78 @@ class NextUpPickTest {
             NextUpPick.reasonFor(honeycomb, isFirst = true, farmRuns = listOf(bees)),
         )
     }
+
+    // -------------------------------------------------------------------------
+    // MCO-737: Next up follows the plan's stored order and can name a task
+    // -------------------------------------------------------------------------
+
+    private fun task(id: Int, completed: Boolean = false) =
+        app.mcorg.domain.model.task.ActionTask(id = id, projectId = 1, name = "Task $id", completed = completed)
+
+    private val sand = activity("Sand", 11 * 1728L, ActivityGroup.GATHER, PlanNodeStatus.RAW_GATHER)
+
+    private fun names(cards: List<NextUpCard>) = cards.map {
+        when (it) {
+            is NextUpCard.Gather -> it.activity.item.name
+            is NextUpCard.TaskCard -> it.task.name
+        }
+    }
+
+    @Test
+    fun `an open task before the Gathering block is named first, with where gathering goes next`() {
+        // Task 1, Task 2, then gathering: two tasks before the block.
+        val cards = NextUpPick.cards(planOf(sand), emptyMap(), listOf(task(1), task(2)), gatheringPosition = 2, hasGathering = true)
+
+        val first = cards.first() as NextUpCard.TaskCard
+        assertEquals("Task 1", first.task.name)
+        assertTrue(first.isFirst)
+        assertEquals("Sand", first.gatherAfter?.item?.name)
+        assertEquals("The first open task. Gathering comes after it, starting with 11 sb of Sand.", NextUpPick.reasonFor(first, "11 sb of Sand"))
+    }
+
+    @Test
+    fun `with the Gathering block first, Next up is today's gathering pick and tasks come after it in Something else`() {
+        val cards = NextUpPick.cards(planOf(sand), emptyMap(), listOf(task(1)), gatheringPosition = 0, hasGathering = true)
+
+        assertEquals(listOf("Task 1", "Sand").sorted(), names(cards).sorted())
+        assertEquals("Sand", (cards.first() as NextUpCard.Gather).activity.item.name)
+        assertEquals(NextUpPick.of(planOf(sand)).first().item.name, (cards.first() as NextUpCard.Gather).activity.item.name)
+    }
+
+    @Test
+    fun `a done task is skipped and a task after the block carries no gathering sentence`() {
+        val cards = NextUpPick.cards(planOf(sand), emptyMap(), listOf(task(1, completed = true), task(2)), gatheringPosition = 0, hasGathering = true)
+
+        val task = cards.filterIsInstance<NextUpCard.TaskCard>().single()
+        assertEquals("Task 2", task.task.name)
+        assertEquals(null, task.gatherAfter)
+        assertEquals("The first open task.", NextUpPick.reasonFor(task, null))
+    }
+
+    @Test
+    fun `only tasks left, or only gathering left, and nothing left`() {
+        assertEquals(listOf("Task 1"), names(NextUpPick.cards(null, emptyMap(), listOf(task(1)), 0, hasGathering = false)))
+        assertEquals(listOf("Sand"), names(NextUpPick.cards(planOf(sand), emptyMap(), emptyList(), 0, hasGathering = true)))
+        assertTrue(NextUpPick.cards(null, emptyMap(), listOf(task(1, completed = true)), 0, hasGathering = false).isEmpty())
+    }
+
+    @Test
+    fun `tasks stay among the candidates when gathering alone would fill all five`() {
+        val many = (1..8).map { activity("Item $it", 100L - it, ActivityGroup.GATHER, PlanNodeStatus.RAW_GATHER) }
+        val cards = NextUpPick.cards(planOf(*many.toTypedArray()), emptyMap(), listOf(task(1)), 0, hasGathering = true)
+
+        assertEquals(NextUpPick.CANDIDATES, cards.size)
+        assertTrue(cards.any { it is NextUpCard.TaskCard })
+    }
+
+    @Test
+    fun `the offer says what is finished and why it is only an offer`() {
+        fun facts(required: Long, tasks: Int) = app.mcorg.pipeline.project.ProjectReadiness.Facts(required, required, tasks, tasks, tasks)
+        assertEquals(
+            "Everything is gathered and all 8 tasks are ticked. Seam can't see the build, so it stays Building until you say it stands.",
+            readyOfferText(facts(100, 8)),
+        )
+        assertTrue(readyOfferText(facts(0, 3)).startsWith("All 3 tasks are ticked."))
+        assertTrue(readyOfferText(facts(100, 0)).startsWith("Everything is gathered."))
+    }
 }
