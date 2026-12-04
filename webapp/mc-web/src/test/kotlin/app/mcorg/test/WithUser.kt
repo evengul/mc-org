@@ -12,7 +12,6 @@ import io.ktor.client.request.*
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.fail
 import java.util.*
-import kotlin.random.Random
 
 open class WithUser {
     protected val user: TokenProfile by lazy {
@@ -32,7 +31,9 @@ open class WithUser {
         val createdUser = when (val result = CreateUserIfNotExistsStep.process(
             MinecraftProfile(
                 UUID.randomUUID().toString(),
-                "mcname${Random.nextInt(1000, 9999)}"
+                // 14 characters (a Minecraft name is at most 16) from a UUID: the old 4-digit suffix collided
+                // by chance (about 1 in 9000 per pair of users), which flaked invitation-by-username tests.
+                "mc" + UUID.randomUUID().toString().replace("-", "").take(12)
             )
         )) {
             is Result.Failure -> fail("Could not create extra test user: $result")
