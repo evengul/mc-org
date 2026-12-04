@@ -67,9 +67,6 @@ import app.mcorg.presentation.templated.dsl.appHeader
 import app.mcorg.presentation.templated.dsl.container
 import app.mcorg.presentation.templated.dsl.pageShell
 import app.mcorg.presentation.templated.dsl.progressBar
-import app.mcorg.presentation.templated.dsl.projectLocationField
-import app.mcorg.presentation.templated.dsl.projectNameField
-import app.mcorg.presentation.templated.dsl.projectStateField
 import app.mcorg.presentation.templated.dsl.tabStrip
 import java.util.Locale
 import kotlinx.html.summary
@@ -146,22 +143,7 @@ fun projectDetailPage(
     )
     main {
         container {
-            // Desktop header
-            div("project-detail__header") {
-                div("project-detail__header-left") {
-                    projectNameField(project)
-                    div("project-detail__meta") {
-                        projectStateField(project)
-                        projectLocationField(project)
-                        projectProductionsField(project, productions)
-                        projectImportedFromIdea(project, user)
-                    }
-                    gatheringOverallProgress(project.id, project.worldId, resources, plan, progressMap)
-                }
-                div("project-detail__header-right") {
-                    projectSettingsLink(project)
-                }
-            }
+            projectHeader(project, user, resources, tasks, plan, progressMap, productions)
 
             farmAsks?.let { farmSetItTo(project.worldId, worldName, it) }
 
@@ -188,65 +170,8 @@ fun projectDetailPage(
     }
 }
 
-/**
- * Where the project came from, when it was imported from an idea (MCO-61). Drawn only when the idea
- * route would open the idea for this viewer: the rest of the world gets no link and no name, since
- * a private idea's route answers them with 404 and its name is not theirs to see, and nobody gets a
- * link to an idea reverted to a draft for editing.
- */
-private fun FlowContent.projectImportedFromIdea(project: Project, user: TokenProfile) {
-    val idea = project.importedFromIdea ?: return
-    if (!idea.canBeOpenedBy(user)) return
-    span("project-detail__idea") {
-        +"Imported from "
-        a(href = Link.Ideas.single(idea.id), classes = "project-detail__idea-link") { +idea.name }
-    }
-}
-
-/**
- * The way into the project's settings (MCO-540) — labelled, and in the header beside the name
- * rather than a bare gear at the far edge of the app bar. The delete that used to sit here is on
- * the settings page now, one deliberate step further from a stray click.
- */
-private fun FlowContent.projectSettingsLink(project: Project) {
-    linkButton(ButtonVariant.SECONDARY, small = true, classes = "project-detail__settings") {
-        href = Link.Worlds.world(project.worldId).project(project.id).settings().to
-        span { attributes["aria-hidden"] = "true"; +"⚙ " }
-        +"Settings"
-    }
-}
-
-/**
- * Overall gathering progress bar shown in the page header.
- * When a plan is available, totals come from countable activities (RESOLVED/RAW_GATHER).
- * Collected values come from [progressMap] (all persisted progress for the project),
- * which covers both defined targets and engine-derived activities.
- */
-private fun FlowContent.gatheringOverallProgress(
-    projectId: Int,
-    worldId: Int,
-    resources: List<ResourceGatheringItem>,
-    plan: GatheringPlan?,
-    progressMap: Map<String, Int> = emptyMap(),
-    /** What tagged chests hold, by item id (MCO-539). Empty where nothing is tagged. */
-    measurements: ProjectMeasurements = ProjectMeasurements.NONE,
-) {
-    val (totalRequired, totalCollected) = overallProgressTotals(resources, plan, progressMap)
-
-    if (totalRequired > 0) {
-        div("project-detail__overall-progress") {
-            // Label lives INSIDE #overall-progress so the OOB swap after a counter update
-            // refreshes both the label and the bar together (it previously left a stale label).
-            div {
-                id = "overall-progress"
-                overallProgressInner(totalRequired, totalCollected)
-            }
-        }
-    }
-}
-
 /** (totalRequired, totalCollected) for the header: from the plan when there is one, else the targets. */
-private fun overallProgressTotals(
+internal fun overallProgressTotals(
     resources: List<ResourceGatheringItem>,
     plan: GatheringPlan?,
     progressMap: Map<String, Int>,
@@ -273,14 +198,10 @@ fun overallProgressOobFragment(
     if (totalRequired > 0) overallProgressInner(totalRequired, totalCollected)
 }
 
-/** Inner content of #overall-progress: the "N% gathered · M to go" label + the bar. */
+/** Inner content of #overall-progress: "Gathered 1,200 of 46,553" and its meter, beside the tasks' own (MCO-735). */
 fun FlowContent.overallProgressInner(totalRequired: Long, totalCollected: Long) {
-    val pct = if (totalRequired > 0) (totalCollected * 100 / totalRequired) else 0
-    val toGo = (totalRequired - totalCollected).coerceAtLeast(0)
-    p("project-detail__overall-progress-label") {
-        +"$pct% gathered · ${formatPlainCount(toGo)} to go"
-    }
-    progressBar(totalCollected.toInt().coerceAtMost(totalRequired.toInt()), totalRequired.toInt())
+    val collected = totalCollected.coerceIn(0, totalRequired)
+    headingMeter("Gathered ${formatPlainCount(collected)} of ${formatPlainCount(totalRequired)}", collected, totalRequired)
 }
 
 /**
@@ -696,15 +617,6 @@ private fun FlowContent.planPanel(
                     hxTarget("#project-content")
                     hxSwap("outerHTML")
                     +(if (arrange) "Done arranging" else "Arrange")
-                }
-            }
-        }
-        div {
-            id = "project-progress"
-            if (tasks.isNotEmpty()) {
-                progressBar(done.size, tasks.size)
-                p("project-detail__overall-progress-label") {
-                    +"${done.size} of ${tasks.size} tasks completed"
                 }
             }
         }
@@ -2069,15 +1981,5 @@ fun gatheringPlannerFragment(
     )
 }
 
-/** OOB fragment to update #project-progress after task create/complete. */
-fun taskProgressOobFragment(completed: Int, total: Int): String =
-    createHTML().div {
-        id = "project-progress"
-        attributes["hx-swap-oob"] = "innerHTML:#project-progress"
-        if (total > 0) {
-            progressBar(completed, total)
-            p("project-detail__overall-progress-label") {
-                +"$completed of $total tasks completed"
-            }
-        }
-    }
+/** OOB fragment for the header's tasks meter after a task is added, ticked or deleted (MCO-735). */
+fun taskProgressOobFragment(completed: Int, total: Int): String = headerTasksOobFragment(completed, total)

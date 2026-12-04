@@ -8,10 +8,7 @@ import app.mcorg.test.RecordedEvents
 import app.mcorg.pipeline.DatabaseSteps
 import app.mcorg.pipeline.Result
 import app.mcorg.pipeline.SafeSQL
-import app.mcorg.pipeline.project.handleGetProjectNameField
-import app.mcorg.pipeline.project.handleGetProjectStateField
-import app.mcorg.pipeline.project.handleUpdateProjectLocation
-import app.mcorg.pipeline.project.handleUpdateProjectName
+import app.mcorg.pipeline.project.handleUpdateProjectDetails
 import app.mcorg.pipeline.project.handleUpdateProjectStateInline
 import app.mcorg.pipeline.world.CreateWorldInput
 import app.mcorg.pipeline.world.CreateWorldStep
@@ -22,14 +19,12 @@ import app.mcorg.presentation.plugins.WorldParamPlugin
 import app.mcorg.presentation.plugins.WorldParticipantPlugin
 import app.mcorg.test.WithUser
 import app.mcorg.test.postgres.DatabaseTestExtension
-import io.ktor.client.request.get
 import io.ktor.client.request.patch
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
-import io.ktor.server.routing.get
 import io.ktor.server.routing.patch
 import io.ktor.server.routing.route
 import io.ktor.server.testing.ApplicationTestBuilder
@@ -40,9 +35,7 @@ import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.extension.ExtendWith
-import kotlin.test.assertContains
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertNull
 
 @Tag("database")
@@ -57,90 +50,26 @@ class ProjectMetaIT : WithUser() {
         worldId = createWorld()
     }
 
-    // ---- name -------------------------------------------------------------
+    // ---- name and location: one form ---------------------------------------
 
-    @Test
-    fun `renaming a project succeeds and returns the name field`() = testApplication {
-        setupRoutes()
-        val projectId = createProject(worldId)
-
-        val response = client.patch("/worlds/$worldId/projects/$projectId/meta/name") {
-            addAuthCookie(this)
+    private suspend fun ApplicationTestBuilder.patchDetails(projectId: Int, body: String, who: app.mcorg.domain.model.user.TokenProfile = user) =
+        client.patch("/worlds/$worldId/projects/$projectId/meta") {
+            addAuthCookie(this, who)
             contentType(ContentType.Application.FormUrlEncoded)
-            setBody("name=Cobblestone Generator")
+            setBody(body)
         }
 
-        assertEquals(HttpStatusCode.OK, response.status)
-        val body = response.bodyAsText()
-        assertContains(body, "project-meta-name-$projectId")
-        assertContains(body, "Cobblestone Generator")
-        assertEquals("Cobblestone Generator", getName(projectId))
-    }
-
     @Test
-    fun `too short name returns a validation error`() = testApplication {
-        setupRoutes()
-        val projectId = createProject(worldId)
-
-        val response = client.patch("/worlds/$worldId/projects/$projectId/meta/name") {
-            addAuthCookie(this)
-            contentType(ContentType.Application.FormUrlEncoded)
-            setBody("name=ab")
-        }
-
-        assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
-        assertEquals("Meta IT Project", getName(projectId))
-    }
-
-    @Test
-    fun `non-member cannot rename a project`() = testApplication {
-        setupRoutes()
-        val projectId = createProject(worldId)
-        val outsider = createExtraUser("outsider-meta-name")
-
-        val response = client.patch("/worlds/$worldId/projects/$projectId/meta/name") {
-            addAuthCookie(this, outsider)
-            contentType(ContentType.Application.FormUrlEncoded)
-            setBody("name=Hacked")
-        }
-
-        assertEquals(HttpStatusCode.Forbidden, response.status)
-        assertEquals("Meta IT Project", getName(projectId))
-    }
-
-    @Test
-    fun `name field edit mode renders an input`() = testApplication {
-        setupRoutes()
-        val projectId = createProject(worldId)
-
-        val response = client.get("/worlds/$worldId/projects/$projectId/meta/name?mode=edit") {
-            addAuthCookie(this)
-        }
-
-        assertEquals(HttpStatusCode.OK, response.status)
-        val body = response.bodyAsText()
-        assertContains(body, "name=\"name\"")
-        assertContains(body, "Meta IT Project")
-    }
-
-    // ---- location ---------------------------------------------------------
-
-    @Test
-    fun `setting location persists x and z and defaults y and dimension`() = testApplication {
+    fun `name and location save from one form and the page refreshes`() = testApplication {
         setupRoutes()
         val projectId = createProject(worldId)
         assertNull(getLocationX(projectId)) // starts unset
 
-        val response = client.patch("/worlds/$worldId/projects/$projectId/meta/location") {
-            addAuthCookie(this)
-            contentType(ContentType.Application.FormUrlEncoded)
-            setBody("x=100&z=-50")
-        }
+        val response = patchDetails(projectId, "name=Cobblestone+Generator&x=100&z=-50")
 
         assertEquals(HttpStatusCode.OK, response.status)
-        val body = response.bodyAsText()
-        assertContains(body, "X: 100")
-        assertContains(body, "Z: -50")
+        assertEquals("true", response.headers["HX-Refresh"])
+        assertEquals("Cobblestone Generator", getName(projectId))
         assertEquals(100, getLocationX(projectId))
         assertEquals(-50, getLocationZ(projectId))
         assertEquals(0, getLocationY(projectId))
@@ -148,146 +77,139 @@ class ProjectMetaIT : WithUser() {
     }
 
     @Test
-    fun `non-numeric coordinate returns a validation error`() = testApplication {
+    fun `a blank location leaves the location as it is`() = testApplication {
+        setupRoutes()
+        val projectId = createProject(worldId)
+        patchDetails(projectId, "name=First+name&x=5&z=6")
+
+        val response = patchDetails(projectId, "name=Second+name&x=&z=")
+
+        assertEquals(HttpStatusCode.OK, response.status)
+        assertEquals("Second name", getName(projectId))
+        assertEquals(5, getLocationX(projectId))
+    }
+
+    @Test
+    fun `a too short name is refused and the location is not saved either`() = testApplication {
         setupRoutes()
         val projectId = createProject(worldId)
 
-        val response = client.patch("/worlds/$worldId/projects/$projectId/meta/location") {
-            addAuthCookie(this)
-            contentType(ContentType.Application.FormUrlEncoded)
-            setBody("x=abc&z=10")
-        }
+        val response = patchDetails(projectId, "name=ab&x=1&z=2")
+
+        assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
+        assertEquals("Meta IT Project", getName(projectId))
+        assertNull(getLocationX(projectId))
+    }
+
+    @Test
+    fun `a bad coordinate is refused and the new name is not saved either`() = testApplication {
+        setupRoutes()
+        val projectId = createProject(worldId)
+
+        val response = patchDetails(projectId, "name=A+fine+name&x=abc&z=10")
+
+        assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
+        assertEquals("Meta IT Project", getName(projectId))
+        assertNull(getLocationX(projectId))
+    }
+
+    @Test
+    fun `one coordinate without the other is refused`() = testApplication {
+        setupRoutes()
+        val projectId = createProject(worldId)
+
+        val response = patchDetails(projectId, "name=A+fine+name&x=10&z=")
 
         assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
         assertNull(getLocationX(projectId))
     }
 
     @Test
-    fun `non-member cannot set location`() = testApplication {
+    fun `a non-member cannot edit name or location`() = testApplication {
         setupRoutes()
         val projectId = createProject(worldId)
-        val outsider = createExtraUser("outsider-meta-loc")
+        val outsider = createExtraUser("outsider-meta-details")
 
-        val response = client.patch("/worlds/$worldId/projects/$projectId/meta/location") {
-            addAuthCookie(this, outsider)
-            contentType(ContentType.Application.FormUrlEncoded)
-            setBody("x=1&z=1")
-        }
+        val response = patchDetails(projectId, "name=Hacked&x=1&z=1", outsider)
 
         assertEquals(HttpStatusCode.Forbidden, response.status)
+        assertEquals("Meta IT Project", getName(projectId))
         assertNull(getLocationX(projectId))
     }
 
-    // ---- state (inline editor) -------------------------------------------
+    // ---- the header's state buttons ----------------------------------------
+
+    private suspend fun ApplicationTestBuilder.patchState(
+        projectId: Int,
+        body: String,
+        who: app.mcorg.domain.model.user.TokenProfile = user,
+    ) = client.patch("/worlds/$worldId/projects/$projectId/meta/state") {
+        addAuthCookie(this, who)
+        contentType(ContentType.Application.FormUrlEncoded)
+        setBody(body)
+    }
+
+    /** Pause, Resume, Mark done, Back in use and Take off the shelf: each changes the state and publishes once (MCO-620). */
+    @Test
+    fun `each header button changes the state and publishes exactly one ProjectStatusChanged`() = testApplication {
+        setupRoutes()
+        RecordedEvents.start()
+        val cases = listOf(
+            Triple("Pause", "OPEN", "PAUSED"),
+            Triple("Resume", "PAUSED", "OPEN"),
+            Triple("Mark done", "OPEN", "DONE"),
+            Triple("Back in use", "DECOMMISSIONED", "DONE"),
+            Triple("Take off the shelf", "SHELVED", "OPEN"),
+        )
+        cases.forEach { (button, from, to) ->
+            val projectId = createProject(worldId, state = from)
+
+            val response = patchState(projectId, "state=$to&refresh=true")
+
+            assertEquals(HttpStatusCode.OK, response.status, button)
+            assertEquals("true", response.headers["HX-Refresh"], button)
+            assertEquals(to, getState(projectId), button)
+            val published = RecordedEvents.of<ProjectStatusChanged> { it.projectId == projectId }
+            assertEquals(1, published.size, "$button published: $published")
+            val event = published.single()
+            assertEquals(worldId, event.worldId)
+            assertEquals(user.id, event.actorId)
+            assertEquals(user.actorDisplayName(), event.actorName)
+            assertEquals(ProjectState.valueOf(from), event.previousState, button)
+            assertEquals(ProjectState.valueOf(to), event.newState, button)
+            assertEquals("Meta IT Project", event.projectName)
+        }
+    }
 
     @Test
-    fun `resuming a project via the meta editor succeeds`() = testApplication {
+    fun `a transition the state does not allow is refused and publishes nothing`() = testApplication {
         setupRoutes()
-        val projectId = createProject(worldId, state = "PAUSED")
+        RecordedEvents.start()
+        val paused = createProject(worldId, state = "PAUSED")
+        val shelved = createProject(worldId, state = "SHELVED")
 
-        val response = client.patch("/worlds/$worldId/projects/$projectId/meta/state") {
-            addAuthCookie(this)
-            contentType(ContentType.Application.FormUrlEncoded)
-            setBody("state=OPEN")
-        }
+        val finishPaused = patchState(paused, "state=DONE")
+        val pauseShelved = patchState(shelved, "state=PAUSED")
 
-        assertEquals(HttpStatusCode.OK, response.status)
-        val body = response.bodyAsText()
-        assertContains(body, "project-meta-state-$projectId")
-        assertContains(body, "Planned")
+        assertEquals(HttpStatusCode.UnprocessableEntity, finishPaused.status)
+        assertEquals(HttpStatusCode.UnprocessableEntity, pauseShelved.status)
+        assertEquals("PAUSED", getState(paused))
+        assertEquals("SHELVED", getState(shelved))
+        assertEquals(emptyList(), RecordedEvents.of<ProjectStatusChanged> { it.projectId == paused || it.projectId == shelved })
+    }
+
+    @Test
+    fun `a non-member cannot change the state`() = testApplication {
+        setupRoutes()
+        RecordedEvents.start()
+        val projectId = createProject(worldId, state = "OPEN")
+        val outsider = createExtraUser("outsider-meta-state")
+
+        val response = patchState(projectId, "state=PAUSED", outsider)
+
+        assertEquals(HttpStatusCode.Forbidden, response.status)
         assertEquals("OPEN", getState(projectId))
-    }
-
-    @Test
-    fun `a state change via the meta editor publishes exactly one ProjectStatusChanged (MCO-620)`() = testApplication {
-        setupRoutes()
-        RecordedEvents.start()
-        val projectId = createProject(worldId, state = "PAUSED")
-
-        val response = client.patch("/worlds/$worldId/projects/$projectId/meta/state") {
-            addAuthCookie(this)
-            contentType(ContentType.Application.FormUrlEncoded)
-            setBody("state=OPEN")
-        }
-
-        assertEquals(HttpStatusCode.OK, response.status)
-        val published = RecordedEvents.of<ProjectStatusChanged> { it.projectId == projectId }
-        assertEquals(1, published.size, "events published for project $projectId: $published")
-        val event = published.single()
-        assertEquals(worldId, event.worldId)
-        assertEquals(user.id, event.actorId)
-        assertEquals(user.actorDisplayName(), event.actorName)
-        assertEquals(ProjectState.PAUSED, event.previousState)
-        assertEquals(ProjectState.OPEN, event.newState)
-        assertEquals("Meta IT Project", event.projectName)
-    }
-
-    @Test
-    fun `a refused state change publishes nothing`() = testApplication {
-        setupRoutes()
-        RecordedEvents.start()
-        val projectId = createProject(worldId, state = "PAUSED")
-
-        val response = client.patch("/worlds/$worldId/projects/$projectId/meta/state") {
-            addAuthCookie(this)
-            contentType(ContentType.Application.FormUrlEncoded)
-            setBody("state=DONE")
-        }
-
-        assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
         assertEquals(emptyList(), RecordedEvents.of<ProjectStatusChanged> { it.projectId == projectId })
-    }
-
-    @Test
-    fun `invalid state transition via the meta editor is rejected`() = testApplication {
-        setupRoutes()
-        val projectId = createProject(worldId, state = "PAUSED")
-
-        val response = client.patch("/worlds/$worldId/projects/$projectId/meta/state") {
-            addAuthCookie(this)
-            contentType(ContentType.Application.FormUrlEncoded)
-            setBody("state=DONE")
-        }
-
-        assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
-        assertEquals("PAUSED", getState(projectId))
-    }
-
-    @Test
-    fun `the state editor asks why only when decommissioning is an option`() = testApplication {
-        setupRoutes()
-        val done = createProject(worldId, state = "DONE")
-        val pending = createProject(worldId, state = "OPEN")
-
-        val doneForm = client.get("/worlds/$worldId/projects/$done/meta/state?mode=edit") {
-            addAuthCookie(this)
-        }.bodyAsText()
-        val pendingForm = client.get("/worlds/$worldId/projects/$pending/meta/state?mode=edit") {
-            addAuthCookie(this)
-        }.bodyAsText()
-
-        assertContains(doneForm, "value=\"DECOMMISSIONED\"")
-        assertContains(doneForm, "name=\"reason\"")
-        assertFalse(pendingForm.contains("name=\"reason\""), "a project that was never built cannot stop")
-    }
-
-    @Test
-    fun `decommissioning via the meta editor shows why beside the badge`() = testApplication {
-        setupRoutes()
-        val projectId = createProject(worldId, state = "DONE")
-
-        val response = client.patch("/worlds/$worldId/projects/$projectId/meta/state") {
-            addAuthCookie(this)
-            contentType(ContentType.Application.FormUrlEncoded)
-            setBody("state=DECOMMISSIONED&reason=broken+since+1.21.4")
-        }
-
-        assertEquals(HttpStatusCode.OK, response.status)
-        val body = response.bodyAsText()
-        assertContains(body, "Decommissioned")
-        assertContains(body, "project-meta-field__note")
-        assertContains(body, "broken since 1.21.4")
-        assertEquals("DECOMMISSIONED", getState(projectId))
     }
 
     // ---- routing ----------------------------------------------------------
@@ -302,11 +224,8 @@ class ProjectMetaIT : WithUser() {
                 route("/projects/{projectId}") {
                     install(ProjectParamPlugin)
                     route("/meta") {
-                        get("/name") { call.handleGetProjectNameField() }
-                        patch("/name") { call.handleUpdateProjectName() }
-                        get("/state") { call.handleGetProjectStateField() }
+                        patch { call.handleUpdateProjectDetails() }
                         patch("/state") { call.handleUpdateProjectStateInline() }
-                        patch("/location") { call.handleUpdateProjectLocation() }
                     }
                 }
             }

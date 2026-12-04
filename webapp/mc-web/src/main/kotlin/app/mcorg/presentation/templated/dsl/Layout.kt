@@ -116,11 +116,21 @@ fun FlowContent.divider() {
  * right. Pages do not build their own h1 — the one exception is the project name, whose inline
  * editor needs the h1 inside its own swap target, and which draws it with [pageHeadingTitle].
  */
-fun FlowContent.pageHeading(title: String, meta: String? = null, actions: (FlowContent.() -> Unit)? = null) {
+fun FlowContent.pageHeading(
+    title: String,
+    meta: String? = null,
+    /** The meta line when it is more than text: a badge, meters, a link (the project header, MCO-735). Wins over [meta]. */
+    metaContent: (FlowContent.() -> Unit)? = null,
+    actions: (FlowContent.() -> Unit)? = null,
+) {
     div("page-heading") {
         div("page-heading__text") {
             pageHeadingTitle(title)
-            meta?.takeIf { it.isNotBlank() }?.let { p("page-heading__meta") { +it } }
+            if (metaContent != null) {
+                div("page-heading__meta page-heading__meta--rich") { metaContent() }
+            } else {
+                meta?.takeIf { it.isNotBlank() }?.let { p("page-heading__meta") { +it } }
+            }
         }
         actions?.let { div("page-heading__actions") { it() } }
     }

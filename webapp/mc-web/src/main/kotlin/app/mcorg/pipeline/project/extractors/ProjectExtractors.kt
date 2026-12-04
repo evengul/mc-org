@@ -51,6 +51,7 @@ fun ResultSet.toProject() = Project(
     readyDismissedSignature = getString("ready_dismissed_signature"),
     decommissionReason = getString("decommission_reason"),
     decommissionedAt = getTimestamp("decommissioned_at")?.toInstant()?.atZone(ZoneOffset.UTC),
+    completedAt = getTimestamp("completed_at")?.toInstant()?.atZone(ZoneOffset.UTC),
     createdAt = getTimestamp("created_at").toInstant().atZone(ZoneOffset.UTC),
     updatedAt = getTimestamp("updated_at").toInstant().atZone(ZoneOffset.UTC)
 )

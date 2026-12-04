@@ -16,18 +16,10 @@ import app.mcorg.pipeline.resources.invalidateDemandOnStateChange
 import app.mcorg.pipeline.failure.AppFailure
 import app.mcorg.pipeline.failure.ValidationFailure
 import app.mcorg.pipeline.project.commonsteps.GetProjectByIdStep
-import app.mcorg.presentation.handler.defaultHandleError
 import app.mcorg.presentation.handler.handlePipeline
-import app.mcorg.presentation.templated.dsl.projectLocationEditFragment
-import app.mcorg.presentation.templated.dsl.projectLocationViewFragment
-import app.mcorg.presentation.templated.dsl.projectNameEditFragment
-import app.mcorg.presentation.templated.dsl.projectNameViewFragment
-import app.mcorg.presentation.templated.dsl.projectStateEditFragment
-import app.mcorg.presentation.templated.dsl.projectStateViewFragment
 import app.mcorg.presentation.utils.getProjectId
 import app.mcorg.presentation.utils.getUser
 import app.mcorg.presentation.utils.getWorldId
-import app.mcorg.presentation.utils.respondHtml
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.Parameters
 import io.ktor.server.application.ApplicationCall
@@ -39,48 +31,49 @@ import io.ktor.server.response.respond
 // ---------------------------------------------------------------------------
 
 /**
- * A meta field, viewed or being edited. Any member of the world may edit a project's name, state
- * and location (docs-business, "Admin is for the real hard stuff"); the route admits members and
- * nobody else, so there is no role to check here (MCO-626).
+ * PATCH /worlds/{worldId}/projects/{projectId}/meta — name and location from the header's one Edit
+ * form (MCO-735). Any member of the world may do it (docs-business, "Admin is for the real hard
+ * stuff"); the route admits members and nobody else, so there is no role to check here (MCO-626).
+ *
+ * Both fields are validated before either is written, so a bad coordinate cannot leave the new
+ * name saved beside an error. A blank location leaves the location as it is; one coordinate
+ * without the other is a validation error on the one that is missing. Answers with a page refresh,
+ * because the name is in the header, the breadcrumb and the title.
  */
-private suspend fun ApplicationCall.renderMetaField(
-    render: (project: Project, edit: Boolean) -> String
-) {
-    val projectId = getProjectId()
-
-    when (val result = GetProjectByIdStep.process(projectId)) {
-        is Result.Success -> respondHtml(render(result.value, request.queryParameters["mode"] == "edit"))
-        is Result.Failure -> defaultHandleError(result.error)
-    }
-}
-
-suspend fun ApplicationCall.handleGetProjectNameField() = renderMetaField { project, edit ->
-    if (edit) projectNameEditFragment(project) else projectNameViewFragment(project)
-}
-
-suspend fun ApplicationCall.handleGetProjectStateField() = renderMetaField { project, edit ->
-    if (edit) projectStateEditFragment(project) else projectStateViewFragment(project)
-}
-
-suspend fun ApplicationCall.handleGetProjectLocationField() = renderMetaField { project, edit ->
-    if (edit) projectLocationEditFragment(project) else projectLocationViewFragment(project)
-}
-
-// ---------------------------------------------------------------------------
-// PATCH name
-// ---------------------------------------------------------------------------
-
-suspend fun ApplicationCall.handleUpdateProjectName() {
+suspend fun ApplicationCall.handleUpdateProjectDetails() {
     val parameters = receiveParameters()
     val projectId = getProjectId()
 
-    handlePipeline<Project>(
-        onSuccess = { respondHtml(projectNameViewFragment(it)) }
+    handlePipeline<Unit>(
+        onSuccess = { refreshClientPage() }
     ) {
         val name = ValidateProjectNameInputStep.run(parameters)
+        val coords = ValidateOptionalProjectLocationInputStep.run(parameters)
         UpdateProjectNameStep(projectId).run(name)
-        GetProjectByIdStep.run(projectId)
+        if (coords != null) UpdateProjectLocationStep(projectId).run(coords)
     }
+}
+
+/** Both coordinates blank: no location change. Otherwise exactly [ValidateProjectLocationInputStep]. */
+object ValidateOptionalProjectLocationInputStep : Step<Parameters, AppFailure.ValidationError, Pair<Int, Int>?> {
+    override suspend fun process(input: Parameters): Result<AppFailure.ValidationError, Pair<Int, Int>?> {
+        val noX = input["x"].isNullOrBlank()
+        val noZ = input["z"].isNullOrBlank()
+        if (noX && noZ) return Result.success(null)
+        // Half a location is not one: say which coordinate is missing rather than guess it.
+        val missing = listOfNotNull("x".takeIf { noX }, "z".takeIf { noZ })
+        if (missing.isNotEmpty()) {
+            return Result.failure(
+                AppFailure.ValidationError(missing.map { ValidationFailure.CustomValidation(it, "Give both coordinates, or neither") })
+            )
+        }
+        return ValidateProjectLocationInputStep.process(input).map { it }
+    }
+}
+
+private suspend fun ApplicationCall.refreshClientPage() {
+    response.headers.append("HX-Refresh", "true")
+    respond(HttpStatusCode.OK, "")
 }
 
 object ValidateProjectNameInputStep : Step<Parameters, AppFailure.ValidationError, String> {
@@ -104,25 +97,17 @@ data class UpdateProjectNameStep(val projectId: Int) : Step<String, AppFailure.D
 }
 
 // ---------------------------------------------------------------------------
-// PATCH state (inline editor — reuses the state steps, returns the meta field)
+// PATCH state (the header's buttons and Next up's Mark done)
 // ---------------------------------------------------------------------------
 
 suspend fun ApplicationCall.handleUpdateProjectStateInline() {
     val parameters = receiveParameters()
     val projectId = getProjectId()
 
-    // A button that changes what the whole page says (Mark done on Next up) asks for a refresh
-    // instead of the meta field's fragment, so the header and the plan cannot disagree (MCO-737).
-    val refresh = parameters["refresh"] == "true"
+    // The header's buttons and Next up's Mark done change what the whole page says (badge,
+    // buttons, Next up, the roadmap's notes), so the answer is a refresh rather than a fragment (MCO-735).
     handlePipeline<Project>(
-        onSuccess = {
-            if (refresh) {
-                response.headers.append("HX-Refresh", "true")
-                respond(HttpStatusCode.OK, "")
-            } else {
-                respondHtml(projectStateViewFragment(it))
-            }
-        }
+        onSuccess = { refreshClientPage() }
     ) {
         val target = ValidateProjectStateInputStep.run(parameters)
         val reason = ValidateStateReasonInputStep.run(parameters)
@@ -162,23 +147,6 @@ internal suspend fun PipelineScope<AppFailure>.changeProjectState(
         )
     )
     return project
-}
-
-// ---------------------------------------------------------------------------
-// PATCH location (X/Z; Y and dimension default to 0 / OVERWORLD when first set)
-// ---------------------------------------------------------------------------
-
-suspend fun ApplicationCall.handleUpdateProjectLocation() {
-    val parameters = receiveParameters()
-    val projectId = getProjectId()
-
-    handlePipeline<Project>(
-        onSuccess = { respondHtml(projectLocationViewFragment(it)) }
-    ) {
-        val coords = ValidateProjectLocationInputStep.run(parameters)
-        UpdateProjectLocationStep(projectId).run(coords)
-        GetProjectByIdStep.run(projectId)
-    }
 }
 
 object ValidateProjectLocationInputStep : Step<Parameters, AppFailure.ValidationError, Pair<Int, Int>> {

@@ -52,3 +52,36 @@
     color: var(--red);
     border-color: var(--red-bg);
 }
+
+/* Project phases (MCO-735): six states told apart by word and by border, not by colour alone.
+   Planned is dashed (not yet real), Building lapis, Paused amber outline, Done green,
+   Decommissioned a muted solid outline, Shelved dotted in disabled ink. */
+.badge--planned {
+    background: transparent;
+    color: var(--text-muted);
+    border: 1px dashed var(--text-muted);
+}
+
+.badge--building {
+    background: var(--accent-muted);
+    color: var(--accent);
+    border-color: var(--accent-muted);
+}
+
+.badge--paused {
+    background: transparent;
+    color: var(--amber);
+    border: 1px solid var(--amber);
+}
+
+.badge--decom {
+    background: transparent;
+    color: var(--text-muted);
+    border: 1px solid var(--text-muted);
+}
+
+.badge--shelved {
+    background: transparent;
+    color: var(--text-disabled);
+    border: 1px dotted var(--text-disabled);
+}

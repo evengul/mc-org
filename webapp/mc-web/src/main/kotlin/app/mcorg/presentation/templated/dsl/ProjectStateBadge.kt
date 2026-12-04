@@ -27,12 +27,12 @@ val ProjectPhase.label: String
 
 val ProjectPhase.badgeModifier: String
     get() = when (this) {
-        ProjectPhase.PLANNED -> "badge--not-started"
-        ProjectPhase.BUILDING -> "badge--in-progress"
-        ProjectPhase.PAUSED -> "badge--neutral"
+        ProjectPhase.PLANNED -> "badge--planned"
+        ProjectPhase.BUILDING -> "badge--building"
+        ProjectPhase.PAUSED -> "badge--paused"
         ProjectPhase.DONE -> "badge--done"
-        ProjectPhase.DECOMMISSIONED -> "badge--neutral"
-        ProjectPhase.SHELVED -> "badge--neutral"
+        ProjectPhase.DECOMMISSIONED -> "badge--decom"
+        ProjectPhase.SHELVED -> "badge--shelved"
     }
 
 /** A project's phase as a badge: the one way a state is drawn, wherever it appears. */

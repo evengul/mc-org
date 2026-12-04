@@ -56,12 +56,8 @@ import app.mcorg.pipeline.task.handleDeleteActionTask
 import app.mcorg.pipeline.project.handleStartFarmSuggestionImport
 import app.mcorg.pipeline.resources.handleDismissFarmSuggestion
 import app.mcorg.pipeline.resources.handleRestoreFarmSuggestion
-import app.mcorg.pipeline.project.handleGetProjectNameField
-import app.mcorg.pipeline.project.handleUpdateProjectName
-import app.mcorg.pipeline.project.handleGetProjectStateField
 import app.mcorg.pipeline.project.handleUpdateProjectStateInline
-import app.mcorg.pipeline.project.handleGetProjectLocationField
-import app.mcorg.pipeline.project.handleUpdateProjectLocation
+import app.mcorg.pipeline.project.handleUpdateProjectDetails
 import app.mcorg.pipeline.world.handleCreateWorld
 import app.mcorg.pipeline.world.handleDeleteWorld
 import app.mcorg.pipeline.world.handleTogglePin
@@ -294,12 +290,10 @@ class WorldHandler {
                         // Participant-level: inside a project, members can do what admins can
                         // (docs-business, "Admin is for the real hard stuff"; MCO-626).
                         route("/meta") {
-                            get("/name") { call.handleGetProjectNameField() }
-                            patch("/name") { call.handleUpdateProjectName() }
-                            get("/state") { call.handleGetProjectStateField() }
+                            // Name and location from the header's one Edit form (MCO-735).
+                            patch { call.handleUpdateProjectDetails() }
+                            // The header's state buttons and Next up's Mark done.
                             patch("/state") { call.handleUpdateProjectStateInline() }
-                            get("/location") { call.handleGetProjectLocationField() }
-                            patch("/location") { call.handleUpdateProjectLocation() }
                         }
                         route("/productions") {
                             get("/panel") {
