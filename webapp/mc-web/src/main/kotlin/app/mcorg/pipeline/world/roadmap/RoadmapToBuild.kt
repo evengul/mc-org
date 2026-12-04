@@ -407,9 +407,9 @@ object RoadmapToBuild {
             chain != null -> "Build the first ${countWord(chain.size)} in this order" + beforeGoals(goals) +
                 ". The other ${countWord(total - chain.size)} can be built in any order."
             toBuild.ordered.isNotEmpty() && toBuild.ordered.size == total ->
-                "Each farm sits under the one it waits on."
+                "Each farm is indented below the farms it waits on."
             toBuild.ordered.isNotEmpty() ->
-                "A farm sits under the one it waits on. The other ${countWord(total - toBuild.ordered.size)} " +
+                "A farm that waits is indented below the farms it waits on. The other ${countWord(total - toBuild.ordered.size)} " +
                     "can be built in any order."
             total == 1 -> "It waits on nothing."
             else -> "They can be built in any order."
