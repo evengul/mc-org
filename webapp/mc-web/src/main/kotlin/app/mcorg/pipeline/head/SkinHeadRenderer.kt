@@ -4,6 +4,7 @@ import java.awt.image.BufferedImage
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import javax.imageio.ImageIO
+import javax.imageio.stream.MemoryCacheImageInputStream
 
 /**
  * Draws a player's head from their skin texture (MCO-722): the 8x8 face, the 8x8 hat layer over
@@ -48,7 +49,8 @@ object SkinHeadRenderer {
     }
 
     private fun decode(skin: ByteArray): BufferedImage? = try {
-        ImageIO.createImageInputStream(ByteArrayInputStream(skin)).use { input ->
+        // In memory: ImageIO's default stream may spool to a cache file.
+        MemoryCacheImageInputStream(ByteArrayInputStream(skin)).use { input ->
             val reader = ImageIO.getImageReaders(input).asSequence().firstOrNull() ?: return null
             try {
                 reader.input = input
