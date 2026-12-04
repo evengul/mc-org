@@ -235,7 +235,7 @@ IBM Plex Mono, `--text-ui` size, 8px vertical / 16px horizontal padding, **6px b
 
 ### Progress Bar
 
-- Height: 4px by default, 6px on the roadmap's start card and final-project panels (`.progress--lg`)
+- Height: 4px by default, 6px on the roadmap's goal panels (`.progress--lg`)
 - Fill: `--progress` (accent), full green (`--green`) when complete
 - Track: `--bg-raised`
 - Border-radius: 2px
@@ -468,8 +468,8 @@ build still breaks it until that issue lands.
    whatever it is, including a source switch.
 3. **Glyphs and arrows:** none where the words already say it: no "→ Open world", "See how it
    works →", "← Back to …" or "⚙ Produces". Keep "+" on create buttons and "⇄" on a switchable
-   source. No glyphs as list markers; a warning says so in words. The roadmap's state glyphs stay
-   (Q4). This rule decides whether a mark appears, not which icon system draws it.
+   source. No glyphs as list markers; a warning says so in words. The roadmap keeps ◐ ‖ ○ on
+   its state labels (Q4); ✓ ⚠ → ↑ ↳ ▸ are gone from it (MCO-726). This rule decides whether a mark appears, not which icon system draws it.
 4. **Side stripes:** a coloured left edge marks a selection (the current drill node, the open
    row), never a notice or a card. Notices follow "Notice (callout)" above.
 5. **Danger zone:** see "Destructive actions".
@@ -490,8 +490,8 @@ build still breaks it until that issue lands.
 10. **Bold lead-ins** only when the lead is a state ("Typed by hand.").
 
 What reads as Seam's own, and stays: the paper and lapis palette, monospace numerals, the
-graph-paper supply graph, the green farm cards, the dense item tables with Log buttons, and dotted
-lines for promised supply.
+graph-paper supply graph, the green farm cards, the dense item tables with Log buttons, and dashed
+lines for supply from upcoming farms.
 
 Rewording existing copy to rules 7–8 is MCO-616's job, so each string is rewritten once.
 

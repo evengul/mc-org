@@ -49,7 +49,7 @@ import kotlin.test.assertTrue
  * `gather instead ▸` on the roadmap's TO BUILD table (MCO-574): a farm still to build, taken out of
  * the plan without being cancelled, and put back.
  *
- * The hand-list half — its share moving from "promised" to "yours either way" — needs plans derived
+ * The hand-list half — its share moving from "upcoming" to "by hand after them" — needs plans derived
  * against a game graph, and is in [RoadmapHandListSplitIT].
  */
 @Tag("database")
@@ -59,7 +59,7 @@ class GatherInsteadIT : WithUser() {
 
     /**
      * A storage build fed by a running cobblestone farm, and an iron farm not built yet. The iron farm
-     * needs hoppers of its own, so it has demand — which is what would make it a final project once
+     * needs hoppers of its own, so it has demand — which is what would make it a goal once
      * nothing consumes from it any more.
      */
     private data class World(val id: Int, val storage: Int, val cobble: Int, val iron: Int)
@@ -134,14 +134,14 @@ class GatherInsteadIT : WithUser() {
 
         val after = page(w.id)
         assertFalse(after.contains("id=\"roadmap-to-build\""), "nothing left to build")
-        val section = after.substringAfter("GATHERING INSTEAD · 1").substringBefore("rmg-section rmg-")
+        val section = after.substringAfter("GATHERING INSTEAD 1").substringBefore("rmg-section rmg-")
         assertContains(section, "/worlds/${w.id}/projects/${w.iron}")
         assertContains(section, "/worlds/${w.id}/roadmap/gather-instead/clear")
         assertContains(section, "aria-label=\"Build Iron Farm after all\"")
         val panels = after.split("rmg-node--terminal").drop(1).map { it.substringBefore("</a>") }
         assertTrue(panels.isNotEmpty())
-        assertTrue(panels.none { it.contains("Iron Farm") }, "its own hoppers do not make it a final project")
-        assertFalse(after.contains("NOT IN ANY CHAIN"), "and it is not do-whenever either")
+        assertTrue(panels.none { it.contains("Iron Farm") }, "its own hoppers do not make it a goal")
+        assertFalse(after.contains("ON ITS OWN"), "and it is not do-whenever either")
 
         deleteWorld(w.id)
     }
@@ -200,7 +200,7 @@ class GatherInsteadIT : WithUser() {
         deleteWorld(w.id)
     }
 
-    /** A build ordered by hand before a final project is a TO BUILD row too, and the handler refuses it. */
+    /** A build ordered by hand before a goal is a TO BUILD row too, and the handler refuses it. */
     @Test
     fun `a row that makes nothing is not offered the action`() = testApplication {
         setupRoutes()
@@ -210,7 +210,7 @@ class GatherInsteadIT : WithUser() {
 
         val table = page(w.id).substringAfter("id=\"roadmap-to-build\"").substringBefore("rmg-section rmg-graph")
 
-        assertContains(table, "Dig Perimeter", message = "it is work upstream of a final project")
+        assertContains(table, "Dig Perimeter", message = "it is work upstream of a goal")
         assertContains(table, "Gather instead of building Iron Farm")
         assertFalse(table.contains("Gather instead of building Dig Perimeter"), "not a farm, so nothing to gather instead")
 

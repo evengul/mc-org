@@ -154,9 +154,9 @@ Every project in a world is reachable from the roadmap:
 
 | Where | Which projects |
 |-------|----------------|
-| TO BUILD | Farms and other work still to build before a final project, as one list; a row with anything gathered says "N / M gathered" under its state |
-| Final-project panels, "+N more" | What the world drains into, with a percentage |
-| NOT IN ANY CHAIN | Unfinished projects with no edge; the note is "N / M gathered" when the project has resources, else its task count |
+| TO BUILD | Farms and other work still to build before a goal, as one list; a row with anything gathered says "N / M gathered" under its state |
+| Goal panels, "+N more goals" | What the world drains into, with a percentage |
+| ON ITS OWN | Unfinished projects with no edge; the note is "N / M gathered" when the project has resources, else its task count |
 | PRODUCING | Finished farms feeding the roadmap. Their one home (Q1) |
 | STOPPED | Decommissioned farms |
 | SHELVED (folded shut, at the foot) | Cancelled and archived projects |

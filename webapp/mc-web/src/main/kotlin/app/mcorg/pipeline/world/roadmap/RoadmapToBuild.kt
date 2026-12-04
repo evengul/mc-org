@@ -3,12 +3,13 @@ package app.mcorg.pipeline.world.roadmap
 import app.mcorg.domain.model.project.ProjectState
 import app.mcorg.domain.model.world.Roadmap
 import app.mcorg.domain.model.world.RoadmapNode
+import app.mcorg.pipeline.minecraft.StackSizes
 import app.mcorg.pipeline.world.roadmap.RoadmapGraphLayout.format
 
 /**
  * The farms still to build, as a **set** rather than a queue (MCO-571, design frames 4B and 4C).
  *
- * Once a world has farms producing, nothing upstream of its final projects is usually waiting on
+ * Once a world has farms producing, nothing upstream of its goals is usually waiting on
  * anything else: the six unbuilt farms of a mature world each feed a build directly, and drawing
  * them as a left-to-right band asserted an order that did not exist. They leave the graph and
  * become a table — sorted by state, then name, because without calibrated prices (MCO-564) there
@@ -25,7 +26,7 @@ import app.mcorg.pipeline.world.roadmap.RoadmapGraphLayout.format
  * loop read `⚠ order unsettled` instead, and nothing between them is indented or banded.
  *
  * Pure, like [RoadmapGraphLayout]: one derivation over the [Roadmap]'s own edges, so the table,
- * the band and the graph's promised-supply ropes cannot disagree about which farms are in play.
+ * the band and the graph's upcoming-supply ropes cannot disagree about which farms are in play.
  */
 object RoadmapToBuild {
 
@@ -44,7 +45,7 @@ object RoadmapToBuild {
          * through, and every import arrives ACTIVE whether or not anyone has touched it (MCO-579).
          */
         val started: Boolean,
-        /** What it feeds: the final projects, in panel order, or the farms when it feeds none. */
+        /** What it feeds: the goals, in panel order, or the farms when it feeds none. */
         val supplies: List<String>,
         /** Sum of the supply lines to [supplies]. Mixes crafted and raw items — see the table's note. */
         val items: Long,
@@ -66,15 +67,15 @@ object RoadmapToBuild {
     /**
      * The farms still to build, and the order among them.
      *
-     * [rows] is in table order. [promisedByTerminal] is what all of them together send each final
-     * project — the one dashed rope per panel from the graph's promised-supply tab.
+     * [rows] is in table order. [upcomingByTerminal] is what all of them together send each final
+     * project — the one dashed rope per panel from the graph's upcoming-supply tab.
      */
     data class ToBuild(
         val rows: List<Row>,
-        val promisedByTerminal: Map<Int, Long>,
+        val upcomingByTerminal: Map<Int, Long>,
         /** Farms with an edge to or from another farm still to build. */
         val ordered: Set<Int>,
-        /** How many of [rows] feed each final project directly, by project id — "16 of the 22 feed it". */
+        /** How many of [rows] feed each goal directly, by project id — "16 of the 22 feed it". */
         val feedersByTerminal: Map<Int, Int> = emptyMap(),
         /**
          * Every ordered farm, in order, when they form a single line (frame 5B): each has at most one
@@ -96,8 +97,8 @@ object RoadmapToBuild {
      * Every unfinished project upstream of [terminals], as the TO BUILD table, plus the order among
      * them: a band of columns for a partial order, a numbered [ToBuild.chain] for a total one.
      *
-     * Upstream of *any* final project rather than only the drawn ones: a farm feeding the fourth
-     * final project is still work, and would otherwise appear in no section of the page.
+     * Upstream of *any* goal rather than only the drawn ones: a farm feeding the fourth
+     * goal is still work, and would otherwise appear in no section of the page.
      *
      * @param started projects with anything collected or any task done — see [Row.started].
      */
@@ -197,8 +198,8 @@ object RoadmapToBuild {
             farms.filter { it.projectId !in placed }.sortedWith(sortKey).forEach { place(it, 0) }
         }
 
-        // --- promised supply, per final project ---------------------------------------------
-        val promised = roadmap.edges
+        // --- upcoming supply, per goal ---------------------------------------------
+        val upcoming = roadmap.edges
             .filter { it.toNodeId in farmIds && it.fromNodeId in terminalIds }
             .groupBy { it.fromNodeId }
             .mapValues { (_, edges) -> edges.sumOf { it.quantity ?: 0L } }
@@ -206,7 +207,7 @@ object RoadmapToBuild {
 
         return ToBuild(
             rows = rows,
-            promisedByTerminal = promised,
+            upcomingByTerminal = upcoming,
             ordered = ordered,
             feedersByTerminal = roadmap.edges
                 .filter { it.toNodeId in farmIds && it.fromNodeId in terminalIds }
@@ -279,7 +280,7 @@ object RoadmapToBuild {
     /**
      * What [farm] feeds, for the SUPPLIES and ITEMS SUPPLIED columns.
      *
-     * The final projects it feeds, in panel order — that is what the table is about. A farm that
+     * The goals it feeds, in panel order — that is what the table is about. A farm that
      * feeds none of them directly is in the set because it feeds another farm still to build, and
      * says so, rather than reading "nothing".
      */
@@ -318,7 +319,7 @@ object RoadmapToBuild {
     }
 
     /**
-     * A final project's state as a short label, for the list of those past the panels: building or
+     * A goal's state as a short label, for the list of those past the panels: building or
      * planned by [progressLabel]'s rule, like every farm, and any other state by its name.
      */
     fun stateLabel(state: ProjectState, started: Boolean): String = when (state) {
@@ -328,18 +329,22 @@ object RoadmapToBuild {
 
     /** "Storage System YAMS only", "Storage System YAMS + Copper Library". */
     fun suppliesText(names: List<String>): String = when (names.size) {
-        0 -> "—"
+        0 -> "nothing"
         1 -> "${names.single()} only"
         else -> names.joinToString(" + ")
     }
 
-    /** "51,092", or "85 Prismarine Shard" when the farm sends one material. */
-    fun itemsText(row: Row): String =
-        row.singleItem?.let { "${format(row.items)} ${shortItemName(it)}" } ?: format(row.items)
+    /**
+     * "51,092", or "4 sb Prismarine Shard" when the farm sends one material: one item is a figure in
+     * the boxes a player fills (MCO-707), a sum of several is a plain count.
+     */
+    fun itemsText(row: Row, stacks: StackSizes = StackSizes.UNKNOWN): String =
+        row.singleItem?.let { "${RoadmapGraphLayout.quantityText(row.items, it, stacks)} ${shortItemName(it)}" }
+            ?: format(row.items)
 
     /** "for 3,787 Cobblestone" - what a farm waits for, under the farm's name; null for a hand-made ordering. */
-    fun waitLine(wait: Wait): String? = wait.itemName?.let { item ->
-        val amount = wait.quantity?.let { "${format(it)} " } ?: ""
+    fun waitLine(wait: Wait, stacks: StackSizes = StackSizes.UNKNOWN): String? = wait.itemName?.let { item ->
+        val amount = wait.quantity?.let { "${RoadmapGraphLayout.quantityText(it, item, stacks)} " } ?: ""
         "for $amount${shortItemName(item)}"
     }
 
@@ -359,9 +364,9 @@ object RoadmapToBuild {
      * Only when nothing is ordered either: a chained farm sits under the farm it waits on (4C), and
      * a group heading would cut it away from its parent.
      *
-     * Ordered as 5A draws it: the farms feeding the most final projects first, then one group per
-     * final project in panel order, then farms that feed only other farms. [emptyFinals] are the
-     * drawn final projects no farm feeds alone — stated, not omitted, as the supply column does.
+     * Ordered as 5A draws it: the farms feeding the most goals first, then one group per
+     * goal in panel order, then farms that feed only other farms. [emptyFinals] are the
+     * drawn goals no farm feeds alone — stated, not omitted, as the supply column does.
      */
     fun groupsOf(toBuild: ToBuild, drawn: List<RoadmapNode>): Grouped? {
         if (toBuild.rows.isEmpty() || toBuild.ordered.isNotEmpty()) return null

@@ -3,6 +3,9 @@ package app.mcorg.pipeline.world.roadmap
 import app.mcorg.domain.model.project.ProjectState
 import app.mcorg.domain.model.world.Roadmap
 import app.mcorg.domain.model.world.RoadmapNode
+import app.mcorg.pipeline.minecraft.StackSizes
+import app.mcorg.presentation.templated.dsl.Quantity
+import app.mcorg.presentation.templated.dsl.toText
 import java.util.Locale
 import kotlin.math.ln
 import kotlin.math.roundToInt
@@ -18,12 +21,12 @@ import kotlin.math.roundToInt
  * ## The idea the geometry encodes
  *
  * The graph is **supply, not sequence**: a column of finished farms on the left, grouped by the
- * final project they feed, ropes into an intake rail beside each project's panel on the right.
+ * goal they feed, ropes into an intake rail beside each project's panel on the right.
  * Nothing unbuilt ever enters the column — nothing there is waiting on anything.
  *
  * The farms still to build are not in the graph at all. They are the TO BUILD table, and the
  * order band above it for whatever order really exists among them ([RoadmapToBuild], MCO-571);
- * the graph keeps only a [Promised] tab with one dashed rope per panel they feed.
+ * the graph keeps only a [Upcoming] tab with one dashed rope per panel they feed.
  *
  * *(It used to carry a sequence band across its top as well — 2A's design, unbuilt projects left
  * to right in build order. It sequenced sets that had no order, so 4B moved the work into the
@@ -60,7 +63,7 @@ object RoadmapGraphLayout {
     const val TERMINAL_WIDTH = 236
 
     /**
-     * A final project's panel height. A single panel grows with its content, as 2A draws it, and
+     * A goal's panel height. A single panel grows with its content, as 2A draws it, and
      * this is only its nominal height for label collisions. Stacked panels (MCO-563) are placed
      * one below the other, so each gets exactly this height.
      */
@@ -70,20 +73,20 @@ object RoadmapGraphLayout {
     private const val SPLIT_ROW_HEIGHT = 18
 
     /**
-     * Where the panels start: clear of the promised-supply tab and the short rope out of it into
+     * Where the panels start: clear of the upcoming-supply tab and the short rope out of it into
      * the top panel (MCO-571).
      */
     const val TERMINAL_TOP = 50
-    private const val PROMISED_LEFT = 560
-    private const val PROMISED_TOP = 4
-    private const val PROMISED_HEIGHT = 26
+    private const val UPCOMING_LEFT = 560
+    private const val UPCOMING_TOP = 4
+    private const val UPCOMING_HEIGHT = 26
 
     /** Right of the panels, where the ropes into the lower panels run down past the upper ones. */
-    private const val PROMISED_TRUNK_STRIP = 16
+    private const val UPCOMING_TRUNK_STRIP = 16
     const val TERMINAL_GAP = 12
 
     /**
-     * Final projects drawn as panels. The right column is a fixed strip, bounded for the same
+     * Goals drawn as panels. The right column is a fixed strip, bounded for the same
      * reason as the band and the producer column: any past this are counted in one node.
      */
     const val MAX_TERMINALS = 3
@@ -95,7 +98,7 @@ object RoadmapGraphLayout {
     /**
      * Producers drawn per destination group, before the group collapses the rest into a bundle.
      *
-     * Lower than [TOP_PRODUCERS] because the column now holds a group per final project rather
+     * Lower than [TOP_PRODUCERS] because the column now holds a group per goal rather
      * than one list: at three panels, five each would be a column of sixteen nodes against a
      * right-hand side of three.
      */
@@ -151,7 +154,7 @@ object RoadmapGraphLayout {
         val largestItemName: String? = null,
         val largestItemQuantity: Long? = null,
         /**
-         * What this producer sends to each final project, by project id (MCO-563). Empty means
+         * What this producer sends to each goal, by project id (MCO-563). Empty means
          * no split was recorded, and the producer feeds whatever it is drawn against.
          */
         val itemsByTerminal: Map<Int, Long> = emptyMap(),
@@ -163,13 +166,13 @@ object RoadmapGraphLayout {
         val materials: Int,
         /** "Oak Log + Ice = 84%" — the concentration warning, or null when there is no tail. */
         val concentration: String? = null,
-        /** What is left to gather by hand for each final project, as on [Producer.itemsByTerminal]. */
+        /** What is left to gather by hand for each goal, as on [Producer.itemsByTerminal]. */
         val itemsByTerminal: Map<Int, Long> = emptyMap(),
         /**
          * How much of [items] the farms still to build would take off the list (MCO-572) — the drawn
-         * panels' `promised`, summed. Zero when nothing is promised or it could not be measured.
+         * panels' `upcoming`, summed. Zero when nothing is upcoming or it could not be measured.
          */
-        val promised: Long = 0,
+        val upcoming: Long = 0,
     )
 
     /** The numbers on the terminal panel, which come from the plan rather than the graph. */
@@ -181,7 +184,7 @@ object RoadmapGraphLayout {
         val percentComplete: Int,
         /** How many finished farms feed this panel — the count beside the items, "from 16 farms". */
         val farms: Int = 0,
-        /** [byHand] split into promised and yours either way (MCO-572); null when it could not be measured. */
+        /** [byHand] split into upcoming and by hand after them (MCO-572); null when it could not be measured. */
         val split: HandListSplit.Split? = null,
     )
 
@@ -189,7 +192,7 @@ object RoadmapGraphLayout {
 
     enum class Tone { DEFAULT, MUTED, GREEN, RED, AMBER, ACCENT, DISABLED }
 
-    enum class NodeKind { SEQUENCE, START, SUPPLY, BUNDLE, HAND, TERMINAL, PROMISED }
+    enum class NodeKind { SEQUENCE, START, SUPPLY, BUNDLE, HAND, TERMINAL, UPCOMING }
 
     data class SubLine(val text: String, val tone: Tone = Tone.MUTED)
 
@@ -204,7 +207,7 @@ object RoadmapGraphLayout {
         val y: Int,
         val width: Int,
         val height: Int,
-        /** Small tracked label above the title, e.g. "START HERE" or "FINAL PROJECT · 1 OF 3". */
+        /** Small tracked label above the title, e.g. "START HERE" or "GOAL · 1 OF 3". */
         val eyebrow: String? = null,
         val eyebrowTone: Tone = Tone.MUTED,
         /** Which [GroupHeader] this node belongs under, for the template's document order. */
@@ -227,7 +230,7 @@ object RoadmapGraphLayout {
         val y: Int,
         val ruleY: Int,
         val dashedRule: Boolean,
-        /** Matches [GraphNode.group] — the column now holds a run per final project, and node kind no longer identifies which. */
+        /** Matches [GraphNode.group] — the column now holds a run per goal, and node kind no longer identifies which. */
         val key: String,
     )
 
@@ -244,7 +247,7 @@ object RoadmapGraphLayout {
     )
 
     /**
-     * A final project's intake: the ropes feeding it end as dots on this rail, and the rail takes
+     * A goal's intake: the ropes feeding it end as dots on this rail, and the rail takes
      * the one arrowhead into the panel.
      *
      * Seven ropes landing on a panel's left edge put seven arrowheads in 150px, which read as a
@@ -291,9 +294,9 @@ object RoadmapGraphLayout {
      * reader is that their supply is coming, and to which panel: one dashed rope per panel, from
      * a tab that links to the TO BUILD table. O(1) whether six farms are in flight or forty.
      */
-    data class Promised(
+    data class Upcoming(
         val farms: Int,
-        /** What all of them together send each final project, by project id. */
+        /** What all of them together send each goal, by project id. */
         val itemsByTerminal: Map<Int, Long>,
     )
 
@@ -311,12 +314,14 @@ object RoadmapGraphLayout {
         /** Each project's planned demand, for [terminalsOf] — the same map the page chose its panels by. */
         demand: Map<Int, Long> = emptyMap(),
         /** The farms still to build, drawn as one tab with a rope per panel (MCO-571); null draws no tab. */
-        promised: Promised? = null,
+        upcoming: Upcoming? = null,
         /**
-         * Whether any panel carries the promised / yours-either-way rows (MCO-572). Stacked panels
+         * Whether any panel carries the upcoming / yours-either-way rows (MCO-572). Stacked panels
          * have a fixed height, and two more rows would push the last fact out of the box.
          */
         splitRows: Boolean = false,
+        /** Stack sizes keyed by item display name, for the figures that name one item. */
+        stacks: StackSizes = StackSizes.UNKNOWN,
     ): Graph? {
         val terminalHeight = TERMINAL_HEIGHT + if (splitRows) 2 * SPLIT_ROW_HEIGHT else 0
         val terminals = terminalsOf(roadmap, demand)
@@ -343,7 +348,7 @@ object RoadmapGraphLayout {
             groups += GroupHeader(
                 text = group.header,
                 note = group.note,
-                tone = Tone.GREEN,
+                tone = Tone.MUTED,
                 y = y,
                 ruleY = y + GROUP_HEADER_OFFSET,
                 dashedRule = false,
@@ -355,7 +360,7 @@ object RoadmapGraphLayout {
 
             val (drawnProducers, bundle) = splitProducers(group.producers, TOP_PER_GROUP)
             drawnProducers.forEach { producer ->
-                val lines = producerSubLines(producer, group.terminalId, drawnTerminals)
+                val lines = producerSubLines(producer, group.terminalId, drawnTerminals, stacks)
                 val node = GraphNode(
                     key = "supply-${producer.projectId}",
                     kind = NodeKind.SUPPLY,
@@ -376,9 +381,9 @@ object RoadmapGraphLayout {
                     key = "supply-bundle-$key",
                     kind = NodeKind.BUNDLE,
                     projectId = null,
-                    title = "✓ ${it.count} more, all done",
+                    title = "${it.count} more, all done",
                     subLines = listOf(
-                        SubLine("${format(it.items)} items · ${it.edges} edges ▸", Tone.ACCENT),
+                        SubLine("${format(it.items)} items · ${it.edges} edges", Tone.ACCENT),
                     ),
                     x = 0, y = y, width = COLUMN_WIDTH, height = NODE_HEIGHT,
                     group = key,
@@ -396,7 +401,7 @@ object RoadmapGraphLayout {
             val key = "group-hand"
             val headerY = y + 6
             groups += GroupHeader(
-                text = "NOT A PROJECT · YOU GATHER IT",
+                text = "Not a project, you gather it",
                 note = null,
                 tone = Tone.MUTED,
                 y = headerY,
@@ -409,10 +414,10 @@ object RoadmapGraphLayout {
                 // Frame 4A swaps the concentration warning for this one when farms are being built:
                 // "half of it goes away when you finish what you started" is the more actionable
                 // fact, and the node has room for one amber line, not two.
-                val promisedShare = promisedShareOf(hand)
+                val upcomingShare = upcomingShareOf(hand)
                 when {
-                    promisedShare != null -> add(SubLine("⚠ $promisedShare% of it is promised", Tone.AMBER))
-                    hand.concentration != null -> add(SubLine("⚠ ${hand.concentration}", Tone.AMBER))
+                    upcomingShare != null -> add(SubLine("$upcomingShare% of it will come from upcoming farms", Tone.AMBER))
+                    hand.concentration != null -> add(SubLine(hand.concentration, Tone.AMBER))
                 }
                 addAll(splitSubLines(hand.itemsByTerminal, drawnTerminals))
             }
@@ -433,14 +438,14 @@ object RoadmapGraphLayout {
 
         val columnBottom = y
 
-        // --- final project panels ------------------------------------------------------------
+        // --- goal panels ------------------------------------------------------------
         // One per project the world drains into, largest demand first (MCO-563). A single panel
         // grows with its content, as 2A draws it; stacked panels need a known height, because
-        // each is placed below the last. They sit just under the promised-supply tab, and give up a
+        // each is placed below the last. They sit just under the upcoming-supply tab, and give up a
         // strip on their right for the ropes into the lower panels to run down.
         val stacked = drawnTerminals.size > 1
         val panelTop = TERMINAL_TOP
-        val panelWidth = TERMINAL_WIDTH - PROMISED_TRUNK_STRIP
+        val panelWidth = TERMINAL_WIDTH - UPCOMING_TRUNK_STRIP
         val terminalTops = drawnTerminals.withIndex().associate { (index, terminal) ->
             terminal.projectId to panelTop + index * (terminalHeight + TERMINAL_GAP)
         }
@@ -456,7 +461,7 @@ object RoadmapGraphLayout {
                 // The count is what the reader needs; the layer number never was — it is the
                 // topological sort's own vocabulary, and it said "LAYER 0" for a build nothing
                 // feeds, which reads as a rank rather than as a fact about edges.
-                eyebrow = "FINAL PROJECT · ${index + 1} OF ${terminals.size}",
+                eyebrow = "Goal ${index + 1} of ${terminals.size}",
             )
         }
         var rightBottom = panelTop + drawnTerminals.size * (terminalHeight + TERMINAL_GAP) - TERMINAL_GAP
@@ -466,26 +471,25 @@ object RoadmapGraphLayout {
                 key = "terminal-more",
                 kind = NodeKind.TERMINAL,
                 projectId = null,
-                title = "+$hiddenTerminals more final ${if (hiddenTerminals == 1) "project" else "projects"}",
+                title = "+$hiddenTerminals more ${if (hiddenTerminals == 1) "goal" else "goals"}",
                 subLines = listOf(SubLine("listed under the graph", Tone.MUTED)),
                 x = TERMINAL_LEFT, y = moreY, width = panelWidth, height = TERMINAL_MORE_HEIGHT,
             )
             rightBottom = moreY + TERMINAL_MORE_HEIGHT
         }
 
-        // --- the promised-supply tab ---------------------------------------------------------
-        // Drawn only when something is promised: a tab standing for an empty table links to nothing.
-        if (promised != null && promised.farms > 0) {
-            val farms = if (promised.farms == 1) "THE FARM" else "THE ${promised.farms} FARMS"
+        // --- the upcoming-supply tab ---------------------------------------------------------
+        // Drawn only when something is upcoming: a tab standing for an empty table links to nothing.
+        if (upcoming != null && upcoming.farms > 0) {
             nodes += GraphNode(
-                key = "promised",
-                kind = NodeKind.PROMISED,
+                key = "upcoming",
+                kind = NodeKind.UPCOMING,
                 projectId = null,
-                title = "PROMISED SUPPLY · $farms YOU'RE BUILDING",
-                subLines = listOf(SubLine("SEE TABLE ▸", Tone.ACCENT)),
-                x = PROMISED_LEFT, y = PROMISED_TOP, width = PANEL_WIDTH - PROMISED_LEFT, height = PROMISED_HEIGHT,
+                title = "Upcoming farms",
+                subLines = listOf(SubLine("${upcoming.farms} ${if (upcoming.farms == 1) "farm" else "farms"} to build, listed above", Tone.MUTED)),
+                x = UPCOMING_LEFT, y = UPCOMING_TOP, width = PANEL_WIDTH - UPCOMING_LEFT, height = UPCOMING_HEIGHT,
             )
-            edges += promisedRopes(promised, drawnTerminals, terminalTops, panelWidth)
+            edges += upcomingRopes(upcoming, drawnTerminals, terminalTops, panelWidth)
         }
 
         // --- edges and intake rails ----------------------------------------------------------
@@ -512,7 +516,7 @@ object RoadmapGraphLayout {
         val height = maxOf(contentBottom, rightBottom) + PANEL_BOTTOM_PADDING
         val caption = if (showCaption) {
             BandCaption(
-                "SUPPLY ONLY: NOTHING HERE WAITS ON ANYTHING",
+                "Supply only. Nothing here waits on anything.",
                 x = 240,
                 y = captionY,
             )
@@ -553,7 +557,7 @@ object RoadmapGraphLayout {
     /**
      * Every project the world drains into, largest demand first (MCO-563).
      *
-     * A final project is still to do, nothing consumes from it, and it has something to consume: a
+     * A goal is still to do, nothing consumes from it, and it has something to consume: a
      * supply line, or anything left to gather by hand ([demand], each project's planned demand from
      * farms plus by hand). A finished build at the end of a chain is history, not somewhere the
      * world is heading. This used to be [terminalOf] alone, which picks one. A second project fed by
@@ -585,10 +589,10 @@ object RoadmapGraphLayout {
             .groupBy { it.fromNodeId }
             .mapValues { (_, edges) -> edges.sumOf { it.quantity ?: 0L } }
         // Then by what the farms still to build will supply (frame 5A). With nothing producing every
-        // final project ties at zero above, and demand alone put a 100,000-item hand-only build ahead
+        // goal ties at zero above, and demand alone put a 100,000-item hand-only build ahead
         // of one six of the farms being built will feed.
         val unfinished = roadmap.nodes.filter { !it.state.isTerminal }.mapTo(mutableSetOf()) { it.projectId }
-        val promisedSupply = roadmap.edges
+        val upcomingSupply = roadmap.edges
             .filter { it.toNodeId in unfinished }
             .groupBy { it.fromNodeId }
             .mapValues { (_, edges) -> edges.sumOf { it.quantity ?: 0L } }
@@ -599,7 +603,7 @@ object RoadmapGraphLayout {
             .filter { !it.state.isTerminal }
             .sortedWith(
                 compareByDescending<RoadmapNode> { farmSupply[it.projectId] ?: 0L }
-                    .thenByDescending { promisedSupply[it.projectId] ?: 0L }
+                    .thenByDescending { upcomingSupply[it.projectId] ?: 0L }
                     .thenByDescending { demand[it.projectId] ?: edgeDemand[it.projectId] ?: 0L }
                     .thenByDescending { it.layer }
                     .thenBy { it.projectName }
@@ -608,10 +612,10 @@ object RoadmapGraphLayout {
     }
 
     /**
-     * Unfinished projects upstream of a final project — the farms still to build ([RoadmapToBuild]).
+     * Unfinished projects upstream of a goal — the farms still to build ([RoadmapToBuild]).
      *
      * *Upstream* is the rule that matters (MCO-563); connected to something is not enough. A
-     * project that leads into no final project is not a step towards one, however many farms
+     * project that leads into no goal is not a step towards one, however many farms
      * feed it, and the old sequence band once called such a project "Start here".
      *
      * Terminal-state projects are excluded by [ProjectState.isTerminal] rather than by
@@ -637,7 +641,7 @@ object RoadmapGraphLayout {
         val count: Int,
         val items: Long,
         val edges: Int,
-        /** Summed over the bundled producers, so the bundle feeds every final project any of them does. */
+        /** Summed over the bundled producers, so the bundle feeds every goal any of them does. */
         val itemsByTerminal: Map<Int, Long> = emptyMap(),
     )
 
@@ -658,7 +662,7 @@ object RoadmapGraphLayout {
     )
 
     /**
-     * Splits [producers] into one run per drawn final project plus a run for the farms feeding
+     * Splits [producers] into one run per drawn goal plus a run for the farms feeding
      * several, in panel order.
      *
      * An empty run is kept rather than dropped: "FEEDS COPPER LIBRARY ONLY · NONE" is a fact about
@@ -692,7 +696,7 @@ object RoadmapGraphLayout {
                 add(
                     ColumnGroup(
                         terminalId = terminal.projectId,
-                        header = "FEEDS ${terminal.projectName.uppercase()} ONLY",
+                        header = "Feeds ${terminal.projectName} only",
                         note = if (group.isEmpty()) {
                             "none"
                         } else {
@@ -707,8 +711,8 @@ object RoadmapGraphLayout {
                 add(
                     ColumnGroup(
                         terminalId = null,
-                        header = "FEEDS MORE THAN ONE",
-                        note = "${many.size} ${if (many.size == 1) "farm" else "farms"} · largest first",
+                        header = "Feeds more than one",
+                        note = "${many.size} ${if (many.size == 1) "farm" else "farms"}, largest first",
                         producers = many,
                     )
                 )
@@ -736,9 +740,10 @@ object RoadmapGraphLayout {
      * "74,557 Cobblestone" when one material dominates a single-edge producer, otherwise the
      * roll-up. Naming the material is what makes the biggest ropes readable at a glance.
      */
-    private fun producerSummary(producer: Producer): String = when {
+    private fun producerSummary(producer: Producer, stacks: StackSizes): String = when {
+        // One item, so a figure in the boxes a player fills (MCO-707): "30 sb Cobblestone".
         producer.edges == 1 && producer.largestItemName != null ->
-            "${format(producer.largestItemQuantity ?: producer.items)} ${producer.largestItemName}"
+            "${quantityText(producer.largestItemQuantity ?: producer.items, producer.largestItemName, stacks)} ${producer.largestItemName}"
 
         producer.edges > 5 ->
             "${format(producer.items)} items · ${producer.edges} edges"
@@ -748,22 +753,22 @@ object RoadmapGraphLayout {
     }
 
     /**
-     * One dashed rope from the promised-supply tab into each panel the unbuilt farms feed.
+     * One dashed rope from the upcoming-supply tab into each panel the unbuilt farms feed.
      *
      * Into the panel's top edge, not onto its intake rail: the rail counts what is supplying now,
      * and a promise landing among those dots would read as one more supplier. The top panel takes
      * a short drop straight out of the tab; a lower one is reached down the strip right of the
      * panels and along the gap above it, so no rope crosses a panel it does not feed.
      */
-    private fun promisedRopes(
-        promised: Promised,
+    private fun upcomingRopes(
+        upcoming: Upcoming,
         terminals: List<RoadmapNode>,
         tops: Map<Int, Int>,
         panelWidth: Int,
     ): List<GraphEdge> = terminals.mapIndexedNotNull { index, terminal ->
-        val items = promised.itemsByTerminal[terminal.projectId]?.takeIf { it > 0 } ?: return@mapIndexedNotNull null
+        val items = upcoming.itemsByTerminal[terminal.projectId]?.takeIf { it > 0 } ?: return@mapIndexedNotNull null
         val top = tops.getValue(terminal.projectId)
-        val tabBottom = PROMISED_TOP + PROMISED_HEIGHT
+        val tabBottom = UPCOMING_TOP + UPCOMING_HEIGHT
         val path = if (index == 0) {
             val x = TERMINAL_LEFT + 84
             "M $x $tabBottom L $x ${top - 1}"
@@ -776,7 +781,7 @@ object RoadmapGraphLayout {
                 "L ${x + 8} $gapY Q $x $gapY $x ${top - 1}"
         }
         GraphEdge(
-            key = "promised-${terminal.projectId}",
+            key = "upcoming-${terminal.projectId}",
             path = path,
             strokeWidth = strokeWidthFor(items),
             dashed = true,
@@ -846,12 +851,12 @@ object RoadmapGraphLayout {
             // Stated rather than left blank: a build no farm feeds is a fact about the world, and
             // an empty rail with no label reads as a panel the page failed to draw.
             label = if (farms == 0) {
-                "NO FARM INTAKE"
+                "No farm feeds it"
             } else {
-                "INTAKE · $count ${if (count == 1) "SUPPLIER" else "SUPPLIERS"}"
+                "$count ${if (count == 1) "supplier" else "suppliers"}"
             },
             // Just above the first dot, beside the panel rather than over it: with no band the top
-            // panel sits under the promised-supply tab, and a label above the panel ran into it.
+            // panel sits under the upcoming-supply tab, and a label above the panel ran into it.
             labelY = (dots.firstOrNull() ?: top) - 11,
             dots = dots,
             arrowY = dots.takeIf { it.isNotEmpty() }?.let { (it.first() + it.last()) / 2 },
@@ -869,26 +874,34 @@ object RoadmapGraphLayout {
         producer: Producer,
         terminalId: Int?,
         drawn: List<RoadmapNode>,
+        stacks: StackSizes,
     ): List<SubLine> = if (terminalId != null) {
-        listOf(SubLine("✓ ${producerSummary(producer)}"))
+        listOf(SubLine(producerSummary(producer, stacks)))
     } else {
         // A farm in the shared run is read for how it divides, not for its total: "17,760 to the
         // Library" is what explains why a second rope leaves it at all.
         splitSubLines(producer.itemsByTerminal, drawn)
-            .ifEmpty { listOf(SubLine("✓ ${producerSummary(producer)}")) }
+            .ifEmpty { listOf(SubLine(producerSummary(producer, stacks))) }
     }
 
-    /** "→ Copper Library 17,760", one line per panel the node feeds, in panel order. */
+    /** "17,760 to Copper Library", one line per goal the node feeds, in panel order. */
     private fun splitSubLines(split: Map<Int, Long>, drawn: List<RoadmapNode>): List<SubLine> =
         drawn.mapNotNull { terminal ->
             split[terminal.projectId]?.takeIf { it > 0 }
-                ?.let { SubLine("→ ${terminal.projectName} ${format(it)}") }
+                ?.let { SubLine("${format(it)} to ${terminal.projectName}") }
         }
 
+    /**
+     * "30 sb" for [count] of the item named [itemName], or the plain count when its stack size is
+     * unknown (see [StackSizes]). For one item only: a sum is never in boxes.
+     */
+    internal fun quantityText(count: Long, itemName: String, stacks: StackSizes): String =
+        Quantity(count, stacks.of(itemName)).rounded().toText()
+
     /** The share of the hand list the farms still to build would take, or null when it rounds to nothing. */
-    internal fun promisedShareOf(hand: HandGathered): Long? {
-        if (hand.items <= 0 || hand.promised <= 0) return null
-        return ((hand.promised * 100) / hand.items).takeIf { it > 0 }
+    internal fun upcomingShareOf(hand: HandGathered): Long? {
+        if (hand.items <= 0 || hand.upcoming <= 0) return null
+        return ((hand.upcoming * 100) / hand.items).takeIf { it > 0 }
     }
 
     /** A node fits its title and one sub-line at [NODE_HEIGHT]; each further line adds a row. */

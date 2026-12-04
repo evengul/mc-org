@@ -176,10 +176,10 @@ private fun FORM.orderingFormFields(state: OrderingFormState) {
 
     div("rmg-ordering__col") {
         if (state.editingId != null) {
-            span("rmg-ordering__field-label") { +"THE ORDERING" }
+            span("rmg-ordering__field-label") { +"The ordering" }
             div("rmg-ordering__fixed-pair") {
                 span { +state.firstQuery }
-                span("rmg-ordering__arrow") { +"┄▸" }
+                span("rmg-ordering__arrow") { +"before" }
                 span { +state.thenQuery }
             }
             hiddenInput { name = "firstId"; value = state.firstId?.toString().orEmpty() }
@@ -190,13 +190,13 @@ private fun FORM.orderingFormFields(state: OrderingFormState) {
         } else {
             // Labelled by ORDER, never by role. "Dependency" and "dependent" are a coin flip
             // under pressure, and reversing them silently inverts the graph with no feedback.
-            orderingCombobox(worldId, OrderingField.FIRST, "DO THIS FIRST", state)
-            orderingCombobox(worldId, OrderingField.THEN, "BEFORE THIS", state)
+            orderingCombobox(worldId, OrderingField.FIRST, "Do this first", state)
+            orderingCombobox(worldId, OrderingField.THEN, "Before this", state)
         }
     }
 
     div("rmg-ordering__col") {
-        span("rmg-ordering__field-label") { +"WHY (REQUIRED)" }
+        span("rmg-ordering__field-label") { +"Why (required)" }
         textArea(classes = "form-control rmg-ordering__reason") {
             name = "reason"
             attributes["required"] = "required"
@@ -292,7 +292,7 @@ fun orderingResultsFragment(
         if (candidate.wouldCycle) {
             div("rmg-combo__row rmg-combo__row--blocked") {
                 span("rmg-combo__name") { +candidate.name }
-                span("rmg-combo__state rmg-tone-amber") { +"⚠ would cycle" }
+                span("rmg-combo__state rmg-tone-amber") { +"would cycle" }
             }
         } else {
             button(classes = "rmg-combo__row rmg-combo__row--pick") {
@@ -331,7 +331,7 @@ private fun FlowContent.orderingList(
                         href = "/worlds/$worldId/projects/${order.firstProjectId}"
                         +order.firstProjectName
                     }
-                    span("rmg-ordering__arrow") { +"┄▸" }
+                    span("rmg-ordering__arrow") { +"before" }
                     a(classes = "rmg-ordering__project") {
                         href = "/worlds/$worldId/projects/${order.waitingProjectId}"
                         +order.waitingProjectName
@@ -364,7 +364,7 @@ private fun FlowContent.orderingList(
                         href = "/worlds/$worldId/projects/${ordering.firstProjectId}"
                         +ordering.firstProjectName
                     }
-                    span("rmg-ordering__arrow") { +"┄▸" }
+                    span("rmg-ordering__arrow") { +"before" }
                     a(classes = "rmg-ordering__project") {
                         href = "/worlds/$worldId/projects/${ordering.thenProjectId}"
                         +ordering.thenProjectName
@@ -440,8 +440,8 @@ private fun ProjectState.label(): String = when (this) {
     ProjectState.PENDING -> "pending"
     ProjectState.ACTIVE -> "in progress"
     ProjectState.PAUSED -> "paused"
-    ProjectState.DONE -> "✓ done"
-    ProjectState.CANCELLED -> "✕ cancelled"
+    ProjectState.DONE -> "done"
+    ProjectState.CANCELLED -> "cancelled"
     ProjectState.ARCHIVED -> "archived"
     ProjectState.DECOMMISSIONED -> "decommissioned"
 }

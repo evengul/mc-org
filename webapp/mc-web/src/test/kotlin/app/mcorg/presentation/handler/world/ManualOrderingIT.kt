@@ -279,7 +279,7 @@ class ManualOrderingIT : WithUser() {
         val formBody = form.bodyAsText()
         assertContains(formBody, "Save changes")
         // The pair is fixed in update mode — a different pair is a different edge.
-        assertFalse(formBody.contains("DO THIS FIRST"), "the pickers are not offered when editing")
+        assertFalse(formBody.contains("Do this first"), "the pickers are not offered when editing")
 
         val response = createClient { followRedirects = false }
             .post("/worlds/$world/roadmap/ordering/$id") {
@@ -333,7 +333,7 @@ class ManualOrderingIT : WithUser() {
         assertContains(body, "2 of 3 projects match")
         // A finished farm is a legitimate prerequisite, so it is offered — and its state is on
         // the row, because picking the wrong one of two similar names is undetectable later.
-        assertContains(body, "✓ done")
+        assertContains(body, ">done<")
         assertContains(body, "pending")
     }
 
@@ -380,14 +380,14 @@ class ManualOrderingIT : WithUser() {
         createProject(world, "Perimeter")
 
         val open = client.get("/worlds/$world/roadmap/ordering/form") { addAuthCookie(this) }.bodyAsText()
-        assertContains(open, "DO THIS FIRST")
-        assertContains(open, "BEFORE THIS")
-        assertContains(open, "WHY (REQUIRED)")
+        assertContains(open, "Do this first")
+        assertContains(open, "Before this")
+        assertContains(open, "Why (required)")
 
         val closed = client.get("/worlds/$world/roadmap/ordering/form?close=true") {
             addAuthCookie(this)
         }.bodyAsText()
-        assertFalse(closed.contains("DO THIS FIRST"))
+        assertFalse(closed.contains("Do this first"))
         assertContains(closed, "rmg-ordering-form")
     }
 

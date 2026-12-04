@@ -9,7 +9,7 @@ import app.mcorg.pipeline.failure.AppFailure
 /**
  * Each project's planned demand in [worldId] — from farms plus by hand — by project id.
  *
- * What [RoadmapGraphLayout.terminalsOf] ranks final projects by, and how it finds the ones no farm
+ * What [RoadmapGraphLayout.terminalsOf] ranks goals by, and how it finds the ones no farm
  * feeds: a project with nothing but hand work has no supply line to sum, so the roadmap's edges
  * alone cannot see it. Intermediates (`RESOLVED`, crafted on the way) are left out; every one of
  * them resolves down to rows that are counted.

@@ -36,12 +36,12 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 
 /**
- * MCO-572 — the roadmap's promised / yours-either-way split and the STOPPED section's cost, on a
+ * MCO-572 — the roadmap's upcoming / yours-either-way split and the STOPPED section's cost, on a
  * rendered page with a real (small) game graph behind it, so every number is a planner's.
  *
  * Storage needs ten furnaces (80 cobblestone), 20 sand and 16 oak logs. A running log farm supplies
  * the logs, so 100 is left by hand: 80 of it is what the unbuilt cobblestone farm promises, 20 is
- * yours either way.
+ * by hand after them.
  */
 @Tag("database")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -95,29 +95,29 @@ class RoadmapHandListSplitIT : WithUser() {
     }
 
     @Test
-    fun `a final project's hand list splits into what the farms being built promise and what stays yours`() =
+    fun `a goal's hand list splits into what the farms being built promise and what stays yours`() =
         testApplication {
             setupRoutes()
             val (worldId, _) = world("Split World")
 
             val body = client.get("/worlds/$worldId/roadmap") { addAuthCookie(this) }.bodyAsText()
 
-            val panel = body.substringAfter("FINAL PROJECT · 1 OF 1").substringBefore("</a>")
+            val panel = body.substringAfter("Goal 1 of 1").substringBefore("</a>")
             assertContains(panel, "by hand now")
             assertContains(panel, ">100<")
-            assertContains(panel, "promised")
+            assertContains(panel, "upcoming")
             assertContains(panel, ">80<")
-            assertContains(panel, "yours either way")
+            assertContains(panel, "by hand after them")
             assertContains(panel, ">20<")
-            assertContains(body, "⚠ 80% of it is promised")
-            assertContains(body, "80 disappears once the farm you're building is finished")
+            assertContains(body, "80% of it will come from upcoming farms")
+            assertContains(body, "80 will come from upcoming farms once the farm you're building is finished")
 
             deleteWorld(worldId)
         }
 
-    /** MCO-574: gathering the cobblestone instead moves its 80 from promised to yours either way. */
+    /** MCO-574: gathering the cobblestone instead moves its 80 from upcoming to by hand after them. */
     @Test
-    fun `a farm gathered instead promises nothing, so its share is yours either way`() = testApplication {
+    fun `a farm gathered instead promises nothing, so its share is by hand after them`() = testApplication {
         setupRoutes()
         val (worldId, _) = world("Gathered Instead World")
         val cobble = projectNamed(worldId, "Cobble Farm")
@@ -130,12 +130,12 @@ class RoadmapHandListSplitIT : WithUser() {
 
         val body = client.get("/worlds/$worldId/roadmap") { addAuthCookie(this) }.bodyAsText()
 
-        val panel = body.substringAfter("FINAL PROJECT · 1 OF 1").substringBefore("</a>")
+        val panel = body.substringAfter("Goal 1 of 1").substringBefore("</a>")
         assertContains(panel, "by hand now")
         assertContains(panel, ">100<", message = "the hand list itself does not move: it was always gathered by hand")
-        assertFalse(panel.contains("promised"), "nothing left to build promises anything")
-        assertFalse(body.contains("% of it is promised"))
-        assertContains(body.substringAfter("GATHERING INSTEAD · 1"), "Cobble Farm")
+        assertFalse(panel.contains("upcoming"), "nothing left to build promises anything")
+        assertFalse(body.contains("% of it will come from upcoming farms"))
+        assertContains(body.substringAfter("GATHERING INSTEAD 1"), "Cobble Farm")
 
         deleteWorld(worldId)
     }
@@ -150,9 +150,9 @@ class RoadmapHandListSplitIT : WithUser() {
 
         // With the cobblestone farm built, 20 sand is all that is left; the sand farm running again
         // would take all of it.
-        val stopped = body.substringAfter("STOPPED · 1")
+        val stopped = body.substringAfter("STOPPED 1")
         assertContains(stopped, "Old Sand Farm")
-        assertContains(stopped, "⚠ 20 items no other farm covers, built or planned")
+        assertContains(stopped, "20 items no other farm covers, built or planned")
 
         deleteWorld(worldId)
     }
@@ -165,7 +165,7 @@ class RoadmapHandListSplitIT : WithUser() {
 
         val body = client.get("/worlds/$worldId/roadmap") { addAuthCookie(this) }.bodyAsText()
 
-        val stopped = body.substringAfter("STOPPED · 1")
+        val stopped = body.substringAfter("STOPPED 1")
         assertContains(stopped, "Old Log Farm")
         assertContains(stopped, "nothing it made is missing now")
         assertFalse(stopped.contains("no other farm covers"), "Log Farm still makes the oak logs")

@@ -5,22 +5,22 @@ package app.mcorg.pipeline.world.roadmap
  *
  * Every number here is one hand list minus another, never a sum of supply lines:
  *
- * * **promised** — a panel's hand list now, minus its hand list with every farm still to build
+ * * **upcoming** — a panel's hand list now, minus its hand list with every farm still to build
  *   finished. What building them takes off your hands.
- * * **yours either way** — that second hand list. What stays yours whatever you build.
+ * * **by hand after them** — that second hand list. What stays yours whatever you build.
  * * **a stopped farm's cost** — the hand list with every farm still to build finished, minus the
  *   same with this stopped farm running again, summed over the drawn panels.
  *
  * Supply lines were the old way to get the first and the last, and they cannot add up: a farm's
  * 32,999 counts ingots that were never on the hand list, only the ore under them. Two differences
- * of hand lists add up by construction — promised and yours either way always sum to by hand now.
+ * of hand lists add up by construction — upcoming and by hand after them always sum to by hand now.
  *
  * Pure: the plans are derived and cached by [app.mcorg.pipeline.resources.ScenarioDemand]; this
  * only decides which ones to ask for and what to subtract.
  */
 object HandListSplit {
 
-    data class Split(val promised: Long, val eitherWay: Long)
+    data class Split(val upcoming: Long, val eitherWay: Long)
 
     /**
      * Which scenarios each drawn panel needs: the farms still to build, and each stopped farm on top
@@ -66,7 +66,7 @@ object HandListSplit {
      * null at a step where some panel's is unknown.
      *
      * Clamped per panel to that panel's hand list now, as [split] is, so a step never reads more
-     * left than before any of them and the last step agrees with "yours either way".
+     * left than before any of them and the last step agrees with "by hand after them".
      */
     fun leftAfter(
         chain: List<Int>,
@@ -94,13 +94,13 @@ object HandListSplit {
      *
      * Clamped so the halves still add up if building a farm ever *grew* a hand list — a supplied
      * item can make a different recipe the cheapest, one that wants a raw material the old one did
-     * not. Then nothing is promised and all of it is yours either way, which is what the reader
+     * not. Then nothing is upcoming and all of it is by hand after them, which is what the reader
      * would find.
      */
     fun split(byHandNow: Long, asIfBuilt: Long?): Split? {
         if (asIfBuilt == null) return null
         val either = asIfBuilt.coerceIn(0, byHandNow.coerceAtLeast(0))
-        return Split(promised = byHandNow - either, eitherWay = either)
+        return Split(upcoming = byHandNow - either, eitherWay = either)
     }
 
     /**
@@ -120,7 +120,7 @@ object HandListSplit {
         productions: Map<Int, Set<String>>,
         demandItems: Map<Int, Set<String>>,
     ): Long? {
-        // No panel is nothing measured, not nothing lost: a world with no final project drawn would
+        // No panel is nothing measured, not nothing lost: a world with no goal drawn would
         // otherwise read "nothing it made is missing" about every farm it ever stopped.
         if (drawn.isEmpty()) return null
         var cost = 0L

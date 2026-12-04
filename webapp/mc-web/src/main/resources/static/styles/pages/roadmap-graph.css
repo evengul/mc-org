@@ -3,7 +3,7 @@
 
    The work first — what to finish, the order among the farms still to build, the
    TO BUILD table — then the supply graph: finished farms in the left column,
-   waiting on nothing, roped into the final projects' panels. Nothing unbuilt
+   waiting on nothing, roped into the goals' panels. Nothing unbuilt
    enters the column. With nothing producing, the panels stand as a row (5A).
 
    Node geometry is computed per world and arrives as inline left/top/width —
@@ -63,7 +63,7 @@
     white-space: nowrap;
 }
 
-/* "promised" and "yours either way" sit indented under "by hand now", because they add up to it
+/* "upcoming" and "by hand after them" sit indented under "by hand now", because they add up to it
    (MCO-572). */
 .rmg-deflist__key--sub { padding-left: 10px; }
 
@@ -86,7 +86,6 @@
     gap: 14px;
     font-family: var(--font-ui);
     font-size: 10px;
-    letter-spacing: 0.08em;
     color: var(--text-muted);
 }
 
@@ -123,7 +122,7 @@
     fill: var(--text-muted);
 }
 
-/* The intake rail: every rope into a final project lands on it as a dot, and the rail takes the
+/* The intake rail: every rope into a goal lands on it as a dot, and the rail takes the
    one arrow into the panel (MCO-566). */
 .rmg-rail { fill: none; stroke: var(--border-strong); stroke-width: 1; }
 
@@ -132,7 +131,6 @@
 .rmg-rail__label {
     font-family: var(--font-ui);
     font-size: 10px;
-    letter-spacing: 0.08em;
     fill: var(--text-disabled);
 }
 
@@ -149,7 +147,6 @@
 .rmg-group__text {
     font-size: 10px;
     font-weight: 600;
-    letter-spacing: 0.08em;
     color: inherit;
     /* A run is named after the project it feeds, and project names are user-authored: clip rather
        than let "FEEDS <LONG NAME> ONLY" run across the sequence band. */
@@ -189,7 +186,6 @@ a.rmg-node:hover { border-color: var(--border-strong); }
 a.rmg-node:active { transform: translateY(0.5px); }
 a.rmg-node:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-muted); }
 
-.rmg-node__eyebrow { font-size: 10px; letter-spacing: 0.08em; }
 .rmg-node__title { font-size: 13px; font-weight: 600; }
 
 /* A column node's height is computed server-side from how many sub-lines it carries, so a title
@@ -217,8 +213,6 @@ a.rmg-node:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-mut
     border: 1px solid var(--green);
 }
 
-.rmg-node--bundle { border-left: 4px solid var(--green); }
-
 .rmg-node--hand {
     background: var(--bg-surface);
     border: 1px dashed var(--border-strong);
@@ -245,7 +239,7 @@ a.rmg-node:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-mut
 
 .rmg-node--terminal .rmg-node__title { font-size: 15px; line-height: 1.25; }
 
-/* Stacked final projects (MCO-563) have a fixed height — the next panel is placed below this
+/* Stacked goals (MCO-563) have a fixed height — the next panel is placed below this
    one — so a long name gets two lines and no more, rather than pushing the facts out. */
 .rmg-node--terminal .rmg-node__title {
     display: -webkit-box;
@@ -275,14 +269,13 @@ a.rmg-node:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-mut
     position: absolute;
     font-family: var(--font-ui);
     font-size: 10px;
-    letter-spacing: 0.08em;
     color: var(--text-disabled);
 }
 
-/* The promised-supply tab (MCO-571): the farms still to build, standing in the graph as one
+/* The upcoming-supply tab (MCO-571): the farms still to build, standing in the graph as one
    dashed node that links to the TO BUILD table. Dashed, like the by-hand node — both are supply
    that is not arriving from a running farm. */
-.rmg-node--promised {
+.rmg-node--upcoming {
     flex-direction: row;
     align-items: center;
     justify-content: space-between;
@@ -292,18 +285,17 @@ a.rmg-node:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-mut
     border: 1px dashed var(--border-strong);
 }
 
-.rmg-node--promised .rmg-node__title,
-.rmg-node--promised .rmg-node__sub {
+.rmg-node--upcoming .rmg-node__title,
+.rmg-node--upcoming .rmg-node__sub {
     font-size: 10px;
     font-weight: 400;
-    letter-spacing: 0.08em;
     color: var(--text-muted);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
 }
 
-.rmg-node--promised .rmg-node__sub { color: var(--accent); flex: none; }
+.rmg-node--upcoming .rmg-node__sub { color: var(--accent); flex: none; }
 
 /* Prose placed inside a panel beside its nodes, e.g. the order band's note. */
 .rmg-panel__note {
@@ -444,22 +436,6 @@ a.rmg-node:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-mut
 
 .rmg-tobuild__gather { display: flex; justify-content: flex-end; margin: 0; }
 
-/* An action drawn as lapis text, like `fix ▸` — but a form's submit, so a button with its chrome
-   taken off. Lapis is "act" on this page; the ring is the table links' own. */
-.rmg-act {
-    font-family: var(--font-ui);
-    font-size: 12px;
-    color: var(--accent);
-    background: none;
-    border: none;
-    padding: 0;
-    cursor: pointer;
-    white-space: nowrap;
-}
-
-.rmg-act:hover { text-decoration: underline; }
-.rmg-act:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-muted); }
-
 /* GATHERING INSTEAD — chip-shaped like STOPPED, but a div: it holds a form, which a link cannot.
    Wraps by whole pieces at phone width — the action drops a line rather than the name breaking. */
 .rmg-gathering__item {
@@ -495,7 +471,7 @@ a.rmg-node:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-mut
 
 /* 3b. Nothing produces yet (MCO-544, frame 5A) ----------------------------------------
    No supply column, so no absolutely-positioned graph: the panels stand as a row of cards, each
-   with a promised / yours-either-way bar on one scale across the row. */
+   with a upcoming / yours-either-way bar on one scale across the row. */
 
 .rmg-legend__key { display: inline-flex; align-items: center; gap: 6px; }
 
@@ -505,7 +481,7 @@ a.rmg-node:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-mut
     height: 10px;
 }
 
-/* Hatched for promised, solid for yours: the bar is read without colour, as everything on this
+/* Hatched for upcoming, solid for yours: the bar is read without colour, as everything on this
    page is — the primary user is red-green colour-blind. */
 .rmg-swatch,
 .rmg-handbar__part {
@@ -513,7 +489,7 @@ a.rmg-node:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-mut
     border-radius: 2px;
 }
 
-.rmg-swatch--promised {
+.rmg-swatch--upcoming {
     background: repeating-linear-gradient(135deg, var(--border-strong) 0 2px, var(--bg-raised) 2px 6px);
     border: 1px solid var(--border-strong);
 }
@@ -544,7 +520,6 @@ a.rmg-node:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-mut
     color: var(--accent);
     text-decoration: none;
     font-size: 10px;
-    letter-spacing: 0.08em;
 }
 
 .rmg-handstrip__link:hover { text-decoration: underline; }
@@ -592,10 +567,9 @@ a.rmg-panelrow__card:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--
     padding: var(--space-2) 14px;
     font-size: 10px;
     font-weight: 600;
-    letter-spacing: 0.08em;
-    color: var(--green);
+    color: var(--text-muted);
     background: var(--bg-surface);
-    border-bottom: 1px solid var(--green);
+    border-bottom: 1px solid var(--border);
 }
 
 .rmg-tobuild__group--empty {
@@ -814,9 +788,6 @@ a.rmg-panelrow__card:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--
     .rmg-tobuild__table--actions .rmg-tobuild__action { grid-column: 1 / -1; }
     .rmg-tobuild__gather { justify-content: flex-start; }
 
-    /* A one-tap change with no confirm, in a list you scroll past: a thumb-sized target. */
-    .rmg-act { min-height: 36px; }
-
     .rmg-datagap { flex-direction: column; align-items: flex-start; gap: var(--space-2); }
 }
 
@@ -873,8 +844,6 @@ a.rmg-panelrow__card:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--
     font-family: var(--font-ui);
     font-size: 10px;
     font-weight: 600;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
     color: var(--text-muted);
 }
 
@@ -1063,4 +1032,19 @@ a.rmg-panelrow__card:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--
         position: static;
         width: auto;
     }
+}
+
+/* The legend's line samples: solid for supply now, dashed for what is not arriving yet. */
+.rmg-swatch--line {
+    height: 0;
+    border-top: 2px solid var(--text-muted);
+}
+
+.rmg-swatch--dashed { border-top-style: dashed; }
+
+/* The folded notes under the graph and the list: one summary line, the explanation behind it. */
+.rmg-graph__note > summary,
+.rmg-tobuild__caveat > summary {
+    cursor: pointer;
+    color: var(--text-muted);
 }
