@@ -10,6 +10,18 @@ import kotlinx.html.span
 import kotlinx.html.summary
 
 /**
+ * A door's one-line note. On a phone only [always] is shown (MCO-729): [wide] before it and
+ * [wideAfter] after it are cut below 768 px, where the door has half the width.
+ */
+fun FlowContent.doorNote(always: String, wide: String = "", wideAfter: String = "") {
+    span("np-menu__door-sub") {
+        if (wide.isNotEmpty()) span("np-menu__wide") { +wide }
+        +always
+        if (wideAfter.isNotEmpty()) span("np-menu__wide") { +wideAfter }
+    }
+}
+
+/**
  * "+ New project" — a dropdown gathering every way to start a project
  * ("pick a door"). A fourth door (describe a build) slots in later.
  * Outside-click/Escape dismissal lives in /static/scripts/np-menu.js.
@@ -30,7 +42,6 @@ fun FlowContent.newProjectMenu(worldId: Int) {
                 type = ButtonType.button
                 attributes["onclick"] =
                     "document.getElementById('new-project-menu')?.removeAttribute('open'); document.getElementById('schematic-project-modal')?.showModal()"
-                span("np-menu__door-glyph") { +"⤓" }
                 span("np-menu__door-text") {
                     span("np-menu__door-title") { +"From a schematic" }
                     span("np-menu__door-sub") { +".litematic" }
@@ -38,7 +49,6 @@ fun FlowContent.newProjectMenu(worldId: Int) {
             }
             a(classes = "np-menu__door") {
                 href = "/ideas"
-                span("np-menu__door-glyph") { +"◆" }
                 span("np-menu__door-text") {
                     span("np-menu__door-title") { +"From a design" }
                     span("np-menu__door-sub") { +"browse Designs" }
@@ -51,7 +61,7 @@ fun FlowContent.newProjectMenu(worldId: Int) {
                 span("np-menu__door-glyph") { +"+" }
                 span("np-menu__door-text") {
                     span("np-menu__door-title") { +"Blank project" }
-                    span("np-menu__door-sub") { +"name it, fill it later" }
+                    doorNote(wide = "name it, ", always = "fill it later")
                 }
             }
             // MCO-298: farms that predate Seam enter the world already producing — a
@@ -60,10 +70,9 @@ fun FlowContent.newProjectMenu(worldId: Int) {
                 type = ButtonType.button
                 attributes["onclick"] =
                     "document.getElementById('new-project-menu')?.removeAttribute('open'); document.getElementById('record-farm-modal')?.showModal()"
-                span("np-menu__door-glyph") { +"⚙" }
                 span("np-menu__door-text") {
                     span("np-menu__door-title") { +"Record an existing farm" }
-                    span("np-menu__door-sub") { +"already built, already producing" }
+                    doorNote(always = "already built", wideAfter = ", already producing")
                 }
             }
         }

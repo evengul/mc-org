@@ -2,7 +2,6 @@ package app.mcorg.presentation.templated.dsl.pages
 
 import app.mcorg.presentation.templated.dsl.label
 import app.mcorg.presentation.templated.dsl.sectionHeading
-import app.mcorg.presentation.templated.dsl.emptyNote
 import app.mcorg.domain.model.project.ProjectState
 import app.mcorg.domain.model.user.TokenProfile
 import app.mcorg.domain.model.world.ManualOrdering
@@ -162,7 +161,7 @@ fun roadmapGraphPage(
             // (MCO-505). It heads an empty world too. "+ New project" is the heading's action
             // (MCO-725); creating a project is admin-only (MCO-626), so a member gets neither the
             // menu nor the dialogs its doors open, which travel together.
-            pageHeading("Roadmap", headerMeta(view), actions = {
+            pageHeading("Roadmap", headerMeta(view, isWorldAdmin), actions = {
                 if (isWorldAdmin && !view.roadmap.isEmpty()) newProjectMenu(view.roadmap.worldId)
             })
             if (isWorldAdmin) newProjectDialogs(view.roadmap.worldId)
@@ -181,6 +180,10 @@ fun roadmapGraphPage(
                     // The work, then the picture of it (MCO-725): one list of the farms still to
                     // build, in the order that really exists among them, and then the graph, whose
                     // upcoming-supply tab links back up to it.
+                    // A world where nothing supplies anything yet has no graph to draw, so what is on
+                    // its own is the whole page: it comes first (MCO-729).
+                    val early = view.graph == null && view.terminals.isEmpty()
+                    if (early) unchainedSection(view)
                     view.toBuild.takeIf { !it.isEmpty }?.let { toBuild ->
                         toBuildSection(view, toBuild, canEdit = isWorldAdmin)
                     }
@@ -200,7 +203,7 @@ fun roadmapGraphPage(
                         projectCount = view.roadmap.nodes.size,
                         canEdit = isWorldAdmin,
                     )
-                    unchainedSection(view)
+                    if (!early) unchainedSection(view)
                     producingSection(view)
                     doneSection(view, canEdit = isWorldAdmin)
                     stoppedSection(view)
@@ -215,7 +218,9 @@ fun roadmapGraphPage(
  * "12 projects · Minecraft 1.21.4" (MCO-725): what the world holds, not a tally of the sections
  * below, which each carry their own count. An empty world says "0 projects" and nothing else.
  */
-private fun headerMeta(view: RoadmapGraphView): String = buildList {
+private fun headerMeta(view: RoadmapGraphView, isWorldAdmin: Boolean): String? = buildList {
+    // An admin's empty world shows two cards, and "0 projects" would say what they show (MCO-729).
+    if (view.roadmap.isEmpty() && isWorldAdmin) return null
     add("${view.projectCount} ${if (view.projectCount == 1) "project" else "projects"}")
     if (!view.roadmap.isEmpty()) view.minecraftVersion?.let { add("Minecraft $it") }
 }.joinToString(" · ")
@@ -544,15 +549,13 @@ private fun FlowContent.graphSection(view: RoadmapGraphView) {
     }
     div("rmg-section rmg-graph") {
         if (graph == null) {
-            // No legend and no line-weight key: they explain how to read a graph, and there is
-            // none here. The section is its name and the one sentence (MCO-700).
-            div("rmg-graph__head") {
-                sectionHeading { +"SUPPLY" }
+            // No label, no legend and no line-weight key: they head and explain a graph, and there
+            // is none here. The section is the one sentence (MCO-700, MCO-729); a phone keeps its
+            // first half.
+            p("empty-note") {
+                +"No project here supplies another yet, so there is no supply graph to draw."
+                span("rmg-wide") { +" It draws itself when a farm makes something a project needs." }
             }
-            emptyNote(
-                "No project in this world supplies another yet, so there is no chain to draw. " +
-                    "Define some resources and the graph fills in."
-            )
             return@div
         }
 

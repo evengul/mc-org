@@ -87,6 +87,9 @@
    ~360px), then at its left, so anchoring to the trigger on either side opens the panel past one
    edge of the screen. */
 @media (max-width: 768px) {
+    /* Door notes shrink to their first words on a phone (MCO-729). */
+    .np-menu__wide { display: none; }
+
     .np-menu {
         position: static;
     }

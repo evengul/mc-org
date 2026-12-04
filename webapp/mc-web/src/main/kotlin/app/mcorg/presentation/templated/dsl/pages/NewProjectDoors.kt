@@ -17,6 +17,7 @@ import app.mcorg.presentation.hxTarget
 import app.mcorg.presentation.templated.dsl.emptyState
 import app.mcorg.presentation.templated.dsl.emptyStateCards
 import app.mcorg.presentation.templated.dsl.newProjectMenu
+import app.mcorg.presentation.templated.dsl.doorNote
 import kotlinx.html.ButtonType
 import kotlinx.html.InputType
 import kotlinx.html.a
@@ -57,7 +58,6 @@ fun kotlinx.html.FlowContent.worldEmptyState(worldId: Int, canCreate: Boolean) {
     emptyStateCards(id = "projects-empty-state") {
         div("empty-state-card") {
             h2("empty-state-card__heading") { +"Plan your own project" }
-            p("empty-state-card__body") { +"Create a new project and start tracking your builds and resources." }
             // Same "pick a door" affordance as the populated state's "+ New project" menu
             // (NewProjectMenu.kt) — reuses .np-menu__door so the empty and populated create
             // entry points read as the same control, and adds the schematic door that was
@@ -67,7 +67,6 @@ fun kotlinx.html.FlowContent.worldEmptyState(worldId: Int, canCreate: Boolean) {
                     type = ButtonType.button
                     attributes["onclick"] =
                         "document.getElementById('schematic-project-modal')?.showModal()"
-                    span("np-menu__door-glyph") { +"⤓" }
                     span("np-menu__door-text") {
                         span("np-menu__door-title") { +"From a schematic" }
                         span("np-menu__door-sub") { +".litematic" }
@@ -80,7 +79,7 @@ fun kotlinx.html.FlowContent.worldEmptyState(worldId: Int, canCreate: Boolean) {
                     span("np-menu__door-glyph") { +"+" }
                     span("np-menu__door-text") {
                         span("np-menu__door-title") { +"Blank project" }
-                        span("np-menu__door-sub") { +"name it, fill it later" }
+                        doorNote(wide = "name it, ", always = "fill it later")
                     }
                 }
                 // A world usually starts with farms that already exist — the empty state
@@ -89,10 +88,9 @@ fun kotlinx.html.FlowContent.worldEmptyState(worldId: Int, canCreate: Boolean) {
                     type = ButtonType.button
                     attributes["onclick"] =
                         "document.getElementById('record-farm-modal')?.showModal()"
-                    span("np-menu__door-glyph") { +"⚙" }
                     span("np-menu__door-text") {
                         span("np-menu__door-title") { +"Record an existing farm" }
-                        span("np-menu__door-sub") { +"already built, already producing" }
+                        doorNote(always = "already built", wideAfter = ", already producing")
                     }
                 }
             }
