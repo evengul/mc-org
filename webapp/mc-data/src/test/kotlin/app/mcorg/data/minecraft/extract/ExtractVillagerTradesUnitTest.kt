@@ -1,5 +1,10 @@
 package app.mcorg.data.minecraft.extract
 
+import java.nio.file.Path
+import org.junit.jupiter.api.io.TempDir
+import app.mcorg.domain.model.minecraft.MinecraftVersion
+import app.mcorg.data.minecraft.TestUtils.executeAndAssertFailure
+import app.mcorg.data.minecraft.TestUtils.executeAndAssertSuccess
 import app.mcorg.data.minecraft.TestUtils.assertResultFailure
 import app.mcorg.data.minecraft.TestUtils.assertResultSuccess
 import app.mcorg.domain.model.resources.ResourceQuantity
@@ -85,5 +90,45 @@ class ExtractVillagerTradesUnitTest {
     @Test
     fun `fails when a count is negative`() {
         assertResultFailure(parse(trade(wants = """{"id": "minecraft:paper", "count": -4}""")))
+    }
+
+    @Test
+    fun `fails when a count is not a whole number`() {
+        assertResultFailure(parse(trade(wants = """{"id": "minecraft:paper", "count": 2.7}""")))
+    }
+
+    @Test
+    fun `fails when a count is a fraction below one rather than reading as a runtime price`() {
+        assertResultFailure(parse(trade(wants = """{"id": "minecraft:paper", "count": 0.5}""")))
+    }
+
+    @Test
+    fun `fails when a count is too large to be a stack`() {
+        assertResultFailure(parse(trade(wants = """{"id": "minecraft:paper", "count": 1e20}""")))
+    }
+
+    // MCO-648, from review: before 26.1 there is no villager_trade/ folder, so its absence is
+    // expected. From 26.1 on, a missing folder is a rename and must fail, not read as no trades.
+
+    @TempDir
+    lateinit var tempDir: Path
+
+    private fun contextFor(version: MinecraftVersion.Release) = ExtractionContext(
+        version = version,
+        root = tempDir,
+        names = emptyMap(),
+        tags = emptyMap(),
+        itemIds = emptySet(),
+    )
+
+    @Test
+    fun `a version before 26_1 with no trade folder has no trades`() {
+        val trades = executeAndAssertSuccess(ExtractVillagerTradesStep, contextFor(MinecraftVersion.Release(1, 21, 11)))
+        assertEquals(emptyList(), trades)
+    }
+
+    @Test
+    fun `a 26_1 or later version with no trade folder fails`() {
+        executeAndAssertFailure(ExtractVillagerTradesStep, contextFor(MinecraftVersion.Release(26, 1, 0)))
     }
 }

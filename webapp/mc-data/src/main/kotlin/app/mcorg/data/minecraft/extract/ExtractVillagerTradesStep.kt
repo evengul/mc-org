@@ -1,5 +1,6 @@
 package app.mcorg.data.minecraft.extract
 
+import kotlin.math.floor
 import app.mcorg.data.minecraft.ServerPathResolvers
 import app.mcorg.data.minecraft.extract.recipe.MinecraftIdFactory
 import app.mcorg.data.minecraft.failure.ExtractionFailure
@@ -37,6 +38,8 @@ import java.nio.file.Path
 data object ExtractVillagerTradesStep : Step<ExtractionContext, ExtractionFailure, List<ResourceSource>> {
     private val logger = LoggerFactory.getLogger(javaClass)
 
+    private val FIRST_DATA_DRIVEN_TRADES = MinecraftVersion.Release(26, 1, 0)
+
     private val professionToType: Map<String, ResourceSource.SourceType> = mapOf(
         "armorer" to ResourceSource.SourceType.TradeTypes.ARMORER,
         "butcher" to ResourceSource.SourceType.TradeTypes.BUTCHER,
@@ -58,8 +61,9 @@ data object ExtractVillagerTradesStep : Step<ExtractionContext, ExtractionFailur
     override suspend fun process(input: ExtractionContext): Result<ExtractionFailure, List<ResourceSource>> {
         val tradesPath = ServerPathResolvers.resolveVillagerTradesPath(input.root)
 
-        // Versions prior to 26.1 simply don't ship this directory — return an empty list.
-        if (!Files.exists(tradesPath)) {
+        // Versions prior to 26.1 simply don't ship this directory — return an empty list. From
+        // 26.1 on a missing folder is a rename, and parseJsonFilesRecursively fails on it.
+        if (input.version < FIRST_DATA_DRIVEN_TRADES && !Files.exists(tradesPath)) {
             logger.debug("No villager_trade directory for version ${input.version} at $tradesPath — skipping trades")
             return Result.success(emptyList())
         }
@@ -187,13 +191,15 @@ data object ExtractVillagerTradesStep : Step<ExtractionContext, ExtractionFailur
                 return Result.failure(p.error)
             }
         }
-        // counts are stored as floats in the JSON (e.g. "count": 20.0); accept either form.
-        val intValue = primitive.content.toDoubleOrNull()?.toInt()
-            ?: primitive.content.toIntOrNull()
+        // counts are stored as floats in the JSON (e.g. "count": 20.0); accept either form, but
+        // only a whole number: 0.5 would truncate to 0 and read as a runtime price.
+        val intValue = primitive.content.toDoubleOrNull()
+            ?.takeIf { it.isFinite() && it == floor(it) && it <= Int.MAX_VALUE }
+            ?.toInt()
 
         return when {
             intValue == null || intValue < 0 -> {
-                logger.warn("Villager trade count '${primitive.content}' is not a non-negative number in $filename")
+                logger.warn("Villager trade count '${primitive.content}' is not a non-negative whole number in $filename")
                 Result.failure(ExtractionFailure.JsonFailure.UnknownValue(primitive.content, "count", stack, filename))
             }
             intValue == 0 -> Result.success(ResourceQuantity.RuntimeCalculation)
