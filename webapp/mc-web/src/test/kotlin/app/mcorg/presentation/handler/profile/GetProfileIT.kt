@@ -106,6 +106,35 @@ class GetProfileIT : WithUser() {
     }
 
     @Test
+    fun `A world the player is banned from is not listed and not named in the deletion sentence`() = testApplication {
+        val client = setup()
+        val owner = createExtraUser()
+        val banned = createExtraUser()
+        val worldName = "Banned From ${System.nanoTime()}"
+        val worldId = runBlocking {
+            (CreateWorldStep(owner).process(
+                CreateWorldInput(name = worldName, description = "", version = MinecraftVersion.fromString("1.21.4"))
+            ) as app.mcorg.pipeline.Result.Success).value
+        }
+        runBlocking {
+            app.mcorg.pipeline.DatabaseSteps.update<Unit>(
+                app.mcorg.pipeline.SafeSQL.insert("INSERT INTO world_members (user_id, world_id, display_name, world_role) VALUES (?, ?, ?, ?)"),
+                parameterSetter = { stmt, _ ->
+                    stmt.setInt(1, banned.id)
+                    stmt.setInt(2, worldId)
+                    stmt.setString(3, "banned-${banned.id}")
+                    stmt.setInt(4, app.mcorg.domain.model.user.Role.BANNED.level)
+                }
+            ).process(Unit)
+        }
+
+        val body = client.get("/profile") { addAuthCookie(this, banned) }.bodyAsText()
+
+        assertFalse(body.contains(worldName), "a banned world is listed")
+        assertContains(body, "You are not in any world yet.")
+    }
+
+    @Test
     fun `A user in no world is told so and pointed at Worlds`() = testApplication {
         val client = setup()
         val player = createExtraUser()
