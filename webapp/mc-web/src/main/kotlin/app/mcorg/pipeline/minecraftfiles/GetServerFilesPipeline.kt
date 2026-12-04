@@ -4,9 +4,12 @@ import app.mcorg.config.AppConfig
 import app.mcorg.config.Database
 import app.mcorg.config.MojangLauncherMetaApiConfig
 import app.mcorg.config.OutboundHttp
+import app.mcorg.data.minecraft.DeleteFileStep
 import app.mcorg.data.minecraft.ExtractMinecraftDataStep
 import app.mcorg.data.minecraft.ExtractionVersion
+import app.mcorg.data.minecraft.extract.DataGeneratorInput
 import app.mcorg.data.minecraft.extract.ExtractRelevantMinecraftFilesStep
+import app.mcorg.data.minecraft.extract.RunDataGeneratorStep
 import app.mcorg.domain.model.minecraft.MinecraftVersion
 import app.mcorg.item.ItemGlyph
 import app.mcorg.pipeline.Result
@@ -37,7 +40,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.slf4j.LoggerFactory
 import org.slf4j.MDC
-import java.io.InputStream
 import java.net.SocketTimeoutException
 import java.net.URI
 import java.nio.file.Files
@@ -448,10 +450,22 @@ private data object ProcessServerFilesStep : Step<List<ResolvedServerJar>, AppFa
         // render, and `StoreMinecraftDataStep` folds tag contents in and retires absent ids, so the
         // stored set is not the list that went in.
         val result: Result<AppFailure, List<String>> = pipelineResult {
-            val file = GetServerFileStep.run(jar)
-            val extracted = ExtractRelevantMinecraftFilesStep().process(file)
-                .mapError { AppFailure.FileError(ProcessServerFilesStep.javaClass) }
-                .bind()
+            val serverJar = GetServerFileStep.run(jar)
+            // The jar outlives extraction because the data generator runs on it afterwards, so it
+            // is deleted here on every path rather than when extraction closes its stream.
+            val extracted = try {
+                val unpacked = ExtractRelevantMinecraftFilesStep().process(version to Files.newInputStream(serverJar))
+                    .mapError { AppFailure.FileError(ProcessServerFilesStep.javaClass) }
+                    .bind()
+                RunDataGeneratorStep.process(DataGeneratorInput(version, serverJar, unpacked.second))
+                    .onFailureDelete(unpacked.second)
+                    .mapError { AppFailure.FileError(ProcessServerFilesStep.javaClass) }
+                    .bind()
+                unpacked
+            } finally {
+                withContext(NonCancellable + Dispatchers.IO) { Files.deleteIfExists(serverJar) }
+            }
+            // Deletes the extraction directory, generator output included, on every path.
             val data = ExtractMinecraftDataStep.process(extracted)
                 .mapError { AppFailure.FileError(ProcessServerFilesStep.javaClass) }
                 .bind()
@@ -485,6 +499,15 @@ private data object ProcessServerFilesStep : Step<List<ResolvedServerJar>, AppFa
      * Item ids are Minecraft registry names — public game data, not user-authored content — so
      * naming them in full is within documentation/logging.md's posture.
      */
+    /**
+     * Until [ExtractMinecraftDataStep] takes the extraction directory over, a failure here is the
+     * last chance to remove it.
+     */
+    private suspend fun <E, S> Result<E, S>.onFailureDelete(dir: Path): Result<E, S> {
+        if (this is Result.Failure) DeleteFileStep.process(dir)
+        return this
+    }
+
     private fun reportUnmappedItems(version: MinecraftVersion.Release, unmapped: List<String>) {
         logger.info("Ingestion summary for {}: unmappedItemCount={}.", version, unmapped.size)
         if (unmapped.isNotEmpty()) {
@@ -501,13 +524,14 @@ private data object ProcessServerFilesStep : Step<List<ResolvedServerJar>, AppFa
 
 /**
  * Downloads a server.jar to a temp file, verifying it against the SHA1 Mojang advertises in the
- * version metadata. The returned stream opens the verified file with DELETE_ON_CLOSE, so the
- * consumer closing it (ExtractRelevantMinecraftFilesStep's `use`) also removes the temp file.
+ * version metadata, and returns the verified file. The caller owns it and deletes it: extraction
+ * reads it and the data generator then runs on it (MCO-706). A failed download deletes its own
+ * temp file.
  */
-data object GetServerFileStep : Step<ResolvedServerJar, AppFailure, Pair<MinecraftVersion.Release, InputStream>> {
+data object GetServerFileStep : Step<ResolvedServerJar, AppFailure, Path> {
     private val logger = LoggerFactory.getLogger(GetServerFileStep::class.java)
 
-    override suspend fun process(input: ResolvedServerJar): Result<AppFailure, Pair<MinecraftVersion.Release, InputStream>> =
+    override suspend fun process(input: ResolvedServerJar): Result<AppFailure, Path> =
         download(input, DownloadTimeouts())
 
     /**
@@ -517,7 +541,7 @@ data object GetServerFileStep : Step<ResolvedServerJar, AppFailure, Pair<Minecra
     internal suspend fun download(
         input: ResolvedServerJar,
         timeouts: DownloadTimeouts,
-    ): Result<AppFailure, Pair<MinecraftVersion.Release, InputStream>> {
+    ): Result<AppFailure, Path> {
         return try {
             withTimeout(timeouts.wallClockMs) {
                 withContext(Dispatchers.IO) {
@@ -574,7 +598,7 @@ data object GetServerFileStep : Step<ResolvedServerJar, AppFailure, Pair<Minecra
                                 Files.deleteIfExists(tempFile)
                                 Result.failure(AppFailure.ApiError.ChecksumMismatch(expected = input.sha1, actual = actualSha))
                             }
-                            else -> Result.success(input.version to Files.newInputStream(tempFile, StandardOpenOption.DELETE_ON_CLOSE))
+                            else -> Result.success(tempFile)
                         }
                     } catch (e: Exception) {
                         Files.deleteIfExists(tempFile)

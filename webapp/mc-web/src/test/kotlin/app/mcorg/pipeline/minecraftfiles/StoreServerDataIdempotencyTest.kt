@@ -1,6 +1,7 @@
 package app.mcorg.pipeline.minecraftfiles
 
 import app.mcorg.domain.model.minecraft.Item
+import app.mcorg.domain.model.minecraft.ItemFacts
 import app.mcorg.domain.model.minecraft.MinecraftTag
 import app.mcorg.domain.model.minecraft.MinecraftVersion
 import app.mcorg.domain.model.minecraft.ServerData
@@ -155,6 +156,54 @@ class StoreServerDataIdempotencyTest {
     }
 
     /**
+     * MCO-706's re-ingest lands on rows that already exist with the same names. With only
+     * `item_name` in the upsert's guard, every one of them would match, find its name unchanged,
+     * and keep both new columns empty, with the version marked as re-ingested.
+     */
+    @Test
+    fun `re-ingesting with item facts fills stack size and is_item on existing rows`() {
+        val withWallSign = data.copy(items = data.items + Item("minecraft:oak_wall_sign", "Oak Wall Sign (Block)"))
+        runBlocking { assertIs<Result.Success<*>>(StoreMinecraftDataStep.process(withWallSign)) }
+        assertEquals(mapOf("minecraft:oak_wall_sign" to (null to null), "minecraft:stone" to (null to null)), facts())
+
+        val facts = ItemFacts(itemIds = setOf("minecraft:stone"), maxStackSize = mapOf("minecraft:stone" to 64))
+        runBlocking { assertIs<Result.Success<*>>(StoreMinecraftDataStep.process(withWallSign.copy(itemFacts = facts))) }
+
+        assertEquals(
+            mapOf("minecraft:oak_wall_sign" to (null to false), "minecraft:stone" to (64 to true)),
+            facts(),
+            "a block with no item form is not an item and has no stack size; an item has both",
+        )
+    }
+
+    @Test
+    fun `a tag's members are stored with their stack size, and the tag is not stored as an item`() {
+        val egg = Item("minecraft:egg", "Egg")
+        val tag = MinecraftTag("#minecraft:eggs", "Egg", listOf(egg))
+        val facts = ItemFacts(
+            itemIds = setOf("minecraft:stone", "minecraft:egg"),
+            maxStackSize = mapOf("minecraft:stone" to 64, "minecraft:egg" to 16),
+        )
+        runBlocking {
+            assertIs<Result.Success<*>>(StoreMinecraftDataStep.process(data.copy(items = data.items + tag, itemFacts = facts)))
+        }
+
+        assertEquals(mapOf("minecraft:egg" to (16 to true), "minecraft:stone" to (64 to true)), facts())
+    }
+
+    @Test
+    fun `re-ingesting unchanged item facts updates no rows`() {
+        val facts = ItemFacts(itemIds = setOf("minecraft:stone"), maxStackSize = mapOf("minecraft:stone" to 64))
+        val withFacts = data.copy(itemFacts = facts)
+        runBlocking { assertIs<Result.Success<*>>(StoreMinecraftDataStep.process(withFacts)) }
+        val xminBefore = itemXmin("minecraft:stone")
+
+        runBlocking { assertIs<Result.Success<*>>(StoreMinecraftDataStep.process(withFacts)) }
+
+        assertEquals(xminBefore, itemXmin("minecraft:stone"), "unchanged facts still wrote a new row version")
+    }
+
+    /**
      * A tag's name is extraction output too, so an extraction change that renames one has to be
      * able to land. `ON CONFLICT DO NOTHING` meant it could not: MCO-489 renamed every tag and
      * bumped ExtractionVersion to force the re-ingest, which then wrote nothing at all because
@@ -197,6 +246,23 @@ class StoreServerDataIdempotencyTest {
             sql = SafeSQL.select("SELECT name FROM minecraft_tag WHERE version = ? ORDER BY tag"),
             parameterSetter = { stmt, _ -> stmt.setString(1, version.toString()) },
             resultMapper = { rs -> buildList { while (rs.next()) add(rs.getString("name")) } }
+        ).process(Unit).getOrThrow()
+    }
+
+    /** item_id -> (max_stack_size, is_item), NULLs kept as null. */
+    private fun facts(): Map<String, Pair<Int?, Boolean?>> = runBlocking {
+        DatabaseSteps.query<Unit, Map<String, Pair<Int?, Boolean?>>>(
+            sql = SafeSQL.select("SELECT item_id, max_stack_size, is_item FROM minecraft_items WHERE version = ? ORDER BY item_id"),
+            parameterSetter = { stmt, _ -> stmt.setString(1, version.toString()) },
+            resultMapper = { rs ->
+                buildMap {
+                    while (rs.next()) {
+                        val size = rs.getInt("max_stack_size").takeUnless { rs.wasNull() }
+                        val isItem = rs.getBoolean("is_item").takeUnless { rs.wasNull() }
+                        put(rs.getString("item_id"), size to isItem)
+                    }
+                }
+            }
         ).process(Unit).getOrThrow()
     }
 

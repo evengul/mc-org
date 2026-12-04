@@ -38,4 +38,10 @@ sealed interface ExtractionFailure {
     data class MissingContent(val filename: String) : ExtractionFailure
 
     data class FileExtractionFailed(val version: MinecraftVersion, val message: String) : ExtractionFailure
+
+    /** Mojang's data generator did not finish, or finished without writing its reports. */
+    data class DataGeneratorFailed(val version: MinecraftVersion, val message: String) : ExtractionFailure
+
+    /** Registry items with no stack size. Never defaulted to 64: an unknown stack size is a fault. */
+    data class MissingStackSize(val version: MinecraftVersion, val itemIds: List<String>) : ExtractionFailure
 }

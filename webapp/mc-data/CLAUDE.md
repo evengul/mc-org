@@ -23,6 +23,8 @@ extract/
   ExtractionContext.kt        — Immutable per-version context (names, tags, item registry)
                                 + ExtractionContextFactory + ResourceSource.withNames
   ExtractItemsStep.kt         — Maps the context's lang-derived item registry to Items
+  RunDataGeneratorStep.kt     — Runs Mojang's data generator (--reports) on the server jar
+  ItemFactsLoader.kt          — Item registry + stack sizes from the reports, or the fixed table
   ExtractResourceSources.kt   — Combines recipes + loot + trades into ResourceSources
   ExtractVillagerTradesStep.kt — Parses villager trade JSON (26.1+)
   JsonResultUtils.kt          — JSON parsing helpers
@@ -70,7 +72,18 @@ failure/
   so when a version bumps, diff the raw JSON rather than trusting a green run (MCO-567). The
   yield shape per version is worth a look: `expected_yield = 1.0` counts suddenly dominating
   a version is the signature.
-- Output is `ServerData` containing items + resource sources.
+- Output is `ServerData` containing items + resource sources + `ItemFacts`.
+- **Item facts come from Mojang's data generator, not the jar's `data/` folder** (MCO-706).
+  Ingestion runs `net.minecraft.data.Main --reports` on the server jar (`RunDataGeneratorStep`,
+  a second JVM capped at `-Xmx512m`), writing into the extraction directory. `registries.json`
+  says which catalog ids are items (every version); the stack size is in `items.json` (1.20.5–1.21.x,
+  `components` a list in 1.20.5–1.20.6 and an object from 1.21), in one file per item under
+  `minecraft/components/item/` (26.x), or in the committed table
+  `src/main/resources/stack-sizes/1.18-1.20.4.tsv` (before 1.20.5, which wrote no components;
+  its header says how it was built and checked, `tools/build_stack_size_table.py` rebuilds it).
+  The version picks the layout, and a registry item without a stack size fails the version.
+  The E2E tests' cached extractions have no reports, which is why `ExtractionContextFactory`
+  does not load them and `ExtractMinecraftDataStep` does.
 - Temporary files are cleaned up via `DeleteFileStep` in a `finally` block.
 - **Changing extraction output for the same server jar** (new/changed synthetic sources, recipe/loot
   parsers, item/tag mapping) must bump `ExtractionVersion.CURRENT` and add a matching `History:` line in

@@ -74,7 +74,13 @@ package app.mcorg.data.minecraft
  *       had been in the effort table since it was written, marked inert because nothing produced
  *       any such source. Mushroom stew and suspicious stew from a mooshroom come along for the
  *       family; neither changes a selection, since both already craft for less.
+ *  - 10: each catalog id's default stack size, and whether it is an item at all, from Mojang's data
+ *       generator run on the server jar (MCO-706). `minecraft_items.max_stack_size` and `is_item`
+ *       were added empty; the bump fills them. 1.18–1.20.4 have no item components, so their stack
+ *       sizes come from the committed table `stack-sizes/1.18-1.20.4.tsv`. On 1.21.11, 163 of the
+ *       1,668 catalog ids are blocks with no item form (wall signs, crop blocks, candle cakes) and
+ *       become `is_item = false`.
  */
 object ExtractionVersion {
-    const val CURRENT = 9
+    const val CURRENT = 10
 }

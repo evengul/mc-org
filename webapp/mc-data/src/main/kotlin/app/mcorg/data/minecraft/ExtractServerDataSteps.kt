@@ -4,7 +4,9 @@ import app.mcorg.domain.model.minecraft.MinecraftVersion
 import app.mcorg.domain.model.minecraft.ServerData
 import app.mcorg.pipeline.Result
 import app.mcorg.pipeline.Step
+import app.mcorg.data.minecraft.extract.DataGeneratorReports
 import app.mcorg.data.minecraft.extract.ExtractItemsStep
+import app.mcorg.data.minecraft.extract.ItemFactsLoader
 import app.mcorg.data.minecraft.extract.ExtractResourceSources
 import app.mcorg.data.minecraft.extract.ExtractionContextFactory
 import app.mcorg.data.minecraft.failure.ExtractionFailure
@@ -20,6 +22,13 @@ data object ExtractMinecraftDataStep : Step<Pair<MinecraftVersion.Release, Path>
                 return contextResult
             }
             val context = contextResult.getOrThrow()
+
+            // Required, unlike the context: ingestion always runs the data generator first, and a
+            // version without its item facts must fail rather than store items with no stack size.
+            val itemFacts = ItemFactsLoader.load(input.first, DataGeneratorReports.reportsDir(input.second))
+            if (itemFacts is Result.Failure) {
+                return itemFacts
+            }
 
             val items = ExtractItemsStep.process(context)
             val itemSources = ExtractResourceSources.process(context)
@@ -40,7 +49,8 @@ data object ExtractMinecraftDataStep : Step<Pair<MinecraftVersion.Release, Path>
                 ServerData(
                     version = input.first,
                     items = allItems,
-                    sources = itemSources.getOrThrow()
+                    sources = itemSources.getOrThrow(),
+                    itemFacts = itemFacts.getOrThrow(),
                 )
             )
         } finally {
