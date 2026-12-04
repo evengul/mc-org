@@ -9,6 +9,7 @@ import app.mcorg.pipeline.failure.AppFailure
 import app.mcorg.pipeline.pipelineResult
 import app.mcorg.presentation.consts.AUTH_COOKIE
 import app.mcorg.presentation.consts.ISSUER
+import io.ktor.http.HttpHeaders
 import io.ktor.server.request.*
 import kotlinx.coroutines.CancellationException
 import io.ktor.server.application.*
@@ -32,9 +33,17 @@ fun ApplicationCall.getUser() = attributes[AttributeKey<TokenProfile>("user")]
  * The signed-in player, for a page that shows a header either way (the status pages, /privacy,
  * MCO-719). Reads the user the auth plugin already resolved, else decodes the cookie's token
  * here. It only reads: a missing or bad token is a signed-out header, never a redirect and never a
- * cookie removal, so a 404 cannot turn into a sign-out loop.
+ * cookie removal, so a 404 cannot turn into a sign-out loop. A page drawn for a signed-in player
+ * is answered `Cache-Control: private`.
  */
 suspend fun ApplicationCall.currentUserOrNull(): TokenProfile? {
+    val user = resolveUser()
+    // A page drawn for a person must not sit in a shared cache for the next visitor.
+    if (user != null) response.headers.append(HttpHeaders.CacheControl, "private")
+    return user
+}
+
+private suspend fun ApplicationCall.resolveUser(): TokenProfile? {
     attributes.getOrNull(AttributeKey<TokenProfile>("user"))?.let { return it }
     var user: TokenProfile? = null
     try {
