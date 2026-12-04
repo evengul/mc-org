@@ -1,5 +1,7 @@
 package app.mcorg.pipeline.project
 
+import app.mcorg.domain.model.project.Project
+import app.mcorg.domain.model.project.ProjectState
 import app.mcorg.domain.model.user.Role
 import app.mcorg.pipeline.DatabaseSteps
 import app.mcorg.pipeline.SafeSQL
@@ -21,6 +23,7 @@ import app.mcorg.presentation.utils.getProjectId
 import app.mcorg.presentation.utils.getUser
 import app.mcorg.presentation.utils.getWorldId
 import app.mcorg.presentation.utils.getWorldName
+import app.mcorg.presentation.utils.redirectClientOrBrowser
 import app.mcorg.presentation.utils.respondHtml
 import io.ktor.http.Parameters
 import io.ktor.server.application.ApplicationCall
@@ -73,6 +76,47 @@ private val CountProjectDeletionStep = DatabaseSteps.query<Int, ProjectDeletionC
         if (rs.next()) ProjectDeletionCounts(rs.getInt(1), rs.getInt(2), rs.getInt(3)) else ProjectDeletionCounts()
     },
 )
+
+/**
+ * POST /worlds/{worldId}/projects/{projectId}/settings/shelve (MCO-732)
+ *
+ * Sets the project aside. The state vocabulary has two shelved states and no new one is added:
+ * CANCELLED where the project's state allows it (it was never finished), ARCHIVED where it does not
+ * (a Done farm that is put away). Either way it lands under Shelved on the roadmap, and "Take off
+ * the shelf" is a transition back to PENDING from both. A project already shelved, or one
+ * with no way to either state, is refused by the same transition check the inline editor uses.
+ */
+suspend fun ApplicationCall.handleShelveProject() {
+    val projectId = getProjectId()
+    val settings = settingsPath()
+    handlePipeline<Project>(onSuccess = { redirectClientOrBrowser(settings) }) {
+        val current = GetProjectStateStep.run(projectId)
+        changeProjectState(this@handleShelveProject, projectId, shelveTarget(current), null)
+    }
+}
+
+/** CANCELLED where allowed, else ARCHIVED; a state that allows neither falls through to the transition refusal. */
+internal fun shelveTarget(current: ProjectState): ProjectState =
+    if (current.canTransitionTo(ProjectState.CANCELLED)) ProjectState.CANCELLED else ProjectState.ARCHIVED
+
+/**
+ * POST /worlds/{worldId}/projects/{projectId}/settings/decommission (MCO-732)
+ *
+ * Form param `reason`, optional, stored as `decommission_reason`. Only a Done farm can be
+ * decommissioned; any other state is refused by the transition check.
+ */
+suspend fun ApplicationCall.handleDecommissionProject() {
+    val parameters = receiveParameters()
+    val projectId = getProjectId()
+    val settings = settingsPath()
+    handlePipeline<Project>(onSuccess = { redirectClientOrBrowser(settings) }) {
+        val reason = ValidateStateReasonInputStep.run(parameters)
+        changeProjectState(this@handleDecommissionProject, projectId, ProjectState.DECOMMISSIONED, reason)
+    }
+}
+
+private fun ApplicationCall.settingsPath(): String =
+    "/worlds/${getWorldId()}/projects/${getProjectId()}/settings"
 
 /**
  * PATCH /worlds/{worldId}/projects/{projectId}/settings/storage-tracked

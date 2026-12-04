@@ -229,7 +229,14 @@ Open (Q2): where adding a resource and changing a quantity live once "What I nee
 
 ### Project Settings
 
-`/worlds/:worldId/projects/:projectId/settings` holds what changes how a project *behaves* and is set once: today the **Chest Counts** switch (storage-tracked, MCO-540) and the **Danger zone** with Delete project. What a project *is* — name, state, location — stays inline in its header, where it is read every visit and edited often.
+`/worlds/:worldId/projects/:projectId/settings` holds what changes how a project *behaves* and is set once, and the decisions to set a project aside. The heading is "{Project name} settings" with no subtitle and no "← Back to" link (the breadcrumb ending in Settings is the way back; on a phone the header's lone ← does the same). What a project *is* — name, location — stays inline in its header, where it is read every visit and edited often.
+
+Sections, in order (MCO-732; no index, because there are never more than four):
+
+1. **Chest counts** (storage-tracked, MCO-540).
+2. **Shelve project**, only while the project is not shelved. A secondary button, no confirmation: the project leaves the plan and waits under Shelved on the roadmap, and "Take off the shelf" in the header undoes it. It maps onto the existing states, not a new one: CANCELLED where the state allows it, ARCHIVED from Done. `POST .../settings/shelve`.
+3. **Decommission farm**, only while the project is Done, instead of Shelve. Optional "Why it stopped" (max 200 characters) is stored as `decommission_reason`; the farm moves to Stopped. `POST .../settings/decommission`. Both routes go through the same state-change function as the inline `/meta/state` editor (transition check, demand invalidation, `ProjectStatusChanged`).
+4. **Delete project**, the danger zone (admins only).
 
 - A page of its own, not a panel, because more will land there and a project page is already the longest page in the app.
 - Open to every world participant, like the inline fields: what is there changes how the project counts, which any member can already do by hand. The danger zone is drawn for admins only, matching the delete route's gate.
@@ -247,7 +254,7 @@ One stacked page per settings scope, with no tabs and the **danger zone last** (
 - **Members and invitations are one section, Members.** Member rows first (name in mono, then "You · joined 22 Nov 2025" or "Joined 4 Dec 2026", then the role, or the role select and Remove). A pending invitation is a row among them ("Member · invited 2d ago · runs out in 5 days", Cancel invitation); sending one appends its row, cancelling one removes it. Under the rows, an INVITE A PLAYER form; past invitations are a count by its button and the history opens from it. The role select answers "Saved" beside itself, or the refusal.
 - No letter avatars: names alone until the player-head issue (MCO-722).
 
-Project settings (two sections) shows no index.
+Project settings never has the index: at most four sections, and two of them are mutually exclusive.
 
 ---
 

@@ -6,11 +6,13 @@ import app.mcorg.presentation.templated.dsl.dangerButton
 import app.mcorg.presentation.templated.dsl.linkButton
 import app.mcorg.presentation.templated.dsl.ButtonVariant
 import app.mcorg.domain.model.project.Project
+import app.mcorg.domain.model.project.ProjectState
 import app.mcorg.domain.model.user.TokenProfile
 import app.mcorg.pipeline.resources.StorageTracking
 import app.mcorg.presentation.hxConfirm
 import app.mcorg.presentation.hxDeleteWithConfirm
 import app.mcorg.presentation.hxPatch
+import app.mcorg.presentation.hxPost
 import app.mcorg.presentation.hxSwap
 import app.mcorg.presentation.hxTarget
 import app.mcorg.presentation.templated.dsl.Link
@@ -31,6 +33,7 @@ import kotlinx.html.div
 import kotlinx.html.form
 import kotlinx.html.id
 import kotlinx.html.input
+import kotlinx.html.label
 import kotlinx.html.InputType
 import kotlinx.html.main
 import kotlinx.html.p
@@ -78,13 +81,20 @@ fun projectSettingsPage(user: TokenProfile, data: ProjectSettingsData): String =
     )
     main {
         container {
-            pageHeading(title = "Project settings")
+            pageHeading(title = "${project.name} settings")
             div("settings-page__sections") {
                 section(
                     title = "Chest counts",
                     card = true,
                 ) {
                     storageTrackingSection(project.worldId, project.id, data.tracking)
+                }
+                // Neither is a danger zone: both are undone from the project's header, so the page
+                // asks for no confirmation and draws no warning (MCO-732).
+                if (project.state == ProjectState.DONE) {
+                    decommissionSection(project, data.deletion.outputs)
+                } else if (!project.state.isShelved) {
+                    shelveSection(project)
                 }
                 if (data.isWorldAdmin) {
                     dangerZone(
@@ -109,6 +119,56 @@ fun projectSettingsPage(user: TokenProfile, data: ProjectSettingsData): String =
                     }
                 }
             }
+        }
+    }
+}
+
+private val ProjectState.isShelved: Boolean
+    get() = this == ProjectState.CANCELLED || this == ProjectState.ARCHIVED
+
+private fun FlowContent.shelveSection(project: Project) {
+    section(title = "Shelve project", card = true) {
+        form(classes = "settings-form") {
+            hxPost(Link.Worlds.world(project.worldId).project(project.id).settings().to + "/shelve")
+            p("settings-form__helper") {
+                +"It leaves the plan and waits under Shelved at the foot of the roadmap. Its resources and progress are kept. "
+                +"Take off the shelf from the project's header."
+            }
+            secondaryButton(small = true) {
+                type = ButtonType.submit
+                +"Shelve project"
+            }
+            fieldError("state")
+        }
+    }
+}
+
+private fun FlowContent.decommissionSection(project: Project, outputs: Int) {
+    section(title = "Decommission farm", card = true) {
+        form(classes = "settings-form") {
+            hxPost(Link.Worlds.world(project.worldId).project(project.id).settings().to + "/decommission")
+            p("settings-form__helper") {
+                +("Its " + (if (outputs == 1) "1 output stops" else "$outputs outputs stop") + " counting as supply, " +
+                    "and it moves to Stopped on the roadmap. When it works again, mark it Back in use from the project's header.")
+            }
+            div("input-group") {
+                label {
+                    htmlFor = "decommission-reason"
+                    +"Why it stopped"
+                }
+                input(type = InputType.text, name = "reason", classes = "form-control") {
+                    id = "decommission-reason"
+                    maxLength = "200"
+                    placeholder = "Moved base, broke in a version upgrade"
+                }
+                p("settings-form__helper subtle") { +"Optional. It is shown beside the farm on the roadmap." }
+                fieldError("reason")
+            }
+            secondaryButton(small = true) {
+                type = ButtonType.submit
+                +"Decommission farm"
+            }
+            fieldError("state")
         }
     }
 }
