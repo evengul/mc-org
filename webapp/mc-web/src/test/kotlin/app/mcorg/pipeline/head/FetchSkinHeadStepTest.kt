@@ -85,4 +85,27 @@ class FetchSkinHeadStepTest {
         SkinFixtures.stubTexture(wireMock, "not a png".toByteArray())
         assertIs<Result.Failure<*>>(fetch())
     }
+
+    @Test
+    fun `a redirect is no head and the target is never asked`() {
+        wireMock.register(
+            WireMock.get("/texture/abc123").willReturn(WireMock.aResponse().withStatus(302).withHeader("Location", "/texture/elsewhere"))
+        )
+        wireMock.register(
+            WireMock.get("/texture/elsewhere")
+                .willReturn(WireMock.aResponse().withStatus(200).withBody(SkinFixtures.skin()))
+        )
+
+        assertIs<Result.Failure<*>>(fetch())
+        wireMock.verifyThat(0, WireMock.getRequestedFor(WireMock.urlEqualTo("/texture/elsewhere")))
+    }
+
+    @Test
+    fun `a body far over the limit is no head`() {
+        wireMock.register(
+            WireMock.get("/texture/abc123")
+                .willReturn(WireMock.aResponse().withStatus(200).withHeader("Content-Type", "image/png").withBody(ByteArray(10 * 1024 * 1024)))
+        )
+        assertIs<Result.Failure<*>>(fetch())
+    }
 }
