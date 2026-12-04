@@ -1,5 +1,6 @@
 package app.mcorg.pipeline.resources
 
+import app.mcorg.pipeline.minecraft.stackSizesForWorld
 import app.mcorg.domain.model.resources.ResourceGatheringItem
 import app.mcorg.domain.model.resources.ResourceSourceType
 import app.mcorg.pipeline.Step
@@ -34,7 +35,7 @@ suspend fun ApplicationCall.handleGetResourceDetailPanel() {
 
     handlePipeline(
         onSuccess = { (resource, projects, suggestions) ->
-            respondHtml(resourceDetailPanelFragment(worldId, projectId, resource, projects, suggestions, version))
+            respondHtml(resourceDetailPanelFragment(worldId, projectId, resource, projects, suggestions, version, stackSizesForWorld(worldId).of(resource.itemId)))
         }
     ) {
         val resource = GetResourceGatheringItemStep.run(resourceGatheringId)

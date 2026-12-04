@@ -1,5 +1,6 @@
 package app.mcorg.presentation.templated.dsl.pages
 
+import app.mcorg.pipeline.minecraft.StackSizes
 import app.mcorg.domain.model.idea.IdeaVisibility
 import app.mcorg.domain.model.project.ImportedIdea
 import app.mcorg.domain.model.project.Project
@@ -54,7 +55,8 @@ class ImportedFromIdeaLinkTest {
         resources = emptyList(),
         tasks = emptyList(),
         isRenewable = { true },
-    )
+    stackSizes = StackSizes.UNKNOWN,
+)
 
     @Test
     fun `a public idea is linked for any world member`() {

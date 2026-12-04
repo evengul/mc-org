@@ -299,8 +299,8 @@ Decided 2026-11-29.
 
 It is how players think: 100 shulker boxes of sand is a picture of the work, and 150,000 sand is not. One item component draws glyph, name and muted kind (MCO-519, MCO-608).
 
-- **As built:** `formatItemCount` (`ItemQuantity.kt`) writes "578 sb + 3 stacks + 32", and assumes 64 to a stack for every item. `formatPlainCount` writes "101,121" where the breakdown is noise, such as a group header (MCO-478). Seam has no stack-size data.
-- **Open:** where a plain count still earns its place, and stack sizes. The item design round (MCO-608) answers both.
+- **Decided (MCO-608 direction B, built in MCO-707):** a list row says how many boxes to fill, rounded up ("172 sb"); where you log, the count is exact ("29 sb 22 st 7"); a sum is a plain count ("127,577"); stacks follow the item, and an unknown stack size is a plain count. The rules are in docs-product's Work Row section.
+- *(Said "Seam has no stack-size data" and left plain counts open until 2026-12-04. MCO-706 added `minecraft_items.max_stack_size`.)*
 
 ### Destructive actions: three tiers (Q6)
 

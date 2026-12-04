@@ -1,6 +1,7 @@
 package app.mcorg.pipeline.resources
 
 import app.mcorg.pipeline.minecraft.isRenewableInWorld
+import app.mcorg.pipeline.minecraft.stackSizesForWorld
 import app.mcorg.domain.model.world.World
 import app.mcorg.engine.plan.Activity
 import app.mcorg.engine.plan.GatheringPlan
@@ -92,6 +93,8 @@ suspend fun ApplicationCall.handleGetPlanRow() {
         // Without them the swapped row loses its chest count, and on a storage-tracked project
         // comes back with the counters the page left out (MCO-540).
         measurements = GetProjectMeasurementsStep.process(projectId).getOrNull() ?: ProjectMeasurements.NONE,
+        // Log must not turn "21 st" into "1,281": the strip is the same item, written exactly.
+        stackSizes = stackSizesForWorld(worldId),
     ).let { state ->
         // A Collect line sits in its farm's block, which names the farm (MCO-604); without this,
         // Stop working would bring the farm's name back onto the row.

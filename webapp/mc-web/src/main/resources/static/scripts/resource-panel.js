@@ -207,9 +207,41 @@
             var saved = String(parseInt(input.value, 10));
             input.value = saved;
             cell.dataset.currentQty = saved;
-            var display = cell.querySelector('.resource-panel__qty-display');
-            if (display) display.textContent = saved;
+            showPanelQty(cell, saved);
         });
+    }
+
+    // The plain count and its exact breakdown in boxes and stacks, as the server draws them
+    // (Quantity.exact() in ItemQuantity.kt, MCO-707). No data-stack-size means the stack size is
+    // unknown, and the count stays plain.
+    function showPanelQty(cell, value) {
+        var n = parseInt(value, 10);
+        var display = cell.querySelector('.resource-panel__qty-display');
+        if (display) display.textContent = n.toLocaleString('en-US');
+        var breakdown = cell.querySelector('.resource-panel__qty-breakdown');
+        var stack = parseInt(cell.dataset.stackSize, 10);
+        if (!breakdown) return;
+        breakdown.replaceChildren();
+        if (isNaN(stack) || stack <= 1 || n < stack) return;
+        var box = 27 * stack;
+        var parts = [[Math.floor(n / box), 'sb'], [Math.floor((n % box) / stack), 'st'], [n % stack, null]]
+            .filter(function (p) { return p[0] > 0; });
+        var wrap = document.createElement('span');
+        wrap.className = 'quantity';
+        parts.forEach(function (p, i) {
+            if (i > 0) wrap.append(' ');
+            var num = document.createElement('span');
+            num.className = 'quantity__n';
+            num.textContent = p[0].toLocaleString('en-US');
+            wrap.append(num);
+            if (p[1]) {
+                var unit = document.createElement('span');
+                unit.className = 'quantity__unit';
+                unit.textContent = p[1];
+                wrap.append(unit);
+            }
+        });
+        breakdown.append(wrap);
     }
 
     function submitPanelQty(cell, input) {
@@ -229,8 +261,7 @@
         cell.classList.remove('resource-panel__qty--editing');
         var original = cell.dataset.currentQty || '1';
         input.value = original;
-        var display = cell.querySelector('.resource-panel__qty-display');
-        if (display) display.textContent = original;
+        showPanelQty(cell, original);
     }
 
     // -------------------------------------------------------------------------

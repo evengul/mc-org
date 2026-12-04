@@ -190,11 +190,16 @@
     padding: 3px 8px;
 }
 
+/* Wraps: the exact figure ("171 sb 20 st 32 left", MCO-707) is several times wider than the plain
+   count it replaced, and a nowrap figure widened the whole strip past a phone's edge. The figure
+   itself never breaks (quantity.css); the plain count drops under it instead. */
 .work-strip__figure {
     display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
     align-items: baseline;
-    gap: var(--space-2);
-    white-space: nowrap;
+    column-gap: var(--space-2);
+    min-width: 0;
 }
 
 .work-strip__remaining {
@@ -450,16 +455,24 @@
         text-transform: uppercase;
     }
 
+    /* The figure goes under the name: beside it, "29 sb 22 st 7 left" has no room at 375. */
     .work-strip__head {
+        flex-direction: column;
+        align-items: stretch;
         gap: var(--space-3);
+    }
+
+    .work-strip__figure {
+        justify-content: flex-start;
     }
 
     .work-strip__name {
         font-size: 15px;
     }
 
+    /* 24px fits the longest breakdown a plan produces ("171 sb 20 st 32 left") inside 375. */
     .work-strip__remaining {
-        font-size: 28px;
+        font-size: 24px;
     }
 
     .work-strip__actions {

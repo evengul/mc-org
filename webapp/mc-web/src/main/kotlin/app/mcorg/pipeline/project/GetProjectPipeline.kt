@@ -1,5 +1,6 @@
 package app.mcorg.pipeline.project
 
+import app.mcorg.pipeline.minecraft.stackSizesForWorld
 import app.mcorg.pipeline.minecraft.isRenewableInWorld
 import app.mcorg.domain.model.user.Role
 import app.mcorg.engine.plan.TargetTree
@@ -158,6 +159,7 @@ suspend fun ApplicationCall.handleGetProject() {
             farmRuns = farmRuns,
             farmAsks = farmAsks,
             isRenewable = isRenewableInWorld(worldId),
+            stackSizes = stackSizesForWorld(worldId),
         )
     )
 }

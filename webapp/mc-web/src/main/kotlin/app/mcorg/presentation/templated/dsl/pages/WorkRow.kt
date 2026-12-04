@@ -7,6 +7,11 @@ import app.mcorg.presentation.templated.dsl.ButtonVariant
 import app.mcorg.presentation.templated.dsl.primaryButton
 import app.mcorg.presentation.templated.dsl.secondaryButton
 import app.mcorg.presentation.templated.dsl.ghostButton
+import app.mcorg.presentation.templated.dsl.Quantity
+import app.mcorg.presentation.templated.dsl.formatPlainCount
+import app.mcorg.presentation.templated.dsl.quantity
+import app.mcorg.presentation.templated.dsl.toText
+import app.mcorg.pipeline.minecraft.StackSizes
 import app.mcorg.domain.model.minecraft.Item
 import app.mcorg.engine.plan.ActivityGroup
 import app.mcorg.engine.plan.PlanNodeStatus
@@ -102,8 +107,22 @@ internal data class WorkRowState(
     val followed: FollowedChests? = null,
     /** Non-null inside a farm's Collect block, whose heading names the farm (MCO-604). */
     val farmRole: FarmLineRole? = null,
+    /** How far the item stacks; null when unknown, and every count is then plain (MCO-707). */
+    val stackSize: Int? = null,
 ) {
     val need: Long get() = activity.quantity
+    val remainingQuantity: Quantity get() = Quantity(remaining, stackSize)
+    val needQuantity: Quantity get() = Quantity(need, stackSize)
+
+    /**
+     * The quiet text beside a list row's figure (MCO-707 rules 4 and 6): the need appears only once
+     * something is gathered ("left of 2 sb"), and stacks that are not 64 say so ("stacks of 16").
+     */
+    val rowAside: String?
+        get() = listOfNotNull(
+            if (have > 0) "left of ${needQuantity.rounded().toText()}" else null,
+            remainingQuantity.unitNote() ?: needQuantity.unitNote(),
+        ).joinToString(" · ").ifEmpty { null }
 
     /**
      * Whether the material comes from something that already makes it, rather than from a trip
@@ -149,6 +168,8 @@ internal fun workRowStateOf(
     feedsLabels: Map<String, FeedsLabel> = emptyMap(),
     farmScaleIds: Set<String> = emptySet(),
     measurements: ProjectMeasurements = ProjectMeasurements.NONE,
+    /** Required: a default here is a caller that silently draws plain counts (MCO-707). */
+    stackSizes: StackSizes,
 ): WorkRowState {
     val need = activity.quantity
     val have = (progress[activity.item.id] ?: 0).toLong().coerceIn(0, maxOf(need, 0))
@@ -165,6 +186,7 @@ internal fun workRowStateOf(
         feeds = feedsLabels[activity.item.id],
         measured = measurements[activity.item.id],
         followed = measurements.followed,
+        stackSize = stackSizes.of(activity.item.id),
     )
 }
 
@@ -225,10 +247,11 @@ private fun DIV.collapsedBody(worldId: Int, projectId: Int, state: WorkRowState)
         }
 
         span("work-row__remaining") {
-            span("work-row__left") { +"%,d".format(state.remaining) }
-            // "left", as the strip says it: the number counts down, and without the word a done
-            // line's "0 of 9,072" reads as nothing gathered.
-            span("work-row__of") { +"left of ${"%,d".format(state.need)}" }
+            // How much to fill, rounded up to its largest unit: 296,800 nuggets is "172 sb" (MCO-707).
+            quantity(state.remainingQuantity.rounded(), classes = "work-row__left")
+            // The need only once something is gathered, and then with "left": the number counts
+            // down, and a done line's bare "0 of 2 sb" would read as nothing gathered.
+            state.rowAside?.let { span("work-row__of") { +it } }
         }
 
         workRowDrift(worldId, projectId, state)
@@ -283,8 +306,12 @@ private fun DIV.stripBody(worldId: Int, projectId: Int, state: WorkRowState) {
                     }
                 }
                 div("work-strip__figure") {
-                    span("work-strip__remaining") { +"%,d".format(state.remaining) }
-                    span("work-strip__unit") { +"left of ${"%,d".format(state.need)}" }
+                    // Exact where you log (MCO-707 rule 2): the full breakdown, then the plain count.
+                    quantity(state.remainingQuantity.exact(), classes = "work-strip__remaining", suffix = "left")
+                    span("work-strip__unit") {
+                        +if (state.have > 0) "${formatPlainCount(state.remaining)} of ${formatPlainCount(state.need)} items"
+                        else "${formatPlainCount(state.need)} items · nothing gathered yet"
+                    }
                 }
             }
 
@@ -317,7 +344,7 @@ private fun DIV.stripBody(worldId: Int, projectId: Int, state: WorkRowState) {
                         attributes["data-post"] = progressUrl(worldId, projectId)
                         attributes["data-row"] = state.rowId
                     }
-                    span("work-strip__need") { +"/ ${"%,d".format(state.need)}" }
+                    span("work-strip__need") { +"/ ${formatPlainCount(state.need)}" }
 
                     span("work-strip__divider")
 
@@ -515,8 +542,10 @@ private fun BUTTON.chipBody(worldId: Int, projectId: Int, state: WorkRowState) {
         }
 
         span("small-job__tick") { if (state.done) +"✓" }
-        itemName(state.activity.item.id, state.activity.item.name, ItemSize.CHIP, nameClasses = "small-job__name")
-        span("small-job__count") { +"%,d".format(state.remaining) }
+        // The count follows the name on its line, so it goes in the item's trailing slot (MCO-519).
+        itemName(state.activity.item.id, state.activity.item.name, ItemSize.CHIP, nameClasses = "small-job__name") {
+            span("small-job__count") { quantity(state.remainingQuantity.rounded()) }
+        }
         state.farmRole?.modeLabel?.let { span("small-job__mode") { +it } }
     }
 }
@@ -561,7 +590,7 @@ private fun DIV.workRowDrift(worldId: Int, projectId: Int, state: WorkRowState) 
                 "In ${measured.containerCount} tagged container(s). This counts them as gathered."
             attributes["aria-label"] =
                 "Set ${state.activity.item.name} to ${measured.measured}, what the tagged chests hold"
-            +("Sync with mod: " + "%,d".format(measured.measured))
+            +("Sync with mod: " + formatPlainCount(measured.measured))
         }
     }
 }

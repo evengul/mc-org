@@ -1,5 +1,6 @@
 package app.mcorg.pipeline.resources
 
+import app.mcorg.pipeline.minecraft.stackSizesForWorld
 import app.mcorg.presentation.templated.dsl.pages.ClearedOverride
 import app.mcorg.presentation.templated.dsl.pages.overrideClearedUndoToast
 import app.mcorg.pipeline.minecraft.isRenewableInWorld
@@ -117,7 +118,7 @@ suspend fun ApplicationCall.handleGetDrillChain() {
     respondHtml(
         drillChainFragment(
             project, targetTree, candidateCounts, nodeIngredients, overrides = overrides, graph = graph,
-            highlightItemId = plan.drillFocusFor(itemId, overrides), assumptions = plan.assumptions,
+            highlightItemId = plan.drillFocusFor(itemId, overrides), assumptions = plan.assumptions, stackSizes = stackSizesForWorld(worldId),
         )
     )
 }
@@ -400,7 +401,7 @@ private suspend fun ApplicationCall.respondDrillRerender(
     respondHtml(
         drillChainFragment(
             project, targetTree, candidateCounts, nodeIngredients, overrides = overrides, graph = graph,
-            highlightItemId = targetItemId, assumptions = plan.assumptions,
+            highlightItemId = targetItemId, assumptions = plan.assumptions, stackSizes = stackSizesForWorld(worldId),
         ) + extra
     )
 }
@@ -505,6 +506,7 @@ internal suspend fun ApplicationCall.listRerenderFragment(
         farmSuggestions, versionGapsForPlan(projectId, plan), isAdmin, farmDismissals,
         FarmRuns.forPlan(worldId, projectId, plan, progressMap),
         isRenewableInWorld(worldId),
+        stackSizesForWorld(worldId),
         outOfBand = outOfBand,
     ) + overallProgressOobFragment(resources, plan, progressMap)
 }

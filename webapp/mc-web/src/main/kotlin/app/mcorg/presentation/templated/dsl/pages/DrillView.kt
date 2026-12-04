@@ -4,6 +4,8 @@ import app.mcorg.presentation.templated.dsl.itemName
 import app.mcorg.presentation.templated.dsl.sectionHeading
 import app.mcorg.presentation.templated.dsl.emptyNote
 import app.mcorg.presentation.templated.dsl.ghostButton
+import app.mcorg.presentation.templated.dsl.quantity
+import app.mcorg.pipeline.minecraft.StackSizes
 import app.mcorg.domain.model.minecraft.MinecraftTag
 import app.mcorg.domain.model.project.Project
 import app.mcorg.engine.model.ItemSourceGraph
@@ -45,9 +47,10 @@ fun drillChainFragment(
     graph: ItemSourceGraph? = null,
     highlightItemId: String? = null,
     assumptions: List<TagAssumption> = emptyList(),
+    stackSizes: StackSizes,
 ): String = createHTML().div {
     id = "project-content"
-    drillChainContent(project, target, candidateCounts, nodeIngredients, overrides, graph, highlightItemId, assumptions)
+    drillChainContent(project, target, candidateCounts, nodeIngredients, overrides, graph, highlightItemId, assumptions, stackSizes)
 }
 
 /**
@@ -70,6 +73,8 @@ fun FlowContent.drillChainContent(
     graph: ItemSourceGraph? = null,
     highlightItemId: String? = null,
     assumptions: List<TagAssumption> = emptyList(),
+    /** Each node's count is exact, in boxes and stacks (MCO-707 rule 2). */
+    stackSizes: StackSizes,
 ) {
     val worldId = project.worldId
     val projectId = project.id
@@ -92,7 +97,7 @@ fun FlowContent.drillChainContent(
     }
 
     div("drill-chain") {
-        renderTargetTree(target, candidateCounts, nodeIngredients, highlightItemId, depth = 0, worldId = worldId, projectId = projectId, encodedTargetId = encodedTargetId)
+        renderTargetTree(target, candidateCounts, nodeIngredients, highlightItemId, depth = 0, worldId = worldId, projectId = projectId, encodedTargetId = encodedTargetId, stackSizes = stackSizes)
     }
 
     activeChoicesPanel(worldId, projectId, encodedTargetId, overrides, graph, assumptions)
@@ -108,6 +113,7 @@ private fun DIV.renderTargetTree(
     worldId: Int,
     projectId: Int,
     encodedTargetId: String,
+    stackSizes: StackSizes,
 ) {
     val depthClass = "chain-node--depth-${depth.coerceAtMost(4)}"
     val highlightClass = if (node.item.id == highlightItemId) " chain-node--current" else ""
@@ -133,7 +139,7 @@ private fun DIV.renderTargetTree(
         }
 
         // Quantity if alone
-        span("chain-node__qty") { +node.quantityIfAlone.toString() }
+        quantity(stackSizes.quantityOf(node.item.id, node.quantityIfAlone).exact(), classes = "chain-node__qty")
 
         // Source control: forced label or ⇄ chip
         when {
@@ -182,7 +188,7 @@ private fun DIV.renderTargetTree(
 
     // Recurse into children
     for (child in node.children) {
-        renderTargetTree(child, candidateCounts, nodeIngredients, highlightItemId, depth + 1, worldId, projectId, encodedTargetId)
+        renderTargetTree(child, candidateCounts, nodeIngredients, highlightItemId, depth + 1, worldId, projectId, encodedTargetId, stackSizes)
     }
 }
 

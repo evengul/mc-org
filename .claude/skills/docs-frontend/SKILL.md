@@ -306,10 +306,15 @@ followedLabel(measured, followed)    // "from 4 chests · 2m ago" on a storage-t
   never strip the suffix by hand. `ItemSize.CHIP` (14px, no kind), `ROW` (16px, the default),
   `FEATURE` (20px, beside a large figure). `nameClasses` keeps a surface's own type class on the
   name; `flags` are muted attributes ("· farm-scale"), never pills; `trailing` is the slot after
-  the item (a rate today, the shulker-box quantity later). A parent's `text-decoration` does not
-  reach inside it (inline-flex), so strike `.item-name__name`. `itemGlyph(itemId, size)`
-  (`ItemGlyphIcon.kt`) is the bare glyph, for where no name is written. `formatItemCount(n)` writes
-  "578 sb + 3 stacks + 32", and `formatPlainCount(n)` writes "101,121" (`ItemQuantity.kt`).
+  the item (a rate, or a quantity on the name's line, as the small-job chip). A parent's
+  `text-decoration` does not reach inside it (inline-flex), so strike `.item-name__name`.
+  `itemGlyph(itemId, size)` (`ItemGlyphIcon.kt`) is the bare glyph, for where no name is written.
+- **Quantities** (`ItemQuantity.kt`, `components/quantity.css`): `Quantity(count, stackSize)` with
+  `.rounded()` for a list row ("172 sb") and `.exact()` where you log ("29 sb 22 st 7");
+  `quantity(parts, classes, suffix)` draws them, the figure in the surface's type and the unit
+  muted. Get the stack size from `StackSizes` (`stackSizesForWorld(worldId)`) — a required
+  parameter on every surface, never defaulted. `formatPlainCount(n)` writes "101,121" for sums.
+  The rules are docs-product's Work Row section.
 - **World empty state** (`pages/NewProjectDoors.kt`): `worldEmptyState(worldId)`, the two equal
   cards; `newProjectMenu(worldId)` (`NewProjectMenu.kt`) is the "+ New project" menu whose three
   doors the first card repeats.

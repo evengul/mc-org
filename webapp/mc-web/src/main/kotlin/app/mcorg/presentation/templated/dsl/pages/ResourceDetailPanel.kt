@@ -7,6 +7,9 @@ import app.mcorg.presentation.templated.dsl.emptyNote
 import app.mcorg.presentation.templated.dsl.secondaryButton
 import app.mcorg.presentation.templated.dsl.ghostButton
 import app.mcorg.presentation.templated.dsl.dangerButton
+import app.mcorg.presentation.templated.dsl.Quantity
+import app.mcorg.presentation.templated.dsl.formatPlainCount
+import app.mcorg.presentation.templated.dsl.quantity
 import app.mcorg.domain.model.minecraft.Item
 import app.mcorg.domain.model.resources.ResourceGatheringItem
 import app.mcorg.domain.model.resources.ResourceSourceType
@@ -42,6 +45,8 @@ fun FlowContent.resourceDetailPanel(
     projectsInWorld: List<Pair<Int, String>>,
     variantSuggestions: List<Item> = emptyList(),
     version: String? = null,
+    /** How far the item stacks; null draws the plain count alone (MCO-707). */
+    stackSize: Int?,
 ) {
     div("resource-panel__header") {
         button(classes = "resource-panel__close-btn") {
@@ -62,9 +67,17 @@ fun FlowContent.resourceDetailPanel(
         div("resource-panel__qty") {
             attributes["data-resource-id"] = resource.id.toString()
             attributes["data-current-qty"] = resource.required.toString()
+            // Exact where you set it (MCO-707 rule 2): the plain count, and beside it the boxes and
+            // stacks it fills. resource-panel.js redraws both from data-stack-size after an edit.
+            // Set before any child: kotlinx.html refuses an attribute once the tag has content.
+            stackSize?.let { attributes["data-stack-size"] = it.toString() }
             span("resource-panel__qty-label") { +"Required:" }
             span("resource-panel__qty-display") {
-                +resource.required.toString()
+                +formatPlainCount(resource.required.toLong())
+            }
+            val breakdown = Quantity(resource.required.toLong(), stackSize).exact()
+            span("resource-panel__qty-breakdown") {
+                if (breakdown.any { it.unit != null }) quantity(breakdown)
             }
             input(type = InputType.number, classes = "resource-panel__qty-input") {
                 name = "required"
@@ -269,8 +282,9 @@ fun resourceDetailPanelFragment(
     projectsInWorld: List<Pair<Int, String>>,
     variantSuggestions: List<Item> = emptyList(),
     version: String? = null,
+    stackSize: Int?,
 ): String = createHTML().div {
-    resourceDetailPanel(worldId, projectId, resource, projectsInWorld, variantSuggestions, version)
+    resourceDetailPanel(worldId, projectId, resource, projectsInWorld, variantSuggestions, version, stackSize)
 }
 
 /**

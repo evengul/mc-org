@@ -1,5 +1,6 @@
 package app.mcorg.pipeline.project
 
+import app.mcorg.pipeline.minecraft.stackSizesForWorld
 import app.mcorg.pipeline.minecraft.isRenewableInWorld
 import app.mcorg.domain.model.user.Role
 import app.mcorg.pipeline.Result
@@ -119,6 +120,7 @@ suspend fun ApplicationCall.respondGatheringPlannerContent(outOfBand: Boolean = 
             farmSuggestions, versionGapsForPlan(projectId, plan), isAdmin, dismissals,
             FarmRuns.forPlan(worldId, projectId, plan, progressMap),
             isRenewableInWorld(worldId),
+            stackSizesForWorld(worldId),
             outOfBand = outOfBand,
         ) + extra
     )

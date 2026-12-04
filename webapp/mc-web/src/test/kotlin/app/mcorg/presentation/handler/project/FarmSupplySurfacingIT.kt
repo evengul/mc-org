@@ -203,7 +203,7 @@ class FarmSupplySurfacingIT : WithUser() {
 
         // The quantity says whether the farm is anywhere near adequate, and it is the same number
         // the roadmap prints on that farm's edge.
-        assertContains(body, """<span class="work-row__left">32</span>""")
+        assertContains(body, """<span class="quantity work-row__left"><span class="quantity__n">32</span>""")
         // Where it comes from is named on its farm's block, above the line.
         assertContains(body, IRON_FARM_BLOCK)
 
@@ -390,7 +390,7 @@ class FarmSupplySurfacingIT : WithUser() {
             val body = response.bodyAsText()
             assertContains(body, """id="project-content" hx-swap-oob="true"""")
             // The breakdown's supplied line prints the new demand.
-            assertContains(body, """<span class="work-row__left">48</span>""")
+            assertContains(body, """<span class="quantity work-row__left"><span class="quantity__n">48</span>""")
             // And the header, which sits outside #project-content, totals it.
             assertContains(body, """hx-swap-oob="outerHTML:#overall-progress"""")
             assertContains(body, "48 to go")

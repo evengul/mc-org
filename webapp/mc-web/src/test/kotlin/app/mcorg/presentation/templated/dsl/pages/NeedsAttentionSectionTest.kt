@@ -1,5 +1,6 @@
 package app.mcorg.presentation.templated.dsl.pages
 
+import app.mcorg.pipeline.minecraft.StackSizes
 import app.mcorg.domain.model.minecraft.Item
 import app.mcorg.domain.model.minecraft.MinecraftId
 import app.mcorg.domain.model.minecraft.MinecraftTag
@@ -72,7 +73,8 @@ class NeedsAttentionSectionTest {
         tasks = emptyList(),
         plan = plan,
         isRenewable = { true },
-    )
+    stackSizes = StackSizes.UNKNOWN,
+)
 
     /**
      * Everything in the section before the fold — what someone actually sees on arriving.

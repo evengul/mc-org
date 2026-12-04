@@ -59,10 +59,13 @@
 }
 
 /* Quantity number */
+/* The exact count, "3 sb 7 st 3" (MCO-707): figures in ink, units muted by quantity.css, at the
+   size the MCO-608 board draws a drill node's count — at 11px the units were too small to read. */
 .chain-node__qty {
     font-family: var(--font-ui);
-    font-size: var(--text-xs);
-    color: var(--text-muted);
+    font-size: var(--text-sm);
+    font-weight: 600;
+    color: var(--text-primary);
     white-space: nowrap;
     flex-shrink: 0;
 }

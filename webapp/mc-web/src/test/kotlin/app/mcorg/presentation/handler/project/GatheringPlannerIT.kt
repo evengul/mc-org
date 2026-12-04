@@ -37,6 +37,7 @@ import org.junit.jupiter.api.extension.ExtendWith
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.fail
 
 @Tag("database")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -243,7 +244,7 @@ class GatheringPlannerIT : WithUser() {
         // Updated row is returned
         assertContains(body, "plan-activity-minecraft-iron_ingot")
         // The row shows what is left, which is the number it leads with: 64 needed, 1 logged.
-        assertContains(body, "work-row__left\">63<")
+        assertContains(body, "work-row__left\"><span class=\"quantity__n\">63<")
         assertContains(body, "of $required")
         // Persisted to DB
         assertEquals(1, getProgressCollected(projectId, itemId))
@@ -394,7 +395,7 @@ class GatheringPlannerIT : WithUser() {
         // Row for derived item is returned
         assertContains(body, "plan-activity-minecraft-oak_planks")
         // Row shows persisted value (7), not 0 (count markup is split)
-        assertContains(body, "work-row__left\">${required - 7}<")
+        assertContains(body, "work-row__left\"><span class=\"quantity__n\">${required - 7}<")
         assertContains(body, "of $required")
         // Persisted in DB (no resource_gathering row needed)
         assertEquals(7, getProgressCollected(projectId, derivedItemId))
@@ -424,9 +425,29 @@ class GatheringPlannerIT : WithUser() {
         assertEquals(HttpStatusCode.OK, response.status)
         val body = response.bodyAsText()
         // Row shows accumulated total (25), not just the last delta (15) (count markup is split)
-        assertContains(body, "work-row__left\">${required - 25}<")
+        assertContains(body, "work-row__left\"><span class=\"quantity__n\">${required - 25}<")
         assertContains(body, "of $required")
         assertEquals(25, getProgressCollected(projectId, derivedItemId))
+    }
+
+    // MCO-707: the swapped row is drawn by the same code as the page, so it has to be given the
+    // item's stack size too, or a counter press turns "21 st" back into "1,281".
+    @Test
+    fun `PATCH plan progress keeps the row in boxes and stacks when the stack size is known`() = testApplication {
+        setupRoutesWithProgress()
+        seedStackSize("1.21.4", "minecraft:packed_ice", "Packed Ice (Block)", 64)
+
+        val response = client.patch("/worlds/$worldId/projects/$projectId/plan/progress") {
+            addAuthCookie(this)
+            contentType(ContentType.Application.FormUrlEncoded)
+            setBody("itemId=minecraft:packed_ice&amount=1000&required=2281")
+        }
+
+        assertEquals(HttpStatusCode.OK, response.status)
+        val body = response.bodyAsText()
+        // 1,281 left rounds up to 21 stacks; the need, 2,281, to 2 boxes (the canvas's own numbers).
+        assertContains(body, "work-row__left\"><span class=\"quantity__n\">21</span><span class=\"quantity__unit\">st</span>")
+        assertContains(body, "left of 2 sb")
     }
 
     // -------------------------------------------------------------------------
@@ -521,6 +542,26 @@ class GatheringPlannerIT : WithUser() {
                 stmt.setInt(4, collected)
             }
         ).process(Unit)
+    }
+
+    /** Checked: a swallowed seed failure would read as an unknown stack size, which draws a plain count. */
+    private fun seedStackSize(version: String, itemId: String, name: String, stackSize: Int) = runBlocking {
+        DatabaseSteps.update<Unit>(
+            sql = SafeSQL.insert("INSERT INTO minecraft_version (version) VALUES (?) ON CONFLICT (version) DO NOTHING"),
+            parameterSetter = { stmt, _ -> stmt.setString(1, version) }
+        ).process(Unit).also { if (it is Result.Failure) fail("could not seed version $version: ${it.error}") }
+        DatabaseSteps.update<Unit>(
+            sql = SafeSQL.insert(
+                "INSERT INTO minecraft_items (version, item_id, item_name, max_stack_size, is_item) VALUES (?, ?, ?, ?, true) " +
+                    "ON CONFLICT (version, item_id) DO UPDATE SET max_stack_size = EXCLUDED.max_stack_size"
+            ),
+            parameterSetter = { stmt, _ ->
+                stmt.setString(1, version)
+                stmt.setString(2, itemId)
+                stmt.setString(3, name)
+                stmt.setInt(4, stackSize)
+            }
+        ).process(Unit).also { if (it is Result.Failure) fail("could not seed $itemId: ${it.error}") }
     }
 
     private fun getProgressCollected(projectId: Int, itemId: String): Int = runBlocking {
