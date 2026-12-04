@@ -23,6 +23,8 @@ import app.mcorg.presentation.plugins.UpdateActiveWorldPlugin
 import app.mcorg.presentation.plugins.WorldParamPlugin
 import app.mcorg.presentation.plugins.WorldParticipantPlugin
 import app.mcorg.test.WithUser
+import app.mcorg.test.sendUndo
+import app.mcorg.test.undoRequest
 import app.mcorg.test.postgres.DatabaseTestExtension
 import io.ktor.client.request.delete
 import io.ktor.client.request.get
@@ -204,6 +206,29 @@ class ProjectProductionIT : WithUser() {
         assertContains(response.bodyAsText(), "No produced items declared")
         assertEquals("productionsChanged", response.headers["HX-Trigger"])
         assertEquals(emptyList(), readProductions(projectId))
+    }
+
+    @Test
+    fun `DELETE answers with an undo toast that puts the rate back`() = testApplication {
+        setupRoutes()
+        cleanupProductions(projectId)
+        val productionId = insertProduction(projectId, ironIngot.id, ironIngot.name, 400)
+
+        val response = client.delete(
+            "/worlds/$worldId/projects/$projectId/productions/$productionId"
+        ) { addAuthCookie(this) }
+        assertEquals(HttpStatusCode.OK, response.status)
+        assertEquals(emptyList(), readProductions(projectId))
+
+        // MCO-615, tier 3: no dialog before, an undo after.
+        val undo = undoRequest(response.bodyAsText())
+        assertEquals("undo-production-$productionId", undo.toastId)
+        assertEquals("#resource-panel-content", undo.target)
+
+        val undone = client.sendUndo(undo) { addAuthCookie(this) }
+        assertEquals(HttpStatusCode.OK, undone.status)
+        assertEquals(listOf(ironIngot.id to 400), readProductions(projectId))
+        cleanupProductions(projectId)
     }
 
     @Test

@@ -52,6 +52,7 @@ fun LI.taskRowItem(worldId: Int, projectId: Int, task: ActionTask) {
         hxDeleteWithConfirm(
             url = "/worlds/$worldId/projects/$projectId/tasks/${task.id}",
             title = "Delete task",
+            confirmLabel = "Delete",
             description = "\"${task.name}\" will be permanently deleted."
         )
         hxTarget("#task-row-${task.id}")

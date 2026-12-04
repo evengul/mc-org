@@ -23,6 +23,9 @@ import app.mcorg.presentation.plugins.WorldParamPlugin
 import app.mcorg.presentation.plugins.WorldParticipantPlugin
 import app.mcorg.test.WithUser
 import app.mcorg.test.postgres.DatabaseTestExtension
+import app.mcorg.test.sendUndo
+import app.mcorg.test.undoRequest
+import io.ktor.http.HttpMethod
 import io.ktor.client.request.delete
 import io.ktor.client.request.get
 import io.ktor.client.request.post
@@ -157,6 +160,26 @@ class FarmDismissalIT : WithUser() {
         val after = planIn(world, project)
         assertContains(after, "1 raw material needs more than", message = "restoring puts the line back")
         assertFalse(after.contains("1 dismissed"), "and the fold has nothing left to hold")
+    }
+
+    @Test
+    fun `a dismissal answers with an undo toast, and its undo is the restore`() = testApplication {
+        setupRoutes()
+        val world = createWorld("Undo toast world")
+        val project = createProject(world, "Undo toast build")
+        createResourceGathering(project, ice, required = 20_611)
+
+        val dismissed = client.post(dismissalUrl(project, ice.id, world)) { addAuthCookie(this) }
+        assertEquals(HttpStatusCode.OK, dismissed.status)
+
+        // MCO-615, tier 3: no dialog before, an undo after — the ignored list's Restore.
+        val undo = undoRequest(dismissed.bodyAsText())
+        assertEquals("undo-dismissal-minecraft-ice", undo.toastId)
+        assertEquals(HttpMethod.Delete, undo.method)
+        assertEquals("#project-content", undo.target)
+
+        assertEquals(HttpStatusCode.OK, client.sendUndo(undo) { addAuthCookie(this) }.status)
+        assertContains(planIn(world, project), "1 raw material needs more than", message = "the undo puts the line back")
     }
 
     @Test

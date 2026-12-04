@@ -283,7 +283,8 @@ private fun FlowContent.worldActionButtons(world: ManagedWorld) {
         type = ButtonType.button
         hxDeleteWithConfirm(
             url = Link.AdminDashboard.world(world.id),
-            title = "Delete World",
+            title = "Delete world",
+            confirmLabel = "Delete world",
             description = "Are you sure you want to delete this world?",
             warning = "All related projects and tasks will also be deleted.",
             confirmText = world.name,

@@ -2,7 +2,7 @@ package app.mcorg.presentation.templated.dsl
 
 import kotlinx.html.*
 
-const val CONFIRM_DELETE_MODAL_ID = "confirm-delete-modal"
+const val CONFIRM_MODAL_ID = "confirm-modal"
 
 /**
  * Every dialog in the app: a `dialog.modal-backdrop` holding a heading and a body
@@ -56,50 +56,51 @@ fun FlowContent.modalActions(block: DIV.() -> Unit) {
 }
 
 /**
- * The one delete confirmation, rendered once per page by `pageShell`. `confirmation-modal.js`
- * fills its heading, description, warning and type-to-confirm field from the `hx-delete`
- * trigger that opened it (`hxDeleteWithConfirm`).
+ * The one confirm dialog, rendered once per page by `pageShell`. `confirmation-modal.js` fills its
+ * heading, description, warning, type-to-confirm field and both button labels from the trigger
+ * that opened it (`hxConfirm`). The buttons are empty here on purpose: the confirm button says
+ * what the trigger does, and only the trigger knows that.
  */
-fun BODY.confirmDeleteModal() {
+fun BODY.confirmModal() {
     modal(
-        id = CONFIRM_DELETE_MODAL_ID,
-        headingId = "$CONFIRM_DELETE_MODAL_ID-title",
-        onClose = "window.closeDeleteConfirmModal()",
+        id = CONFIRM_MODAL_ID,
+        headingId = "$CONFIRM_MODAL_ID-title",
+        onClose = "window.closeConfirmModal()",
         dialog = {
             attributes["role"] = "dialog"
-            attributes["aria-labelledby"] = "$CONFIRM_DELETE_MODAL_ID-title"
-            attributes["aria-describedby"] = "$CONFIRM_DELETE_MODAL_ID-description"
+            attributes["aria-labelledby"] = "$CONFIRM_MODAL_ID-title"
+            attributes["aria-describedby"] = "$CONFIRM_MODAL_ID-description"
             attributes["onclick"] = "if(event.target===this)this.close()"
         },
     ) {
         p {
-            id = "$CONFIRM_DELETE_MODAL_ID-description"
+            id = "$CONFIRM_MODAL_ID-description"
             classes = setOf("modal__description")
         }
 
         div {
-            id = "$CONFIRM_DELETE_MODAL_ID-warning"
+            id = "$CONFIRM_MODAL_ID-warning"
             classes = setOf("modal__warning")
         }
 
         div {
-            id = "$CONFIRM_DELETE_MODAL_ID-input-container"
+            id = "$CONFIRM_MODAL_ID-input-container"
             classes = setOf("is-hidden")
 
             label {
-                htmlFor = "$CONFIRM_DELETE_MODAL_ID-input"
-                id = "$CONFIRM_DELETE_MODAL_ID-input-label"
+                htmlFor = "$CONFIRM_MODAL_ID-input"
+                id = "$CONFIRM_MODAL_ID-input-label"
             }
 
             input {
                 type = InputType.text
-                id = "$CONFIRM_DELETE_MODAL_ID-input"
+                id = "$CONFIRM_MODAL_ID-input"
                 attributes["autocomplete"] = "off"
-                attributes["oninput"] = "window.validateDeleteConfirmation()"
+                attributes["oninput"] = "window.validateConfirmation()"
             }
 
             p {
-                id = "$CONFIRM_DELETE_MODAL_ID-validation-error"
+                id = "$CONFIRM_MODAL_ID-validation-error"
                 classes = setOf("modal__error", "is-hidden")
                 +"Text does not match"
             }
@@ -107,16 +108,15 @@ fun BODY.confirmDeleteModal() {
 
         modalActions {
             secondaryButton {
+                id = "$CONFIRM_MODAL_ID-cancel-btn"
                 type = ButtonType.button
-                attributes["onclick"] = "window.closeDeleteConfirmModal()"
-                +"Cancel"
+                attributes["onclick"] = "window.closeConfirmModal()"
             }
             dangerButton {
-                id = "$CONFIRM_DELETE_MODAL_ID-confirm-btn"
+                id = "$CONFIRM_MODAL_ID-confirm-btn"
                 type = ButtonType.button
                 disabled = true
-                attributes["onclick"] = "window.executeDeleteConfirmation()"
-                +"Delete"
+                attributes["onclick"] = "window.executeConfirmation()"
             }
         }
     }

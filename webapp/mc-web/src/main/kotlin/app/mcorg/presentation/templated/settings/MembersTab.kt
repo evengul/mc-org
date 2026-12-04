@@ -61,7 +61,8 @@ private fun DIV.membersList(currentUser: TokenProfile, members: List<WorldMember
                             type = ButtonType.button
                             hxDeleteWithConfirm(
                                 url = "${Link.Worlds.world(member.worldId).to}/settings/members/${member.id}",
-                                title = "Remove Member",
+                                title = "Remove member",
+                                confirmLabel = "Remove",
                                 description = "Are you sure you want to remove ${member.displayName} from this world?"
                             )
                             hxTarget("#member-${member.id}")

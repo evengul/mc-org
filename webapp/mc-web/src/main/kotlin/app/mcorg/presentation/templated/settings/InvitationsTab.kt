@@ -204,11 +204,13 @@ fun FlowContent.inviteRowEnd(invite: Invite) {
         type = ButtonType.button
         hxDeleteWithConfirm(
             url = Link.Worlds.world(invite.worldId).settings().to + "/members/invitations/${invite.id}",
-            title = "Delete Invite",
+            title = "Cancel invitation",
+            confirmLabel = "Cancel invitation",
+            cancelLabel = "Keep invitation",
             description = "Are you sure you want to cancel this invitation? You may resend it later."
         )
         hxTarget("#invite-${invite.id}")
         hxSwap("delete")
-        +"Cancel"
+        +"Cancel invitation"
     }
 }

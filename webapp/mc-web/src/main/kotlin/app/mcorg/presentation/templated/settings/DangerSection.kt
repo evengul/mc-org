@@ -18,12 +18,13 @@ fun DIV.dangerSection(world: World) {
             type = ButtonType.button
             hxDeleteWithConfirm(
                 url = Link.Worlds.world(world.id).settings().to,
-                title = "Delete World",
+                title = "Delete world",
+                confirmLabel = "Delete world",
                 description = "This action cannot be undone. All projects, tasks, and resources will be permanently deleted.",
                 warning = "Warning: This will permanently delete the world \"${world.name}\" and all associated data.",
                 confirmText = world.name,
             )
-            +"Delete World"
+            +"Delete world"
         }
     }
 }

@@ -25,14 +25,17 @@ fun HTMLTag.hxPut(value: String)
 fun HTMLTag.hxPatch(value: String)
 fun HTMLTag.hxDelete(value: String)
 
-// Delete with confirmation modal (drives the shared confirm-delete dialog pageShell injects)
-fun HTMLTag.hxDeleteWithConfirm(
-    url: String,
+// Ask first, in the shared confirm dialog pageShell injects (tiers 1 and 2, docs-ia Q6).
+// Any verb, on the element that sends the request (a form included).
+fun HTMLTag.hxConfirm(
     title: String,
+    confirmLabel: String,          // the verb: "Remove", "Revoke", "Cancel invitation". No default.
     description: String? = null,
     warning: String? = null,
-    confirmText: String? = null,   // if set, user must type this string to enable Delete
+    confirmText: String? = null,   // tier 1: the name the user must type to enable the button
+    cancelLabel: String = "Cancel",// override when "Cancel" reads as the verb ("Keep invitation")
 )
+fun HTMLTag.hxDeleteWithConfirm(url: String, title: String, confirmLabel: String, /* as above */)
 
 // Targeting and swapping
 fun HTMLTag.hxTarget(value: String)       // CSS selector for swap target
@@ -171,7 +174,12 @@ button(classes = "btn btn--secondary") {
 respondHtml(taskRowFragment(worldId, projectId, task))
 ```
 
-### Delete with confirmation
+### Destructive actions: three tiers (MCO-615)
+
+Which tier an action takes is docs-ia's (Q6). How each is built:
+
+**Tiers 1 and 2: ask first.** `hxConfirm` / `hxDeleteWithConfirm`. The confirm button says the
+verb the caller passes; there is no default "Delete". Tier 1 adds `confirmText` = the name.
 
 ```kotlin
 button(classes = "task-row__delete-btn") {
@@ -179,14 +187,30 @@ button(classes = "task-row__delete-btn") {
     hxDeleteWithConfirm(
         url = "/worlds/$worldId/projects/$projectId/tasks/$taskId",
         title = "Delete task",
+        confirmLabel = "Delete",
         description = "\"${task.name}\" will be permanently deleted.",
-        confirmText = "DELETE",   // optional: require typing to confirm
     )
     hxTarget("#task-row-$taskId")
     hxSwap("delete")              // remove the row on success
     +"×"
 }
 ```
+
+Never write `hx-confirm` by hand: htmx 4 raises `htmx:confirm` only for an element that carries
+it, and only `hxConfirm` also writes the `data-confirm*` attributes that let
+`confirmation-modal.js` open the dialog instead of `window.confirm()`. `ConfirmSourceScanTest`
+holds that line.
+
+**Tier 3: no dialog, an undo toast.** The handler does the action and appends
+`undoToast(id, title) { /* the undo's hx-* attributes */ }` (`Alert.kt`) to its usual response.
+It is an out-of-band `<li>` in `#alert-container` whose button sends the undo request and removes
+the toast on success; it closes itself after `UNDO_TOAST_MS`. The undo must really undo: send back
+everything the action took (`UndoToasts.kt` has the plan's four), validated like a new write.
+`id` is unique per thing undone (`undo-resource-42`). Tests press the button with
+`app.mcorg.test.undoRequest` / `sendUndo`.
+
+While a modal `<dialog>` is open, everything outside it is inert, so `alert-container.js` moves
+the toast list into the topmost open modal and back to `<body>` when it closes.
 
 ### Success feedback as a toast
 

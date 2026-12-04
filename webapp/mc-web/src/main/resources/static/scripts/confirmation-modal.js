@@ -1,44 +1,46 @@
-// Global confirmation modal system for delete operations
-// Supports type-to-confirm and simple yes/no patterns
+// The page's one confirm dialog (Modal.kt confirmModal, opened by hxConfirm in hx.kt): tier 1
+// (type the name) and tier 2 (a button that names the verb) of the destructive-action rule.
 
-const MODAL_ID = 'confirm-delete-modal';
-let currentDeleteConfig = null;
+const MODAL_ID = 'confirm-modal';
+let currentConfig = null;
 
 // htmx waits on a prevented confirm until issueRequest() or dropRequest() is called, and the
 // element's request queue waits with it: a dialog closed without either leaves that button dead
 // until reload. So every way the dialog closes settles the request (see the 'close' listener).
 window.addEventListener('htmx:confirm', function(event) {
   const { ctx, issueRequest, dropRequest } = event.detail;
-  const deleteButton = ctx.sourceElement;
+  const trigger = ctx.sourceElement;
 
-  if (deleteButton && deleteButton.hasAttribute('data-hx-delete-confirm')) {
+  if (trigger && trigger.hasAttribute('data-confirm')) {
     event.preventDefault();
 
-    const config = {
-      title: deleteButton.attributes["data-hx-delete-confirm-title"]?.value,
-      description: deleteButton.attributes["data-hx-delete-confirm-description"]?.value,
-      warning: deleteButton.attributes["data-hx-delete-confirm-warning"]?.value,
-      confirmText: deleteButton.attributes["data-hx-delete-confirm-text"]?.value,
+    showConfirmModal({
+      title: trigger.getAttribute('data-confirm-title'),
+      confirmLabel: trigger.getAttribute('data-confirm-label'),
+      cancelLabel: trigger.getAttribute('data-confirm-cancel-label') || 'Cancel',
+      description: trigger.getAttribute('data-confirm-description'),
+      warning: trigger.getAttribute('data-confirm-warning'),
+      confirmText: trigger.getAttribute('data-confirm-text'),
       issueRequest,
       dropRequest
-    }
-
-    showDeleteConfirmModal(config)
+    });
   }
 })
 
 /**
- * Show confirmation modal for delete operations
+ * Show the confirm dialog
  * @param {Object} config - Configuration object
  * @param {string} config.title - Modal title
+ * @param {string} config.confirmLabel - The confirm button's text: the verb
+ * @param {string} config.cancelLabel - The back-out button's text
  * @param {string} config.description - Modal description
  * @param {string} config.warning - Warning message
  * @param {string} [config.confirmText] - Text user must type to confirm (optional, enables type-to-confirm mode)
- * @param {function} config.issueRequest - Sends the delete
+ * @param {function} config.issueRequest - Sends the request
  * @param {function} config.dropRequest - Abandons it
  */
-showDeleteConfirmModal = function(config) {
-    currentDeleteConfig = config;
+showConfirmModal = function(config) {
+    currentConfig = config;
 
     const modal = document.getElementById(MODAL_ID);
     const title = document.getElementById(`${MODAL_ID}-title`);
@@ -48,10 +50,13 @@ showDeleteConfirmModal = function(config) {
     const inputLabel = document.getElementById(`${MODAL_ID}-input-label`);
     const input = document.getElementById(`${MODAL_ID}-input`);
     const confirmBtn = document.getElementById(`${MODAL_ID}-confirm-btn`);
+    const cancelBtn = document.getElementById(`${MODAL_ID}-cancel-btn`);
     const validationError = document.getElementById(`${MODAL_ID}-validation-error`);
 
     // Populate modal content
     title.textContent = config.title;
+    confirmBtn.textContent = config.confirmLabel;
+    cancelBtn.textContent = config.cancelLabel;
     if (config.description) {
       description.textContent = config.description;
       description.style.display = 'block';
@@ -88,7 +93,7 @@ showDeleteConfirmModal = function(config) {
 /**
  * Close the confirmation modal
  */
-window.closeDeleteConfirmModal = function() {
+window.closeConfirmModal = function() {
     const modal = document.getElementById(MODAL_ID);
     const input = document.getElementById(`${MODAL_ID}-input`);
 
@@ -101,8 +106,8 @@ window.closeDeleteConfirmModal = function() {
 /**
  * Validate type-to-confirm input
  */
-window.validateDeleteConfirmation = function() {
-    if (!currentDeleteConfig || !currentDeleteConfig.confirmText) {
+window.validateConfirmation = function() {
+    if (!currentConfig || !currentConfig.confirmText) {
         return;
     }
 
@@ -110,7 +115,7 @@ window.validateDeleteConfirmation = function() {
     const confirmBtn = document.getElementById(`${MODAL_ID}-confirm-btn`);
     const validationError = document.getElementById(`${MODAL_ID}-validation-error`);
 
-    const isMatch = input.value === currentDeleteConfig.confirmText;
+    const isMatch = input.value === currentConfig.confirmText;
 
     confirmBtn.disabled = !isMatch;
 
@@ -123,19 +128,19 @@ window.validateDeleteConfirmation = function() {
 };
 
 /**
- * Execute the delete operation via HTMX
+ * Send the request the dialog was holding
  */
-window.executeDeleteConfirmation = function() {
-    if (!currentDeleteConfig) {
+window.executeConfirmation = function() {
+    if (!currentConfig) {
         return;
     }
 
     // Cleared before closing, so the 'close' listener does not drop what was just issued.
-    const config = currentDeleteConfig;
-    currentDeleteConfig = null;
+    const config = currentConfig;
+    currentConfig = null;
     config.issueRequest();
 
-    window.closeDeleteConfirmModal();
+    window.closeConfirmModal();
 };
 
 // Close modal on Escape key
@@ -143,17 +148,17 @@ document.addEventListener('keydown', function(e) {
     if (e.key === 'Escape') {
         const modal = document.getElementById(MODAL_ID);
         if (modal && (modal.hasAttribute('open') || modal.open)) {
-            window.closeDeleteConfirmModal();
+            window.closeConfirmModal();
         }
     }
 });
 
 // Cancel, Escape, the × and a backdrop click all close the dialog, the last two without going
-// through closeDeleteConfirmModal. A dialog's 'close' event does not bubble, hence the capture.
+// through closeConfirmModal. A dialog's 'close' event does not bubble, hence the capture.
 document.addEventListener('close', function(e) {
-    if (e.target.id !== MODAL_ID || !currentDeleteConfig) return;
-    const config = currentDeleteConfig;
-    currentDeleteConfig = null;
+    if (e.target.id !== MODAL_ID || !currentConfig) return;
+    const config = currentConfig;
+    currentConfig = null;
     config.dropRequest();
 }, true);
 

@@ -211,6 +211,7 @@ button(classes = "btn btn--danger") {
     hxDeleteWithConfirm(
         url = "/worlds/${worldId}/{features}/${featureId}",
         title = "Delete {Feature}",
+        confirmLabel = "Delete",          // the verb; docs-ia Q6 says which tier asks at all
         description = "Are you sure?",
         warning = "This cannot be undone."
     )

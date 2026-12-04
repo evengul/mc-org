@@ -59,7 +59,7 @@ suspend fun ApplicationCall.handleCreateResourceGatheringItem() {
     }
 }
 
-private data class ValidateCreateResourceGatheringItemInputStep(val validItems: List<Item>) :
+internal data class ValidateCreateResourceGatheringItemInputStep(val validItems: List<Item>) :
     Step<Parameters, AppFailure.ValidationError, CreateResourceGatheringItemInput> {
     override suspend fun process(input: Parameters): Result<AppFailure.ValidationError, CreateResourceGatheringItemInput> {
         val itemId = ValidationSteps.required("requiredItemId") { it }.process(input)

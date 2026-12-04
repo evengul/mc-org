@@ -11,7 +11,6 @@ import app.mcorg.domain.model.minecraft.Item
 import app.mcorg.domain.model.resources.ResourceGatheringItem
 import app.mcorg.domain.model.resources.ResourceSourceType
 import app.mcorg.presentation.hxDelete
-import app.mcorg.presentation.hxDeleteWithConfirm
 import app.mcorg.presentation.hxPatch
 import app.mcorg.presentation.hxSwap
 import app.mcorg.presentation.hxTarget
@@ -95,11 +94,8 @@ fun FlowContent.resourceDetailPanel(
     div("resource-panel__footer") {
         dangerButton(classes = "resource-panel__remove-btn") {
             type = ButtonType.button
-            hxDeleteWithConfirm(
-                url = "/worlds/$worldId/projects/$projectId/resources/gathering/${resource.id}?context=plan",
-                title = "Remove ${resource.name}",
-                description = "${resource.name} and its source assignment will be permanently removed.",
-            )
+            // No dialog: a removal answers with an undo toast (tier 3, MCO-615), like the table's ×.
+            hxDelete("/worlds/$worldId/projects/$projectId/resources/gathering/${resource.id}?context=plan")
             // The whole plan comes back; a #project-content swap also closes the panel.
             hxTarget("#project-content")
             hxSwap("outerHTML")

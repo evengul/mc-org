@@ -21,34 +21,54 @@ fun HTMLTag.hxPatch(value: String) {
 }
 
 /**
- * Configure delete action with custom confirmation modal
- * @param url The DELETE endpoint URL
- * @param title Modal title
- * @param description Modal description
- * @param warning Warning message shown in danger notice
- * @param confirmText Optional text user must type to confirm (enables type-to-confirm mode)
+ * Asks before this element's request goes out, in the page's one confirm dialog
+ * (`confirmModal()`, filled in by `confirmation-modal.js`). Works for any verb: put it on the
+ * element that sends the request, a `form` included.
+ *
+ * This is tier 1 and tier 2 of the destructive-action rule (docs-ia, Q6). Tier 3, a reversible
+ * row action, asks nothing and answers with an undo toast instead (`undoToast`).
+ *
+ * @param title the dialog's heading.
+ * @param confirmLabel the confirm button's text: the verb, as the trigger names it ("Remove",
+ *   "Revoke", "Cancel invitation"). There is no default; a dialog whose button says "Delete" over
+ *   an action that deletes nothing was the reason this parameter is required.
+ * @param cancelLabel the button that backs out. Override it when "Cancel" would read as the verb,
+ *   as it does beside "Cancel invitation".
+ * @param confirmText text the user must type before the confirm button enables (tier 1: the name
+ *   of the thing that goes, with everything under it).
  */
-fun HTMLTag.hxDeleteWithConfirm(
-    url: String,
+fun HTMLTag.hxConfirm(
     title: String,
+    confirmLabel: String,
     description: String? = null,
     warning: String? = null,
     confirmText: String? = null,
+    cancelLabel: String = "Cancel",
 ) {
-    attributes += "hx-delete" to url
+    // The attribute is what makes htmx raise htmx:confirm for this element; the listener in
+    // confirmation-modal.js prevents its native confirm() and opens the dialog instead.
     attributes += "hx-confirm" to title
+    attributes += "data-confirm" to "true"
+    attributes += "data-confirm-title" to title
+    attributes += "data-confirm-label" to confirmLabel
+    attributes += "data-confirm-cancel-label" to cancelLabel
+    description?.let { attributes += "data-confirm-description" to it }
+    warning?.let { attributes += "data-confirm-warning" to it }
+    confirmText?.let { attributes += "data-confirm-text" to it }
+}
 
-    attributes += "data-hx-delete-confirm" to "true"
-    attributes += "data-hx-delete-confirm-title" to title
-    description?.let {
-        attributes += "data-hx-delete-confirm-description" to it
-    }
-    warning?.let {
-        attributes += "data-hx-delete-confirm-warning" to it
-    }
-    confirmText?.let {
-        attributes += "data-hx-delete-confirm-text" to it
-    }
+/** A DELETE behind [hxConfirm]. */
+fun HTMLTag.hxDeleteWithConfirm(
+    url: String,
+    title: String,
+    confirmLabel: String,
+    description: String? = null,
+    warning: String? = null,
+    confirmText: String? = null,
+    cancelLabel: String = "Cancel",
+) {
+    hxDelete(url)
+    hxConfirm(title, confirmLabel, description, warning, confirmText, cancelLabel)
 }
 
 fun HTMLTag.hxDelete(value: String) {

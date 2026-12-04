@@ -42,7 +42,6 @@ import app.mcorg.presentation.templated.dsl.formatPlainCount
 import app.mcorg.presentation.hxDelete
 import app.mcorg.presentation.loadOnArrival
 import app.mcorg.presentation.hxOnSuccess
-import app.mcorg.presentation.hxDeleteWithConfirm
 import app.mcorg.presentation.hxGet
 import app.mcorg.presentation.hxIndicator
 import app.mcorg.presentation.hxOutOfBands
@@ -1174,7 +1173,7 @@ private fun FlowContent.dismissalNote(dismissal: FarmDismissal, currentQuantity:
 }
 
 /** The dismissal endpoint for one item — POST to dismiss, DELETE to take it back. */
-private fun farmDismissalHref(worldId: Int, projectId: Int, itemId: String): String =
+internal fun farmDismissalHref(worldId: Int, projectId: Int, itemId: String): String =
     "/worlds/$worldId/projects/$projectId/farm-suggestions/dismissals/" +
         URLEncoder.encode(itemId, StandardCharsets.UTF_8).replace("+", "%20")
 

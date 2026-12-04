@@ -12,6 +12,7 @@ import app.mcorg.domain.model.idea.IdeaVisibility
 import app.mcorg.domain.model.idea.IdeaProductionMode
 import app.mcorg.domain.model.user.TokenProfile
 import app.mcorg.pipeline.idea.single.IdeaMaterial
+import app.mcorg.presentation.hxConfirm
 import app.mcorg.presentation.hxDeleteWithConfirm
 import app.mcorg.presentation.hxOnSuccess
 import app.mcorg.presentation.hxGet
@@ -74,10 +75,13 @@ private fun FlowContent.ideaDetailHeader(user: TokenProfile, idea: Idea) {
                     ghostButton(small = true) {
                         hxPost(Link.Ideas.single(idea.id) + "/revert")
                         hxSwap("none")
-                        attributes["hx-confirm"] = "Edit this design"
-                        attributes["data-hx-delete-confirm"] = "true"
-                        attributes["data-hx-delete-confirm-title"] = "Edit this design"
-                        attributes["data-hx-delete-confirm-description"] = "Do you want to edit this design? It will be reverted to a draft and hidden until you save it again."
+                        // The verb is MCO-640's to choose (Idea System Overhaul); "Delete" is what
+                        // this dialog said before the confirm button took its label from the caller.
+                        hxConfirm(
+                            title = "Edit this design",
+                            confirmLabel = "Delete",
+                            description = "Do you want to edit this design? It will be reverted to a draft and hidden until you save it again.",
+                        )
                         +"Edit"
                     }
                     // Only the creator may delete (IdeaOwnerPlugin); a superadmin may Edit, which
@@ -89,6 +93,7 @@ private fun FlowContent.ideaDetailHeader(user: TokenProfile, idea: Idea) {
                                 title = "Delete design",
                                 description = "This action cannot be undone. Projects imported from this design will not be impacted.",
                                 warning = "⚠ The design \"${idea.name}\" along with ratings and comments will be permanently deleted.",
+                                confirmLabel = "Delete",
                                 confirmText = idea.name
                             )
                             hxSwap("none")
@@ -304,6 +309,7 @@ fun LI.ideaCommentItem(comment: Comment, canDelete: Boolean) {
                 hxDeleteWithConfirm(
                     url = Link.Ideas.single(comment.ideaId) + "/comments/${comment.id}",
                     title = "Delete Comment",
+                    confirmLabel = "Delete",
                     description = "This action cannot be undone.",
                     warning = ""
                 )

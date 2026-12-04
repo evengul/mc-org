@@ -85,3 +85,8 @@
     color: var(--text-primary);
     background: var(--bg-raised);
 }
+
+/* The undo of a tier-3 action (undoToast): under the title, left-aligned with it. */
+.alert-dialog__undo {
+    margin-top: var(--space-2);
+}
