@@ -149,7 +149,7 @@ class ProjectMetaIT : WithUser() {
         setBody(body)
     }
 
-    /** Pause, Resume, Mark done, Back in use and Take off the shelf: each changes the state and publishes once (MCO-620). */
+    /** Pause, Resume, Mark done, Reopen, Back in use and Take off the shelf: each changes the state and publishes once (MCO-620). */
     @Test
     fun `each header button changes the state and publishes exactly one ProjectStatusChanged`() = testApplication {
         setupRoutes()
@@ -158,6 +158,7 @@ class ProjectMetaIT : WithUser() {
             Triple("Pause", "OPEN", "PAUSED"),
             Triple("Resume", "PAUSED", "OPEN"),
             Triple("Mark done", "OPEN", "DONE"),
+            Triple("Reopen", "DONE", "OPEN"),
             Triple("Back in use", "DECOMMISSIONED", "DONE"),
             Triple("Take off the shelf", "SHELVED", "OPEN"),
         )
