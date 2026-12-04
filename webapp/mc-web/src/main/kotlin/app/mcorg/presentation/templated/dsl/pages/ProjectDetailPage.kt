@@ -18,6 +18,10 @@ import app.mcorg.domain.model.project.Project
 import app.mcorg.domain.model.project.ProjectProduction
 import app.mcorg.domain.model.resources.ResourceGatheringItem
 import app.mcorg.domain.model.task.ActionTask
+import app.mcorg.pipeline.task.PlanItem
+import app.mcorg.pipeline.task.PlanOrder
+import app.mcorg.presentation.hxPatch
+import app.mcorg.presentation.templated.dsl.taskRowItem
 import app.mcorg.domain.model.user.TokenProfile
 import app.mcorg.domain.model.world.World
 import app.mcorg.engine.model.ItemSourceGraph
@@ -65,7 +69,6 @@ import app.mcorg.presentation.templated.dsl.projectLocationField
 import app.mcorg.presentation.templated.dsl.projectNameField
 import app.mcorg.presentation.templated.dsl.projectStateField
 import app.mcorg.presentation.templated.dsl.tabStrip
-import app.mcorg.presentation.templated.dsl.taskList
 import java.util.Locale
 import kotlinx.html.summary
 import kotlinx.html.details
@@ -330,6 +333,8 @@ fun FlowContent.gatheringPlannerContent(
     /** Whether a farm can make an item in this world's version (MCO-565). Required: a default here is how a caller would bring tuff back. */
     isRenewable: (String) -> Boolean,
     stackSizes: StackSizes,
+    /** Arrange mode of the PLAN panel (MCO-736). */
+    arrange: Boolean = false,
 ) {
     // Next up only speaks once the questions are answered (MCO-504).
     //
@@ -376,7 +381,7 @@ fun FlowContent.gatheringPlannerContent(
         ?.maxOfOrNull { it.quantity } ?: 0L
     val topPick = candidates.firstOrNull()?.quantity ?: 0L
     if (largestQuestion < topPick) nextUpWidget(project, candidates, farmRuns, stackSizes)
-    listLensContent(project, resources, tasks, plan, progressMap, measurements, pendingFarms, farmScaleThreshold, farmSuggestions, versionGaps, isWorldAdmin, farmDismissals, farmRuns, isRenewable, stackSizes)
+    listLensContent(project, resources, tasks, plan, progressMap, measurements, pendingFarms, farmScaleThreshold, farmSuggestions, versionGaps, isWorldAdmin, farmDismissals, farmRuns, isRenewable, stackSizes, arrange)
 }
 
 /**
@@ -459,6 +464,8 @@ private fun FlowContent.listLensContent(
     /** Whether a farm can make an item in this world's version (MCO-565). Required: a default here is how a caller would bring tuff back. */
     isRenewable: (String) -> Boolean,
     stackSizes: StackSizes,
+    /** The plan is in Arrange mode: every task and the Gathering block carry up and down buttons (MCO-736). */
+    arrange: Boolean = false,
 ) {
     // Resolution toggle (client-side; plan-view.js applies the persisted choice, "breakdown" by default).
     listResolutionToggle()
@@ -556,50 +563,117 @@ private fun FlowContent.listLensContent(
         }
     }
 
-    // The work list — the engine's full dependency breakdown (grouped activities). The default
-    // since MCO-481: the plan is what the page is for.
-    div("list-resolution-view") {
-        id = "list-breakdown-view"
-        attributes["data-resolution-view"] = "breakdown"
+    planPanel(project, resources, tasks, plan, arrange) {
+        // The work list — the engine's full dependency breakdown (grouped activities). It is the
+        // Gathering block of the plan (MCO-736), and the default since MCO-481.
+        div("list-resolution-view") {
+            id = "list-breakdown-view"
+            attributes["data-resolution-view"] = "breakdown"
 
-        gatheringPlanSections(
-            project, plan, progressMap,
-            measurements = measurements,
-            pendingFarms = pendingFarms, farmScaleThreshold = farmScaleThreshold,
-            farmSuggestions = farmSuggestions, versionGaps = versionGaps,
-            isWorldAdmin = isWorldAdmin, farmDismissals = farmDismissals, farmRuns = farmRuns, isRenewable = isRenewable,
-            stackSizes = stackSizes,
-        )
+            gatheringPlanSections(
+                project, plan, progressMap,
+                measurements = measurements,
+                pendingFarms = pendingFarms, farmScaleThreshold = farmScaleThreshold,
+                farmSuggestions = farmSuggestions, versionGaps = versionGaps,
+                isWorldAdmin = isWorldAdmin, farmDismissals = farmDismissals, farmRuns = farmRuns, isRenewable = isRenewable,
+                stackSizes = stackSizes,
+            )
+        }
     }
+}
 
-    // Tasks section (collapsed)
-    div("project-detail__section") {
-        div("project-detail__section-header plan-tasks-header") {
-            id = "plan-tasks-header"
-            sectionHeading {
-                val done = tasks.count { it.completed }
-                +"Tasks · $done / ${tasks.size}"
-            }
-            ghostButton(small = true, classes = "plan-tasks-toggle") {
-                id = "plan-tasks-toggle"
-                type = ButtonType.button
-                +"Show"
+/**
+ * The PLAN panel (MCO-736): the project's tasks and its Gathering block as one ordered list, in
+ * the order [PlanOrder] reads from storage. Done tasks fold into one line, except in Arrange mode,
+ * where every task is listed so a press always moves something you can see.
+ *
+ * A project with only tasks has no Gathering block: the block shows when there is a plan, when
+ * anything is defined to gather, or when there are no tasks either (so the empty state stays).
+ */
+private fun FlowContent.planPanel(
+    project: Project,
+    resources: List<ResourceGatheringItem>,
+    tasks: List<ActionTask>,
+    plan: GatheringPlan?,
+    arrange: Boolean,
+    gathering: FlowContent.() -> Unit,
+) {
+    val hasGathering = plan != null || resources.isNotEmpty() || tasks.isEmpty()
+    val items = PlanOrder.of(tasks, project.gatheringPosition, hasGathering)
+    val base = "/worlds/${project.worldId}/projects/${project.id}"
+    val done = tasks.filter { it.completed }
+
+    div("project-detail__section plan-panel") {
+        id = "plan-panel"
+        div("project-detail__section-header") {
+            sectionHeading("PLAN")
+            if (items.size > 1) {
+                ghostButton(small = true, classes = "plan-panel__arrange") {
+                    id = "plan-arrange-toggle"
+                    type = ButtonType.button
+                    hxGet("$base/detail-content" + if (arrange) "" else "?arrange=true")
+                    hxTarget("#project-content")
+                    hxSwap("outerHTML")
+                    +(if (arrange) "Done arranging" else "Arrange")
+                }
             }
         }
-        div("task-section tasks-section--collapsed") {
-            id = "plan-task-section"
-            div {
-                id = "project-progress"
-                val done = tasks.count { it.completed }
-                if (tasks.isNotEmpty()) {
-                    progressBar(done, tasks.size)
-                    p("project-detail__overall-progress-label") {
-                        +"$done of ${tasks.size} tasks completed"
+        div {
+            id = "project-progress"
+            if (tasks.isNotEmpty()) {
+                progressBar(done.size, tasks.size)
+                p("project-detail__overall-progress-label") {
+                    +"${done.size} of ${tasks.size} tasks completed"
+                }
+            }
+        }
+        if (!arrange && done.isNotEmpty()) {
+            details("plan-panel__done") {
+                id = "plan-done-fold"
+                summary("plan-panel__done-summary") {
+                    +"${done.size} done: ${done.joinToString(", ") { it.name }}"
+                    span("plan-panel__done-show") { +"Show" }
+                }
+                ul("task-list") {
+                    done.forEach { task -> li { taskRowItem(project.worldId, project.id, task) } }
+                }
+            }
+        }
+        ul("task-list plan-panel__items") {
+            id = "task-list"
+            items.forEachIndexed { index, item ->
+                when (item) {
+                    is PlanItem.Task -> if (arrange || !item.task.completed) {
+                        li {
+                            taskRowItem(project.worldId, project.id, item.task, leading = if (arrange) {
+                                { arrangeButtons("$base/tasks/${item.task.id}/move", index, items.lastIndex, item.task.name) }
+                            } else null)
+                        }
+                    }
+                    PlanItem.Gathering -> li("plan-panel__item plan-panel__item--gathering") {
+                        if (arrange) arrangeButtons("$base/plan/order/gathering", index, items.lastIndex, "Gathering")
+                        gathering()
                     }
                 }
             }
-            taskList(project.worldId, project.id, tasks)
-            addTaskInline(project.worldId, project.id)
+        }
+        addTaskInline(project.worldId, project.id)
+    }
+}
+
+/** The up and down buttons of one stop in Arrange mode. Each press is one request; an end's button is disabled. */
+private fun FlowContent.arrangeButtons(url: String, index: Int, last: Int, what: String) {
+    div("plan-panel__arrange-buttons") {
+        listOf("up" to "↑", "down" to "↓").forEach { (direction, arrow) ->
+            ghostButton(small = true, classes = "plan-panel__move plan-panel__move--$direction") {
+                type = ButtonType.button
+                attributes["aria-label"] = "Move $what $direction"
+                if ((direction == "up" && index == 0) || (direction == "down" && index == last)) disabled = true
+                hxPatch("$url?direction=$direction")
+                hxTarget("#project-content")
+                hxSwap("outerHTML")
+                +arrow
+            }
         }
     }
 }
@@ -763,7 +837,7 @@ fun FlowContent.gatheringPlanSections(
             }
 
             div("project-detail__section") {
-                sectionHeading(groupLabel(group))
+                sectionHeading(groupLabel(group), level = 3)
                 if (group == ActivityGroup.NEEDS_ATTENTION) {
                     needsAttentionList(project, ordered, versionGaps)
                 } else {
@@ -924,7 +998,7 @@ private fun FlowContent.farmScaleSection(
 
     div("plan-farm-scale") {
         id = "plan-farm-scale"
-        sectionHeading("Worth a farm")
+        sectionHeading("Worth a farm", level = 3)
         p("plan-farm-scale__lead") {
             if (demands.isEmpty() && suggestions.isEmpty()) {
                 +"Nothing in this plan is above "
@@ -1897,6 +1971,8 @@ fun gatheringPlannerFragment(
     stackSizes: StackSizes,
     /** Swap by id alongside another response's main target, rather than being the target. */
     outOfBand: Boolean = false,
+    /** Arrange mode of the PLAN panel (MCO-736). */
+    arrange: Boolean = false,
 ): String = createHTML().div {
     id = "project-content"
     if (outOfBand) {
@@ -1908,7 +1984,7 @@ fun gatheringPlannerFragment(
     }
     gatheringPlannerContent(
         project, resources, tasks, plan, progressMap, measurements, pendingFarms, farmScaleThreshold, farmSuggestions,
-        versionGaps, isWorldAdmin, farmDismissals, farmRuns, isRenewable, stackSizes,
+        versionGaps, isWorldAdmin, farmDismissals, farmRuns, isRenewable, stackSizes, arrange,
     )
 }
 

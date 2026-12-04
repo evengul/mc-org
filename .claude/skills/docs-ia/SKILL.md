@@ -324,9 +324,9 @@ Decided 2026-11-29.
 
 - **What a task is.** A task is work the plan can't know about: clearing the site, spawn-proofing, build steps, setting up. It is free text and a checkbox. Gathering belongs in the plan. A task that names items ("Find 20 slimeblocks") is allowed, but nothing turns it into a resource.
 - **Progress.** Gathering and tasks are shown side by side and never blended into one number, because items and tasks are different units. Both must be complete before Seam says "ready to mark done".
-- **Order.** Tasks are listed in the order they were written, everywhere: on the project page, through `/api/v1` to the mod, and where a new task is added (at the bottom). Ticking a task doesn't move it. *(Until 2026-11-29 the page sorted open tasks first and then A→Z, while the mod got creation order.)*
+- **Order.** The player arranges it (MCO-736, decided 2026-12-04). Tasks and the Gathering block are one ordered PLAN panel. A project nobody has arranged reads gathering first, then the tasks in the order they were written; a new task goes to the bottom of the plan. Arrange mode gives every task and the Gathering block up and down buttons (no drag), each press one request, and "Done arranging" leaves it. Ticking a task doesn't move it; done tasks fold into one line ("6 done: …" with Show) outside Arrange. `/api/v1` lists the tasks in the same order with gathering left out. Stored as `action_task.position` (dense per project) and `projects.gathering_position` (how many tasks come before the block).
 - **A project with only tasks** is a supported kind of project.
-- **Open (MCO-611):** where tasks sit on a page whose spine is the plan. Some come before gathering (site prep) and some after (build steps), so a fixed section at either end is wrong for half of them. How a player reorders tasks is also open.
+- **Decision (MCO-611, MCO-736):** tasks sit in the plan, not in a section at the foot of the page. Some come before gathering (site prep) and some after (build steps), so the player decides where the Gathering block sits among them. The group subheads inside the block (Comes first, Worth a farm, Collect from farms, Gather/Hunt/Smelt/Craft) are sentence case, because the panel has one uppercase label.
 
 ### Quantities count in shulker boxes (Q5)
 

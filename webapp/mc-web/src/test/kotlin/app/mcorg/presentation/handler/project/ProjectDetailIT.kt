@@ -89,7 +89,7 @@ class ProjectDetailIT : WithUser() {
         val body = response.bodyAsText()
         // Unified surface: always shows plan-resource-table (definition table) + lens pills
         assertContains(body, "plan-resource-table")
-        assertContains(body, "plan-task-section")
+        assertContains(body, "plan-panel")
     }
 
     /**

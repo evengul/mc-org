@@ -11,6 +11,7 @@ import app.mcorg.pipeline.failure.AppFailure
 import app.mcorg.pipeline.task.commonsteps.CountActionTasksInProjectWithTaskIdStep
 import app.mcorg.pipeline.task.commonsteps.CountCompletedActionTasksStep
 import app.mcorg.pipeline.task.commonsteps.GetActionTaskStep
+import app.mcorg.pipeline.project.respondGatheringPlannerContent
 import app.mcorg.presentation.handler.handlePipeline
 import app.mcorg.presentation.hxOutOfBands
 import app.mcorg.presentation.templated.dsl.taskRowFragment
@@ -36,15 +37,9 @@ suspend fun ApplicationCall.handleCreateActionTask() {
     val projectId = this.getProjectId()
 
     handlePipeline(
-        onSuccess = {
-            respondHtml(
-                taskRowFragment(worldId, projectId, it.task) +
-                createHTML().div {
-                    hxOutOfBands("delete:#task-list-empty")
-                } +
-                taskProgressOobFragment(it.completedTasksInProject, it.totalTasksInProject)
-            )
-        },
+        // The whole plan, not a row: a new task goes to the bottom of the plan, and which end of
+        // the Gathering block that is depends on where the player has put it (MCO-736).
+        onSuccess = { respondGatheringPlannerContent() },
     ) {
         val name = ValidateCreateActionTaskInputStep.run(parameters)
         val taskId = CreateActionTaskStep(projectId).run(name)
@@ -67,14 +62,15 @@ private data class CreateActionTaskStep(val projectId: Int) : Step<String, AppFa
         return DatabaseSteps.update<String>(
             sql = SafeSQL.insert(
                 """
-                INSERT INTO action_task (project_id, name, completed)
-                VALUES (?, ?, FALSE)
+                INSERT INTO action_task (project_id, name, completed, position)
+                VALUES (?, ?, FALSE, (SELECT COALESCE(MAX(position) + 1, 0) FROM action_task WHERE project_id = ?))
                 RETURNING id
             """.trimIndent()
             ),
             parameterSetter = { statement, name ->
                 statement.setInt(1, projectId)
                 statement.setString(2, name)
+                statement.setInt(3, projectId)
             }
         ).process(input)
     }

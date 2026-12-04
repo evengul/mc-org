@@ -23,6 +23,8 @@ data class Project(
     val decommissionedAt: ZonedDateTime? = null,
     /** Anything collected or any task done: what turns an open project from planned to building (MCO-579). */
     val started: Boolean = false,
+    /** How many of the project's tasks come before the Gathering block in its plan (MCO-736). */
+    val gatheringPosition: Int = 0,
     val createdAt: ZonedDateTime,
     val updatedAt: ZonedDateTime
 ) {

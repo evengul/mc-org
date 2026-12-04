@@ -32,9 +32,14 @@ fun FlowContent.taskList(
     }
 }
 
-fun LI.taskRowItem(worldId: Int, projectId: Int, task: ActionTask) {
+/**
+ * [leading] is drawn first inside the row: the plan's Arrange buttons (MCO-736), which belong to the
+ * row's own `li` because a row's attributes cannot be set once something has been written in it.
+ */
+fun LI.taskRowItem(worldId: Int, projectId: Int, task: ActionTask, leading: (FlowContent.() -> Unit)? = null) {
     classes = setOf("task-row")
     id = "task-row-${task.id}"
+    leading?.invoke(this)
     label("task-row__label") {
         input(type = InputType.checkBox, classes = "task-checkbox") {
             id = "task-${task.id}-complete"
@@ -81,9 +86,10 @@ fun FlowContent.addTaskInline(worldId: Int, projectId: Int) {
         form(classes = "add-task-inline__form") {
             id = "add-task-form"
             attributes["hx-post"] = "/worlds/$worldId/projects/$projectId/tasks"
-            attributes["hx-target"] = "#task-list"
-            // The list loads oldest first, so a new task belongs at the bottom.
-            attributes["hx-swap"] = "beforeend"
+            // The answer is the whole plan: a new task goes to the bottom of it, and where that is
+            // depends on where the Gathering block sits (MCO-736).
+            attributes["hx-target"] = "#project-content"
+            attributes["hx-swap"] = "outerHTML"
             hxOnSuccess("this.reset(); this.classList.remove('add-task-inline--visible');")
             input(type = InputType.text, classes = "add-task-inline__input") {
                 name = "name"
