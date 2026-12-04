@@ -102,6 +102,23 @@ class DrillViewTest {
     }
 
     @Test
+    fun `heading is an h2 naming the chain with one muted sentence and no glyph labels`() {
+        val tree = TargetTree(
+            item = item("hopper", "Hopper (Block)"),
+            quantityIfAlone = 64,
+            craftsIfAlone = 64,
+            status = PlanNodeStatus.RAW_GATHER,
+            source = mine,
+        )
+        val html = drillChainFragment(testProject(), tree, emptyMap(), stackSizes = StackSizes.UNKNOWN)
+
+        assertContains(html, """<h2 class="drill-intro__title">Hopper chain</h2>""")
+        assertContains(html, "As if you gathered Hopper on its own. Press ⇄ on a step to choose another source.")
+        assertFalse(html.contains("&lt; Back") || html.contains("< Back"), "No < glyph: $html")
+        assertFalse(html.contains("(Block)"), "Kind suffix stays out of the heading")
+    }
+
+    @Test
     fun `fragment contains back-to-plan button linking to list lens fragment`() {
         val tree = TargetTree(
             item = item("iron_ingot", "Iron Ingot"),
@@ -113,7 +130,7 @@ class DrillViewTest {
         val html = drillChainFragment(testProject(worldId = 3, projectId = 7), tree, emptyMap(), stackSizes = StackSizes.UNKNOWN)
 
         assertContains(html, "detail-content?lens=list")
-        assertContains(html, "Back to plan")
+        assertContains(html, "Back to the plan")
     }
 
     @Test
@@ -312,7 +329,7 @@ class DrillViewTest {
         }
 
         assertContains(html, "drill-chain")
-        assertContains(html, "Back to plan")
+        assertContains(html, "Back to the plan")
         assertContains(html, "Iron Ingot")
         // Back-to-plan returns to the list lens of this project.
         assertContains(html, "/worlds/3/projects/7?lens=list")
@@ -455,7 +472,7 @@ class DrillViewTest {
 
         assertTrue(html.contains("id=\"project-content\""),
             "Expected id='project-content' in fallback: $html")
-        assertContains(html, "Back to plan")
+        assertContains(html, "Back to the plan")
         assertContains(html, "callout")
         assertContains(html, "Item not found in plan.")
     }
@@ -954,7 +971,7 @@ class DrillViewTest {
     }
 
     // -------------------------------------------------------------------------
-    // activeChoicesPanel — "Active choices" panel
+    // activeChoicesPanel — "Your choices" panel
     // -------------------------------------------------------------------------
 
     /** Builds a graph containing a MinecraftTag "#minecraft:planks" with two members. */
@@ -996,12 +1013,12 @@ class DrillViewTest {
         val html = drillChainFragment(testProject(), tree, emptyMap(), graph = planksTagGraph(), assumptions = listOf(assumed), stackSizes = StackSizes.UNKNOWN)
 
         assertContains(html, "active-choices")
-        assertContains(html, "Any Planks → Oak Planks")
+        assertContains(html, "Any Planks: Oak Planks")
         assertContains(html, "answered for you")
         assertContains(html, "/sources?node=%23minecraft%3Aplanks")
-        assertContains(html, "⇄ Edit")
+        assertContains(html, "Edit")
         // There is no override to delete — Clear would send a DELETE for a row that does not exist.
-        assertFalse(html.contains("× Clear"), "An assumption has nothing to clear: $html")
+        assertFalse(html.contains("Clear"), "An assumption has nothing to clear: $html")
         assertFalse(html.contains("#minecraft:"), "No raw tag id in user-facing copy: $html")
     }
 
@@ -1021,7 +1038,7 @@ class DrillViewTest {
         val html = drillChainFragment(testProject(), tree, emptyMap(), overrides = overrides, graph = graph, stackSizes = StackSizes.UNKNOWN)
 
         assertContains(html, "active-choices")
-        assertContains(html, "Active choices")
+        assertContains(html, "Your choices")
         // Item name appears in row label
         assertContains(html, "Iron Ingot")
     }
@@ -1070,7 +1087,7 @@ class DrillViewTest {
         assertContains(html, "Any Planks")
         // Member name in label after arrow
         assertContains(html, "Oak Planks")
-        assertContains(html, "→")
+        assertFalse(html.contains("→"), "No arrow glyph in the choices label")
     }
 
     @Test
@@ -1226,7 +1243,7 @@ class DrillViewTest {
 
         // Panel must be present — this was the bug: on full-page load it was missing.
         assertTrue(html.contains("active-choices"), "Active choices panel must render on full-page ?drill= load when overrides exist")
-        assertContains(html, "Active choices")
+        assertContains(html, "Your choices")
         assertContains(html, "Iron Ingot")
     }
 

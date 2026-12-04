@@ -113,7 +113,7 @@ class PlanChainIT : WithUser() {
         // Fragment always replaces #project-content
         assertContains(body, "project-content")
         // Back-to-plan button is always rendered
-        assertContains(body, "Back to plan")
+        assertContains(body, "Back to the plan")
         // Fallback callout is rendered (plan derivation failed — no graph)
         assertContains(body, "callout")
     }
@@ -133,7 +133,7 @@ class PlanChainIT : WithUser() {
         assertEquals(HttpStatusCode.OK, response.status)
         val body = response.bodyAsText()
         assertContains(body, "project-content")
-        assertContains(body, "Back to plan")
+        assertContains(body, "Back to the plan")
         assertContains(body, "callout")
     }
 

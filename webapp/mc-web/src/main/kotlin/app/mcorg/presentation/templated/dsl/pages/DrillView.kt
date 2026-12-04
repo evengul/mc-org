@@ -1,5 +1,6 @@
 package app.mcorg.presentation.templated.dsl.pages
 
+import app.mcorg.presentation.templated.dsl.itemKind
 import app.mcorg.presentation.templated.dsl.itemName
 import app.mcorg.presentation.templated.dsl.sectionHeading
 import app.mcorg.presentation.templated.dsl.emptyNote
@@ -89,10 +90,13 @@ fun FlowContent.drillChainContent(
             attributes["hx-target"] = "#project-content"
             attributes["hx-swap"] = "outerHTML"
             attributes["hx-push-url"] = listPageUrl
-            +"< Back to plan"
+            +"Back to the plan"
         }
-        sectionHeading {
-            +"$targetName chain, if gathered alone · tap ⇄ to re-pin"
+    }
+    div("drill-intro") {
+        h2("drill-intro__title") { +"${itemKind(targetName).first} chain" }
+        p("section__subtitle") {
+            +"As if you gathered ${itemKind(targetName).first} on its own. Press ⇄ on a step to choose another source."
         }
     }
 
@@ -229,7 +233,7 @@ fun drillNotFoundFragment(project: Project, reason: String): String = createHTML
             attributes["hx-target"] = "#project-content"
             attributes["hx-swap"] = "outerHTML"
             attributes["hx-push-url"] = listPageUrl
-            +"< Back to plan"
+            +"Back to the plan"
         }
     }
 
@@ -512,7 +516,7 @@ fun FlowContent.activeChoicesPanel(
 
     div("active-choices") {
         id = "active-choices"
-        sectionHeading("Active choices", classes = "active-choices__label")
+        sectionHeading("Your choices", classes = "active-choices__label")
 
         div("active-choices__list") {
             // Source pins
@@ -533,7 +537,7 @@ fun FlowContent.activeChoicesPanel(
             for ((tagId, memberItemId) in overrides.tagMember) {
                 val tagName = resolveItemName(tagId, graph)
                 val memberName = resolveItemName(memberItemId, graph)
-                val label = "$tagName → $memberName"
+                val label = "$tagName: $memberName"
                 val slug = tagId.replace(Regex("[^a-zA-Z0-9]"), "-")
                 val encodedNodeId = encodeId(tagId)
                 val pickerSlotId = "panel-picker-$slug"
@@ -554,7 +558,7 @@ fun FlowContent.activeChoicesPanel(
                 val pickerUrl = "/worlds/$worldId/projects/$projectId/plan/chain/$encodedTargetId/sources?node=$encodedNodeId"
 
                 activeChoiceRow(
-                    "${assumption.tagName} → ${assumption.memberName} · answered for you",
+                    "${assumption.tagName}: ${assumption.memberName} · answered for you",
                     pickerSlotId, pickerUrl, clearUrl = null,
                 )
             }
@@ -577,7 +581,7 @@ private fun FlowContent.activeChoiceRow(
                 attributes["hx-get"] = pickerUrl
                 attributes["hx-target"] = "#$pickerSlotId"
                 attributes["hx-swap"] = "innerHTML"
-                +"⇄ Edit"
+                +"Edit"
             }
             if (clearUrl != null) {
                 ghostButton(small = true, classes = "active-choice__clear") {
@@ -585,7 +589,7 @@ private fun FlowContent.activeChoiceRow(
                     attributes["hx-delete"] = clearUrl
                     attributes["hx-target"] = "#project-content"
                     attributes["hx-swap"] = "outerHTML"
-                    +"× Clear"
+                    +"Clear"
                 }
             }
         }
