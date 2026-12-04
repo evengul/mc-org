@@ -114,7 +114,9 @@
    The focus half is not a nicety: keyboard reaches the button by focus and never by hover,
    so without it the preview does not exist for anyone tabbing through the panel. */
 .plan-farm-scale__item:has(.plan-farm-scale__dismiss:hover) > :not(.plan-farm-scale__dismiss),
-.plan-farm-scale__item:has(.plan-farm-scale__dismiss:focus-visible) > :not(.plan-farm-scale__dismiss) {
+.plan-farm-scale__item:has(.plan-farm-scale__dismiss:hover) .item-name__name,
+.plan-farm-scale__item:has(.plan-farm-scale__dismiss:focus-visible) > :not(.plan-farm-scale__dismiss),
+.plan-farm-scale__item:has(.plan-farm-scale__dismiss:focus-visible) .item-name__name {
     text-decoration: line-through;
     color: var(--text-muted);
 }
