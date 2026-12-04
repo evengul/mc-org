@@ -524,6 +524,51 @@ a.rmg-node:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-mut
 
 .rmg-handstrip__link:hover { text-decoration: underline; }
 
+/* The phone's goal cards (MCO-728): hidden until the breakpoint swaps them for the graph. */
+.rmg-phone {
+    display: none;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+.rmg-phone__line { margin: 0; font-size: 12px; }
+
+.rmg-phonecard {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    min-height: 44px;
+    padding: var(--space-3) 14px;
+    background: var(--bg-surface);
+    border: 1.5px solid var(--border-strong);
+    border-radius: var(--radius);
+    font-family: var(--font-ui);
+    text-decoration: none;
+    color: var(--text-primary);
+}
+
+a.rmg-phonecard:hover { border-color: var(--text-muted); }
+a.rmg-phonecard:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-muted); }
+
+.rmg-phonecard .rmg-node__title { font-size: 15px; line-height: 1.25; }
+.rmg-phonecard__state { font-size: 11px; }
+.rmg-phonecard__largest { font-size: 12px; line-height: 1.4; }
+
+/* The closing by-hand node, dashed as the graph's is. */
+.rmg-phonehand {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-height: 44px;
+    padding: var(--space-3) 14px;
+    background: var(--bg-surface);
+    border: 1px dashed var(--border-strong);
+    border-radius: var(--radius);
+    font-family: var(--font-ui);
+}
+
+.rmg-phonehand .rmg-node__title { font-size: 13px; }
+
 .rmg-panelrow {
     display: flex;
     gap: var(--space-4);
@@ -727,42 +772,11 @@ a.rmg-panelrow__card:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--
 @media (max-width: 768px) {
     .rmg-section { padding: var(--space-4); }
 
-    /* The graph panel becomes a plain vertical list: absolute positioning is dropped,
-       the SVG is hidden, and the nodes fall back into document order — which is
-       already sequence-then-supply. */
-    .rmg-panel {
-        width: 100% !important;
-        height: auto !important;
-        background-image: none;
-        display: flex;
-        flex-direction: column;
-        gap: var(--space-2);
-        padding: var(--space-3);
-        overflow-x: visible;
-    }
-
-    .rmg-panel__edges,
-    .rmg-group__rule,
-    .rmg-band-caption { display: none; }
-
-    .rmg-group {
-        position: static;
-        width: auto;
-        padding-top: var(--space-2);
-    }
-
-    .rmg-node {
-        position: static !important;
-        left: auto !important;
-        top: auto !important;
-        width: 100% !important;
-        height: auto !important;
-        min-height: 44px;
-    }
+    /* The graph is not drawn on a phone (MCO-728): a card per goal stands where it was. */
+    .rmg-graph .rmg-wide { display: none; }
+    .rmg-phone { display: flex; }
 
     .rmg-grid { grid-template-columns: 1fr; }
-
-    .rmg-panel__note { position: static; width: auto !important; }
 
     /* 5C: the panels stack, each keeping its bar on the shared scale. */
     .rmg-panelrow { flex-direction: column; }

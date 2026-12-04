@@ -165,6 +165,8 @@ Every project in a world is reachable from the roadmap:
 
 Below the graph: **SET BY HAND**, the orders a player chose. A loop the player settled and an ordering the player added are listed together, with "Add ordering" in the panel, and a line under the label says how many orderings come from farm output.
 
+**On a phone** (below 768 px) a card per goal stands in for the supply graph: the goal's state, what farms and hand supply, and its three largest suppliers, then a closing "By hand" node. The graph is drawn from 768 px up.
+
 **Empty world**: the shared world empty state below, not a roadmap-specific one.
 
 *(Until mc-org PR 500, 2026-10-05, the roadmap also had a Table view toggle. It was removed; the graph's TO BUILD list carries the ARIA table roles the table had stood in for.)*

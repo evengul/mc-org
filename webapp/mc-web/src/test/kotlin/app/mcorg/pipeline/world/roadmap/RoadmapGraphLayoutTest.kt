@@ -67,6 +67,36 @@ class RoadmapGraphLayoutTest {
     private fun producer(id: Int, name: String, items: Long, edges: Int = 1) =
         RoadmapGraphLayout.Producer(id, name, items, edges)
 
+    // ---- the phone's cards (MCO-728) -------------------------------------------------
+
+    @Test
+    fun `a goal's largest suppliers are its three biggest farms in the order the ropes rank them`() {
+        val farms = listOf(
+            node(1, "Small farm", ProjectState.DONE),
+            node(2, "Big farm", ProjectState.DONE),
+            node(3, "Mid farm", ProjectState.DONE),
+            node(4, "Tiny farm", ProjectState.DONE),
+        )
+        val goal = node(10, "Storage System", layer = 1)
+        val world = roadmap(
+            farms + goal,
+            farms.map { edge(goal, it, "Cobblestone", 100) },
+        )
+        val producers = listOf(
+            RoadmapGraphLayout.Producer(1, "Small farm", 84_193, 1, itemsByTerminal = mapOf(10 to 84_193L)),
+            RoadmapGraphLayout.Producer(2, "Big farm", 310_143, 1, itemsByTerminal = mapOf(10 to 310_143L)),
+            RoadmapGraphLayout.Producer(3, "Mid farm", 100_000, 1, itemsByTerminal = mapOf(10 to 100_000L)),
+            RoadmapGraphLayout.Producer(4, "Tiny farm", 3_461, 1, itemsByTerminal = mapOf(10 to 3_461L)),
+        )
+
+        val graph = assertNotNull(RoadmapGraphLayout.of(world, producers, null))
+
+        assertEquals(
+            listOf("Big farm" to 310_143L, "Mid farm" to 100_000L, "Small farm" to 84_193L),
+            graph.largestSuppliers.getValue(10).map { it.name to it.items },
+        )
+    }
+
     // ---- the words (MCO-726) ---------------------------------------------------------
 
     @Test

@@ -551,7 +551,8 @@ private fun FlowContent.graphSection(view: RoadmapGraphView) {
             // (MCO-571), and its line weight is the per-panel rank MCO-566 shipped. Inside the graph
             // every label is sentence case (MCO-726).
             sectionHeading { +"SUPPLY" }
-            span("rmg-legend") {
+            // The legend explains lines a phone does not draw (MCO-728).
+            span("rmg-legend rmg-wide") {
                 span("rmg-legend__key") {
                     span("rmg-swatch rmg-swatch--line") {}
                     +"supplying now"
@@ -565,7 +566,8 @@ private fun FlowContent.graphSection(view: RoadmapGraphView) {
             }
         }
 
-        graphPanel(view, graph)
+        phoneGoalCards(view, graph)
+        div("rmg-wide") { graphPanel(view, graph) }
         splitNote(view)?.let { note ->
             details("rmg-graph__note") {
                 summary { +"How the hand list splits" }
@@ -576,6 +578,75 @@ private fun FlowContent.graphSection(view: RoadmapGraphView) {
         view.manualEdgeNote?.let { note ->
             div("callout callout--info") {
                 div("callout__body") { +note }
+            }
+        }
+    }
+}
+
+/**
+ * Below 768 px a card per goal stands where the graph is (MCO-728): the graph unpicked into a column
+ * of every node was 1,804 px of a 5,280 px page. Both are in the markup and the breakpoint picks;
+ * the cards are hidden above it, and the graph below it.
+ *
+ * Each card says what its goal gets from farms and from hand, and names the three farms that send
+ * the most, in the order the graph's ropes rank them ([RoadmapGraphLayout.Graph.largestSuppliers]).
+ */
+private fun FlowContent.phoneGoalCards(view: RoadmapGraphView, graph: Graph) {
+    div("rmg-phone") {
+        p("rmg-phone__line rmg-tone-muted") { +"What feeds each goal. The graph is drawn on a wider screen." }
+        view.terminals.forEachIndexed { index, terminal ->
+            val stats = view.terminalStats[terminal.projectId]
+            a(classes = "rmg-phonecard") {
+                href = "/worlds/${view.roadmap.worldId}/projects/${terminal.projectId}"
+                span("rmg-node__eyebrow rmg-tone-muted") { +"Goal ${index + 1} of ${view.finalProjectCount}" }
+                div("rmg-node__title") { +terminal.projectName }
+                div("rmg-phonecard__state rmg-tone-muted") {
+                    +listOfNotNull(
+                        RoadmapToBuild.stateLabel(terminal.state, terminal.projectId in view.started),
+                        stats?.percentComplete?.takeIf { it > 0 }?.let { "$it%" },
+                    ).joinToString(" · ")
+                }
+                if (stats != null) {
+                    val feeders = view.toBuild.feedersByTerminal[terminal.projectId] ?: 0
+                    if (stats.farms == 0 && stats.percentComplete == 0) {
+                        div("rmg-phonecard__state rmg-tone-muted") {
+                            +if (feeders == 0) "Not started. No farm feeds it." else "Not started. $feeders of the ${view.toBuild.rows.size} farms to build feed it."
+                        }
+                    }
+                    div("rmg-deflist rmg-phonecard__facts") {
+                        if (stats.farms > 0) {
+                            span("rmg-deflist__key") { +"From ${stats.farms} ${if (stats.farms == 1) "farm" else "farms"}" }
+                            span { +RoadmapGraphLayout.format(stats.fromFarms) }
+                        }
+                        span("rmg-deflist__key") { +"By hand now" }
+                        span { +RoadmapGraphLayout.format(stats.byHand) }
+                        stats.split?.takeIf { it.upcoming > 0 }?.let { split ->
+                            span("rmg-deflist__key rmg-deflist__key--sub") { +"from upcoming farms" }
+                            span("rmg-tone-muted") { +RoadmapGraphLayout.format(split.upcoming) }
+                            span("rmg-deflist__key rmg-deflist__key--sub") { +"by hand after them" }
+                            span("rmg-tone-muted") { +RoadmapGraphLayout.format(split.eitherWay) }
+                        }
+                    }
+                    graph.largestSuppliers[terminal.projectId]?.takeIf { it.isNotEmpty() }?.let { largest ->
+                        div("rmg-phonecard__largest") {
+                            span("rmg-tone-muted") { +"Largest: " }
+                            +largest.joinToString(", ") { "${it.name} ${RoadmapGraphLayout.format(it.items)}" }
+                        }
+                    }
+                }
+            }
+        }
+        view.handTotals?.let { hand ->
+            div("rmg-phonehand") {
+                div("rmg-node__title") {
+                    +if (view.terminals.size > 1) "By hand, all ${RoadmapToBuild.countWord(view.terminals.size)}" else "By hand"
+                }
+                div("rmg-node__sub rmg-tone-muted") {
+                    +"${RoadmapGraphLayout.format(hand.items)} items · ${hand.materials} materials"
+                }
+                RoadmapGraphLayout.upcomingShareOf(hand)?.let { share ->
+                    div("rmg-node__sub rmg-tone-amber") { +"$share% of it will come from upcoming farms" }
+                }
             }
         }
     }

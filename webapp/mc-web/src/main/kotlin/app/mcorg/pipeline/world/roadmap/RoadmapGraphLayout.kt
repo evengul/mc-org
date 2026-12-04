@@ -104,6 +104,9 @@ object RoadmapGraphLayout {
      */
     const val TOP_PER_GROUP = 3
 
+    /** Suppliers a phone goal card names (MCO-728). */
+    const val LARGEST_SUPPLIERS = 3
+
     private const val GROUP_HEADER_OFFSET = 16
     private const val PANEL_BOTTOM_PADDING = 20
     private const val CAPTION_GAP = 10
@@ -280,7 +283,16 @@ object RoadmapGraphLayout {
         val bundled: Boolean,
         /** Where a panel's explanatory note sits, when it fits inside the panel at all. */
         val note: BandNote? = null,
+        /**
+         * Each drawn goal's three largest suppliers, by project id (MCO-728): the phone's goal cards
+         * name them where the graph draws ropes. Ranked as the ropes are, so the same farms come
+         * first in both.
+         */
+        val largestSuppliers: Map<Int, List<Supplier>> = emptyMap(),
     )
+
+    /** One finished farm's share of one goal, as a phone card names it. */
+    data class Supplier(val projectId: Int, val name: String, val items: Long)
 
     data class BandCaption(val text: String, val x: Int, val y: Int)
 
@@ -493,6 +505,15 @@ object RoadmapGraphLayout {
         }
 
         // --- edges and intake rails ----------------------------------------------------------
+        val largestSuppliers = drawnTerminals.associate { terminal ->
+            terminal.projectId to feeders
+                .filter { (node, _) -> node.kind == NodeKind.SUPPLY }
+                .mapNotNull { (node, split) ->
+                    split[terminal.projectId]?.takeIf { it > 0 }?.let { Supplier(node.projectId!!, node.title, it) }
+                }
+                .sortedByDescending { it.items }
+                .take(LARGEST_SUPPLIERS)
+        }
         val rails = drawnTerminals.map { terminal ->
             railFor(terminal, terminalTops.getValue(terminal.projectId), terminalHeight, feeders)
         }
@@ -533,6 +554,7 @@ object RoadmapGraphLayout {
             height = height,
             bandCaption = caption,
             bundled = bundledAny,
+            largestSuppliers = largestSuppliers,
         )
     }
 

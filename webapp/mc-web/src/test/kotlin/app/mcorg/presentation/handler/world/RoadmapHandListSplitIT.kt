@@ -102,7 +102,7 @@ class RoadmapHandListSplitIT : WithUser() {
 
             val body = client.get("/worlds/$worldId/roadmap") { addAuthCookie(this) }.bodyAsText()
 
-            val panel = body.substringAfter("Goal 1 of 1").substringBefore("</a>")
+            val panel = body.substringAfter("class=\"rmg-wide\"").substringAfter("Goal 1 of 1").substringBefore("</a>")
             assertContains(panel, "by hand now")
             assertContains(panel, ">100<")
             assertContains(panel, "upcoming")
@@ -111,6 +111,32 @@ class RoadmapHandListSplitIT : WithUser() {
             assertContains(panel, ">20<")
             assertContains(body, "80% of it will come from upcoming farms")
             assertContains(body, "80 will come from upcoming farms once the farm you're building is finished")
+
+            deleteWorld(worldId)
+        }
+
+    /** MCO-728: below 768 px a card per goal stands in for the graph, and says the same numbers. */
+    @Test
+    fun `a goal has a phone card with its figures, its largest supplier and the closing by-hand node`() =
+        testApplication {
+            setupRoutes()
+            val (worldId, storage) = world("Phone Cards World")
+
+            val body = client.get("/worlds/$worldId/roadmap") { addAuthCookie(this) }.bodyAsText()
+
+            assertContains(body, "What feeds each goal. The graph is drawn on a wider screen.")
+            val card = body.substringAfter("class=\"rmg-phonecard\"").substringBefore("</a>")
+            assertContains(card, "href=\"/worlds/$worldId/projects/$storage\"")
+            assertContains(card, "Goal 1 of 1")
+            assertContains(card, "Storage System")
+            assertContains(card, "From 1 farm")
+            assertContains(card, "By hand now")
+            assertContains(card, "from upcoming farms")
+            assertContains(card, "by hand after them")
+            assertContains(card, "Largest: ")
+            assertContains(card, "Log Farm 16")
+            assertContains(body.substringAfter("rmg-phonehand"), "80% of it will come from upcoming farms")
+            assertContains(body, "rmg-wide", message = "the graph is still drawn, for a wider screen")
 
             deleteWorld(worldId)
         }
@@ -130,7 +156,7 @@ class RoadmapHandListSplitIT : WithUser() {
 
         val body = client.get("/worlds/$worldId/roadmap") { addAuthCookie(this) }.bodyAsText()
 
-        val panel = body.substringAfter("Goal 1 of 1").substringBefore("</a>")
+        val panel = body.substringAfter("class=\"rmg-wide\"").substringAfter("Goal 1 of 1").substringBefore("</a>")
         assertContains(panel, "by hand now")
         assertContains(panel, ">100<", message = "the hand list itself does not move: it was always gathered by hand")
         assertFalse(panel.contains("upcoming"), "nothing left to build promises anything")
