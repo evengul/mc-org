@@ -45,7 +45,7 @@ object IdeaCategorySchemas {
 
     /** Videos, schematic downloads, forum threads — wherever this design came from. */
     private fun IdeaCategorySchemaBuilder.references() = listField("references") {
-        label = "Reference Links"
+        label = "Reference links"
         itemLabel = "Link"
         helpText = "Comma-separated URLs"
     }
@@ -56,9 +56,9 @@ object IdeaCategorySchemas {
     private fun IdeaCategorySchemaBuilder.sizeField() = structField("size") {
         label = "Size (X × Y × Z)"
         fields {
-            numberField("x") { label = "X Dimension" }
-            numberField("y") { label = "Y Dimension" }
-            numberField("z") { label = "Z Dimension" }
+            numberField("x") { label = "X dimension" }
+            numberField("y") { label = "Y dimension" }
+            numberField("z") { label = "Z dimension" }
         }
     }
 
@@ -99,20 +99,20 @@ object IdeaCategorySchemas {
 
     val STORAGE = ideaCategory(IdeaCategory.STORAGE) {
         selectField("storageType") {
-            label = "Storage Type"
+            label = "Storage type"
             filterable = true
             options = listOf(
-                SearchableSelectOption(value = "complete_system", label = "Complete System"),
-                SearchableSelectOption(value = "box_loader", label = "Box Loader"),
-                SearchableSelectOption(value = "box_unloader", label = "Box Unloader"),
-                SearchableSelectOption(value = "box_sorter", label = "Box Sorter"),
-                SearchableSelectOption(value = "item_transport", label = "Item Transport"),
-                SearchableSelectOption(value = "fixed_item_sorter", label = "Fixed Item Sorter"),
-                SearchableSelectOption(value = "multi_item_sorter", label = "Multi Item Sorter"),
-                SearchableSelectOption(value = "unstackable_sorter", label = "Unstackable Sorter"),
-                SearchableSelectOption(value = "chest_hall", label = "Chest Hall"),
-                SearchableSelectOption(value = "bulk_storage", label = "Bulk Storage"),
-                SearchableSelectOption(value = "temporary_storage", label = "Temporary Storage"),
+                SearchableSelectOption(value = "complete_system", label = "Complete system"),
+                SearchableSelectOption(value = "box_loader", label = "Box loader"),
+                SearchableSelectOption(value = "box_unloader", label = "Box unloader"),
+                SearchableSelectOption(value = "box_sorter", label = "Box sorter"),
+                SearchableSelectOption(value = "item_transport", label = "Item transport"),
+                SearchableSelectOption(value = "fixed_item_sorter", label = "Fixed item sorter"),
+                SearchableSelectOption(value = "multi_item_sorter", label = "Multi item sorter"),
+                SearchableSelectOption(value = "unstackable_sorter", label = "Unstackable sorter"),
+                SearchableSelectOption(value = "chest_hall", label = "Chest hall"),
+                SearchableSelectOption(value = "bulk_storage", label = "Bulk storage"),
+                SearchableSelectOption(value = "temporary_storage", label = "Temporary storage"),
                 SearchableSelectOption(value = "peripheral", label = "Peripheral"),
                 SearchableSelectOption(value = "other", label = "Other"),
             )
@@ -128,18 +128,18 @@ object IdeaCategorySchemas {
 
     val CART_TECH = ideaCategory(IdeaCategory.CART_TECH) {
         selectField("cartTechType") {
-            label = "Cart Tech Type"
+            label = "Cart tech type"
             filterable = true
             required = true
             options = listOf(
                 SearchableSelectOption(value = "storage", label = "Storage"),
                 SearchableSelectOption(value = "transport", label = "Transport"),
                 SearchableSelectOption(value = "computational", label = "Computational"),
-                SearchableSelectOption(value = "farm_collection", label = "Farm Collection"),
-                SearchableSelectOption(value = "furnace_arrays", label = "Furnace Arrays"),
-                SearchableSelectOption(value = "item_whitelisters", label = "Item Whitelisters"),
-                SearchableSelectOption(value = "loading_unloading", label = "Loading/Unloading"),
-                SearchableSelectOption(value = "stackers_unstackers", label = "Stackers and Unstackers"),
+                SearchableSelectOption(value = "farm_collection", label = "Farm collection"),
+                SearchableSelectOption(value = "furnace_arrays", label = "Furnace arrays"),
+                SearchableSelectOption(value = "item_whitelisters", label = "Item whitelisters"),
+                SearchableSelectOption(value = "loading_unloading", label = "Loading/unloading"),
+                SearchableSelectOption(value = "stackers_unstackers", label = "Stackers and unstackers"),
                 SearchableSelectOption(value = "stationary", label = "Stationary"),
                 SearchableSelectOption(value = "villagers_plus_plus", label = "Villagers++"),
                 SearchableSelectOption(value = "other", label = "Other"),
@@ -156,14 +156,14 @@ object IdeaCategorySchemas {
 
     val TNT = ideaCategory(IdeaCategory.TNT) {
         selectField("tntType") {
-            label = "TNT Type"
+            label = "TNT type"
             filterable = true
             options = listOf(
-                SearchableSelectOption(value = "tnt_duper", label = "TNT Duper"),
-                SearchableSelectOption(value = "tnt_compressor", label = "TNT Compressor"),
-                SearchableSelectOption(value = "transport_cannon", label = "Transport Cannon"),
-                SearchableSelectOption(value = "digging_cannon", label = "Digging Cannon"),
-                SearchableSelectOption(value = "arrow_cannon", label = "Arrow Cannon"),
+                SearchableSelectOption(value = "tnt_duper", label = "TNT duper"),
+                SearchableSelectOption(value = "tnt_compressor", label = "TNT compressor"),
+                SearchableSelectOption(value = "transport_cannon", label = "Transport cannon"),
+                SearchableSelectOption(value = "digging_cannon", label = "Digging cannon"),
+                SearchableSelectOption(value = "arrow_cannon", label = "Arrow cannon"),
                 SearchableSelectOption(value = "weaponry", label = "Weaponry"),
                 SearchableSelectOption(value = "other", label = "Other"),
             )
@@ -179,17 +179,17 @@ object IdeaCategorySchemas {
 
     val SLIMESTONE = ideaCategory(IdeaCategory.SLIMESTONE) {
         selectField("slimestoneType") {
-            label = "Slimestone Type"
+            label = "Slimestone type"
             filterable = true
             options = listOf(
                 SearchableSelectOption(value = "engine", label = "Engine"),
-                SearchableSelectOption(value = "one_way_extension", label = "1-Way Extension"),
-                SearchableSelectOption(value = "two_way_extension", label = "2-Way Extension"),
-                SearchableSelectOption(value = "return_station", label = "Return Station"),
+                SearchableSelectOption(value = "one_way_extension", label = "1-way extension"),
+                SearchableSelectOption(value = "two_way_extension", label = "2-way extension"),
+                SearchableSelectOption(value = "return_station", label = "Return station"),
                 SearchableSelectOption(value = "quarry", label = "Quarry"),
                 SearchableSelectOption(value = "trencher", label = "Trencher"),
-                SearchableSelectOption(value = "world_eater", label = "World Eater"),
-                SearchableSelectOption(value = "bedrock_breaker", label = "Bedrock Breaker"),
+                SearchableSelectOption(value = "world_eater", label = "World eater"),
+                SearchableSelectOption(value = "bedrock_breaker", label = "Bedrock breaker"),
                 SearchableSelectOption(value = "other", label = "Other"),
             )
         }
@@ -204,14 +204,14 @@ object IdeaCategorySchemas {
 
     val OTHER = ideaCategory(IdeaCategory.OTHER) {
         selectField("otherType") {
-            label = "Contraption Type"
+            label = "Contraption type"
             filterable = true
             options = listOf(
-                SearchableSelectOption(value = "entity_transport", label = "Entity Transport"),
+                SearchableSelectOption(value = "entity_transport", label = "Entity transport"),
                 SearchableSelectOption(value = "furnaces", label = "Furnaces"),
                 SearchableSelectOption(value = "brewers", label = "Brewers"),
-                SearchableSelectOption(value = "instant_wires", label = "Instant Wires"),
-                SearchableSelectOption(value = "logic_computation", label = "Logic Computation"),
+                SearchableSelectOption(value = "instant_wires", label = "Instant wires"),
+                SearchableSelectOption(value = "logic_computation", label = "Logic computation"),
                 SearchableSelectOption(value = "other", label = "Other"),
             )
         }
@@ -228,7 +228,7 @@ object IdeaCategorySchemas {
         sizeField()
 
         selectField("buildStyle") {
-            label = "Build Style"
+            label = "Build style"
             filterable = true
             options = listOf(
                 SearchableSelectOption(value = "modern", label = "Modern"),
@@ -241,7 +241,7 @@ object IdeaCategorySchemas {
         }
 
         multiSelectField("materials") {
-            label = "Primary Materials"
+            label = "Primary materials"
             filterable = true
             options = listOf(
                 "Stone", "Wood", "Concrete", "Terracotta", "Glass",

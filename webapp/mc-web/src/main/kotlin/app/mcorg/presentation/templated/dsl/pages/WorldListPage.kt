@@ -226,7 +226,7 @@ private fun FlowContent.worldHero(world: World, peek: List<WorldProjectPeek>, fr
                         lucide("arrow-right", 15)
                         +"Open & add first project"
                     }
-                    linkButton(ButtonVariant.SECONDARY, href = Link.Ideas.to) { +"Open Designs" }
+                    linkButton(ButtonVariant.SECONDARY, href = Link.Ideas.to) { +"Open designs" }
                 }
             } else {
                 sectionHeading("Active projects")

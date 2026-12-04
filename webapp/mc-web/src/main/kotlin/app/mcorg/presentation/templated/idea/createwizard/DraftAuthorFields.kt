@@ -34,7 +34,7 @@ fun FlowContent.draftAuthorFields(draft: IdeaDraft, defaultName: String = "") {
     div {
         label {
             htmlFor = "draft-author-type"
-            +"Author Type"
+            +"Author type"
         }
         select(classes = "form-control") {
             id = "draft-author-type"
@@ -47,7 +47,7 @@ fun FlowContent.draftAuthorFields(draft: IdeaDraft, defaultName: String = "") {
             option {
                 value = "single"
                 selected = authorType == "single"
-                +"Single Author"
+                +"Single author"
             }
             option {
                 value = "team"

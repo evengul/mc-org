@@ -34,17 +34,17 @@ fun FlowContent.draftReviewFields(draft: IdeaDraft) {
         }
     } ?: reviewRow("Author", "(not set)")
 
-    reviewRow("Version Range", data.versionRange?.toString() ?: "(not set)")
+    reviewRow("Version range", data.versionRange?.toString() ?: "(not set)")
 
     val itemReqs = data.itemRequirements
     if (!itemReqs.isNullOrEmpty()) {
         if (itemReqs.size > 10) {
-            reviewRow("Item Requirements", "${itemReqs.size} items (${itemReqs.values.sum()} total)")
+            reviewRow("Item requirements", "${itemReqs.size} items (${itemReqs.values.sum()} total)")
         } else {
-            reviewRow("Item Requirements", itemReqs.entries.joinToString(", ") { "${it.key} ×${it.value}" })
+            reviewRow("Item requirements", itemReqs.entries.joinToString(", ") { "${it.key} ×${it.value}" })
         }
     } else {
-        reviewRow("Item Requirements", "None")
+        reviewRow("Item requirements", "None")
     }
 
     reviewRow("Category", data.category?.label() ?: "(not set)")

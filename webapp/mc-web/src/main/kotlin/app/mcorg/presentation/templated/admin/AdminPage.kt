@@ -119,7 +119,7 @@ private fun FlowContent.userManagementTable(
                 th { +"Username" }
                 th { +"Status" }
                 th { +"Joined" }
-                th { +"Last Active" }
+                th { +"Last active" }
             }
         }
         tbody {
@@ -166,7 +166,7 @@ fun TBODY.userRows(users: List<ManagedUser>) {
                 +user.joinedAt.formatAsDate()
             }
             td {
-                attributes["data-label"] = "Last Active"
+                attributes["data-label"] = "Last active"
                 +(user.lastSeen?.formatAsRelative() ?: "Never")
             }
         }
@@ -216,7 +216,7 @@ private fun FlowContent.worldManagementTable(
                 th { +"Version" }
                 th { +"Projects" }
                 th { +"Members" }
-                th { +"Created On" }
+                th { +"Created" }
                 th { +"Actions" }
             }
         }
@@ -265,7 +265,7 @@ fun TBODY.worldRows(worlds: List<ManagedWorld>) {
                 +world.members.toString()
             }
             td {
-                attributes["data-label"] = "Created On"
+                attributes["data-label"] = "Created"
                 +world.createdAt.formatAsDate()
             }
             td {

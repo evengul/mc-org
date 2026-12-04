@@ -45,7 +45,7 @@ fun FlowContent.ideaCard(idea: Idea) {
             span("badge") { +idea.category.label() }
         }
         p("idea-card__meta") {
-            +"by ${idea.author.name} • ${idea.createdAt.formatAsRelative()}"
+            +"by ${idea.author.name} · ${idea.createdAt.formatAsRelative()}"
         }
         p("idea-card__description") {
             val maxLen = 150

@@ -31,7 +31,7 @@ import org.slf4j.LoggerFactory
 
 /** A 403 the person can see: the alert under HTMX, the forbidden page on a page load. */
 internal suspend fun ApplicationCall.forbid(reason: String) =
-    respondRefusal(HttpStatusCode.Forbidden, "Not Authorized", reason, alertId = "not-authorized-error")
+    respondRefusal(HttpStatusCode.Forbidden, "Not authorized", reason, alertId = "not-authorized-error")
 
 val AdminPlugin = createRouteScopedPlugin("AdminPlugin") {
     onUnansweredCall {

@@ -27,7 +27,7 @@ suspend fun ApplicationCall.handleUpdateWorldDescription() {
                 createAlert(
                     id = "world-description-updated-success-alert",
                     type = AlertType.SUCCESS,
-                    title = "World Description Updated",
+                    title = "World description updated",
                     autoClose = true
                 )
             })

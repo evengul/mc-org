@@ -12,7 +12,7 @@ package app.mcorg.presentation.templated.idea.createwizard
  * form submits all of them at once.
  */
 enum class DraftWizardStage(val displayName: String) {
-    BASIC_INFO("Basic Info"),
+    BASIC_INFO("Basic info"),
     AUTHOR_INFO("Author"),
     VERSION_COMPATIBILITY("Version"),
     ITEM_REQUIREMENTS("Items"),

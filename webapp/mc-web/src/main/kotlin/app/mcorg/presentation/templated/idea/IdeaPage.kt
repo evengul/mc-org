@@ -66,7 +66,7 @@ private fun FlowContent.ideaDetailHeader(user: TokenProfile, idea: Idea) {
             div {
                 h1("idea-detail__name") { +idea.name }
                 p("idea-detail__meta") {
-                    +"by ${idea.author.name} • ${idea.createdAt.formatAsRelative()} • ${"★".repeat(min(idea.rating.average.toInt().coerceAtLeast(0), 5))}"
+                    +"by ${idea.author.name} · ${idea.createdAt.formatAsRelative()} · ${"★".repeat(min(idea.rating.average.toInt().coerceAtLeast(0), 5))}"
                 }
             }
             if (user.id == idea.createdBy || user.isSuperAdmin) {
@@ -124,7 +124,7 @@ private fun FlowContent.ideaDetailHeader(user: TokenProfile, idea: Idea) {
                 hxGet(Link.Ideas.single(idea.id) + "/import/select")
                 hxSwap("outerHTML")
                 type = ButtonType.button
-                +"Import to World"
+                +"Import to world"
             }
         }
     }
@@ -290,7 +290,7 @@ fun LI.ideaCommentItem(comment: Comment, canDelete: Boolean) {
                 is Comment.RatingComment -> comment.rating
                 is Comment.TextComment -> null
             }?.let { rating ->
-                span("idea-comment__rating") { +" • $rating ★" }
+                span("idea-comment__rating") { +" · $rating ★" }
             }
         }
         p("idea-comment__date") { +comment.createdAt.formatAsRelative() }
@@ -307,7 +307,7 @@ fun LI.ideaCommentItem(comment: Comment, canDelete: Boolean) {
             ghostButton(small = true) {
                 hxDeleteWithConfirm(
                     url = Link.Ideas.single(comment.ideaId) + "/comments/${comment.id}",
-                    title = "Delete Comment",
+                    title = "Delete comment",
                     confirmLabel = "Delete",
                     description = "This action cannot be undone.",
                     warning = ""

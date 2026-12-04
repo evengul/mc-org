@@ -35,7 +35,7 @@ fun DIV.versionBoundFields(supportedVersions: List<MinecraftVersion.Release>, ve
 private fun DIV.versionLowerBound(supportedVersions: List<MinecraftVersion.Release>, selectedVersion: MinecraftVersion? = null) {
     label {
         htmlFor = "version-from"
-        +"From Version"
+        +"From version"
         span("required-indicator") { +"*" }
     }
     select {
@@ -57,7 +57,7 @@ private fun DIV.versionLowerBound(supportedVersions: List<MinecraftVersion.Relea
 private fun DIV.versionUpperBound(supportedVersions: List<MinecraftVersion.Release>, selectedVersion: MinecraftVersion? = null) {
     label {
         htmlFor = "version-to"
-        +"To Version"
+        +"To version"
         span("required-indicator") { +"*" }
     }
     select {

@@ -28,7 +28,7 @@ suspend fun ApplicationCall.handleUpdateWorldName() {
                 createAlert(
                     id = "world-name-updated-success-alert",
                     type = AlertType.SUCCESS,
-                    title = "World Name Updated",
+                    title = "World name updated",
                     autoClose = true
                 )
             })

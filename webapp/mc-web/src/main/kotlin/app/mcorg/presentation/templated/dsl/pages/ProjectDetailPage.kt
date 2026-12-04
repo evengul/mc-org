@@ -688,7 +688,7 @@ fun FlowContent.gatheringPlanSections(
                 +"Counted from ${if (followed.containerCount == 1) "1 tagged chest" else "${followed.containerCount} tagged chests"}"
                 +" — counts can't be typed here. "
                 a(href = Link.Worlds.world(project.worldId).project(project.id).settings().to) {
-                    +"Change in Settings →"
+                    +"Change in settings"
                 }
             }
         } else if (plan.activityList.any { (measurements[it.item.id]?.containerCount ?: 0) > 0 }) {

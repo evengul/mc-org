@@ -103,7 +103,7 @@ fun kotlinx.html.FlowContent.worldEmptyState(worldId: Int, canCreate: Boolean) {
             div("empty-state-card__actions") {
                 linkButton(ButtonVariant.SECONDARY) {
                     href = "/ideas"
-                    +"Open Designs"
+                    +"Open designs"
                 }
             }
         }
@@ -326,7 +326,7 @@ private fun kotlinx.html.FlowContent.createProjectModal(worldId: Int) {
     // swapped into; it only has to exist, and htmx sends nothing when it does not. The form
     // itself exists on both world tabs. `#projects-view` exists only on the Projects tab,
     // which left this dialog dead on the roadmap.
-    modal(id = "create-project-modal", title = "Create Project") {
+    modal(id = "create-project-modal", title = "Create project") {
         form {
             hxPost("/worlds/$worldId/projects")
             hxTarget("this")
@@ -334,7 +334,7 @@ private fun kotlinx.html.FlowContent.createProjectModal(worldId: Int) {
             hxOnSuccess("this.reset(); this.closest('dialog')?.close()")
             label {
                 htmlFor = "create-project-name"
-                +"Project Name"
+                +"Project name"
                 span("required-indicator") { +"*" }
             }
             input(classes = "form-control") {
@@ -363,7 +363,7 @@ private fun kotlinx.html.FlowContent.createProjectModal(worldId: Int) {
             modalActions {
                 primaryButton {
                     type = ButtonType.submit
-                    +"Create Project"
+                    +"Create project"
                 }
                 ghostButton {
                     type = ButtonType.button

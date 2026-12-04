@@ -47,7 +47,7 @@ fun FlowContent.invitationRow(invitation: Invite) {
         div("invitation-row__content") {
             p("invitation-row__name") { +invitation.worldName }
             p("invitation-row__meta") {
-                +"Invited by ${invitation.fromUsername} • Role: $role • Expires ${invitation.expiresAt.formatAsExpiry()}"
+                +"Invited by ${invitation.fromUsername} · Role: $role · Expires ${invitation.expiresAt.formatAsExpiry()}"
             }
         }
         div("invitation-row__actions") {

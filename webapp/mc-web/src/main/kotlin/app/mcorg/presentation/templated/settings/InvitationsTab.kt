@@ -87,7 +87,7 @@ fun DIV.sendInvitationForm(worldId: Int) {
             div("send-invitation__actions") {
                 primaryButton {
                     type = ButtonType.submit
-                    +"Send Invitation"
+                    +"Send invitation"
                 }
             }
         }
@@ -195,7 +195,7 @@ fun FlowContent.inviteRowStart(invite: Invite) {
         }
         div("row") {
             p("subtle") { +"Sent ${invite.createdAt.formatAsRelative()}" }
-            p("subtle") { +"•" }
+            p("subtle") { +"·" }
             p("subtle") { +"Expires ${invite.expiresAt.formatAsExpiry()}" }
         }
     }

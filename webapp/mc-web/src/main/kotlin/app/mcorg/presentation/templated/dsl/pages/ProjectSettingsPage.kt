@@ -73,10 +73,10 @@ fun projectSettingsPage(user: TokenProfile, data: ProjectSettingsData): String =
                 href = Link.Worlds.world(project.worldId).project(project.id).to
                 +"← Back to ${project.name}"
             }
-            pageHeading(title = "Project Settings", subtitle = project.name)
+            pageHeading(title = "Project settings", subtitle = project.name)
             div("settings-page__sections") {
                 section(
-                    title = "Chest Counts",
+                    title = "Chest counts",
                     subtitle = "Where this project's gathered counts come from",
                     card = true,
                 ) {

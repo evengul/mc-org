@@ -114,7 +114,7 @@ internal fun AppFailure.toFailureResponse(requestUri: String, reference: String?
         // Someone reached for something that is not theirs. Rarely an attack, always worth seeing.
         is AppFailure.AuthError.NotAuthorized -> FailureResponse.Alert(
             id = "not-authorized-error",
-            title = "Not Authorized",
+            title = "Not authorized",
             message = "You do not have permission to perform this action.",
             status = HttpStatusCode.Forbidden,
             volume = FailureVolume.WARN,
@@ -123,7 +123,7 @@ internal fun AppFailure.toFailureResponse(requestUri: String, reference: String?
         // Genuinely broken.
         is AppFailure.AuthError.CouldNotCreateToken -> FailureResponse.Alert(
             id = "token-creation-error",
-            title = "Authentication Error",
+            title = "Sign-in error",
             message = "An error occurred while creating your authentication token. Please try signing in again.",
             status = HttpStatusCode.InternalServerError,
             volume = FailureVolume.ERROR,

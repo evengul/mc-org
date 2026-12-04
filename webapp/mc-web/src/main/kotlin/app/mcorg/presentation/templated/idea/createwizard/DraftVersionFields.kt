@@ -50,22 +50,22 @@ fun FlowContent.draftVersionFields(draft: IdeaDraft, supportedVersions: List<Min
             option {
                 value = "unbounded"
                 selected = selectedType == "unbounded"
-                +"All Versions"
+                +"All versions"
             }
             option {
                 value = "lowerBounded"
                 selected = selectedType == "lowerBounded"
-                +"From Version Onwards"
+                +"From a version onwards"
             }
             option {
                 value = "upperBounded"
                 selected = selectedType == "upperBounded"
-                +"Up To Version"
+                +"Up to a version"
             }
             option {
                 value = "bounded"
                 selected = selectedType == "bounded"
-                +"Specific Range"
+                +"Specific range"
             }
         }
         fieldError("versionRangeType")

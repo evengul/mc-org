@@ -25,7 +25,7 @@ fun FORM.worldNameForm(world: World) {
 
     label {
         htmlFor = "world-name-input"
-        +"World Name"
+        +"World name"
         span("required-indicator") { +"*" }
     }
     input(classes = "form-control") {
@@ -52,7 +52,7 @@ fun FORM.worldDescriptionForm(world: World) {
 
     label {
         htmlFor = "world-description-input"
-        +"World Description"
+        +"World description"
     }
     textArea(classes = "form-control") {
         name = "description"
@@ -81,7 +81,7 @@ fun FORM.worldVersionForm(world: World, supportedVersions: List<MinecraftVersion
 
     label {
         htmlFor = "world-version-select"
-        +"Game Version"
+        +"Game version"
     }
     select(classes = "form-control") {
         name = "version"
@@ -282,7 +282,7 @@ fun FORM.preferredWoodSpeciesForm(world: World) {
 
 fun DIV.generalSection(data: SettingsPageData) {
     section(
-        title = "General Settings",
+        title = "General",
         subtitle = "Configure basic settings for your world",
         card = true,
     ) {

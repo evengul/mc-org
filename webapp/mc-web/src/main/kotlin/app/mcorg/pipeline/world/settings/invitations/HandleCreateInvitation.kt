@@ -221,7 +221,7 @@ class CreateInvitationStep(
                     if (rs.next()) {
                         rs.getString("name")
                     } else {
-                        "Unknown World"
+                        "Unknown world"
                     }
                 }
             ).process(invitationId).map { worldName ->
@@ -238,7 +238,7 @@ class SendInvitationNotificationStep(
     override suspend fun process(input: CreateInvitationResult): Result<AppFailure.DatabaseError, CreateInvitationResult> {
         val notificationInput = CreateNotificationInput(
             userId = input.inviteeUserId,
-            title = "World Invitation Received",
+            title = "World invitation received",
             description = "$inviterUsername has invited you to join the world \"${input.worldName}\"",
             type = NotificationTypes.INVITATION_RECEIVED,
             link = "/worlds"

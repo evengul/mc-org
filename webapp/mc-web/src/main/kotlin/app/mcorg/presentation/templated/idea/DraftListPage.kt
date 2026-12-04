@@ -91,7 +91,7 @@ fun kotlinx.html.FlowContent.draftCard(draft: IdeaDraft) {
         div("draft-card__actions") {
             linkButton(ButtonVariant.SECONDARY, small = true) {
                 href = "/ideas/drafts/${draft.id}/edit"
-                +"Continue Editing"
+                +"Continue editing"
             }
             if (draft.sourceIdeaId != null) {
                 ghostButton(small = true) {
