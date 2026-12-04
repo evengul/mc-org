@@ -39,6 +39,7 @@ import java.sql.Types
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 @Tag("database")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -112,15 +113,17 @@ class ProjectDetailIT : WithUser() {
     }
 
     @Test
-    fun `the mobile back button goes to the roadmap, like the breadcrumb`() = testApplication {
+    fun `the phone header goes back to the roadmap and the page has no second bar`() = testApplication {
         setupRoutes()
 
         val body = client.get("/worlds/$worldId/projects/$projectId") {
             addAuthCookie(this)
         }.bodyAsText()
 
-        val backHref = Regex("""class="project-detail__back-btn" href="([^"]+)"""").find(body)?.groupValues?.get(1)
+        val backHref = Regex("""class="app-header__tap app-header__back" href="([^"]+)"""").find(body)?.groupValues?.get(1)
         assertEquals("/worlds/$worldId/roadmap", backHref)
+        assertFalse(body.contains("project-detail__mobile-header"))
+        assertTrue(body.contains("/worlds/$worldId/projects/$projectId/settings"))
     }
 
     // -------------------------------------------------------------------------

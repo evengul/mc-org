@@ -14,6 +14,7 @@ import app.mcorg.presentation.hxTarget
 import app.mcorg.presentation.hxTrigger
 import app.mcorg.presentation.templated.dsl.Link
 import app.mcorg.presentation.templated.dsl.BadgeVariant
+import app.mcorg.presentation.templated.dsl.HeaderBack
 import app.mcorg.presentation.templated.dsl.appHeader
 import app.mcorg.presentation.templated.dsl.badge
 import app.mcorg.presentation.templated.dsl.container
@@ -69,6 +70,7 @@ fun adminPage(
 ) {
     appHeader(
         user = currentUser,
+        back = HeaderBack("/profile", "Profile"),
         breadcrumbBlock = {
             current("Admin")
         }

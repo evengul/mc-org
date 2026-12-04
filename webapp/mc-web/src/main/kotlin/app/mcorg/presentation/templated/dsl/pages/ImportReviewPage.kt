@@ -18,6 +18,7 @@ import app.mcorg.pipeline.project.ResolvedRegion
 import app.mcorg.pipeline.project.ReviewedMaterial
 import app.mcorg.pipeline.project.ReviewedMaterialsCodec
 import app.mcorg.presentation.templated.dsl.Link
+import app.mcorg.presentation.templated.dsl.HeaderBack
 import app.mcorg.presentation.templated.dsl.appHeader
 import app.mcorg.presentation.templated.dsl.container
 import app.mcorg.presentation.templated.dsl.pageShell
@@ -119,6 +120,7 @@ fun importReviewPage(
         worldName = worldName,
         worldId = worldId,
         user = user,
+        back = HeaderBack(Link.Worlds.world(worldId).roadmap().to, "Roadmap"),
         breadcrumbBlock = {
             link("Worlds", "/worlds")
                 .link(worldName, Link.Worlds.world(worldId).roadmap().to)

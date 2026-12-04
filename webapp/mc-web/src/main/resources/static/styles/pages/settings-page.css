@@ -236,7 +236,7 @@
     user-select: all;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 767px) {
     .connect-discord__actions,
     .connect-server__actions {
         justify-content: stretch;
@@ -250,7 +250,7 @@
 
 /* --- Mobile collapse for send-invitation actions --- */
 
-@media (max-width: 768px) {
+@media (max-width: 767px) {
     .send-invitation__actions {
         justify-content: stretch;
     }

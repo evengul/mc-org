@@ -48,9 +48,9 @@ pageShell(
 ```
 
 `worldBar` (`Navigation.kt`) draws the world tabs, Roadmap and Settings (admins only), with an
-optional action slot on the right. The phone header is part of `appHeader`; the project page adds
-its own second phone header (`.project-detail__mobile-header`), which the shell round (MCO-607)
-replaces with a drawer.
+optional action slot on the right. The phone header and its drawer are part of `appHeader`
+(MCO-718): pass `isWorldAdmin`, `back = HeaderBack(href, label)` on a page with a parent, and
+`projectSettingsHref` on a project page.
 
 **There is no per-page stylesheet or script list** (MCO-514, MCO-547). Every sheet under
 `static/styles/` is in one bundle, `StylesheetBundle.kt`, served at `/static/seam.<hash>.css`,

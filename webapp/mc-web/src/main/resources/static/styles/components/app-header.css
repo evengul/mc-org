@@ -104,13 +104,14 @@ a.breadcrumb__item:hover {
     flex-shrink: 0;
 }
 
-/* --- Mobile layout --- */
+/* --- Mobile layout (below 768px, the same line every other sheet draws) --- */
 
 .app-header__mobile {
     display: none;
     align-items: center;
+    justify-content: space-between;
     height: 100%;
-    padding-inline: var(--space-4);
+    padding-inline: var(--space-2);
     position: relative;
 }
 
@@ -118,6 +119,31 @@ a.breadcrumb__item:hover {
     .app-header__mobile {
         display: flex;
     }
+}
+
+/* Mark, back arrow and menu button: each a 44px square, the phone's minimum tap target. */
+.app-header__tap {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    flex-shrink: 0;
+    padding: 0;
+    border: none;
+    background: none;
+    color: var(--text-primary);
+    font-family: var(--font-ui);
+    font-size: var(--text-xl);
+    line-height: 1;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.app-header__mark-img {
+    display: block;
+    width: 28px;
+    height: 28px;
 }
 
 .app-header__world-name {
@@ -128,26 +154,115 @@ a.breadcrumb__item:hover {
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    /* Centred, so it clears "Profile ⚙" on the right only by giving up the same width on the left. */
-    max-width: calc(100% - 224px);
+    /* Centred, so it gives up the same width on both sides: a 44px control and the bar's padding each. */
+    max-width: calc(100% - 120px);
     position: absolute;
     left: 50%;
     transform: translateX(-50%);
 }
 
-/* Underlined so it reads as the way back; the mobile header carries no breadcrumb. */
+/* Underlined so it reads as a link back to the roadmap. */
 .app-header__world-name--link {
     text-decoration: none;
     border-bottom: 1px dotted var(--border-strong);
 }
 
-.app-header__mobile .app-header__link {
-    margin-left: auto;
-    font-size: var(--text-base);
+/* --- Drawer (phone only; opened from the header's menu button) --- */
+
+.nav-drawer {
+    display: none;
 }
 
-/* Only the first link pushes right; with two, an auto margin each split the free space and set
-   "Profile" down in the middle of the bar, over the centred world name. */
-.app-header__mobile .app-header__link ~ .app-header__link {
-    margin-left: var(--space-3);
+@media (max-width: 767px) {
+    .nav-drawer[open] {
+        display: block;
+        position: fixed;
+        inset: 0 0 0 auto;
+        margin: 0;
+        padding: 0;
+        width: min(320px, 88vw);
+        height: 100dvh;
+        max-height: none;
+        border: none;
+        border-left: 1px solid var(--border);
+        background: var(--bg-surface);
+        color: var(--text-primary);
+        overflow-y: auto;
+    }
+
+    .nav-drawer::backdrop {
+        background: rgba(0, 0, 0, 0.4);
+    }
+}
+
+.nav-drawer__top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 56px;
+    padding-inline: var(--space-4) var(--space-2);
+    border-bottom: 1px solid var(--border);
+}
+
+.nav-drawer__player {
+    font-family: var(--font-ui);
+    font-size: var(--text-base);
+    font-weight: 500;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.nav-drawer__close {
+    width: 44px;
+    height: 44px;
+    border: none;
+    background: none;
+    color: var(--text-muted);
+    font-size: var(--text-xl);
+    cursor: pointer;
+}
+
+.nav-drawer__group {
+    display: flex;
+    flex-direction: column;
+    padding: var(--space-2) 0;
+    border-bottom: 1px solid var(--border);
+}
+
+.nav-drawer__group--last {
+    border-bottom: none;
+}
+
+.nav-drawer__group-label {
+    padding: var(--space-2) var(--space-4);
+    font-family: var(--font-ui);
+    font-size: var(--text-label);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.nav-drawer__link {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 44px;
+    padding-inline: var(--space-4);
+    font-family: var(--font-ui);
+    font-size: var(--text-base);
+    color: var(--text-primary);
+    text-decoration: none;
+}
+
+.nav-drawer__link:hover {
+    background: var(--bg-raised);
+}
+
+.nav-drawer__count {
+    font-size: var(--text-sm);
+    color: var(--text-muted);
 }

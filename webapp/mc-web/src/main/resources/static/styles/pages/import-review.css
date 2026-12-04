@@ -365,7 +365,7 @@
     display: inline;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 767px) {
     /* data-table stacks rows into cards below this width; a scroll box would fight it. */
     .import-review__table-wrap {
         overflow-x: visible;

@@ -238,7 +238,7 @@
 }
 
 /* Mobile */
-@media (max-width: 768px) {
+@media (max-width: 767px) {
     .chain-node {
         flex-wrap: wrap;
         gap: var(--space-2);

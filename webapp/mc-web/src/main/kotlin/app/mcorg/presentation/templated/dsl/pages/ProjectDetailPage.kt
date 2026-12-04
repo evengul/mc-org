@@ -56,6 +56,7 @@ import app.mcorg.pipeline.resources.MeasuredStock
 import app.mcorg.pipeline.resources.ProjectMeasurements
 import app.mcorg.presentation.templated.dsl.TabItem
 import app.mcorg.presentation.templated.dsl.addTaskInline
+import app.mcorg.presentation.templated.dsl.HeaderBack
 import app.mcorg.presentation.templated.dsl.appHeader
 import app.mcorg.presentation.templated.dsl.container
 import app.mcorg.presentation.templated.dsl.pageShell
@@ -127,21 +128,17 @@ fun projectDetailPage(
         worldName = worldName,
         worldId = project.worldId,
         user = user,
+        isWorldAdmin = isWorldAdmin,
+        // The page's second phone bar is gone (MCO-718): the back arrow lives in the header and
+        // Project settings in the drawer.
+        back = HeaderBack(Link.Worlds.world(project.worldId).roadmap().to, "Roadmap"),
+        projectSettingsHref = Link.Worlds.world(project.worldId).project(project.id).settings().to,
         breadcrumbBlock = {
             link("Worlds", "/worlds")
                 .link(worldName, Link.Worlds.world(project.worldId).roadmap().to)
                 .current(project.name)
         }
     )
-    // Mobile header
-    div("project-detail__mobile-header") {
-        a(classes = "project-detail__back-btn") {
-            href = Link.Worlds.world(project.worldId).roadmap().to
-            +"←"
-        }
-        p("project-detail__mobile-name") { +project.name }
-        projectSettingsLink(project)
-    }
     main {
         container {
             // Desktop header

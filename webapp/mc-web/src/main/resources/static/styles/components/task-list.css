@@ -22,7 +22,7 @@
     border-bottom: 1px solid var(--border);
 }
 
-@media (max-width: 768px) {
+@media (max-width: 767px) {
     .task-row {
         padding: var(--space-4) var(--space-3);
     }

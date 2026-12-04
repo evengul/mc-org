@@ -84,7 +84,7 @@
 
 /* At phone width the whole panel shrinks past reading. Show its left part at a legible size
    instead: the item names, their sources and the first chips. */
-@media (max-width: 768px) {
+@media (max-width: 767px) {
     .landing-shot__img {
         height: 240px;
         object-fit: cover;
@@ -163,7 +163,7 @@
     flex-shrink: 0;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 767px) {
     .landing-hero__title {
         font-size: 24px;
     }

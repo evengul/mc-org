@@ -74,7 +74,7 @@
 }
 
 /* Mobile: collapse table to stacked cards using data-label attrs */
-@media (max-width: 768px) {
+@media (max-width: 767px) {
     .data-table,
     .data-table thead,
     .data-table tbody,

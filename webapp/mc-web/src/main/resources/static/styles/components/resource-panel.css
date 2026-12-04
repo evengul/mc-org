@@ -245,7 +245,7 @@ dialog#resource-panel::backdrop {
 }
 
 /* Mobile: bottom sheet */
-@media (max-width: 768px) {
+@media (max-width: 767px) {
     dialog#resource-panel {
         top: auto;
         left: 0;

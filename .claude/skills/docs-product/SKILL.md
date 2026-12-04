@@ -313,24 +313,19 @@ the stripe-and-glyph notice a generated-UI tell: verdict D.)*
 
 Breadcrumb: `›` separators in `--text-disabled`. Current page: `--text-primary`, not a link. Prior segments: links.
 
-**Mobile** — 56px tall. World name in IBM Plex Mono (a link to the world), Profile right. No
-breadcrumb and no Designs link.
+**Mobile (< 768px)** — 56px tall, three slots: the Seam mark (or ← on a page with a parent) left,
+the world name in IBM Plex Mono centred inside a world (a link to the roadmap), ☰ right. Mark, ←
+and ☰ are 44px tap targets. ☰ opens a drawer (a modal `dialog`, 320px at most, from the right, with a
+scrim): the player's name, the world group inside a world, Worlds / Designs / Profile / Admin, and
+Sign out last. The project page has no second bar. The drawer's contents and the role checks are in
+docs-ia, "Navigation Chrome".
 
-Project page on a phone: a second header under it, with a back arrow left, the project name, and
-`⚙ Settings` right.
+One breakpoint: every sheet, the header included, treats widths below 768px as the phone
+(`max-width: 767px`).
 
-CSS: `.app-header`, `.app-header__desktop`, `.app-header__mobile`, `.breadcrumb`,
-`.breadcrumb__item`, `.breadcrumb__item--current`, `.breadcrumb__sep`,
-`.project-detail__mobile-header`
-
-**Decided, not built (Q3, MCO-607):** on a phone, a ☰ drawer (Worlds, Designs, Profile, Settings,
-Sign out) with the world name centred; on project pages the logo slot becomes ←, and the second
-header goes. The shell design round draws it.
-
-The shell has one breakpoint disagreement to settle in that round: the header switches between
-its desktop and mobile layouts at 768px (`min-width: 768px` / `max-width: 767px`), while 28 other
-rules use `max-width: 768px`, so at exactly 768px the header is desktop and the page under it is
-mobile.
+CSS: `.app-header`, `.app-header__desktop`, `.app-header__mobile`, `.app-header__tap`,
+`.nav-drawer`, `.nav-drawer__link`, `.breadcrumb`, `.breadcrumb__item`,
+`.breadcrumb__item--current`, `.breadcrumb__sep`
 
 ### Empty States
 

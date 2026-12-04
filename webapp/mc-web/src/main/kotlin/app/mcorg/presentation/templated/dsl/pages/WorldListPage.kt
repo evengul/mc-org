@@ -60,7 +60,7 @@ fun worldListPage(
     pageTitle = "Worlds",
     user = user,
 ) {
-    appHeader(user = user)
+    appHeader(user = user, worldCount = worlds.size)
     main {
         container {
             div {

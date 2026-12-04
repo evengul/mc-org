@@ -53,7 +53,7 @@
 
 /* --- Mobile pagination layout --- */
 
-@media (max-width: 768px) {
+@media (max-width: 767px) {
     .pagination-info {
         flex-wrap: wrap;
         justify-content: center;
