@@ -31,6 +31,11 @@ suspend fun ApplicationCall.handleCompleteActionTask() {
 
     handlePipeline(
         onSuccess = {
+            // A tick changes more than its row: Next up, the Ready to mark done offer and the
+            // header's Mark done all read the tasks (MCO-737), and the header sits outside any
+            // fragment this could swap. The page is drawn again; the body stays the row for
+            // a caller that does not follow HX-Refresh.
+            response.headers.append("HX-Refresh", "true")
             respondHtml(
                 taskRowFragment(worldId, projectId, it.first) +
                 taskProgressOobFragment(it.second.second, it.second.first)

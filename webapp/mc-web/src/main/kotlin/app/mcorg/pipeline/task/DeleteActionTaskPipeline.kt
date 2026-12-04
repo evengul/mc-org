@@ -20,6 +20,9 @@ suspend fun ApplicationCall.handleDeleteActionTask() {
 
     handlePipeline(
         onSuccess = { (total, completed) ->
+            // Same as ticking (CompleteTaskPipeline): Next up, the ready offer and the header's
+            // Mark done read the tasks, so the page is drawn again.
+            response.headers.append("HX-Refresh", "true")
             respondHtml(taskProgressOobFragment(completed, total))
         },
     ) {
