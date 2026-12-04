@@ -13,10 +13,17 @@ data object ExtractResourceSources : Step<ExtractionContext, ExtractionFailure, 
         val recipesResult = ExtractRecipesStep.process(input)
         val tradesResult = ExtractVillagerTradesStep.process(input)
 
-        return lootTablesResult.flatMap { lootTables ->
-            recipesResult.flatMap { recipes ->
-                tradesResult.map { trades ->
-                    lootTables + recipes + trades + SyntheticSources.all(input.itemIds)
+        val transformsResult = BlockTransformers.read(input.version, input.root)
+
+        return lootTablesResult.flatMap { allLootTables ->
+            transformsResult.flatMap { transforms ->
+                BlockTransformers.toSources(input.version, transforms, allLootTables, input.itemIds)
+            }.flatMap { (transformSources, lootTables) ->
+                recipesResult.flatMap { recipes ->
+                    tradesResult.map { trades ->
+                        lootTables + recipes + trades + transformSources.map { it.withNames(input) } +
+                            SyntheticSources.all(input.itemIds, input.version)
+                    }
                 }
             }
         }

@@ -1,5 +1,6 @@
 package app.mcorg.data.minecraft.extract
 
+import app.mcorg.domain.model.minecraft.MinecraftVersion
 import app.mcorg.domain.model.resources.ResourceQuantity
 import app.mcorg.domain.model.resources.ResourceSource.SourceType
 import kotlin.test.Test
@@ -8,6 +9,36 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 class SyntheticSourcesTest {
+
+    /** The last version whose tool transforms are game code; the default for the tests below. */
+    private val v26_2 = MinecraftVersion.Release(major = 26, minor = 2, patch = 0)
+
+    /** The first whose tool transforms are data (MCO-711). */
+    private val v26_3 = BlockTransformers.FIRST_VERSION
+
+    @Test
+    fun `from 26_3 the strip, path and farmland entries are left to the jar's block transformers`() {
+        val sources = SyntheticSources.all(allIds, v26_3)
+
+        assertTrue(sources.none { it.filename.startsWith("synthetic/stripped_") }, "no synthetic strip on 26.3")
+        assertTrue(sources.none { it.filename == "synthetic/dirt_path.json" }, "no synthetic path on 26.3")
+        assertTrue(sources.none { it.filename == "synthetic/farmland.json" }, "no synthetic farmland on 26.3")
+        assertNotNull(sources.firstOrNull { it.filename == "synthetic/mud.json" }, "mud is a water bottle, not a tool transformer: it stays")
+        assertEquals(
+            SyntheticSources.all(allIds, v26_2).size - 14,
+            sources.size,
+            "exactly the 12 strips, the path and the farmland go",
+        )
+    }
+
+    @Test
+    fun `before 26_3 the strip, path and farmland entries are all still there`() {
+        val sources = SyntheticSources.all(allIds, v26_2)
+
+        assertEquals(12, sources.count { it.filename.startsWith("synthetic/stripped_") })
+        assertNotNull(sources.firstOrNull { it.filename == "synthetic/dirt_path.json" })
+        assertNotNull(sources.firstOrNull { it.filename == "synthetic/farmland.json" })
+    }
 
     /**
      * An item registry containing every id the entries mention — i.e. "the newest version",
@@ -18,7 +49,7 @@ class SyntheticSourcesTest {
             (s.producedItems + s.requiredItems).map { it.first.id }
         }.toSet()
 
-    private val sources = SyntheticSources.all(allIds)
+    private val sources = SyntheticSources.all(allIds, v26_2)
 
     private fun producing(itemId: String) =
         sources.filter { s -> s.producedItems.any { it.first.id == itemId } }
@@ -289,7 +320,7 @@ class SyntheticSourcesTest {
     @Test
     fun `entries naming an item the version lacks are dropped`() {
         val withoutCherry = allIds - "minecraft:stripped_cherry_log"
-        val sources = SyntheticSources.all(withoutCherry)
+        val sources = SyntheticSources.all(withoutCherry, v26_2)
 
         assertTrue(
             sources.none { s -> s.producedItems.any { it.first.id == "minecraft:stripped_cherry_log" } },
@@ -304,7 +335,7 @@ class SyntheticSourcesTest {
     @Test
     fun `an entry is dropped when its required input is missing, not just its output`() {
         val withoutDirt = allIds - "minecraft:dirt"
-        val sources = SyntheticSources.all(withoutDirt)
+        val sources = SyntheticSources.all(withoutDirt, v26_2)
 
         assertTrue(
             sources.none { s -> s.producedItems.any { it.first.id == "minecraft:mud" } },
@@ -314,6 +345,6 @@ class SyntheticSourcesTest {
 
     @Test
     fun `an empty registry yields no sources`() {
-        assertTrue(SyntheticSources.all(emptySet()).isEmpty())
+        assertTrue(SyntheticSources.all(emptySet(), v26_2).isEmpty())
     }
 }

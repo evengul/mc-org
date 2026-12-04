@@ -1,6 +1,7 @@
 package app.mcorg.data.minecraft.extract
 
 import app.mcorg.domain.model.minecraft.Item
+import app.mcorg.domain.model.minecraft.MinecraftVersion
 import app.mcorg.domain.model.resources.ResourceQuantity
 import app.mcorg.domain.model.resources.ResourceSource
 import app.mcorg.domain.model.resources.ResourceSource.SourceType
@@ -24,14 +25,20 @@ import app.mcorg.domain.model.resources.ResourceSource.SourceType
  * are therefore written for the newest version and prune themselves backwards — the further
  * back the supported range goes, the more this carries.
  *
- * **Relationship to `minecraft:block_transformer` (26.3+).** That component is the data-driven
- * form of [SourceType.MechanicTypes.IN_WORLD_TRANSFORM] and will eventually let us extract log
- * stripping, tilling and path-making instead of hardcoding them — but *only for 26.3 and up*.
- * Everything below stays on this registry permanently, so a future extractor supersedes these
- * entries per-version rather than replacing them. See
+ * **Relationship to `minecraft:block_transformer` (26.3+).** From 26.3 the jar carries log
+ * stripping, tilling and path-making as data, and [BlockTransformers] extracts them (MCO-711).
+ * [all] then drops the entries here that the data replaces ([isToolTransform]); earlier versions
+ * keep them, since for those the interaction is game code. Everything else stays on this registry
+ * in every version. See
  * `documentation/work-documents/gathering-planner/block-transformer-analysis.md`.
  */
 object SyntheticSources {
+
+    /** The entries [BlockTransformers] replaces from [BlockTransformers.FIRST_VERSION]: axe, hoe and shovel. */
+    internal fun isToolTransform(filename: String): Boolean =
+        filename.startsWith("synthetic/stripped_") ||
+            filename == "synthetic/dirt_path.json" ||
+            filename == "synthetic/farmland.json"
 
     /** The 16 dye colours, each with a `<color>_concrete_powder` -> `<color>_concrete` mechanic. */
     private val DYE_COLORS = listOf(
@@ -99,11 +106,16 @@ object SyntheticSources {
     /**
      * @param itemIds the version's item registry ([ExtractionContext.itemIds]). Entries naming
      *   an id outside it are dropped, so each version only gets sources it can actually use.
+     * @param version from [BlockTransformers.FIRST_VERSION] on, the tool transforms come from the
+     *   jar instead, and are dropped here.
      */
-    fun all(itemIds: Set<String>): List<ResourceSource> =
-        allUnfiltered().filter { source ->
-            (source.producedItems + source.requiredItems).all { (id, _) -> id.id in itemIds }
+    fun all(itemIds: Set<String>, version: MinecraftVersion.Release): List<ResourceSource> {
+        val toolTransformsAreData = version >= BlockTransformers.FIRST_VERSION
+        return allUnfiltered().filter { source ->
+            !(toolTransformsAreData && isToolTransform(source.filename)) &&
+                (source.producedItems + source.requiredItems).all { (id, _) -> id.id in itemIds }
         }
+    }
 
     /** Every entry, before version filtering. Visible for tests. */
     internal fun allUnfiltered(): List<ResourceSource> = buildList {

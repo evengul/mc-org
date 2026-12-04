@@ -1,8 +1,9 @@
 # `minecraft:block_transformer` — extraction analysis
 
-Status: **analysis (2026-07-03)** — snapshot only. Decision: **do it after 26.3 releases**
-(autumn), not off snapshots. This document captures findings so the work can start the
-day the full release lands.
+Status: **shipped for 26.3 (MCO-711, 2026-12).** §1–§5 are the snapshot-era analysis and
+are kept as history. **Where they disagree with [§6](#6-the-263-release-what-is-actually-true-2026-12),
+§6 wins**: the data is a plain datapack folder in the jar, not a generator report; its JSON
+shape changed; and farmland and paths are read, not skipped.
 
 > **Update 2026-08-11.** Re-checked against 26.3 snapshot 7 while shipping the hardcoded
 > synthetic sources. The decision to wait still stands: **26.3 has not released** (planned
@@ -23,18 +24,16 @@ investigated whether — and how — it can feed the graph.
 - `block_transformer` **is** the data-driven form of our `IN_WORLD_TRANSFORM`
   (`mcorg:in_world_transform`) MechanicType: item-on-block interaction turns one block
   into another, optionally dropping loot.
-- It is **not present in any datapack JSON inside the server JAR** — it exists only as a
-  code-defined default item component. The only way to extract it is to run Mojang's
-  **data generator** (`--reports`) and parse the per-item component reports.
+- ~~It is **not present in any datapack JSON inside the server JAR**~~ — true of snapshot 2
+  only. **In the 26.3 release it is a datapack registry**, `data/minecraft/block_transformer/`
+  in the jar, and an item names its transformer by id. See §6.
 - The high-value payload is **log/wood stripping** (`oak_log → stripped_oak_log`, ×25 in the
   component — but only **×12 are actually gaps in our graph**, see §5.1), which today
   resolves *incorrectly* (circular self-break). It plugs into the existing
   `isConstructive()` / self-block-penalty machinery with **zero scorer change**.
-- Cost is an **ingestion-architecture change**: `GetServerFilesPipeline` currently only
-  unzips JSON from the JAR; consuming this component means it must also run the data
-  generator (JDK-version-locked, ~1 min per JAR) and parse a new report tree. **Agreed
-  worth it post-26.3** — the component will almost certainly be expanded across the
-  remaining snapshots before the autumn release.
+- ~~Cost is an **ingestion-architecture change**~~ — superseded twice: the 26.3 data is plain
+  JSON the existing unzip already reaches (one prefix added), and the ingest machine runs
+  the data generator anyway since MCO-706 (≈2 s of generation per jar, not ~1 min).
 
 ---
 
@@ -252,6 +251,8 @@ The hardcoded pass (ExtractionVersion 3) covered the 12 strips, `mud`, `dirt_pat
 
 ## Open decisions for implementation time
 
+*All four were settled by MCO-711; see §6.4.* Kept for the record:
+
 1. **Scope:** strip + hoe-loot only, or also copper scrape/wax_off? (Recommend the
    former — but see MCO-314; the copper family is now ~24 circular ids, not a handful.)
 2. **JDK selection** for the ingest generator step — pin newest, or per-version.
@@ -261,3 +262,87 @@ The hardcoded pass (ExtractionVersion 3) covered the 12 strips, `mud`, `dirt_pat
    without double-producing. Keying on (input, output) pair rather than filename is the
    obvious approach, since the filenames deliberately differ (`synthetic/` vs
    `block_transform/`).
+
+## 6. The 26.3 release: what is actually true (2026-12)
+
+Checked against the 26.2, 26.3 and 26.4-rc-1 server jars from Mojang's manifest (2026-12-03
+and -04). Implemented in `mc-data/.../extract/BlockTransformers.kt` (MCO-711).
+
+### 6.1 Where the data lives
+
+`data/minecraft/block_transformer/<id>.json` in the bundled server jar — a datapack registry,
+read by the same unzip as recipes and loot. An item's component only names it
+(`"minecraft:block_transformer": "minecraft:axe"`); 21 items carry one, every axe, hoe and
+shovel tier. No generator run is needed.
+
+| Version    | Files |
+|------------|-------|
+| 26.2       | none — no `block_transformer/` folder |
+| 26.3       | `axe.json`, `hoe.json`, `shovel.json` |
+| 26.4-rc-1  | the same three, plus `honeycomb.json` (waxing), which **no item carries** — "currently only from dispensers" |
+
+### 6.2 JSON shape
+
+A file is a list of entries. Each entry's `block_state_provider` is `minecraft:rule_based`
+(was `rule_based_state_provider`), a first-match list of `{if_true, then}`:
+
+```json
+{
+  "if_true": { "type": "minecraft:matching_blocks", "blocks": "minecraft:oak_log" },
+  "then": { "type": "minecraft:copy_properties", "source": { "id": "minecraft:stripped_oak_log", "properties": { "axis": "y" } } }
+}
+```
+
+- `then` is `copy_properties` with `source.id` (axe), or a bare block state `{id, properties}`
+  (hoe, shovel). The snapshot's nested `source_block_state_provider.state.Name` is gone.
+- `if_true` is `matching_blocks`, `matching_block_tag`, or `all_of` over those. **Farmland
+  and paths are not unreadable** (§3 said "no clean single input"): they are
+  `all_of(matching_block_tag <tag>, matching_block_tag minecraft:air @ offset [0,1,0])`. The
+  un-offset predicate is the input — `#turns_into_farmland` (grass block, dirt path, dirt) and
+  `#turns_into_dirt_path` (grass block, dirt, podzol, coarse dirt, mycelium, rooted dirt); the
+  offset one is "air above", a condition.
+- Entry fields: `loot`, `consume_on_use` (26.4), `disallowed_faces`, `drop_strategy`,
+  `transform_type`, `update_from_neighbors`, `particle`, `sound`, `item_damage_per_use`.
+
+`axe.json` has seven entries: 25 strips, then scrape (`particle: scrape`, 39 + 3 + 3 rules)
+and wax-off (`particle: wax_off`, 52 + 4 + 4). `hoe.json`: farmland and coarse dirt → dirt in
+one entry; rooted dirt → dirt with `loot: minecraft:till/rooted_dirt` (hanging roots) in the
+other.
+
+### 6.3 What the extractor emits on 26.3
+
+36 `IN_WORLD_TRANSFORM` sources, filename `block_transformer/<tool>/<input block>.json`: 25
+strips (including the `*_wood`/`*_hyphae` and poplar that the hardcoded list lacked), 3
+farmland, coarse dirt → dirt, rooted dirt → dirt + hanging roots, and 6 paths. A tag input
+expands to one source per member. `SyntheticSources` drops its 12 strips, `dirt_path` and
+`farmland` from 26.3; 26.2 and earlier keep them unchanged.
+
+Measured with `cost-diagnostics prices` on 26.3.0, before and after: 29 of 1,534 items
+change, 27 by source and 15 by price.
+
+- 11 `stripped_*_wood`/`*_hyphae` get cheaper: wood is stripped directly (0.18 min) instead of
+  crafted from stripped logs (0.22).
+- 4 poplar items get dearer. Poplar was never in the hardcoded list, so `stripped_poplar_log`
+  was priced by breaking itself (0.05, the circular answer). It is now stripped (0.15), and
+  stripped poplar wood, the hanging sign and the shelf follow it.
+- 12 strips, `dirt_path` and `farmland` keep their price and change only the source's file.
+  `dirt_path` now names coarse dirt as its input: the six path inputs all cost 0.05, so the pick
+  is a tie-break, not a judgement that coarse dirt is the better block.
+
+`renewability-diagnostics` on 26.3.0 matches its snapshot.
+
+### 6.4 The decisions
+
+1. **Scope** — strip, till and path. Scrape and wax-off are skipped by `particle`, and left
+   to MCO-314: scraping alone does not make `oxidized_copper` obtainable, it only adds edges
+   away from it.
+2. **Which transformers** — the three an item carries, hardcoded (`CARRIERS`). `honeycomb.json`
+   is never read, so 26.4 gains no waxing and no `copper ↔ waxed_copper` cycle. A test pins it.
+3. **JDK** — moot; no generator run.
+4. **Supersession** — by version, not by (input, output) key: from 26.3 the data is complete
+   for the three tools, so `SyntheticSources.all(itemIds, version)` drops the whole family.
+5. **Loot** — `till/rooted_dirt.json` is folded into the rooted-dirt transform and no longer
+   stored on its own. Alone it read as "hanging roots, for nothing".
+6. **Rules with no input** (only a neighbour test) are skipped and logged; there are none in
+   26.3. An unknown provider, predicate or `then` type fails the version, as every other parser
+   in mc-data does.

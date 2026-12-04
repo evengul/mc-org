@@ -98,7 +98,8 @@ data class ExtractRelevantMinecraftFilesStep(
                 entryName.startsWith("data/minecraft/recipes/") ||          // pre-1.21
                 entryName.startsWith("data/minecraft/loot_table/") ||
                 entryName.startsWith("data/minecraft/loot_tables/") ||      // pre-1.21
-                entryName.startsWith("data/minecraft/villager_trade/")      // 26.1+
+                entryName.startsWith("data/minecraft/villager_trade/") ||   // 26.1+
+                entryName.startsWith("data/minecraft/block_transformer/")   // 26.3+
     }
 
     private fun extractEntry(zipStream: ZipInputStream, entryName: String, outputDir: Path) {

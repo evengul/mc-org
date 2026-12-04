@@ -27,6 +27,8 @@ extract/
   ItemFactsLoader.kt          — Item registry + stack sizes from the reports, or the fixed table
   ExtractResourceSources.kt   — Combines recipes + loot + trades into ResourceSources
   ExtractVillagerTradesStep.kt — Parses villager trade JSON (26.1+)
+  BlockTransformers.kt        — Axe/hoe/shovel block transformers as in-world transforms (26.3+);
+                                replaces SyntheticSources' strip/path/farmland from 26.3 (MCO-711)
   JsonResultUtils.kt          — JSON parsing helpers
   ParseFilesRecursively.kt    — Stateless concurrent recursive JSON-directory walker
   loot/
