@@ -332,4 +332,16 @@ class ShapedRecipeParserTest {
             (choice.first as MinecraftTag).content.map { it.id }.toSet()
         )
     }
+
+    @Test
+    fun `fails when a key entry is an empty string`() {
+        val json = """
+        {
+            "result": "minecraft:stone",
+            "pattern": ["##"],
+            "key": {"#": ""}
+        }
+        """
+        assertResultFailure(parse(json))
+    }
 }

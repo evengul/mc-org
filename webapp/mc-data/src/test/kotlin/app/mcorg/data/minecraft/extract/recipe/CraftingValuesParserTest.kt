@@ -139,4 +139,21 @@ class CraftingValuesParserTest {
         """
         assertResultFailure(parse(json))
     }
+
+    // MCO-648, from review: an item reference must be a non-blank string.
+
+    @Test
+    fun `fails when an ingredient is a number`() {
+        assertResultFailure(parse("""{"result": "minecraft:stick", "ingredients": ["minecraft:oak_planks", 5]}"""))
+    }
+
+    @Test
+    fun `fails when an ingredient is an empty string`() {
+        assertResultFailure(parse("""{"result": "minecraft:stick", "ingredients": ["minecraft:oak_planks", ""]}"""))
+    }
+
+    @Test
+    fun `fails when an object ingredient's item is not a string`() {
+        assertResultFailure(parse("""{"result": "minecraft:stick", "ingredients": [{"item": true}]}"""))
+    }
 }
