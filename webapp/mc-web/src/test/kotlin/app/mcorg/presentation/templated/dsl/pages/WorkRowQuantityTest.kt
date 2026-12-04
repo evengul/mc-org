@@ -62,7 +62,14 @@ class WorkRowQuantityTest {
         val html = createHTML().div { workRowStrip(1, 2, state("minecraft:packed_ice", "Packed Ice (Block)", 2_281, have = 1_000)) }
 
         assertEquals("20st 1 left", textOf(html, "work-strip__remaining"), html)
-        assertContains(html, """<span class="work-strip__unit">1,281 of 2,281 items</span>""")
+        assertContains(html, """<span class="work-strip__unit">1,281 left of 2,281 items</span>""")
+    }
+
+    @Test
+    fun `a finished line opened again says none is left, not that none is gathered`() {
+        val html = createHTML().div { workRowStrip(1, 2, state("minecraft:packed_ice", "Packed Ice (Block)", 2_281, have = 2_281)) }
+
+        assertContains(html, """<span class="work-strip__unit">0 left of 2,281 items</span>""")
     }
 
     @Test

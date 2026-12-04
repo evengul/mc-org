@@ -309,7 +309,8 @@ private fun DIV.stripBody(worldId: Int, projectId: Int, state: WorkRowState) {
                     // Exact where you log (MCO-707 rule 2): the full breakdown, then the plain count.
                     quantity(state.remainingQuantity.exact(), classes = "work-strip__remaining", suffix = "left")
                     span("work-strip__unit") {
-                        +if (state.have > 0) "${formatPlainCount(state.remaining)} of ${formatPlainCount(state.need)} items"
+                        // "left of", as the row says it: a done line's "0 of 2,281" reads as nothing gathered.
+                        +if (state.have > 0) "${formatPlainCount(state.remaining)} left of ${formatPlainCount(state.need)} items"
                         else "${formatPlainCount(state.need)} items · nothing gathered yet"
                     }
                 }
