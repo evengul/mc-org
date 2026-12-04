@@ -79,9 +79,17 @@ object ServerFileDownloader {
         }
     }
 
+    /**
+     * A version counts as extracted only if it has every folder the extraction now takes from it.
+     * CI restores an older cache by prefix (`restore-keys`), so a folder added to
+     * [ExtractRelevantMinecraftFilesStep] would otherwise never reach a version cached before it.
+     */
     private fun isAlreadyExtracted(outputDir: Path, version: MinecraftVersion.Release): Boolean {
         val dir = outputDir.resolve(versionDirName(version))
-        return dir.exists() && dir.listDirectoryEntries().isNotEmpty()
+        if (!dir.exists() || dir.listDirectoryEntries().isEmpty()) return false
+        // MCO-711: `block_transformer/` was added to the extraction after 26.3 was first cached.
+        if (version >= BlockTransformers.FIRST_VERSION && !dir.resolve("block_transformer").exists()) return false
+        return true
     }
 
     private fun versionDirName(version: MinecraftVersion.Release): String =

@@ -32,8 +32,10 @@ class BlockTransformersTest {
         "minecraft:turns_into_dirt_path" to listOf("minecraft:grass_block", "minecraft:dirt", "minecraft:podzol"),
     )
 
+    private val resolver = BlockTransformers.BlockTagResolver { Result.success(tags.getValue(it)) }
+
     private fun parse(carrier: String, json: String) =
-        BlockTransformers.parse(carrier, Json.parseToJsonElement(json)) { tags.getValue(it) }
+        BlockTransformers.parse(carrier, Json.parseToJsonElement(json), resolver)
 
     private fun transforms(carrier: String, json: String): List<BlockTransformers.Transform> =
         when (val r = parse(carrier, json)) {
@@ -171,6 +173,50 @@ class BlockTransformersTest {
     }
 
     @Test
+    fun `a block named in two entries keeps the first entry's rule`() {
+        val json = """
+            [ { "block_state_provider": { "type": "minecraft:rule_based", "rules": [ ${strip("oak_log", "stripped_oak_log")} ] } },
+              { "block_state_provider": { "type": "minecraft:rule_based", "rules": [ ${strip("oak_log", "oak_planks")} ] } } ]
+        """
+        assertEquals("minecraft:stripped_oak_log", transforms("axe", json).single().output)
+    }
+
+    @Test
+    fun `an entry key the parser does not know fails the version, so a renamed loot is loud`() {
+        val json = """
+            [ { "block_state_provider": { "type": "minecraft:rule_based", "rules": [ ${strip("rooted_dirt", "dirt")} ] },
+                "drops": "minecraft:till/rooted_dirt" } ]
+        """
+        val failure = failure("hoe", json)
+        assertIs<ExtractionFailure.JsonFailure.UnknownValue>(failure)
+        assertEquals("drops", failure.value)
+    }
+
+    @Test
+    fun `a predicate that is not an object is reported as itself, not as its all_of`() {
+        val json = """
+            [ { "block_state_provider": { "type": "minecraft:rule_based", "rules": [
+                { "if_true": { "type": "minecraft:all_of", "predicates": [ "minecraft:dirt" ] },
+                  "then": { "id": "minecraft:farmland" } } ] } } ]
+        """
+        val failure = failure("hoe", json)
+        assertIs<ExtractionFailure.JsonFailure.NotAnObject>(failure)
+        assertEquals(Json.parseToJsonElement("\"minecraft:dirt\""), failure.json)
+    }
+
+    @Test
+    fun `a missing block tag fails as a missing file, not as a parse error in the transformer`() {
+        val json = """
+            [ { "block_state_provider": { "type": "minecraft:rule_based", "rules": [
+                { "if_true": { "type": "minecraft:matching_block_tag", "tag": "minecraft:renamed" },
+                  "then": { "id": "minecraft:farmland" } } ] } } ]
+        """
+        val missing = ExtractionFailure.MissingFile("tags/block/renamed.json", v26_3)
+        val result = BlockTransformers.parse("hoe", Json.parseToJsonElement(json)) { Result.failure(missing) }
+        assertEquals(missing, (result as Result.Failure).error)
+    }
+
+    @Test
     fun `a rule that only tests a neighbour has no input and is skipped`() {
         val json = """
             [ { "block_state_provider": { "type": "minecraft:rule_based", "rules": [
@@ -227,7 +273,21 @@ class BlockTransformersTest {
     }
 
     private fun read(version: MinecraftVersion.Release, root: Path) =
-        runBlocking { BlockTransformers.read(version, root) { tags.getValue(it) } }
+        runBlocking { BlockTransformers.read(version, root, resolver) }
+
+    @Test
+    fun `a transformer file nobody decided on fails the version`(@TempDir root: Path) {
+        writeFolder(root, mapOf("axe" to axe, "hoe" to hoe, "shovel" to shovel, "honeycomb" to honeycomb, "brush" to shovel))
+        assertEquals(
+            ExtractionFailure.UnexpectedFiles("block_transformer", listOf("brush"), v26_3),
+            (read(v26_3, root) as Result.Failure).error,
+        )
+    }
+
+    @Test
+    fun `from 26_3 a missing folder fails the version`(@TempDir root: Path) {
+        assertEquals(ExtractionFailure.MissingFile("block_transformer/", v26_3), (read(v26_3, root) as Result.Failure).error)
+    }
 
     @Test
     fun `honeycomb is never read, so no waxed block gains a source`(@TempDir root: Path) {
@@ -259,7 +319,16 @@ class BlockTransformersTest {
 
         assertEquals(
             listOf("minecraft:grass_block", "minecraft:dirt", "minecraft:dirt_path"),
-            BlockTransformers.blockTagMembers(v26_3, root, "minecraft:turns_into_farmland"),
+            (BlockTransformers.blockTagMembers(v26_3, root, "minecraft:turns_into_farmland") as Result.Success).value,
+        )
+    }
+
+    @Test
+    fun `a block tag that is not in the jar is a missing file`(@TempDir root: Path) {
+        root.resolve("tags/block").createDirectories()
+        assertEquals(
+            ExtractionFailure.MissingFile("tags/block/turns_into_farmland.json", v26_3),
+            (BlockTransformers.blockTagMembers(v26_3, root, "minecraft:turns_into_farmland") as Result.Failure).error,
         )
     }
 
@@ -318,5 +387,15 @@ class BlockTransformersTest {
             itemIds = registry - "minecraft:stripped_oak_log",
         )
         assertEquals(emptyList(), sources)
+    }
+
+    @Test
+    fun `a loot table stays when the transform that named it was filtered out`() {
+        val (sources, loot) = toSources(
+            listOf(BlockTransformers.Transform("hoe", "minecraft:rooted_dirt", "minecraft:dirt", "minecraft:till/rooted_dirt")),
+            itemIds = registry - "minecraft:rooted_dirt",
+        )
+        assertEquals(emptyList(), sources)
+        assertEquals(listOf("till/rooted_dirt.json", "blocks/dirt.json"), loot.map { it.filename }, "hanging roots must keep a source")
     }
 }
