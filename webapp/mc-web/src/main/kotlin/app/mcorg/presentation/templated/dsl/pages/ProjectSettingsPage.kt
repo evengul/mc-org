@@ -18,6 +18,7 @@ import app.mcorg.presentation.templated.dsl.HeaderBack
 import app.mcorg.presentation.templated.dsl.appHeader
 import app.mcorg.presentation.templated.dsl.container
 import app.mcorg.presentation.templated.dsl.dangerZone
+import app.mcorg.presentation.templated.dsl.projectDeletionSentence
 import app.mcorg.presentation.templated.dsl.fieldError
 import app.mcorg.presentation.templated.dsl.pageHeading
 import app.mcorg.presentation.templated.dsl.pageShell
@@ -41,7 +42,11 @@ data class ProjectSettingsData(
     val worldName: String,
     val isWorldAdmin: Boolean,
     val tracking: StorageTracking,
+    /** What a delete takes with it, for the danger zone's sentence (MCO-730). */
+    val deletion: ProjectDeletionCounts = ProjectDeletionCounts(),
 )
+
+data class ProjectDeletionCounts(val resources: Int = 0, val tasks: Int = 0, val outputs: Int = 0)
 
 const val STORAGE_TRACKING_SECTION_ID = "project-storage-tracking"
 
@@ -83,7 +88,12 @@ fun projectSettingsPage(user: TokenProfile, data: ProjectSettingsData): String =
                 }
                 if (data.isWorldAdmin) {
                     dangerZone(
-                        description = "Once you delete a project, there is no going back. Its tasks, resources and progress are deleted with it.",
+                        title = "Delete project",
+                        sentence = projectDeletionSentence(
+                            resources = data.deletion.resources,
+                            tasks = data.deletion.tasks,
+                            outputs = data.deletion.outputs,
+                        ),
                     ) {
                         dangerButton {
                             type = ButtonType.button

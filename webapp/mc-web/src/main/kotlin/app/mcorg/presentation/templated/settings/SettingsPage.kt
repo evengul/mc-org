@@ -26,6 +26,8 @@ data class SettingsPageData(
     val currentUser: TokenProfile,
     val currentUserRole: Role,
     val members: List<WorldMember>,
+    /** Every project in the world, shelved ones included: all of them go with a delete (MCO-730). */
+    val projectCount: Int = 0,
     val invitations: List<Invite>,
     val invitationCounts: CountWorldInvitationsResult,
     val statusFilter: InvitationStatusFilter,
@@ -74,7 +76,11 @@ fun worldSettingsPage(user: TokenProfile, data: SettingsPageData): String = page
                 discordSection(data)
                 reporterSection(data)
                 if (data.currentUserRole == Role.OWNER) {
-                    dangerSection(data.world)
+                    dangerSection(
+                        data.world,
+                        projectCount = data.projectCount,
+                        memberCount = data.members.count { it.worldRole != Role.BANNED },
+                    )
                 }
             }
         }

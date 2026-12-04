@@ -111,7 +111,7 @@ fun kotlinx.html.FlowContent.draftCard(draft: IdeaDraft) {
                     attributes["hx-delete"] = "/ideas/drafts/${draft.id}"
                     hxTarget("#draft-${draft.id}")
                     hxSwap("outerHTML")
-                    attributes["hx-confirm"] = "Discard this draft? This cannot be undone."
+                    attributes["hx-confirm"] = "Discard this draft?"
                     +"Discard"
                 }
             }
