@@ -209,8 +209,10 @@ class GatheringPlannerIT : WithUser() {
         }
 
         assertEquals(HttpStatusCode.OK, response.status)
-        // Page renders OK — definition controls + empty plan state
-        assertContains(response.bodyAsText(), "checklist-door")
+        // The one empty state of a new project (MCO-739), with its ways in.
+        val body = response.bodyAsText()
+        assertContains(body, "Nothing planned yet.")
+        assertContains(body, "+ Add a task")
     }
 
     // -------------------------------------------------------------------------
