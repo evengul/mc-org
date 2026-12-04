@@ -168,7 +168,9 @@ Below the graph: **SET BY HAND**, the orders a player chose. A loop the player s
 
 **On a phone** (below 768 px) a card per goal stands in for the supply graph: the goal's state, what farms and hand supply, and its three largest suppliers, then a closing "By hand" node. The graph is drawn from 768 px up.
 
-**Empty world**: the shared world empty state below, not a roadmap-specific one.
+**Empty world**: the shared world empty state, not a roadmap-specific one. For an admin the heading has no meta line ("0 projects" would say what the cards show), and the two cards stay: "Plan your own project" (no body line; its doors From a schematic, Blank project, Record an existing farm carry no glyph but the + on Blank project; on a phone their notes shorten to "fill it later" and "already built") and "Browse community designs". The New project menu's doors match. A member sees "No projects yet".
+
+**Early world** (projects, but nothing supplies anything yet): ON ITS OWN comes first, and the supply panel has no label, only "No project here supplies another yet, so there is no supply graph to draw. It draws itself when a farm makes something a project needs." (a phone keeps the first sentence). The heading meta is "{n} projects · Minecraft {version}".
 
 *(Until mc-org PR 500, 2026-10-05, the roadmap also had a Table view toggle. It was removed; the graph's TO BUILD list carries the ARIA table roles the table had stood in for.)*
 

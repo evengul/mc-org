@@ -355,8 +355,10 @@ class WorldRoadmapIT : WithUser() {
         val body = client.get("/worlds/$worldId/roadmap") { addAuthCookie(this) }.bodyAsText()
 
         assertContains(body, "page-heading__title", message = "no heading on an empty world")
-        assertContains(body, "Headed Empty World", message = "the meta line names the world")
-        assertContains(body, "0 projects")
+        assertContains(body, "Headed Empty World", message = "the breadcrumb names the world")
+        // The two cards say what "0 projects" would (MCO-729).
+        assertFalse(body.contains("page-heading__meta"), "an admin's empty world has no meta line")
+        assertFalse(body.contains("0 projects"))
         assertFalse(body.contains("0 layers"), "nothing to measure, so no measurement")
 
         deleteWorld(worldId)
@@ -407,8 +409,12 @@ class WorldRoadmapIT : WithUser() {
 
         val graph = body.substringAfter("rmg-section rmg-graph", missingDelimiterValue = "")
             .substringBefore("rmg-section rmg-")
-        assertContains(graph, "SUPPLY")
-        assertContains(graph, "so there is no chain to draw")
+        assertFalse(graph.contains("SUPPLY"), "the sentence stands without a label (MCO-729)")
+        assertContains(graph, "No project here supplies another yet, so there is no supply graph to draw.")
+        assertContains(graph, "It draws itself when a farm makes something a project needs.")
+        assertContains(graph, "<span class=\"rmg-wide\"> It draws itself", message = "a phone keeps only the first sentence")
+        val ownIndex = body.indexOf("ON ITS OWN 1")
+        assertTrue(ownIndex >= 0 && ownIndex < body.indexOf("rmg-section rmg-graph"), "ON ITS OWN comes first")
         assertFalse(graph.contains("rmg-legend"), "no legend for a graph that is not drawn")
         assertFalse(graph.contains("LINE WEIGHT"), "no line-weight key either")
 
@@ -443,6 +449,12 @@ class WorldRoadmapIT : WithUser() {
         assertContains(body, "projects-empty-state")
         assertContains(body, "Plan your own project")
         assertContains(body, "record-farm-modal")
+        // MCO-729: no body line under "Plan your own project", and the doors carry no glyph but +.
+        assertFalse(body.contains("start tracking your builds and resources"))
+        assertFalse(body.contains("⤓") || body.contains("⚙") || body.contains("◆"), "doors are words")
+        assertContains(body, "<span class=\"np-menu__door-glyph\">+</span>", message = "Blank project keeps its +")
+        assertContains(body, "<span class=\"np-menu__door-sub\">fill it later</span>".replace("fill it later", "<span class=\"np-menu__wide\">name it, </span>fill it later"))
+        assertContains(body, "already built<span class=\"np-menu__wide\">, already producing</span>")
     }
 
     @Test

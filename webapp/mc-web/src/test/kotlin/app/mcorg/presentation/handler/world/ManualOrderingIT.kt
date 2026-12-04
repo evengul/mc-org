@@ -472,6 +472,8 @@ class ManualOrderingIT : WithUser() {
     private fun orderingSection(body: String): String =
         body.substringAfter("id=\"rmg-ordering\"", missingDelimiterValue = "")
             .substringBefore("rmg-section rmg-")
+            // With nothing below it (the early world puts ON ITS OWN above), the section runs to the page's end.
+            .substringBefore("</main>")
             .also { assertTrue(it.isNotEmpty(), "no Manual ordering section on the page") }
 
     private fun orderings(worldId: Int) = runBlocking {
