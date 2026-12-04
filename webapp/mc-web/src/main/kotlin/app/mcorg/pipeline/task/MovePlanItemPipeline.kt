@@ -13,6 +13,10 @@ import app.mcorg.presentation.handler.respondBadRequest
 import app.mcorg.presentation.handler.respondRefusal
 import app.mcorg.presentation.utils.getProjectId
 import app.mcorg.presentation.utils.getTaskId
+import app.mcorg.presentation.utils.getWorldId
+import app.mcorg.presentation.templated.dsl.pages.planHasGathering
+import app.mcorg.pipeline.resources.derivePlanForPage
+import app.mcorg.pipeline.resources.commonsteps.GetAllResourceGatheringItemsStep
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
 
@@ -23,12 +27,12 @@ import io.ktor.server.application.ApplicationCall
  *
  * `PATCH .../tasks/{taskId}/move` and `PATCH .../plan/order/gathering`, both with `direction=up|down`.
  */
-suspend fun ApplicationCall.handleMoveTask() = movePlanItem { tasks -> PlanItem.Task(tasks.first { it.id == getTaskId() }) }
+suspend fun ApplicationCall.handleMoveTask() = movePlanItem { tasks -> tasks.firstOrNull { it.id == getTaskId() }?.let { PlanItem.Task(it) } }
 
 suspend fun ApplicationCall.handleMoveGathering() = movePlanItem { PlanItem.Gathering }
 
 private suspend fun ApplicationCall.movePlanItem(
-    which: (tasks: List<app.mcorg.domain.model.task.ActionTask>) -> PlanItem,
+    which: (tasks: List<app.mcorg.domain.model.task.ActionTask>) -> PlanItem?,
 ) {
     val projectId = getProjectId()
     val direction = MoveDirection.of(receiveDirection())
@@ -43,8 +47,22 @@ private suspend fun ApplicationCall.movePlanItem(
         is Result.Failure -> return defaultHandleError(r.error)
     }
 
-    val items = PlanOrder.of(tasks, project.gatheringPosition)
-    val moved = PlanOrder.move(items, which(tasks), direction)
+    // The same rule the page uses to decide whether a Gathering block is drawn, so a press never
+    // swaps with a block the player cannot see.
+    val resources = GetAllResourceGatheringItemsStep.process(projectId).getOrNull().orEmpty()
+    val plan = when (val r = derivePlanForPage(projectId, getWorldId())) {
+        is Result.Success -> r.value
+        is Result.Failure -> return defaultHandleError(r.error)
+    }
+    val item = which(tasks) ?: return respondRefusal(
+        HttpStatusCode.Conflict,
+        "Can't move it",
+        "That task is gone. Reload the page to see the plan as it is.",
+        "plan-move-refused",
+    )
+
+    val items = PlanOrder.of(tasks, project.gatheringPosition, planHasGathering(plan, resources, tasks))
+    val moved = PlanOrder.move(items, item, direction)
     if (moved == null) {
         return respondRefusal(
             HttpStatusCode.Conflict,
