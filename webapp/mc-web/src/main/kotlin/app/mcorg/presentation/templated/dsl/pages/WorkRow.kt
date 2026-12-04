@@ -74,8 +74,29 @@ internal fun completedActivity(itemId: String, itemName: String, required: Long)
         group = ActivityGroup.OTHER,
     )
 
-/** Item / stack / double-shulker — the units players already count in. */
-private val STEPS = intArrayOf(-1728, -64, -1, 1, 64, 1728)
+/** One stepper on the open row: the signed [amount] it logs and the [label] it wears. */
+internal data class WorkStep(val amount: Int, val label: String, val spoken: String)
+
+/**
+ * The steppers an open row offers (MCO-741): shulker box, stack, item — the units players already
+ * count in, sized by the item. A banner stacks to 16, so its box is 27 x 16 = 432 and its stack 16;
+ * a stack of 64 gives 1,728 and 64. An item that does not stack, or whose stack size is unknown,
+ * gets plain item steps: guessing 64 would log the wrong amount.
+ */
+internal fun workSteps(stackSize: Int?): List<WorkStep> {
+    val item = WorkStep(1, "+1", "Add 1")
+    val minusItem = WorkStep(-1, "−1", "Remove 1")
+    if (stackSize == null || stackSize <= 1) return listOf(minusItem, item)
+    val box = stackSize * 27
+    return listOf(
+        WorkStep(-box, "−1 sb", "Remove 1 shulker box ($box)"),
+        WorkStep(-stackSize, "−1 st", "Remove 1 stack ($stackSize)"),
+        minusItem,
+        item,
+        WorkStep(stackSize, "+1 st", "Add 1 stack ($stackSize)"),
+        WorkStep(box, "+1 sb", "Add 1 shulker box ($box)"),
+    )
+}
 
 /**
  * A Collect line's place in its farm's block (MCO-604).
@@ -355,12 +376,13 @@ private fun DIV.stripBody(worldId: Int, projectId: Int, state: WorkRowState) {
                     span("work-strip__divider")
 
                     span("work-strip__steps") {
-                        STEPS.forEach { amount ->
-                            val minus = if (amount < 0) " work-strip__step--minus" else ""
+                        workSteps(state.stackSize).forEach { step ->
+                            val minus = if (step.amount < 0) " work-strip__step--minus" else ""
                             secondaryButton(small = true, classes = "work-strip__step$minus") {
                                 type = ButtonType.button
-                                stepAttributes(worldId, projectId, state, amount)
-                                +(if (amount > 0) "+$amount" else "$amount")
+                                attributes["aria-label"] = step.spoken
+                                stepAttributes(worldId, projectId, state, step.amount)
+                                +step.label
                             }
                         }
                     }
@@ -379,7 +401,7 @@ private fun DIV.stripBody(worldId: Int, projectId: Int, state: WorkRowState) {
                     ghostButton(small = true) {
                         type = ButtonType.button
                         workRowSwapAttributes(worldId, projectId, state, working = false)
-                        +"Stop working"
+                        +"Close"
                     }
                 }
             }

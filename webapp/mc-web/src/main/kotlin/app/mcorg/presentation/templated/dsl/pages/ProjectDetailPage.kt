@@ -1675,14 +1675,14 @@ private fun FlowContent.openTagActivityRow(worldId: Int, projectId: Int, activit
         // question that is now on top opens in its place.
         // Secondary, not primary: the open question above is the one to act on, and a solid
         // lapis button on the row below it would pull the eye away from it.
-        if (!open) {
-            secondaryButton(small = true) {
-                type = ButtonType.button
-                attributes["hx-get"] = pickerUrl
-                attributes["hx-target"] = "#$pickerSlotId"
-                attributes["hx-swap"] = "innerHTML"
-                +"Choose"
-            }
+        // Every question has it, the open one included (MCO-741): a row with no button reads as
+        // not actionable, and Choose on the open one reloads its own picker harmlessly.
+        secondaryButton(small = true) {
+            type = ButtonType.button
+            attributes["hx-get"] = pickerUrl
+            attributes["hx-target"] = "#$pickerSlotId"
+            attributes["hx-swap"] = "innerHTML"
+            +"Choose"
         }
         // ⇄ still opens the full drill to explore/re-pin the whole chain.
         drillButton(worldId, projectId, encodedItemId)

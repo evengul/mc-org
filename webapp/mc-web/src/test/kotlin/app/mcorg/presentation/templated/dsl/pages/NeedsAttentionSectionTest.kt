@@ -230,8 +230,8 @@ class NeedsAttentionSectionTest {
         assertContains(top, "sources?node=%23minecraft%3Aplanks&amp;origin=list")
         assertFalse(loaderIn("-minecraft-coals").contains("hx-get"), "only the top question opens itself")
 
-        // An open picker needs no button to open it; the other row keeps its own.
-        assertEquals(1, Regex(""">Choose</button>""").findAll(html).count())
+        // Every question has a Choose button, the open one included (MCO-741).
+        assertEquals(2, Regex(""">Choose</button>""").findAll(html).count())
     }
 
     /**
