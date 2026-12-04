@@ -85,6 +85,9 @@ class PlayerHeadRouteIT : WithUser() {
 
         assertEquals(HttpStatusCode.OK, response.status)
         assertContains(body, "src=\"/profile/head.png?v=")
+        val cache = response.headers[HttpHeaders.CacheControl]!!
+        assertContains(cache, "max-age=3600")
+        assertContains(cache, "private")
         assertFalse(body.contains("textures.minecraft.net"), body)
     }
 
@@ -97,6 +100,7 @@ class PlayerHeadRouteIT : WithUser() {
         val image = client.get("/profile/head.png") { addAuthCookie(this, player) }
 
         assertEquals(HttpStatusCode.NoContent, slot.status)
+        assertEquals("no-cache", slot.headers[HttpHeaders.CacheControl], "a 204 must not be cached: a head may exist a moment later")
         assertEquals(HttpStatusCode.NotFound, image.status)
         assertTrue(info.wireMock.find(com.github.tomakehurst.wiremock.client.WireMock.anyRequestedFor(com.github.tomakehurst.wiremock.client.WireMock.anyUrl())).isEmpty())
     }

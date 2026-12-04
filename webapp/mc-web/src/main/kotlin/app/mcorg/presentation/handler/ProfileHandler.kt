@@ -7,6 +7,7 @@ import app.mcorg.presentation.utils.getUser
 import app.mcorg.presentation.utils.respondHtml
 import io.ktor.http.CacheControl
 import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.response.cacheControl
@@ -47,12 +48,15 @@ private const val HEAD_SLOT_MAX_AGE_SECONDS = 3_600
  */
 suspend fun ApplicationCall.handleGetHeadSlot(heads: PlayerHeads) {
     val user = getUser()
-    response.cacheControl(CacheControl.MaxAge(maxAgeSeconds = HEAD_SLOT_MAX_AGE_SECONDS, visibility = CacheControl.Visibility.Private))
     val head = (heads.headFor(user.uuid) as? Result.Success)?.value
     if (head?.png == null) {
+        // Not cached: a first view or a new skin makes a head a moment later, and a cached "none"
+        // would hide it for an hour.
+        response.headers.append(HttpHeaders.CacheControl, "no-cache")
         respond(HttpStatusCode.NoContent)
         return
     }
+    response.cacheControl(CacheControl.MaxAge(maxAgeSeconds = HEAD_SLOT_MAX_AGE_SECONDS, visibility = CacheControl.Visibility.Private))
     val html = createHTML().img(alt = "", src = "/profile/head.png?v=${head.version}", classes = "player-head__img")
     respondHtml(html)
 }
