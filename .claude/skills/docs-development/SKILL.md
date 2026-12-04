@@ -249,7 +249,6 @@ fun ResultSet.mapToProject(): Project = Project(
     id = getInt("id"),
     worldId = getInt("world_id"),
     name = getString("name"),
-    type = ProjectType.valueOf(getString("type")),
     stage = ProjectStage.valueOf(getString("stage")),
     ideaId = getInt("idea_id").takeIf { !wasNull() },
     createdBy = getInt("created_by"),
@@ -263,22 +262,22 @@ fun ResultSet.mapToProject(): Project = Project(
 ## Validation
 
 ```kotlin
-object ValidateCreateProjectInputStep : Step<Parameters, AppFailure.ValidationError, CreateProjectInput> {
-    override suspend fun process(input: Parameters): Result<AppFailure.ValidationError, CreateProjectInput> {
+object ValidateLocationInputStep : Step<Parameters, AppFailure.ValidationError, LocationInput> {
+    override suspend fun process(input: Parameters): Result<AppFailure.ValidationError, LocationInput> {
         val errors = mutableListOf<ValidationFailure>()
 
         val name = ValidationSteps.required("name", { AppFailure.ValidationError(listOf(it)) }).process(input)
         if (name is Result.Failure) errors.addAll(name.error.errors)
 
-        val type = ValidationSteps.validateCustom<AppFailure.ValidationError, String?>(
-            "type", "Invalid project type",
+        val dimension = ValidationSteps.validateCustom<AppFailure.ValidationError, String?>(
+            "dimension", "Invalid dimension",
             errorMapper = { AppFailure.ValidationError(listOf(it)) },
-            predicate = { !it.isNullOrBlank() && runCatching { ProjectType.valueOf(it.uppercase()) }.isSuccess }
-        ).process(input["type"])
-        if (type is Result.Failure) errors.addAll(type.error.errors)
+            predicate = { !it.isNullOrBlank() && runCatching { Dimension.valueOf(it.uppercase()) }.isSuccess }
+        ).process(input["dimension"])
+        if (dimension is Result.Failure) errors.addAll(dimension.error.errors)
 
         return if (errors.isEmpty()) {
-            Result.success(CreateProjectInput(name.getOrNull()!!, ProjectType.valueOf(type.getOrNull()!!.uppercase())))
+            Result.success(LocationInput(name.getOrNull()!!, Dimension.valueOf(dimension.getOrNull()!!.uppercase())))
         } else {
             Result.failure(AppFailure.ValidationError(errors))
         }

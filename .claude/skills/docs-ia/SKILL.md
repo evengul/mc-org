@@ -282,7 +282,7 @@ Recorded on the Webapp coherence pass project (P-MCO-63, 2026-10-09). Each is th
 
 - **Why:** PENDING and ACTIVE recorded which way a project came in, not whether anyone had started it. Every import arrives ACTIVE, and nothing moved a project after that. The roadmap already ignored them for "building / planned" (MCO-579). On the owner's worlds, Cancelled had no rows and Archived had one.
 - **"Started" and "ready to mark done" each have one definition.** The roadmap's badges, its notes and the project page all read them. A note that says "ready" from tasks alone is wrong whenever there is gathering left.
-- **No stage, no type.** `ProjectStage` was frozen at creation (a blank project read IDEA forever), and `ProjectType` was asked once and read only by the Discord embed. Both go, in mc-org, seam-mod (the Notebook's "Stage:" line) and seam-discord. Nothing replaces them: what a project is for is said by what it makes and needs.
+- **No stage, no type.** `ProjectStage` was frozen at creation (a blank project read IDEA forever), and `ProjectType` was asked once and read only by the Discord embed (gone in MCO-702, column and all). Both go, in mc-org, seam-mod (the Notebook's "Stage:" line) and seam-discord. Nothing replaces them: what a project is for is said by what it makes and needs.
 - **Built by:** MCO-579 (the state model and the removal of stage), MCO-702 (the removal of type), MCO-611 (the words and visuals).
 
 ### Tasks: the work the plan can't know (MCO-610)

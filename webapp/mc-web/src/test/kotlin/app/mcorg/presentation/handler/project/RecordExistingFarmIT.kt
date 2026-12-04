@@ -92,7 +92,7 @@ class RecordExistingFarmIT : WithUser() {
             header("HX-Request", "true")
             contentType(ContentType.Application.FormUrlEncoded)
             setBody(
-                "farmName=Iron Farm&farmDescription=Behind the base&farmType=FARMING" +
+                "farmName=Iron Farm&farmDescription=Behind the base" +
                     "&farmX=120&farmY=64&farmZ=-40&farmDimension=OVERWORLD" +
                     "&productions[minecraft:iron_ingot]=400&productions[minecraft:bamboo]="
             )

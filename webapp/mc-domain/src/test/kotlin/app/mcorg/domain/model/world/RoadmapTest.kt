@@ -2,7 +2,6 @@ package app.mcorg.domain.model.world
 
 import app.mcorg.domain.model.project.ProjectStage
 import app.mcorg.domain.model.project.ProjectState
-import app.mcorg.domain.model.project.ProjectType
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 
@@ -248,7 +247,6 @@ class RoadmapTest {
     private fun createTestNode(
         id: Int,
         name: String,
-        type: ProjectType = ProjectType.BUILDING,
         stage: ProjectStage = ProjectStage.IDEA,
         tasksTotal: Int = 0,
         tasksCompleted: Int = 0,
@@ -259,7 +257,6 @@ class RoadmapTest {
     ): RoadmapNode = RoadmapNode(
         projectId = id,
         projectName = name,
-        projectType = type,
         stage = stage,
         state = ProjectState.fromStage(stage),
         tasksTotal = tasksTotal,

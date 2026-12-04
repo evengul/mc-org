@@ -2,7 +2,6 @@ package app.mcorg.domain.model.world
 
 import app.mcorg.domain.model.project.ProjectStage
 import app.mcorg.domain.model.project.ProjectState
-import app.mcorg.domain.model.project.ProjectType
 
 /**
  * Represents a complete roadmap visualization of all projects and their dependencies within a world.
@@ -90,7 +89,6 @@ data class Roadmap(
 data class RoadmapNode(
     val projectId: Int,
     val projectName: String,
-    val projectType: ProjectType,
     val stage: ProjectStage,
     /**
      * Lifecycle state — the axis the rest of the app blocks and groups on. [stage] tracks

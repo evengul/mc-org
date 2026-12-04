@@ -5,7 +5,6 @@ import app.mcorg.domain.model.project.ImportedIdea
 import app.mcorg.domain.model.project.Project
 import app.mcorg.domain.model.project.ProjectStage
 import app.mcorg.domain.model.project.ProjectState
-import app.mcorg.domain.model.project.ProjectType
 import app.mcorg.domain.model.user.TokenProfile
 import app.mcorg.test.fixtures.TestDataFactory
 import org.junit.jupiter.api.Test
@@ -34,7 +33,6 @@ class ImportedFromIdeaLinkTest {
         worldId = 1,
         name = "Iron Farm",
         description = "",
-        type = ProjectType.BUILDING,
         stage = ProjectStage.PLANNING,
         state = ProjectState.ACTIVE,
         location = null,

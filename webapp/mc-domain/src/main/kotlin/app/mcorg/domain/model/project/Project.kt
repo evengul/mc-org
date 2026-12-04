@@ -9,7 +9,6 @@ data class Project(
     val worldId: Int,
     val name: String,
     val description: String,
-    val type: ProjectType,
     val stage: ProjectStage,
     val state: ProjectState,
     val location: MinecraftLocation?,

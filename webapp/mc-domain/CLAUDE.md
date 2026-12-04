@@ -38,7 +38,7 @@ model/
   invite/      — Invite, InviteStatus
   minecraft/   — Item, MinecraftId, MinecraftTag, Litematica, MinecraftVersion, ServerData, etc.
   notification/ — Notification
-  project/     — Project, ProjectStage, ProjectType, ProjectDependency, ProjectProduction
+  project/     — Project, ProjectStage, ProjectDependency, ProjectProduction
   resources/   — ResourceMap, ResourceSource, ResourceQuantity, ResourceProducer, etc.
   task/        — ActionTask
   user/        — User, Role

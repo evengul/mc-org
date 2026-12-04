@@ -17,7 +17,6 @@ object GetProjectByIdStep : Step<Int, AppFailure.DatabaseError, Project> {
                     p.world_id,
                     p.name,
                     p.description,
-                    p.type,
                     p.stage,
                     p.state,
                     p.location_x,

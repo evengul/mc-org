@@ -3,7 +3,6 @@ package app.mcorg.webhook
 import app.mcorg.config.Database
 import app.mcorg.config.OutboundHttp
 import app.mcorg.domain.model.minecraft.MinecraftVersion
-import app.mcorg.domain.model.project.ProjectType
 import app.mcorg.event.ProjectCreated
 import app.mcorg.pipeline.DatabaseSteps
 import app.mcorg.pipeline.Result
@@ -60,7 +59,7 @@ class WebhookDeliveryIT : WithUser() {
         val subId = insertSubscription(worldId, wm.httpBaseUrl + "/hook", secret, """["project_created"]""")
         wm.wireMock.register(WireMock.post("/hook").willReturn(WireMock.aResponse().withStatus(202)))
 
-        fanOutAndPoll(ProjectCreated(worldId, user.id, Instant.now(), 1, "Iron Farm", ProjectType.REDSTONE))
+        fanOutAndPoll(ProjectCreated(worldId, user.id, Instant.now(), 1, "Iron Farm"))
 
         val requests = wm.wireMock.find(WireMock.postRequestedFor(WireMock.urlEqualTo("/hook")))
         assertEquals(1, requests.size, "expected exactly one delivery POST")
@@ -80,7 +79,7 @@ class WebhookDeliveryIT : WithUser() {
         insertSubscription(worldId, wm.httpBaseUrl + "/hook", "x", """["task_toggled"]""")
         wm.wireMock.register(WireMock.post("/hook").willReturn(WireMock.aResponse().withStatus(202)))
 
-        fanOutAndPoll(ProjectCreated(worldId, user.id, Instant.now(), 1, "Iron Farm", ProjectType.REDSTONE))
+        fanOutAndPoll(ProjectCreated(worldId, user.id, Instant.now(), 1, "Iron Farm"))
 
         assertEquals(0, wm.wireMock.find(WireMock.postRequestedFor(WireMock.urlEqualTo("/hook"))).size)
     }
@@ -92,8 +91,8 @@ class WebhookDeliveryIT : WithUser() {
         wm.wireMock.register(WireMock.post("/hook").willReturn(WireMock.aResponse().withStatus(202)))
 
         runBlocking {
-            consumer.handle(ProjectCreated(worldId, user.id, Instant.now(), 1, "A", ProjectType.REDSTONE))
-            consumer.handle(ProjectCreated(worldId, user.id, Instant.now(), 2, "B", ProjectType.REDSTONE))
+            consumer.handle(ProjectCreated(worldId, user.id, Instant.now(), 1, "A"))
+            consumer.handle(ProjectCreated(worldId, user.id, Instant.now(), 2, "B"))
             poller.pollOnce(System.currentTimeMillis())
         }
 
@@ -109,7 +108,7 @@ class WebhookDeliveryIT : WithUser() {
         val subId = insertSubscription(worldId, wm.httpBaseUrl + "/hook", "x", """["*"]""")
         wm.wireMock.register(WireMock.post("/hook").willReturn(WireMock.aResponse().withStatus(500)))
 
-        fanOutAndPoll(ProjectCreated(worldId, user.id, Instant.now(), 1, "A", ProjectType.REDSTONE))
+        fanOutAndPoll(ProjectCreated(worldId, user.id, Instant.now(), 1, "A"))
 
         // Exactly one POST: the outbox is the retry, and the webhook client must carry no
         // transport-level retry underneath it (MCO-552) — that would double-deliver on a 5xx and
@@ -335,7 +334,7 @@ class WebhookDeliveryIT : WithUser() {
         val subId = insertSubscription(worldId, wm.httpBaseUrl + "/hook", "x", """["*"]""")
         wm.wireMock.register(WireMock.post("/hook").willReturn(WireMock.aResponse().withStatus(500)))
 
-        fanOutAndPoll(ProjectCreated(worldId, user.id, Instant.now(), 1, "A", ProjectType.REDSTONE))
+        fanOutAndPoll(ProjectCreated(worldId, user.id, Instant.now(), 1, "A"))
 
         // One failure: rescheduled ~30s out (first-attempt backoff) -- this is the timestamp
         // `awaitNextWake` would wake the loop on, not a fixed 5s tick.

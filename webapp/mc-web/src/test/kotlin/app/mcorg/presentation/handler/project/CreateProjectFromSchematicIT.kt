@@ -1,7 +1,6 @@
 package app.mcorg.presentation.handler.project
 
 import app.mcorg.domain.model.minecraft.MinecraftVersion
-import app.mcorg.domain.model.project.ProjectType
 import app.mcorg.event.ProjectCreated
 import app.mcorg.event.actorDisplayName
 import app.mcorg.test.RecordedEvents
@@ -487,7 +486,6 @@ class CreateProjectFromSchematicIT : WithUser() {
         assertEquals(user.id, event.actorId)
         assertEquals(user.actorDisplayName(), event.actorName)
         assertEquals("Announced Build", event.name)
-        assertEquals(ProjectType.BUILDING, event.type)
     }
 
     @Test

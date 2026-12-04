@@ -115,8 +115,8 @@ class GetProjectListStepTest : WithUser() {
     private fun createProject(name: String): Int = runBlocking {
         val result = DatabaseSteps.update<Unit>(
             sql = SafeSQL.insert(
-                "INSERT INTO projects (name, world_id, description, type, stage, location_x, location_y, location_z, location_dimension) " +
-                        "VALUES (?, ?, '', 'BUILDING', 'IDEA', 0, 0, 0, 'OVERWORLD') RETURNING id"
+                "INSERT INTO projects (name, world_id, description, stage, location_x, location_y, location_z, location_dimension) " +
+                        "VALUES (?, ?, '', 'IDEA', 0, 0, 0, 'OVERWORLD') RETURNING id"
             ),
             parameterSetter = { stmt, _ ->
                 stmt.setString(1, name)

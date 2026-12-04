@@ -429,27 +429,26 @@ class FarmRuntimesIT : WithUser() {
         (result as Result.Success).value
     }
 
-    private fun project(name: String): Int = insertProject(name, "BUILDING", "PLANNING", "ACTIVE")
+    private fun project(name: String): Int = insertProject(name, "PLANNING", "ACTIVE")
 
     /** A running farm, with one rate per item and no modes. */
     private fun farm(name: String, vararg rates: Pair<String, Int>): Int {
-        val id = insertProject(name, "FARMING", "COMPLETED", "DONE")
+        val id = insertProject(name, "COMPLETED", "DONE")
         rates.forEach { (itemId, rate) -> produce(id, null, itemId, rate) }
         return id
     }
 
-    private fun insertProject(name: String, type: String, stage: String, state: String): Int = runBlocking {
+    private fun insertProject(name: String, stage: String, state: String): Int = runBlocking {
         val result = DatabaseSteps.update<Unit>(
             SafeSQL.insert(
-                "INSERT INTO projects (name, world_id, description, type, stage, state, location_x, location_y, location_z, location_dimension) " +
-                    "VALUES (?, ?, '', ?, ?, ?, 0, 0, 0, 'OVERWORLD') RETURNING id"
+                "INSERT INTO projects (name, world_id, description, stage, state, location_x, location_y, location_z, location_dimension) " +
+                    "VALUES (?, ?, '', ?, ?, 0, 0, 0, 'OVERWORLD') RETURNING id"
             ),
             parameterSetter = { stmt, _ ->
                 stmt.setString(1, name)
                 stmt.setInt(2, worldId)
-                stmt.setString(3, type)
-                stmt.setString(4, stage)
-                stmt.setString(5, state)
+                stmt.setString(3, stage)
+                stmt.setString(4, state)
             }
         ).process(Unit)
         (result as Result.Success).value

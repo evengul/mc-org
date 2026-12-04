@@ -1,7 +1,6 @@
 package app.mcorg.pipeline.project
 
 import app.mcorg.config.CacheManager
-import app.mcorg.domain.model.project.ProjectType
 import app.mcorg.event.ProjectCreated
 import app.mcorg.event.actorDisplayName
 import app.mcorg.event.eventBus
@@ -29,7 +28,6 @@ import kotlinx.html.stream.createHTML
 data class CreateProjectInput(
     val name: String,
     val description: String,
-    val type: ProjectType,
 )
 
 suspend fun ApplicationCall.handleCreateProject() {
@@ -57,7 +55,7 @@ suspend fun ApplicationCall.handleCreateProject() {
         val input = ValidateProjectInputStep.run(parameters)
         val projectId = CreateProjectStep(worldId).run(input)
         CacheManager.onProjectCreated(worldId, projectId)
-        bus.publish(ProjectCreated(worldId, user.id, Instant.now(), projectId, input.name, input.type, actorName = user.actorDisplayName()))
+        bus.publish(ProjectCreated(worldId, user.id, Instant.now(), projectId, input.name, actorName = user.actorDisplayName()))
         projectId
     }
 }
@@ -73,25 +71,12 @@ object ValidateProjectInputStep : Step<Parameters, AppFailure.ValidationError, C
                 .process(it)
         } ?: Result.success("")
 
-        val type = ValidationSteps.validateCustom<AppFailure.ValidationError, String?>(
-            "type",
-            "Invalid project type",
-            errorMapper = { AppFailure.ValidationError(listOf(it)) },
-            predicate = {
-                !it.isNullOrBlank() && runCatching {
-                    ProjectType.valueOf(it.uppercase())
-                }.isSuccess
-            }).process(input["type"]).map { ProjectType.valueOf(it!!.uppercase()) }
-
         val errors = mutableListOf<ValidationFailure>()
         if (name is Result.Failure) {
             errors.addAll(name.error.errors)
         }
         if (description is Result.Failure) {
             errors.addAll(description.error.errors)
-        }
-        if (type is Result.Failure) {
-            errors.addAll(type.error.errors)
         }
         if (errors.isNotEmpty()) {
             return Result.failure(AppFailure.ValidationError(errors.toList()))
@@ -100,7 +85,6 @@ object ValidateProjectInputStep : Step<Parameters, AppFailure.ValidationError, C
             CreateProjectInput(
                 name = name.getOrNull()!!,
                 description = description.getOrNull() ?: "",
-                type = type.getOrNull()!!
             )
         )
     }
@@ -110,15 +94,14 @@ data class CreateProjectStep(val worldId: Int) : Step<CreateProjectInput, AppFai
     override suspend fun process(input: CreateProjectInput): Result<AppFailure.DatabaseError, Int> {
         return DatabaseSteps.update<CreateProjectInput>(
             sql = SafeSQL.insert("""
-                INSERT INTO projects (world_id, name, description, type, stage, state, location_x, location_y, location_z, location_dimension)
-                VALUES (?, ?, ?, ?, 'IDEA', 'PENDING', NULL, NULL, NULL, NULL)
+                INSERT INTO projects (world_id, name, description, stage, state, location_x, location_y, location_z, location_dimension)
+                VALUES (?, ?, ?, 'IDEA', 'PENDING', NULL, NULL, NULL, NULL)
                 RETURNING id
             """.trimIndent()),
-            parameterSetter = { statement, (name, description, type) ->
+            parameterSetter = { statement, (name, description) ->
                 statement.setInt(1, worldId)
                 statement.setString(2, name)
                 statement.setString(3, description)
-                statement.setString(4, type.name)
             }
         ).process(input)
     }

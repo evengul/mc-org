@@ -6,7 +6,6 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import app.mcorg.domain.model.project.ProjectState
-import app.mcorg.domain.model.project.ProjectType
 import java.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -19,7 +18,7 @@ class EventEnvelopeTest {
     @Test
     fun `envelope carries event_type, world_id, timestamp, actor and data`() {
         val json = EventEnvelope.serialize(
-            ProjectCreated(worldId = 3, actorId = 42, timestamp = ts, projectId = 9, name = "Iron Farm", type = ProjectType.REDSTONE)
+            ProjectCreated(worldId = 3, actorId = 42, timestamp = ts, projectId = 9, name = "Iron Farm")
         )
         val obj = Json.parseToJsonElement(json).jsonObject
 
@@ -31,7 +30,7 @@ class EventEnvelopeTest {
         val data = (obj["data"] as JsonObject)
         assertEquals(9, data["project_id"]!!.jsonPrimitive.content.toInt())
         assertEquals("Iron Farm", data["name"]!!.jsonPrimitive.content)
-        assertEquals("REDSTONE", data["type"]!!.jsonPrimitive.content)
+        assertEquals(setOf("project_id", "name"), data.keys, "a project has no type since MCO-702")
     }
 
     @Test
@@ -39,7 +38,7 @@ class EventEnvelopeTest {
         val json = EventEnvelope.serialize(
             IdeaImported(
                 worldId = 1, actorId = null, timestamp = ts, ideaId = 5, projectId = 9,
-                name = "Auto-sorter", type = ProjectType.TECHNICAL, alreadyBuilt = false,
+                name = "Auto-sorter", alreadyBuilt = false,
             )
         )
         val obj = Json.parseToJsonElement(json).jsonObject
@@ -51,15 +50,14 @@ class EventEnvelopeTest {
         val json = EventEnvelope.serialize(
             IdeaImported(
                 worldId = 1, actorId = 42, timestamp = ts, ideaId = 5, projectId = 9,
-                name = "Iron Farm", type = ProjectType.FARMING, alreadyBuilt = true, actorName = "even",
+                name = "Iron Farm", alreadyBuilt = true, actorName = "even",
             )
         )
         val data = Json.parseToJsonElement(json).jsonObject["data"]!!.jsonObject
-        assertEquals(setOf("idea_id", "project_id", "name", "type", "already_built"), data.keys)
+        assertEquals(setOf("idea_id", "project_id", "name", "already_built"), data.keys)
         assertEquals(5, data["idea_id"]!!.jsonPrimitive.content.toInt())
         assertEquals(9, data["project_id"]!!.jsonPrimitive.content.toInt())
         assertEquals("Iron Farm", data["name"]!!.jsonPrimitive.content)
-        assertEquals("FARMING", data["type"]!!.jsonPrimitive.content)
         assertEquals("true", data["already_built"]!!.jsonPrimitive.content)
     }
 
@@ -68,7 +66,7 @@ class EventEnvelopeTest {
         val json = EventEnvelope.serialize(
             ProjectCreated(
                 worldId = 3, actorId = 42, timestamp = ts, projectId = 9,
-                name = "Iron Farm", type = ProjectType.REDSTONE, actorName = "even",
+                name = "Iron Farm", actorName = "even",
             )
         )
         val obj = Json.parseToJsonElement(json).jsonObject
@@ -80,7 +78,7 @@ class EventEnvelopeTest {
         val json = EventEnvelope.serialize(
             IdeaImported(
                 worldId = 1, actorId = null, timestamp = ts, ideaId = 5, projectId = 9,
-                name = "Auto-sorter", type = ProjectType.TECHNICAL, alreadyBuilt = false,
+                name = "Auto-sorter", alreadyBuilt = false,
             )
         )
         val obj = Json.parseToJsonElement(json).jsonObject

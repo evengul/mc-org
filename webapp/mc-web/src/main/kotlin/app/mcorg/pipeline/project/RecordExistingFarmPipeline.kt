@@ -5,7 +5,6 @@ import app.mcorg.pipeline.resources.invalidateDemandSuppliedBy
 import app.mcorg.domain.model.minecraft.Dimension
 import app.mcorg.domain.model.minecraft.Item
 import app.mcorg.domain.model.minecraft.MinecraftLocation
-import app.mcorg.domain.model.project.ProjectType
 import app.mcorg.pipeline.Step
 import app.mcorg.event.ProjectCreated
 import app.mcorg.event.actorDisplayName
@@ -38,7 +37,6 @@ data class FarmProductionInput(
 data class RecordExistingFarmInput(
     val name: String,
     val description: String,
-    val type: ProjectType,
     val location: MinecraftLocation?,
     val productions: List<FarmProductionInput>,
 )
@@ -90,7 +88,6 @@ suspend fun ApplicationCall.handleRecordExistingFarm() {
                 Instant.now(),
                 projectId,
                 input.name,
-                input.type,
                 actorName = user.actorDisplayName()
             )
         )
@@ -127,16 +124,6 @@ data class ValidateRecordExistingFarmInputStep(val validItems: List<Item>) :
             )
         }
 
-        val typeRaw = input["farmType"]?.takeIf { it.isNotBlank() }
-        val type = if (typeRaw == null) {
-            ProjectType.FARMING
-        } else {
-            runCatching { ProjectType.valueOf(typeRaw.uppercase()) }.getOrElse {
-                errors.add(ValidationFailure.InvalidValue("farmType", ProjectType.entries.map { entry -> entry.name }))
-                ProjectType.FARMING
-            }
-        }
-
         val location = parseLocation(input, errors)
         val productions = parseProductions(input, errors)
 
@@ -145,7 +132,6 @@ data class ValidateRecordExistingFarmInputStep(val validItems: List<Item>) :
                 RecordExistingFarmInput(
                     name = name,
                     description = description,
-                    type = type,
                     location = location,
                     productions = productions,
                 )
@@ -239,26 +225,25 @@ data class CreateExistingFarmStep(val worldId: Int) :
                 override suspend fun process(input: RecordExistingFarmInput): Result<AppFailure.DatabaseError, Int> {
                     val projectIdResult = DatabaseSteps.update<RecordExistingFarmInput>(
                         sql = SafeSQL.insert("""
-                            INSERT INTO projects (world_id, name, description, type, stage, state, location_x, location_y, location_z, location_dimension)
-                            VALUES (?, ?, ?, ?, 'COMPLETED', 'DONE', ?, ?, ?, ?)
+                            INSERT INTO projects (world_id, name, description, stage, state, location_x, location_y, location_z, location_dimension)
+                            VALUES (?, ?, ?, 'COMPLETED', 'DONE', ?, ?, ?, ?)
                             RETURNING id
                         """.trimIndent()),
                         parameterSetter = { statement, farm ->
                             statement.setInt(1, worldId)
                             statement.setString(2, farm.name)
                             statement.setString(3, farm.description)
-                            statement.setString(4, farm.type.name)
                             val location = farm.location
                             if (location == null) {
+                                statement.setNull(4, java.sql.Types.INTEGER)
                                 statement.setNull(5, java.sql.Types.INTEGER)
                                 statement.setNull(6, java.sql.Types.INTEGER)
-                                statement.setNull(7, java.sql.Types.INTEGER)
-                                statement.setNull(8, java.sql.Types.VARCHAR)
+                                statement.setNull(7, java.sql.Types.VARCHAR)
                             } else {
-                                statement.setInt(5, location.x)
-                                statement.setInt(6, location.y)
-                                statement.setInt(7, location.z)
-                                statement.setString(8, location.dimension.name)
+                                statement.setInt(4, location.x)
+                                statement.setInt(5, location.y)
+                                statement.setInt(6, location.z)
+                                statement.setString(7, location.dimension.name)
                             }
                         },
                         transactionConnection = connection

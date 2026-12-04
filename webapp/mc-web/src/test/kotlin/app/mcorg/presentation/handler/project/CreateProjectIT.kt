@@ -75,7 +75,7 @@ class CreateProjectIT : WithUser() {
             addAuthCookie(this)
             header("HX-Request", "true")
             contentType(ContentType.Application.FormUrlEncoded)
-            setBody("name=Blank+From+Htmx&type=BUILDING")
+            setBody("name=Blank+From+Htmx")
         }
 
         assertEquals(HttpStatusCode.OK, response.status, response.bodyAsText())
@@ -91,7 +91,7 @@ class CreateProjectIT : WithUser() {
         val response = client.post("/worlds/$worldId/projects") {
             addAuthCookie(this)
             contentType(ContentType.Application.FormUrlEncoded)
-            setBody("name=Blank+From+Form&type=BUILDING")
+            setBody("name=Blank+From+Form")
         }
 
         assertEquals(HttpStatusCode.SeeOther, response.status, response.bodyAsText())
@@ -112,7 +112,7 @@ class CreateProjectIT : WithUser() {
             addAuthCookie(this)
             header("HX-Request", "true")
             contentType(ContentType.Application.FormUrlEncoded)
-            setBody("name=Stale+Client&type=BUILDING&view=plan&first_project=true")
+            setBody("name=Stale+Client&view=plan&first_project=true")
         }
 
         assertEquals(HttpStatusCode.OK, response.status, response.bodyAsText())

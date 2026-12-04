@@ -5,7 +5,6 @@ import app.mcorg.domain.model.minecraft.MinecraftVersion
 import app.mcorg.pipeline.DatabaseSteps
 import app.mcorg.pipeline.Result
 import app.mcorg.pipeline.SafeSQL
-import app.mcorg.domain.model.project.ProjectType
 import app.mcorg.pipeline.project.CreateProjectInput
 import app.mcorg.pipeline.project.CreateProjectStep
 import app.mcorg.pipeline.minecraftfiles.GetSupportedVersionsStep
@@ -243,7 +242,7 @@ class UpdateWorldVersionIT : WithUser() {
 
     private fun createProject(worldId: Int, name: String): Int = runBlocking {
         val result = CreateProjectStep(worldId).process(
-            CreateProjectInput(name = name, description = "test", type = ProjectType.BUILDING)
+            CreateProjectInput(name = name, description = "test")
         )
         (result as Result.Success).value
     }

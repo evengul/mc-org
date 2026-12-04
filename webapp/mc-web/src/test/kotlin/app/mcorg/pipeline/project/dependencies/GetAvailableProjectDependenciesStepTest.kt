@@ -1,7 +1,6 @@
 package app.mcorg.pipeline.project.dependencies
 
 import app.mcorg.domain.model.minecraft.MinecraftVersion
-import app.mcorg.domain.model.project.ProjectType
 import app.mcorg.pipeline.Result
 import app.mcorg.pipeline.DatabaseSteps
 import app.mcorg.pipeline.SafeSQL
@@ -289,7 +288,6 @@ class GetAvailableProjectDependenciesStepTest : WithUser() {
             CreateProjectInput(
                 name = name,
                 description = description,
-                type = ProjectType.BUILDING,
             )
         )
         when (result) {

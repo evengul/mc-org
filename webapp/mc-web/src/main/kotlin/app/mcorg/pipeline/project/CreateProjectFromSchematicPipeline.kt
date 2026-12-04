@@ -3,7 +3,6 @@ package app.mcorg.pipeline.project
 import app.mcorg.config.CacheManager
 import app.mcorg.domain.model.minecraft.Item
 import app.mcorg.domain.model.minecraft.Litematica
-import app.mcorg.domain.model.project.ProjectType
 import app.mcorg.event.ProjectCreated
 import app.mcorg.event.actorDisplayName
 import app.mcorg.event.eventBus
@@ -191,10 +190,10 @@ suspend fun ApplicationCall.handleCreateProjectFromSchematic() {
         val projectId = CreateProjectFromSchematicStep(worldId).run(project)
         CacheManager.onProjectCreated(worldId, projectId)
         // A schematic import is a new project like any other, and subscribers hear of it the
-        // same way (MCO-620). BUILDING is what CreateProjectFromSchematicStep writes.
+        // same way (MCO-620).
         bus.publish(
             ProjectCreated(
-                worldId, user.id, Instant.now(), projectId, project.name, ProjectType.BUILDING,
+                worldId, user.id, Instant.now(), projectId, project.name,
                 actorName = user.actorDisplayName(),
             )
         )
@@ -608,8 +607,8 @@ private data class CreateProjectFromSchematicStep(val worldId: Int) : Step<Schem
                 override suspend fun process(input: SchematicProject): Result<AppFailure.DatabaseError, Int> {
                     val projectIdResult = DatabaseSteps.update<SchematicProject>(
                         sql = SafeSQL.insert("""
-                            INSERT INTO projects (world_id, name, description, type, stage, state, location_x, location_y, location_z, location_dimension)
-                            VALUES (?, ?, '', 'BUILDING', 'RESOURCE_GATHERING', 'ACTIVE', NULL, NULL, NULL, NULL)
+                            INSERT INTO projects (world_id, name, description, stage, state, location_x, location_y, location_z, location_dimension)
+                            VALUES (?, ?, '', 'RESOURCE_GATHERING', 'ACTIVE', NULL, NULL, NULL, NULL)
                             RETURNING id
                         """.trimIndent()),
                         parameterSetter = { statement, project ->

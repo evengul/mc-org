@@ -4,7 +4,6 @@ import app.mcorg.domain.model.minecraft.Item
 import app.mcorg.domain.model.project.Project
 import app.mcorg.domain.model.project.ProjectStage
 import app.mcorg.domain.model.project.ProjectState
-import app.mcorg.domain.model.project.ProjectType
 import app.mcorg.domain.model.resources.ResourceSource
 import app.mcorg.domain.model.world.World
 import app.mcorg.engine.model.SourceNode
@@ -48,7 +47,6 @@ class FarmScaleRollUpTest {
         worldId = 1,
         name = "Storage System",
         description = "",
-        type = ProjectType.BUILDING,
         stage = ProjectStage.PLANNING,
         state = ProjectState.ACTIVE,
         location = null,

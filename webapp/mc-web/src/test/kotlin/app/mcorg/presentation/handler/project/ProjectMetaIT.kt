@@ -329,8 +329,8 @@ class ProjectMetaIT : WithUser() {
     private fun createProject(worldId: Int, state: String = "PENDING"): Int = runBlocking {
         val result = DatabaseSteps.update<Unit>(
             sql = SafeSQL.insert(
-                "INSERT INTO projects (name, world_id, description, type, stage, state, location_x, location_y, location_z, location_dimension) " +
-                        "VALUES ('Meta IT Project', ?, '', 'BUILDING', 'PLANNING', ?, NULL, NULL, NULL, NULL) RETURNING id"
+                "INSERT INTO projects (name, world_id, description, stage, state, location_x, location_y, location_z, location_dimension) " +
+                        "VALUES ('Meta IT Project', ?, '', 'PLANNING', ?, NULL, NULL, NULL, NULL) RETURNING id"
             ),
             parameterSetter = { stmt, _ ->
                 stmt.setInt(1, worldId)

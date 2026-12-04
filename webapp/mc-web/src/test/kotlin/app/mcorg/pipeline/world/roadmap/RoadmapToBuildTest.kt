@@ -2,7 +2,6 @@ package app.mcorg.pipeline.world.roadmap
 
 import app.mcorg.domain.model.project.ProjectStage
 import app.mcorg.domain.model.project.ProjectState
-import app.mcorg.domain.model.project.ProjectType
 import app.mcorg.domain.model.world.Roadmap
 import app.mcorg.domain.model.world.RoadmapCycle
 import app.mcorg.domain.model.world.RoadmapCycleOption
@@ -27,7 +26,6 @@ class RoadmapToBuildTest {
     private fun node(id: Int, name: String, state: ProjectState = ProjectState.PENDING) = RoadmapNode(
         projectId = id,
         projectName = name,
-        projectType = ProjectType.BUILDING,
         stage = ProjectStage.PLANNING,
         state = state,
         tasksTotal = 0,
