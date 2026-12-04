@@ -32,7 +32,7 @@ fun draftListPage(
     user: TokenProfile,
     drafts: List<IdeaDraft>
 ): String = pageShell(
-    pageTitle = "Seam — My drafts",
+    pageTitle = "My drafts",
     user = user,
 ) {
     appHeader(

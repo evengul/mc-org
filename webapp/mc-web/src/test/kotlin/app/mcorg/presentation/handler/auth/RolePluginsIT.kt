@@ -45,7 +45,7 @@ class RolePluginsIT : WithUser() {
         assertEquals(HttpStatusCode.Forbidden, response.status)
         assertEquals("text/html;charset=utf-8", response.headers["Content-Type"])
         assertTrue(
-            response.bodyAsText().contains("Account Suspended"),
+            response.bodyAsText().contains("Account suspended"),
             "Banned response should render the bannedPage() HTML",
         )
     }
@@ -65,7 +65,7 @@ class RolePluginsIT : WithUser() {
 
         assertEquals(HttpStatusCode.Forbidden, response.status)
         assertTrue(body.contains("hx-swap-oob=\"afterbegin:#alert-container\""), "should be the out-of-band alert; was: $body")
-        assertTrue(body.contains("Account Suspended"), body)
+        assertTrue(body.contains("Account suspended"), body)
         assertFalse(body.contains("<html", ignoreCase = true), "a fragment, not the page; was: $body")
     }
 

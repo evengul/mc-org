@@ -112,7 +112,7 @@ fun projectDetailPage(
     /** Whether a farm can make an item in this world's version (MCO-565). Required: a default here is how a caller would bring tuff back. */
     isRenewable: (String) -> Boolean,
 ): String = pageShell(
-    pageTitle = "Seam — ${project.name}",
+    pageTitle = project.name,
     user = user,
 ) {
     appHeader(

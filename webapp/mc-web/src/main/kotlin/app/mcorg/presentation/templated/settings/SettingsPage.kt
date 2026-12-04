@@ -46,7 +46,7 @@ data class SettingsPageData(
 )
 
 fun worldSettingsPage(user: TokenProfile, data: SettingsPageData): String = pageShell(
-    pageTitle = "Seam — ${data.world.name} Settings",
+    pageTitle = "${data.world.name} settings",
     user = user,
 ) {
     appHeader(

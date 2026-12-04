@@ -31,7 +31,7 @@ class RespondRefusalTest {
 
         val response = client.get("/fails")
 
-        assertPage(response, HttpStatusCode.Forbidden, "403 — Forbidden")
+        assertPage(response, HttpStatusCode.Forbidden, "No access")
         assertTrue(response.bodyAsText().contains("You do not have permission"), "should carry the reason")
     }
 
@@ -50,7 +50,7 @@ class RespondRefusalTest {
 
         val response = client.get("/fails")
 
-        assertPage(response, HttpStatusCode.InternalServerError, "500 — Something Broke")
+        assertPage(response, HttpStatusCode.InternalServerError, "Something broke")
     }
 
     @Test

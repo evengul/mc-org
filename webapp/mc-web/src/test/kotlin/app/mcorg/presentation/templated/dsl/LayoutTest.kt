@@ -36,9 +36,15 @@ class LayoutTest {
     }
 
     @Test
-    fun `pageShell includes page title`() {
-        val html = pageShell(pageTitle = "Projects — Survival") { div { } }
-        assertTrue(html.contains("<title>Projects — Survival</title>"))
+    fun `pageShell puts the page first and the brand last in the title`() {
+        val html = pageShell(pageTitle = "Survival roadmap") { div { } }
+        assertTrue(html.contains("<title>Survival roadmap | Seam</title>"), html)
+    }
+
+    @Test
+    fun `pageShell with no page title is titled Seam alone`() {
+        val html = pageShell { div { } }
+        assertTrue(html.contains("<title>Seam</title>"), html)
     }
 
     @Test

@@ -9,8 +9,12 @@ import kotlinx.html.stream.createHTML
 internal const val HTMX_CONFIG =
     """{"implicitInheritance": true, "noSwap": [204, 304, "4xx", "5xx"], "includeIndicatorCSS": false}"""
 
+/** A page's `<title>`: the page first and the brand last, "Roadmap | Seam" (MCO-616). */
+internal fun documentTitle(page: String?): String = if (page == null) "Seam" else "$page | Seam"
+
+/** @param pageTitle the page's own name; the shell appends the brand ([documentTitle]). */
 fun pageShell(
-    pageTitle: String = "Seam",
+    pageTitle: String? = null,
     user: TokenProfile? = null,
     indexable: Boolean = false,
     body: BODY.() -> Unit
@@ -32,7 +36,7 @@ fun pageShell(
                     content = "noindex"
                 }
             }
-            title { +pageTitle }
+            title { +documentTitle(pageTitle) }
             meta {
                 name = "theme-color"
                 content = "#EBE1C8"

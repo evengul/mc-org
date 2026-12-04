@@ -9,8 +9,7 @@ package app.mcorg.presentation.templated.error
  * null only in contexts where the CallId plugin is not installed.
  */
 fun serverErrorPage(callId: String? = null): String = errorPageLayout(
-    pageTitle = "500 — Something Broke · Seam",
-    heading = "500 — Something Broke",
+    heading = "Something broke",
     body = buildString {
         append("An unexpected error occurred. Try again, or head back to your worlds.")
         if (callId != null) append(" If you report this, quote reference $callId.")

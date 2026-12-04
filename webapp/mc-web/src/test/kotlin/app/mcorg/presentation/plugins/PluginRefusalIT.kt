@@ -68,7 +68,7 @@ class PluginRefusalIT : WithUser() {
     fun `a non-numeric project id renders the 404 page on direct navigation`() = testApplication {
         val response = app().get("/worlds/$worldId/projects/settings") { addAuthCookie(this) }
 
-        assertStatusPage(response, HttpStatusCode.NotFound, "404 — Not Found")
+        assertStatusPage(response, HttpStatusCode.NotFound, "Page not found")
     }
 
     @Test
@@ -82,7 +82,7 @@ class PluginRefusalIT : WithUser() {
     fun `a non-numeric world id renders the 404 page on direct navigation`() = testApplication {
         val response = app().get("/worlds/not-a-world/roadmap") { addAuthCookie(this) }
 
-        assertStatusPage(response, HttpStatusCode.NotFound, "404 — Not Found")
+        assertStatusPage(response, HttpStatusCode.NotFound, "Page not found")
     }
 
     @Test
@@ -146,7 +146,7 @@ class PluginRefusalIT : WithUser() {
 
         val response = app().get("/worlds/$worldId/settings") { addAuthCookie(this, member) }
 
-        assertStatusPage(response, HttpStatusCode.Forbidden, "403 — Forbidden")
+        assertStatusPage(response, HttpStatusCode.Forbidden, "No access")
     }
 
     @Test
@@ -164,7 +164,7 @@ class PluginRefusalIT : WithUser() {
 
         val response = app().get("/worlds/$worldId/roadmap") { addAuthCookie(this, outsider) }
 
-        assertStatusPage(response, HttpStatusCode.Forbidden, "403 — Forbidden")
+        assertStatusPage(response, HttpStatusCode.Forbidden, "No access")
     }
 
     @Test

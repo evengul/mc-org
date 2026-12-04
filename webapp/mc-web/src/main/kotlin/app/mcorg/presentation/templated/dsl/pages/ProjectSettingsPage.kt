@@ -52,7 +52,7 @@ const val STORAGE_TRACKING_SECTION_ID = "project-storage-tracking"
  * delete, which used to sit beside the name, one click from a mistake.
  */
 fun projectSettingsPage(user: TokenProfile, data: ProjectSettingsData): String = pageShell(
-    pageTitle = "Seam — ${data.project.name} Settings",
+    pageTitle = "${data.project.name} settings",
     user = user,
 ) {
     val project = data.project

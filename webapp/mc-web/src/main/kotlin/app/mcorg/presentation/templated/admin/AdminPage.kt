@@ -64,7 +64,7 @@ fun adminPage(
     totalUserCount: Int,
     totalWorldCount: Int,
 ): String = pageShell(
-    pageTitle = "Seam — Admin",
+    pageTitle = "Admin",
     user = currentUser,
 ) {
     appHeader(

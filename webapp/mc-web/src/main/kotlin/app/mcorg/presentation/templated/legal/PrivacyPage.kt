@@ -34,7 +34,7 @@ fun privacyPage(): String = privacyHtml
 
 private val privacyHtml: String by lazy { renderPrivacyPage() }
 
-private fun renderPrivacyPage(): String = pageShell(pageTitle = "Privacy — Seam", indexable = true) {
+private fun renderPrivacyPage(): String = pageShell(pageTitle = "Privacy", indexable = true) {
     header("landing-brand-bar") {
         a(classes = "landing-brand-bar__logo") {
             href = "/"

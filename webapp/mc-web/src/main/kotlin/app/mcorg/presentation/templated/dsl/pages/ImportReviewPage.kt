@@ -110,7 +110,7 @@ fun importReviewPage(
     /** The ways the built farm can be run, when there are several (MCO-413). */
     runtimeModes: List<ImportedRuntimeMode> = emptyList(),
 ): String = pageShell(
-    pageTitle = "Seam — review import",
+    pageTitle = "Review import",
     user = user,
 ) {
     appHeader(

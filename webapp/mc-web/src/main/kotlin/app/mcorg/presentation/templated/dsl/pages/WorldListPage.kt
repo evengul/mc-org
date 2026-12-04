@@ -57,7 +57,7 @@ fun worldListPage(
     pendingInvitations: List<Invite> = emptyList(),
     heroPeek: List<WorldProjectPeek> = emptyList(),
 ): String = pageShell(
-    pageTitle = "Seam — Worlds",
+    pageTitle = "Worlds",
     user = user,
 ) {
     appHeader(user = user)

@@ -41,7 +41,7 @@ fun ideaPage(
     materials: List<IdeaMaterial> = emptyList(),
     productionModes: List<IdeaProductionMode> = emptyList(),
 ): String = pageShell(
-    pageTitle = "Seam — ${idea.name}",
+    pageTitle = idea.name,
     user = user,
 ) {
     appHeader(user = user) {

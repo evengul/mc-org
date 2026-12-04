@@ -296,8 +296,7 @@ private fun ApplicationCall.statusPage(status: HttpStatusCode, message: String):
     status == HttpStatusCode.Forbidden -> forbiddenPage(message)
     status.value >= 500 -> serverErrorPage(callId)
     else -> errorPageLayout(
-        pageTitle = "${status.value} — ${status.description} · Seam",
-        heading = "${status.value} — ${status.description}",
+        heading = status.description.lowercase().replaceFirstChar { it.uppercase() },
         body = message,
         ctaText = "Back to worlds",
         ctaHref = "/worlds",

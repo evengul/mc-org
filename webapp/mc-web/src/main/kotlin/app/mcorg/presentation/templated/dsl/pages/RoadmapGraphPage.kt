@@ -130,7 +130,7 @@ fun roadmapGraphPage(
     view: RoadmapGraphView,
     isWorldAdmin: Boolean = false,
 ): String = pageShell(
-    pageTitle = "Seam — ${view.roadmap.worldName} roadmap",
+    pageTitle = "${view.roadmap.worldName} roadmap",
     user = user,
 ) {
     appHeader(

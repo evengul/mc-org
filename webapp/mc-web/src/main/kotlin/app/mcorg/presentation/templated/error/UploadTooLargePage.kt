@@ -7,8 +7,7 @@ import app.mcorg.presentation.plugins.UPLOAD_TOO_LARGE_MESSAGE
  * refused upload lands here as a whole page rather than as a fragment.
  */
 fun uploadTooLargePage(): String = errorPageLayout(
-    pageTitle = "413 — Upload Too Large · Seam",
-    heading = "413 — Upload Too Large",
+    heading = "Upload too large",
     body = UPLOAD_TOO_LARGE_MESSAGE,
     ctaText = "Back to worlds",
     ctaHref = "/worlds",

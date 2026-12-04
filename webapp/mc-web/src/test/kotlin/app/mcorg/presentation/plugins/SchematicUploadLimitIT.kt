@@ -152,7 +152,7 @@ class SchematicUploadLimitIT : WithUser() {
             setBody(oversized)
         }
 
-        assertContains(page.bodyAsText(), "413 — Upload Too Large")
+        assertContains(page.bodyAsText(), "Upload too large")
         assertContains(fragment.bodyAsText(), "hx-target=\"find [data-error-for='schematicFile']\"")
         assertContains(fragment.bodyAsText(), "Schematics must be under 8 MB")
     }
