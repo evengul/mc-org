@@ -728,31 +728,32 @@ a.rmg-panelrow__card:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--
 
 .rmg-grid__meta { color: var(--text-muted); font-variant-numeric: tabular-nums; }
 
-.rmg-datagap {
+/* 5b. Done (MCO-727): finished projects that declare nothing and feed nothing. */
+
+.rmg-done { display: flex; flex-direction: column; gap: var(--space-3); }
+
+.rmg-done__head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+
+.rmg-done__rows { display: flex; flex-direction: column; }
+
+.rmg-done__row {
     display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    gap: var(--space-3);
-    padding: 10px var(--space-3);
-    border: 1px dashed var(--border);
-    border-radius: var(--radius);
-}
-
-.rmg-datagap__text {
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-4);
+    min-height: 44px;
+    padding: var(--space-2) 0;
+    border-top: 1px solid var(--border);
     font-family: var(--font-ui);
     font-size: 12px;
-    color: var(--text-muted);
 }
 
-.rmg-datagap__fix {
-    font-family: var(--font-ui);
-    font-size: 12px;
-    color: var(--accent);
-    text-decoration: none;
-    white-space: nowrap;
-}
+.rmg-done__row:first-child { border-top: none; }
 
-.rmg-datagap__fix:hover { text-decoration: underline; }
+.rmg-done__name { color: var(--text-primary); text-decoration: none; font-weight: 600; }
+.rmg-done__name:hover { color: var(--accent); }
+
+.rmg-done__actions { display: flex; align-items: center; gap: var(--space-2); margin-left: auto; }
 
 /* Motion — progress bars only. Nothing else on this page animates. */
 @media (prefers-reduced-motion: reduce) {
@@ -802,7 +803,7 @@ a.rmg-panelrow__card:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--
     .rmg-tobuild__table--actions .rmg-tobuild__action { grid-column: 1 / -1; }
     .rmg-tobuild__gather { justify-content: flex-start; }
 
-    .rmg-datagap { flex-direction: column; align-items: flex-start; gap: var(--space-2); }
+    .rmg-done__actions { margin-left: 0; }
 }
 
 /* 4. Manual ordering (MCO-302) ------------------------------------------------------
