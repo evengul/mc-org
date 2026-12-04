@@ -39,7 +39,8 @@ data class DataGeneratorInput(
  * fills its heap, and most of its footprint is classes, compiled code and the game's data.
  *
  * [JVM_FLAGS] stop at the C1 compiler. A run this short spends much of its time in C2 compiling
- * code that never pays it back. Measured on one core (as on the ingest machine), per version:
+ * code that never pays it back. Measured on one unthrottled core, as on the ingest machine's
+ * performance-1x, per version:
  *
  * | flags                    | 1.18            | 26.3            |
  * |--------------------------|-----------------|-----------------|
