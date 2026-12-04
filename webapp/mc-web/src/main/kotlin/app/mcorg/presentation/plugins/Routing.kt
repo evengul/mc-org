@@ -6,6 +6,7 @@ import app.mcorg.presentation.handler.respondRefusal
 import app.mcorg.presentation.handler.unexpectedErrorMessage
 import app.mcorg.pipeline.failure.ValidationFailure
 import app.mcorg.presentation.templated.dsl.fieldMessages
+import app.mcorg.presentation.utils.currentUserOrNull
 import app.mcorg.presentation.utils.isHtmxRequest
 import app.mcorg.presentation.templated.dsl.AssetBundle
 import app.mcorg.presentation.templated.dsl.ScriptBundle
@@ -57,7 +58,7 @@ fun Application.configureStatusStaticRouter() {
                     alertId = "generic-error",
                 )
             } else {
-                call.respondHtml(serverErrorPage(call.callId), HttpStatusCode.InternalServerError)
+                call.respondHtml(serverErrorPage(call.callId, call.currentUserOrNull()), HttpStatusCode.InternalServerError)
             }
         }
         // Thrown by RequestBodyLimit (limitSchematicUploads) for a declared or a streamed body over
@@ -78,7 +79,7 @@ fun Application.configureStatusStaticRouter() {
                     HttpStatusCode.PayloadTooLarge,
                 )
             } else {
-                call.respondHtml(uploadTooLargePage(), HttpStatusCode.PayloadTooLarge)
+                call.respondHtml(uploadTooLargePage(call.currentUserOrNull()), HttpStatusCode.PayloadTooLarge)
             }
         }
         status(HttpStatusCode.NotFound) { call, _ ->
@@ -86,7 +87,7 @@ fun Application.configureStatusStaticRouter() {
             // a whole <html> document inside the alert list (MCO-158). Returning without
             // responding sends the original body unchanged.
             if (call.isHtmxRequest()) return@status
-            call.respondHtml(notFoundPage(), HttpStatusCode.NotFound)
+            call.respondHtml(notFoundPage(call.currentUserOrNull()), HttpStatusCode.NotFound)
         }
     }
     routing {

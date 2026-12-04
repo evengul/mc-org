@@ -1,9 +1,12 @@
 package app.mcorg.presentation.templated.legal
 
+import app.mcorg.domain.model.user.TokenProfile
 import app.mcorg.presentation.consts.AUTH_COOKIE
 import app.mcorg.presentation.security.OAUTH_STATE_COOKIE
 import app.mcorg.presentation.templated.dsl.SeamOwner
+import app.mcorg.presentation.templated.dsl.appHeader
 import app.mcorg.presentation.templated.dsl.container
+import app.mcorg.presentation.templated.dsl.pageHeading
 import app.mcorg.presentation.templated.dsl.pageShell
 import kotlinx.html.FlowContent
 import kotlinx.html.a
@@ -12,7 +15,6 @@ import kotlinx.html.code
 import kotlinx.html.div
 import kotlinx.html.h1
 import kotlinx.html.h2
-import kotlinx.html.header
 import kotlinx.html.li
 import kotlinx.html.main
 import kotlinx.html.p
@@ -29,22 +31,20 @@ import kotlinx.html.ul
  */
 const val PRIVACY_LAST_UPDATED = "26 November 2026"
 
-/** Built once: the page is a constant, and `/privacy` is public and unthrottled. */
-fun privacyPage(): String = privacyHtml
+/**
+ * Built once for a signed-out visitor, the page being a constant and `/privacy` public and
+ * unthrottled; a signed-in player's copy differs by the header's drawer alone, and is built per request.
+ */
+fun privacyPage(user: TokenProfile? = null): String = if (user == null) privacyHtml else renderPrivacyPage(user)
 
-private val privacyHtml: String by lazy { renderPrivacyPage() }
+private val privacyHtml: String by lazy { renderPrivacyPage(null) }
 
-private fun renderPrivacyPage(): String = pageShell(pageTitle = "Privacy", indexable = true) {
-    header("landing-brand-bar") {
-        a(classes = "landing-brand-bar__logo") {
-            href = "/"
-            +"Seam"
-        }
-    }
+private fun renderPrivacyPage(user: TokenProfile?): String = pageShell(pageTitle = "Privacy", user = user, indexable = true) {
+    appHeader(user = user)
     main {
         container {
             article("legal-page") {
-                h1("legal-page__title") { +"Privacy" }
+                pageHeading("Privacy")
                 p("legal-page__updated") { +"Last updated $PRIVACY_LAST_UPDATED" }
 
                 shortVersion()

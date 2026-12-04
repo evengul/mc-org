@@ -214,7 +214,7 @@ class PluginRefusalIT : WithUser() {
         val body = response.bodyAsText()
         assertEquals(status, response.status, "body was: ${body.take(300)}")
         assertTrue(body.contains(heading), "should render the '$heading' status page; was: ${body.take(300)}")
-        assertTrue(body.contains("error-page__card"), "should be the full status page with chrome")
+        assertTrue(body.contains("error-page__body"), "should be the full status page with chrome")
         assertFalse(body.contains("hx-swap-oob"), "a page load has no use for an out-of-band swap")
     }
 

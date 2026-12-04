@@ -18,6 +18,7 @@ import app.mcorg.presentation.handler.respondRefusal
 import app.mcorg.presentation.templated.error.BANNED_MESSAGE
 import app.mcorg.presentation.templated.error.BANNED_TITLE
 import app.mcorg.presentation.templated.error.bannedPage
+import app.mcorg.presentation.utils.currentUserOrNull
 import app.mcorg.presentation.utils.getIdeaCommentId
 import app.mcorg.presentation.utils.getIdeaId
 import app.mcorg.presentation.utils.getUser
@@ -122,7 +123,7 @@ private suspend fun ApplicationCall.respondBanned() {
     if (request.headers["HX-Request"] == "true") {
         respondRefusal(HttpStatusCode.Forbidden, BANNED_TITLE, BANNED_MESSAGE, alertId = "banned-error")
     } else {
-        respondHtml(bannedPage(), HttpStatusCode.Forbidden)
+        respondHtml(bannedPage(currentUserOrNull()), HttpStatusCode.Forbidden)
     }
 }
 

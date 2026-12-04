@@ -101,7 +101,7 @@ class RespondRefusalTest {
         val body = response.bodyAsText()
 
         assertEquals(HttpStatusCode.BadRequest, response.status)
-        assertTrue(body.contains("error-page__card"), "should be the status page; was: ${body.take(300)}")
+        assertTrue(body.contains("error-page__body"), "should be the status page; was: ${body.take(300)}")
         assertTrue(body.contains("Schematic file is required."), body)
         assertFalse(body.contains("type=\"partial\""), "no htmx partials on a page load")
     }
@@ -142,7 +142,7 @@ class RespondRefusalTest {
         val body = response.bodyAsText()
         assertEquals(status, response.status, "body was: ${body.take(300)}")
         assertTrue(body.contains(heading), "should render '$heading'; was: ${body.take(300)}")
-        assertTrue(body.contains("error-page__card"), "should be the full status page with chrome")
+        assertTrue(body.contains("error-page__body"), "should be the full status page with chrome")
         assertFalse(body.contains("hx-swap-oob"), "a page load has no use for an out-of-band swap")
     }
 

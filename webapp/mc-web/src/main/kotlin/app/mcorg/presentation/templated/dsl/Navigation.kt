@@ -137,12 +137,13 @@ fun FlowContent.appHeader(
                 }
             }
 
-            div("app-header__actions") {
-                a(classes = "app-header__link") {
-                    href = "/ideas"
-                    +"Designs"
-                }
-                if (showProfile) {
+            // Signed out (the status pages and /privacy, MCO-719) the header is the mark alone.
+            if (showProfile) {
+                div("app-header__actions") {
+                    a(classes = "app-header__link") {
+                        href = "/ideas"
+                        +"Designs"
+                    }
                     a(classes = "app-header__link") {
                         href = "/profile"
                         +"Profile"
@@ -175,16 +176,18 @@ fun FlowContent.appHeader(
                     +(worldName ?: "Seam")
                 }
             }
-            button(classes = "app-header__tap app-header__menu") {
-                type = ButtonType.button
-                attributes["aria-label"] = "Menu"
-                attributes["aria-haspopup"] = "dialog"
-                attributes["data-nav-drawer-open"] = NAV_DRAWER_ID
-                +"☰"
+            if (user != null) {
+                button(classes = "app-header__tap app-header__menu") {
+                    type = ButtonType.button
+                    attributes["aria-label"] = "Menu"
+                    attributes["aria-haspopup"] = "dialog"
+                    attributes["data-nav-drawer-open"] = NAV_DRAWER_ID
+                    +"☰"
+                }
             }
         }
 
-        navDrawer(worldName, worldId, user, isWorldAdmin, projectSettingsHref, worldCount)
+        if (user != null) navDrawer(worldName, worldId, user, isWorldAdmin, projectSettingsHref, worldCount)
     }
 }
 
@@ -193,12 +196,12 @@ const val NAV_DRAWER_ID = "nav-drawer"
 /**
  * A modal `dialog`, so Escape, focus containment and an inert page behind it come from the
  * browser; `nav-drawer.js` opens it and closes it on a scrim tap. Hidden above the phone
- * breakpoint, where the header has the links itself.
+ * breakpoint, where the header has the links itself. Signed out there is no drawer at all.
  */
 private fun FlowContent.navDrawer(
     worldName: String?,
     worldId: Int?,
-    user: TokenProfile?,
+    user: TokenProfile,
     isWorldAdmin: Boolean,
     projectSettingsHref: String?,
     worldCount: Int?,
@@ -208,7 +211,7 @@ private fun FlowContent.navDrawer(
         attributes["aria-label"] = "Menu"
         div("nav-drawer__panel") {
             div("nav-drawer__top") {
-                span("nav-drawer__player") { +(user?.minecraftUsername ?: "Seam") }
+                span("nav-drawer__player") { +user.minecraftUsername }
                 button(classes = "nav-drawer__close") {
                     type = ButtonType.button
                     attributes["aria-label"] = "Close menu"
@@ -227,17 +230,13 @@ private fun FlowContent.navDrawer(
                     }
                 }
                 div("nav-drawer__group") {
-                    if (user != null) {
-                        drawerLink("/worlds", "Worlds", count = worldCount)
-                    }
+                    drawerLink("/worlds", "Worlds", count = worldCount)
                     drawerLink("/ideas", "Designs")
-                    if (user != null) drawerLink("/profile", "Profile")
-                    if (user?.isSuperAdmin == true) drawerLink("/admin", "Admin")
+                    drawerLink("/profile", "Profile")
+                    if (user.isSuperAdmin) drawerLink("/admin", "Admin")
                 }
-                if (user != null) {
-                    div("nav-drawer__group nav-drawer__group--last") {
-                        drawerLink("/auth/sign-out", "Sign out")
-                    }
+                div("nav-drawer__group nav-drawer__group--last") {
+                    drawerLink("/auth/sign-out", "Sign out")
                 }
             }
         }

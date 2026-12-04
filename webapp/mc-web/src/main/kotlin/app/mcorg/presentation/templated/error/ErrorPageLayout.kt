@@ -1,47 +1,47 @@
 package app.mcorg.presentation.templated.error
 
-import app.mcorg.presentation.templated.dsl.linkButton
+import app.mcorg.domain.model.user.TokenProfile
 import app.mcorg.presentation.templated.dsl.ButtonVariant
+import app.mcorg.presentation.templated.dsl.appHeader
+import app.mcorg.presentation.templated.dsl.container
+import app.mcorg.presentation.templated.dsl.linkButton
+import app.mcorg.presentation.templated.dsl.pageHeading
 import app.mcorg.presentation.templated.dsl.pageShell
-import kotlinx.html.FlowContent
-import kotlinx.html.a
 import kotlinx.html.div
-import kotlinx.html.h1
-import kotlinx.html.header
 import kotlinx.html.main
 import kotlinx.html.p
 
-/** The heading is also the page's `<title>`, so a tab and the page it shows say the same thing. */
+/**
+ * One message, set like any other page: the app's header, the page heading, a line of body text
+ * and the way out, left-aligned in `main` (MCO-719). The heading is also the page's `<title>`, so
+ * a tab and the page it shows say the same thing.
+ *
+ * @param user the signed-in player, when the request has one: they get the header's drawer. Null
+ *   is the signed-out header, the mark alone.
+ */
 fun errorPageLayout(
     heading: String,
     body: String,
     ctaText: String? = null,
     ctaHref: String? = null,
+    user: TokenProfile? = null,
 ): String = pageShell(
     pageTitle = heading,
+    user = user,
 ) {
-    header("error-brand-bar") {
-        a(classes = "error-brand-bar__logo") {
-            href = "/"
-            +"Seam"
-        }
-    }
+    appHeader(user = user)
     main {
-        div("error-page") {
-            div("error-page__card") {
-                h1("page-heading__title") { +heading }
+        container {
+            div("error-page") {
+                pageHeading(heading)
                 p("error-page__body") { +body }
                 if (ctaText != null && ctaHref != null) {
-                    errorPageCta(ctaText, ctaHref)
+                    linkButton(ButtonVariant.PRIMARY, classes = "error-page__cta") {
+                        href = ctaHref
+                        +ctaText
+                    }
                 }
             }
         }
-    }
-}
-
-private fun FlowContent.errorPageCta(text: String, target: String) {
-    linkButton(ButtonVariant.PRIMARY, classes = "error-page__cta") {
-        href = target
-        +text
     }
 }

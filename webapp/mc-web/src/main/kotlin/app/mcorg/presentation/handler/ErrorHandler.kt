@@ -14,6 +14,7 @@ import app.mcorg.presentation.templated.error.errorPageLayout
 import app.mcorg.presentation.templated.error.forbiddenPage
 import app.mcorg.presentation.templated.error.notFoundPage
 import app.mcorg.presentation.templated.error.serverErrorPage
+import app.mcorg.presentation.utils.currentUserOrNull
 import app.mcorg.presentation.utils.isHtmxRequest
 import app.mcorg.presentation.utils.pageUri
 import app.mcorg.presentation.utils.redirectClientOrBrowser
@@ -254,7 +255,7 @@ suspend fun ApplicationCall.respondRefusal(status: HttpStatusCode, title: String
             }
         }, statusCode = status)
     } else {
-        respondHtml(statusPage(status, message), statusCode = status)
+        respondHtml(statusPage(status, message, currentUserOrNull()), statusCode = status)
     }
 }
 
@@ -291,11 +292,12 @@ suspend fun ApplicationCall.respondInPlace(
     }
 }
 
-private fun ApplicationCall.statusPage(status: HttpStatusCode, message: String): String = when {
-    status == HttpStatusCode.NotFound -> notFoundPage()
-    status == HttpStatusCode.Forbidden -> forbiddenPage(message)
-    status.value >= 500 -> serverErrorPage(callId)
+private fun ApplicationCall.statusPage(status: HttpStatusCode, message: String, user: TokenProfile?): String = when {
+    status == HttpStatusCode.NotFound -> notFoundPage(user)
+    status == HttpStatusCode.Forbidden -> forbiddenPage(message, user)
+    status.value >= 500 -> serverErrorPage(callId, user)
     else -> errorPageLayout(
+        user = user,
         heading = sentenceCase(status.description),
         body = message,
         ctaText = "Back to worlds",
