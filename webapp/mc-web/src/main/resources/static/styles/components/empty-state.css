@@ -152,8 +152,14 @@ h1.empty-state__heading {
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
-    align-items: flex-start;
+    align-items: center;
     gap: var(--space-2);
+}
+
+/* The add-task trigger is a row of its own elsewhere and carries that row's padding; here it is one
+   more button in the line, so it must not sit lower than its siblings. */
+.empty-state__buttons .add-task-inline {
+    padding: 0;
 }
 
 .empty-state__rule {
