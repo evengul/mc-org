@@ -73,7 +73,7 @@ data object ExtractVillagerTradesStep : Step<ExtractionContext, ExtractionFailur
             }
     }
 
-    private suspend fun parseFile(
+    internal suspend fun parseFile(
         content: String,
         filename: String
     ): Result<ExtractionFailure, ResourceSource> {
@@ -108,7 +108,14 @@ data object ExtractVillagerTradesStep : Step<ExtractionContext, ExtractionFailur
             is Result.Failure -> return Result.failure(w.error)
         }
 
-        val additionalWants = parseItemStack(obj, "additional_wants", filename).getOrNull()
+        // Absent is fine; present but unreadable fails the file. `.getOrNull()` used to treat the
+        // two alike, storing a two-item trade as costing one item (MCO-648).
+        val additionalWants = if (obj["additional_wants"] == null) null else {
+            when (val a = parseItemStack(obj, "additional_wants", filename)) {
+                is Result.Success -> a.value
+                is Result.Failure -> return Result.failure(a.error)
+            }
+        }
 
         val gives = when (val g = parseItemStack(obj, "gives", filename)) {
             is Result.Success -> g.value
