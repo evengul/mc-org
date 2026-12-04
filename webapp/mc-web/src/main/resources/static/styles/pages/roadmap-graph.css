@@ -762,7 +762,7 @@ a.rmg-panelrow__card:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--
     .rmg-panel { overflow-x: auto; }
 }
 
-@media (max-width: 768px) {
+@media (max-width: 767px) {
     .rmg-section { padding: var(--space-4); }
 
     /* The graph is not drawn on a phone (MCO-728): a card per goal stands where it was. */
@@ -1018,7 +1018,7 @@ a.rmg-panelrow__card:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--
 .rmg-ordering__action--edit { color: var(--accent); }
 .rmg-ordering__action--remove { color: var(--red); }
 
-@media (max-width: 768px) {
+@media (max-width: 767px) {
     .rmg-ordering__form,
     .rmg-ordering__row {
         grid-template-columns: 1fr;

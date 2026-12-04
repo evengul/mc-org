@@ -14,6 +14,7 @@ import app.mcorg.presentation.hxPatch
 import app.mcorg.presentation.hxSwap
 import app.mcorg.presentation.hxTarget
 import app.mcorg.presentation.templated.dsl.Link
+import app.mcorg.presentation.templated.dsl.HeaderBack
 import app.mcorg.presentation.templated.dsl.appHeader
 import app.mcorg.presentation.templated.dsl.container
 import app.mcorg.presentation.templated.dsl.dangerZone
@@ -60,6 +61,9 @@ fun projectSettingsPage(user: TokenProfile, data: ProjectSettingsData): String =
         worldName = data.worldName,
         worldId = project.worldId,
         user = user,
+        isWorldAdmin = data.isWorldAdmin,
+        back = HeaderBack(Link.Worlds.world(project.worldId).project(project.id).to, project.name),
+        projectSettingsHref = Link.Worlds.world(project.worldId).project(project.id).settings().to,
         breadcrumbBlock = {
             link("Worlds", "/worlds")
                 .link(data.worldName, Link.Worlds.world(project.worldId).roadmap().to)

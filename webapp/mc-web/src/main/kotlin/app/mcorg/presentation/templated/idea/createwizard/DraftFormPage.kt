@@ -12,6 +12,7 @@ import app.mcorg.pipeline.failure.userMessage
 import app.mcorg.presentation.hxPost
 import app.mcorg.presentation.hxSwap
 import app.mcorg.presentation.hxTarget
+import app.mcorg.presentation.templated.dsl.HeaderBack
 import app.mcorg.presentation.templated.dsl.appHeader
 import app.mcorg.presentation.templated.dsl.container
 import app.mcorg.presentation.templated.dsl.pageShell
@@ -57,6 +58,7 @@ fun draftFormPage(
 ) {
     appHeader(
         user = user,
+        back = HeaderBack("/ideas/create", "My drafts"),
         breadcrumbBlock = {
             link("Designs", "/ideas").link("My drafts", "/ideas/create").current(draft.name ?: "New design")
         }

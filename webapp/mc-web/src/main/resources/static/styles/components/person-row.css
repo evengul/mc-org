@@ -72,7 +72,7 @@
     font-size: var(--text-sm);
 }
 
-@media (max-width: 768px) {
+@media (max-width: 767px) {
     .person-row {
         flex-direction: column;
         align-items: stretch;

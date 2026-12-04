@@ -90,35 +90,38 @@ if activeWorldId    → /worlds/:activeWorldId/roadmap
 [Logo]   Worlds › [World Name] › [Project]             Designs   Profile
 ```
 
-**Mobile (< 768px)** — the default header carries no breadcrumb, and no Designs link:
+**Mobile (< 768px)** — one A-row header, 56px, three slots:
 
 ```
-[World Name]                                             Profile
+[Seam mark]            [World Name]                          ☰
+[←]                    [World Name]                          ☰      (a page with a parent)
 ```
 
-The world name links to the world (and so to its roadmap), because without it a phone has no way back out of a world's sub-pages.
+- **Left:** the Seam mark, linking to `/`. On a page with a parent it is **←** instead: the project
+  page goes to the roadmap, project settings to the project, a design to Designs, a draft to My
+  drafts, Admin to Profile (also the drafts list to Designs and import review to the roadmap).
+  Pages pass it as `appHeader(back = HeaderBack(href, label))`.
+- **Centre:** inside a world, the world name, linking to the roadmap. Outside a world, empty.
+- **Right:** ☰, which opens the drawer.
 
-The **project page on a phone** stacks a second header under that one:
+The **drawer** (`dialog.nav-drawer`, opened by `nav-drawer.js`; Escape and a tap on the scrim close
+it, the browser handles focus) holds, top to bottom: the player's name; inside a world, the world's
+name and Roadmap, World settings (world admins) and Project settings (on a project page); Worlds
+(with its count where the page already knows it, which is the Worlds page), Designs, Profile and
+Admin (superadmins); Sign out last. The worlds themselves are not listed — the list does not fit once
+a player has many. Role checks are the routes' own: `appHeader` takes `isWorldAdmin` and
+`projectSettingsHref` from what the page's route already resolved, and the superadmin check from the
+token; the template never queries. A page that does not know the player's world role (import review)
+shows no World settings.
 
-```
-←  [Project Name]                                    [⚙ Settings]
-```
+The project page has **no second bar** at any width; its desktop `Settings` button stays.
 
-Its `←` goes to the roadmap, the same place as the world name in the desktop breadcrumb.
+The phone/desktop line is one value everywhere: below 768px is the phone (`max-width: 767px`), at
+768px and above is desktop. Every sheet uses it, the header included.
 
-The app header carries no settings link. Settings belongs to the thing it configures: world settings is a world tab, and project settings is a labelled `⚙ Settings` button in the project's own header, on the phone header too. *(Until 2026-10-09 a bare ⚙ at the far end of the app header led to world settings, for admins, on the roadmap and project list only. MCO-540 moved it: the gear was too small and too far from the page it configured.)*
+The app header carries no settings link outside the drawer. Settings belongs to the thing it configures: world settings is a world tab, and project settings is a labelled `⚙ Settings` button in the project's own header. *(Until 2026-10-09 a bare ⚙ at the far end of the app header led to world settings, for admins, on the roadmap and project list only. MCO-540 moved it: the gear was too small and too far from the page it configured.)*
 
 No persistent bottom nav.
-
-### Decided, not built: one header with a drawer (Q3, MCO-607)
-
-The phone has no way to reach Designs, and the project page stacks two headers. The decision:
-
-- A **☰ drawer** holding Worlds, Designs, Profile, Settings and Sign out, with the **world name centred**.
-- On project pages the logo slot becomes **←**, so the second header goes.
-- ⚙ goes into the drawer (Q8).
-
-The shell design round (MCO-607) draws it. Until it ships, the "As built" section above is what renders.
 
 ### World bar
 

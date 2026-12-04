@@ -25,6 +25,7 @@ import app.mcorg.presentation.hxTarget
 import java.util.Locale
 import kotlinx.html.stream.createHTML
 import app.mcorg.presentation.templated.dsl.Link
+import app.mcorg.presentation.templated.dsl.HeaderBack
 import app.mcorg.presentation.templated.dsl.appHeader
 import app.mcorg.presentation.templated.dsl.container
 import app.mcorg.presentation.templated.dsl.pageShell
@@ -45,7 +46,7 @@ fun ideaPage(
     pageTitle = idea.name,
     user = user,
 ) {
-    appHeader(user = user) {
+    appHeader(user = user, back = HeaderBack("/ideas", "Designs")) {
         link("Designs", "/ideas").current(idea.name)
     }
     main {

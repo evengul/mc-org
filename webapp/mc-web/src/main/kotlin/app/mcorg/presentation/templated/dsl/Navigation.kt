@@ -80,10 +80,27 @@ enum class WorldTab(val label: String, val path: String) {
     SETTINGS("Settings", "/settings"),
 }
 
+/**
+ * The way back from a page that has a parent (D2's phone column, MCO-718): the project page goes
+ * to the roadmap, project settings to the project, a design to Designs, a draft to My drafts,
+ * Admin to Profile. Phone only — the desktop header has the breadcrumb for this.
+ */
+data class HeaderBack(val href: String, val label: String)
+
+/**
+ * The phone header's drawer holds the places the bar has no room for. [isWorldAdmin] and
+ * [projectSettingsHref] come from what the route already resolved (the template never queries),
+ * the superadmin check from the token. [worldCount] is shown beside Worlds when the page already
+ * knows it; no page loads it just for the drawer.
+ */
 fun FlowContent.appHeader(
     worldName: String? = null,
     worldId: Int? = null,
     user: TokenProfile? = null,
+    isWorldAdmin: Boolean = false,
+    back: HeaderBack? = null,
+    projectSettingsHref: String? = null,
+    worldCount: Int? = null,
     breadcrumbBlock: (BreadcrumbBuilder.() -> BreadcrumbBuilder)? = null
 ) {
     val showProfile = user != null
@@ -133,27 +150,104 @@ fun FlowContent.appHeader(
                 }
             }
         }
-
         div("app-header__mobile") {
-            // The mobile header has no breadcrumb, so without this there is no way back out
-            // of a world's sub-pages at all. Linking the world name is the only anchor the
-            // narrow layout has room for.
-            if (worldId != null) {
-                a(classes = "app-header__world-name app-header__world-name--link") {
-                    href = "/worlds/$worldId"
-                    +(worldName ?: "Seam")
+            // Left: the way back where the page has a parent, the mark otherwise.
+            if (back != null) {
+                a(classes = "app-header__tap app-header__back") {
+                    href = back.href
+                    attributes["aria-label"] = "Back to ${back.label}"
+                    +"←"
                 }
             } else {
-                span("app-header__world-name") {
+                a(classes = "app-header__tap app-header__mark") {
+                    href = "/"
+                    attributes["aria-label"] = "Seam home"
+                    img(alt = "", src = "/static/seam-mark.svg", classes = "app-header__mark-img") {
+                        attributes["width"] = "28"
+                        attributes["height"] = "28"
+                    }
+                }
+            }
+            // Centre: the world name, linking to the roadmap; empty outside a world.
+            if (worldId != null) {
+                a(classes = "app-header__world-name app-header__world-name--link") {
+                    href = "/worlds/$worldId/roadmap"
                     +(worldName ?: "Seam")
                 }
             }
-            if (showProfile) {
-                a(classes = "app-header__link") {
-                    href = "/profile"
-                    +"Profile"
+            button(classes = "app-header__tap app-header__menu") {
+                type = ButtonType.button
+                attributes["aria-label"] = "Menu"
+                attributes["aria-haspopup"] = "dialog"
+                attributes["data-nav-drawer-open"] = NAV_DRAWER_ID
+                +"☰"
+            }
+        }
+
+        navDrawer(worldName, worldId, user, isWorldAdmin, projectSettingsHref, worldCount)
+    }
+}
+
+const val NAV_DRAWER_ID = "nav-drawer"
+
+/**
+ * A modal `dialog`, so Escape, focus containment and an inert page behind it come from the
+ * browser; `nav-drawer.js` opens it and closes it on a scrim tap. Hidden above the phone
+ * breakpoint, where the header has the links itself.
+ */
+private fun FlowContent.navDrawer(
+    worldName: String?,
+    worldId: Int?,
+    user: TokenProfile?,
+    isWorldAdmin: Boolean,
+    projectSettingsHref: String?,
+    worldCount: Int?,
+) {
+    dialog("nav-drawer") {
+        id = NAV_DRAWER_ID
+        attributes["aria-label"] = "Menu"
+        div("nav-drawer__panel") {
+            div("nav-drawer__top") {
+                span("nav-drawer__player") { +(user?.minecraftUsername ?: "Seam") }
+                button(classes = "nav-drawer__close") {
+                    type = ButtonType.button
+                    attributes["aria-label"] = "Close menu"
+                    attributes["data-nav-drawer-close"] = ""
+                    +"×"
+                }
+            }
+            nav("nav-drawer__nav") {
+                attributes["aria-label"] = "Menu"
+                if (worldId != null) {
+                    div("nav-drawer__group") {
+                        span("nav-drawer__group-label") { +(worldName ?: "World") }
+                        drawerLink("/worlds/$worldId/roadmap", "Roadmap")
+                        if (isWorldAdmin) drawerLink("/worlds/$worldId/settings", "World settings")
+                        if (projectSettingsHref != null) drawerLink(projectSettingsHref, "Project settings")
+                    }
+                }
+                div("nav-drawer__group") {
+                    if (user != null) {
+                        drawerLink("/worlds", "Worlds", count = worldCount)
+                    }
+                    drawerLink("/ideas", "Designs")
+                    if (user != null) drawerLink("/profile", "Profile")
+                    if (user?.isSuperAdmin == true) drawerLink("/admin", "Admin")
+                }
+                if (user != null) {
+                    div("nav-drawer__group nav-drawer__group--last") {
+                        drawerLink("/auth/sign-out", "Sign out")
+                    }
                 }
             }
         }
+    }
+}
+
+private fun FlowContent.drawerLink(href: String, label: String, count: Int? = null) {
+    a(classes = "nav-drawer__link") {
+        this.href = href
+        span { +label }
+        if (count != null) span("nav-drawer__count") { +count.toString() }
     }
 }

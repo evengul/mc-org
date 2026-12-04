@@ -108,7 +108,7 @@
     display: none;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 767px) {
     .resource-list__tasks-anchor {
         display: block;
         padding: var(--space-3) var(--space-4);
@@ -131,37 +131,6 @@
     overflow: hidden;
     margin-top: var(--space-1);
     padding: var(--space-3) var(--space-4);
-}
-
-/* Mobile project header */
-.project-detail__mobile-header {
-    display: none;
-    align-items: center;
-    justify-content: space-between;
-    padding: var(--space-3) var(--space-4);
-    border-bottom: 1px solid var(--border);
-}
-
-.project-detail__back-btn {
-    color: var(--text-muted);
-    text-decoration: none;
-    font-size: var(--text-sm);
-    padding: var(--space-2);
-    margin-left: calc(-1 * var(--space-2));
-}
-
-.project-detail__back-btn:hover {
-    color: var(--text-primary);
-}
-
-.project-detail__mobile-name {
-    font-family: var(--font-ui);
-    font-size: var(--text-sm);
-    font-weight: 500;
-    color: var(--text-primary);
-    text-align: center;
-    flex: 1;
-    margin: 0 var(--space-2);
 }
 
 /* List resolution toggle (MCO-226): the work list <-> What I need.
@@ -230,7 +199,7 @@
 }
 
 /* A mobile card labels every cell (MCO-622); a cell with nothing in it would be a bare label. */
-@media (max-width: 768px) {
+@media (max-width: 767px) {
     .plan-resource-table td:empty {
         display: none;
     }
@@ -405,18 +374,13 @@
     cursor: pointer;
 }
 
-@media (max-width: 768px) {
-    .project-detail__mobile-header {
-        display: flex;
-    }
-
+@media (max-width: 767px) {
     /*
-     * The mobile header carries back + name, so the desktop header's parts stay hidden — all but
-     * the Produces chip (MCO-413), which is the only way into the Produces panel. The chip is not
-     * duplicated into the mobile header: its id is the out-of-band target a production write
-     * re-renders, and a second copy would never update.
+     * The app header carries the back arrow and the menu (MCO-718), so the page has no bar of its
+     * own and the project's name stays in its heading. The rest of the desktop header's parts stay
+     * hidden here — all but the Produces chip (MCO-413), which is the only way into the Produces
+     * panel and is the out-of-band target a production write re-renders.
      */
-    .project-detail__header .project-meta-field--name,
     .project-detail__meta > :not(.project-meta-field--productions),
     .project-detail__overall-progress,
     .project-detail__overall-progress-label,
@@ -752,7 +716,7 @@
     color: var(--text-muted);
 }
 
-@media (max-width: 768px) {
+@media (max-width: 767px) {
     /* Name then button on their own lines: the design name is the part that has to read, and
        at 375px an inline button squeezes it to a few characters. */
     .plan-farm-scale__design-head {

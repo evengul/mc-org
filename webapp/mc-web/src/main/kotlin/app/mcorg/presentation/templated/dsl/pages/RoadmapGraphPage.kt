@@ -148,6 +148,7 @@ fun roadmapGraphPage(
         worldName = view.roadmap.worldName,
         worldId = view.roadmap.worldId,
         user = user,
+        isWorldAdmin = isWorldAdmin,
         // The breadcrumb locates the *world*; which section of it you are in is the tab
         // bar's job (MCO-474).
         breadcrumbBlock = {

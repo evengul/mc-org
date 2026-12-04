@@ -90,26 +90,83 @@ class NavigationTest {
 
     @Test
     fun `mobile header shows world name`() {
-        val html = render { appHeader(worldName = "Creative") }
+        val html = render { appHeader(worldName = "Creative", worldId = 2) }
         assertTrue(html.contains("app-header__world-name"))
         assertTrue(html.contains("Creative"))
     }
 
     @Test
-    fun `mobile header shows Seam when no world name`() {
+    fun `mobile header outside a world has the mark on the left and no world name`() {
         val html = render { appHeader() }
-        assertTrue(html.contains("app-header__world-name"))
-        // The mobile section should contain Seam as fallback
-        val mobileStart = html.indexOf("app-header__mobile")
-        val mobileSection = html.substring(mobileStart)
-        assertTrue(mobileSection.contains("Seam"))
+        val mobile = html.substring(html.indexOf("app-header__mobile"), html.indexOf("nav-drawer"))
+        assertTrue(mobile.contains("app-header__mark"))
+        assertTrue(mobile.contains("href=\"/\""))
+        assertFalse(mobile.contains("app-header__world-name"))
+        assertTrue(mobile.contains("app-header__menu"))
     }
 
     @Test
-    fun `mobile header does not have hamburger button`() {
+    fun `mobile header on a page with a parent shows the back arrow instead of the mark`() {
+        val html = render { appHeader(back = HeaderBack("/ideas", "Designs")) }
+        val mobile = html.substring(html.indexOf("app-header__mobile"), html.indexOf("nav-drawer"))
+        assertTrue(mobile.contains("app-header__back"))
+        assertTrue(mobile.contains("href=\"/ideas\""))
+        assertTrue(mobile.contains("Back to Designs"))
+        assertFalse(mobile.contains("app-header__mark"))
+    }
+
+    @Test
+    fun `mobile header inside a world links the world name to the roadmap`() {
+        val html = render { appHeader(worldName = "Creative", worldId = 7) }
+        assertTrue(html.contains("href=\"/worlds/7/roadmap\""))
+    }
+
+    @Test
+    fun `drawer shows the player and the signed-in links, last Sign out`() {
+        val user = app.mcorg.test.fixtures.TestDataFactory.createTestTokenProfile()
+        val html = render { appHeader(user = user, worldCount = 3) }
+        val drawer = html.substring(html.indexOf("<dialog"))
+        assertTrue(drawer.contains(user.minecraftUsername))
+        assertTrue(drawer.contains("href=\"/worlds\""))
+        assertTrue(drawer.contains("nav-drawer__count\">3<"))
+        assertTrue(drawer.contains("href=\"/profile\""))
+        assertFalse(drawer.contains("Admin"))
+        assertFalse(drawer.contains("Roadmap"))
+        assertTrue(drawer.indexOf("Sign out") > drawer.indexOf("Profile"))
+        assertTrue(drawer.contains("/auth/sign-out"))
+    }
+
+    @Test
+    fun `drawer shows Admin to superadmins only`() {
+        val admin = app.mcorg.test.fixtures.TestDataFactory.createTestTokenProfile(roles = listOf("superadmin"))
+        assertTrue(render { appHeader(user = admin) }.contains("href=\"/admin\""))
+        val member = app.mcorg.test.fixtures.TestDataFactory.createTestTokenProfile()
+        assertFalse(render { appHeader(user = member) }.substringAfter("<dialog").contains("/admin"))
+    }
+
+    @Test
+    fun `drawer world group lists World settings for admins and Project settings on a project page`() {
+        val user = app.mcorg.test.fixtures.TestDataFactory.createTestTokenProfile()
+        val member = render { appHeader(worldName = "W", worldId = 4, user = user) }.substringAfter("<dialog")
+        assertTrue(member.contains("href=\"/worlds/4/roadmap\""))
+        assertFalse(member.contains("World settings"))
+        assertFalse(member.contains("Project settings"))
+
+        val admin = render {
+            appHeader(
+                worldName = "W", worldId = 4, user = user, isWorldAdmin = true,
+                projectSettingsHref = "/worlds/4/projects/9/settings",
+            )
+        }.substringAfter("<dialog")
+        assertTrue(admin.contains("href=\"/worlds/4/settings\""))
+        assertTrue(admin.contains("href=\"/worlds/4/projects/9/settings\""))
+    }
+
+    @Test
+    fun `drawer is a dialog the script can open`() {
         val html = render { appHeader() }
-        assertTrue(!html.contains("app-header__hamburger"))
-        assertTrue(!html.contains("aria-label=\"Menu\""))
+        assertTrue(html.contains("<dialog class=\"nav-drawer\" id=\"$NAV_DRAWER_ID\""))
+        assertTrue(html.contains("data-nav-drawer-open=\"$NAV_DRAWER_ID\""))
     }
 
     /**
@@ -127,6 +184,6 @@ class NavigationTest {
     @Test
     fun `no breadcrumb nav rendered when breadcrumbBlock is null`() {
         val html = render { appHeader() }
-        assertTrue(!html.contains("<nav"))
+        assertTrue(!html.contains("<nav class=\"breadcrumb\""))
     }
 }

@@ -165,7 +165,7 @@ svg.icon--fill  { fill: currentColor; stroke: none; }
 .version-menu__row--selected { background: var(--accent-muted); color: var(--accent); }
 
 /* ── Responsive: hero stacks under aside below the mobile breakpoint ── */
-@media (max-width: 768px) {
+@media (max-width: 767px) {
     .world-hero        { flex-direction: column; }
     .world-hero__aside { width: auto; border-left: none; border-top: 1px solid var(--border); }
     /* Two icon buttons side by side are wider than a phone-width card, so they stack full-width

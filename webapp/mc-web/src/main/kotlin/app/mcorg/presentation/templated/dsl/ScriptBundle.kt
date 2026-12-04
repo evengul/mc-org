@@ -28,6 +28,7 @@ object ScriptBundle : AssetBundle(dir = "/static/scripts", extension = "js") {
         "form-errors",
         "import-review",
         "item-search",
+        "nav-drawer",
         "np-menu",
         "plan-view",
         "resource-panel",

@@ -53,6 +53,7 @@ fun worldSettingsPage(user: TokenProfile, data: SettingsPageData): String = page
         worldName = data.world.name,
         worldId = data.world.id,
         user = user,
+        isWorldAdmin = true,
         // The breadcrumb locates the world; that this is its Settings is the tab's to say, as on
         // Roadmap and Projects (docs-ia, "Breadcrumb by page").
         breadcrumbBlock = {

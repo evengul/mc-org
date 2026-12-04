@@ -12,6 +12,7 @@ import app.mcorg.domain.model.user.TokenProfile
 import app.mcorg.pipeline.idea.draft.name
 import app.mcorg.presentation.hxSwap
 import app.mcorg.presentation.hxTarget
+import app.mcorg.presentation.templated.dsl.HeaderBack
 import app.mcorg.presentation.templated.dsl.appHeader
 import app.mcorg.presentation.templated.dsl.container
 import app.mcorg.presentation.templated.dsl.emptyState
@@ -38,6 +39,7 @@ fun draftListPage(
 ) {
     appHeader(
         user = user,
+        back = HeaderBack("/ideas", "Designs"),
         breadcrumbBlock = {
             link("Designs", "/ideas").current("My drafts")
         }
