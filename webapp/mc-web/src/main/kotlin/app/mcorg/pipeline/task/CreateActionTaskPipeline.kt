@@ -41,6 +41,10 @@ suspend fun ApplicationCall.handleCreateActionTask() {
         // the Gathering block that is depends on where the player has put it (MCO-736).
         // The header's tasks meter changes with it, so it rides along out of band (MCO-735).
         onSuccess = {
+            // A new open task withdraws the Ready offer, Next up and the header's Mark done, and
+            // the header sits outside the planner content swapped below (MCO-737; same as
+            // ticking, CompleteTaskPipeline). The body stays for a caller that ignores HX-Refresh.
+            response.headers.append("HX-Refresh", "true")
             respondGatheringPlannerContent(
                 extra = headerTasksOobFragment(it.completedTasksInProject, it.totalTasksInProject),
             )
