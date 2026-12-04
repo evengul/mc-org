@@ -26,7 +26,7 @@ data class PlannedFarmRow(
  * carry is a promise worth surfacing (MCO-299) — "32 Iron Ingot will come from Iron Farm
  * once it's running" — so the manual gathering reads as a stopgap rather than the plan.
  *
- * SHELVED and DECOMMISSIONED farms are and promise nothing.
+ * SHELVED and DECOMMISSIONED farms supply nothing and promise nothing.
  */
 val GetWorldPlannedFarmsStep = DatabaseSteps.query<WorldPlannedFarmsInput, List<PlannedFarmRow>>(
     sql = SafeSQL.select("""

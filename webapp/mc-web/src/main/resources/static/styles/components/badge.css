@@ -1,7 +1,7 @@
 /* ========================================
    BADGE
    Small pill used for status, role, and category labels.
-   Project-stage variants (--not-started/--in-progress/--done) plus
+   Project-state variants (--not-started/--in-progress/--done) plus
    general-purpose --neutral, --status (accent), --blocked (danger).
    ======================================== */
 

@@ -289,7 +289,7 @@ suspend fun ApplicationCall.handleImportIdea() {
         val projectId = CreateProjectFromIdeaStep(worldId, taskId, alreadyBuilt).run(reviewedIdea)
         // An already-built import is DONE the moment it exists, so it is world supply now —
         // every stored plan that gathers what it makes is already wrong (MCO-404). An ordinary
-        // import is ACTIVE and supplies nothing yet, so it has nothing to invalidate.
+        // import is OPEN and supplies nothing yet, so it has nothing to invalidate.
         if (alreadyBuilt) {
             invalidateDemandSuppliedBy(worldId, projectId)
         }
@@ -683,12 +683,12 @@ data class CreateDependencyInput(
  *
  * [alreadyBuilt] (MCO-457) is the same fact MCO-298's `RecordExistingFarmPipeline` records for a
  * farm with no idea behind it: the build is standing in the world, so it enters operational
- * (`COMPLETED` + `DONE`) with its productions and **no gathering list at all**. Under MCO-287's
+ * (`DONE`) with its productions and **no gathering list at all**. Under MCO-287's
  * anchor decision DONE *is* the producing condition, so that is what makes it supply other
  * projects' plans ([app.mcorg.pipeline.resources.GetWorldFarmSuppliesStep]) instead of merely
  * promising to via `GetWorldPlannedFarmsStep`. Like that pipeline, it bypasses
  * [app.mcorg.domain.model.project.ProjectState.allowedTransitions] on purpose — there is no
- * `PENDING -> DONE` edge because a pre-existing build was never planned here.
+ * `OPEN -> DONE` edge because a pre-existing build was never planned here.
  *
  * It stays this step rather than routing through `CreateExistingFarmStep`: that one writes no
  * `project_idea_id` and knows nothing about `forTask`, so reusing it would drop the link back to

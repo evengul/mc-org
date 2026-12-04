@@ -234,7 +234,7 @@ Open (Q2): where adding a resource and changing a quantity live once "What I nee
 Sections, in order (MCO-732; no index, because there are never more than four):
 
 1. **Chest counts** (storage-tracked, MCO-540).
-2. **Shelve project**, only while the project is not shelved. A secondary button, no confirmation: the project leaves the plan and waits under Shelved on the roadmap, and "Take off the shelf" in the header undoes it. It maps onto the existing states, not a new one: CANCELLED where the state allows it, ARCHIVED from Done. `POST .../settings/shelve`.
+2. **Shelve project**, only while the project is not shelved. A secondary button, no confirmation: the project leaves the plan and waits under Shelved on the roadmap, and "Take off the shelf" in the header undoes it. It moves the project to SHELVED, from any state that allows it. `POST .../settings/shelve`.
 3. **Decommission farm**, only while the project is Done, instead of Shelve. Optional "Why it stopped" (max 200 characters) is stored as `decommission_reason`; the farm moves to Stopped. `POST .../settings/decommission`. Both routes go through the same state-change function as the inline `/meta/state` editor (transition check, demand invalidation, `ProjectStatusChanged`).
 4. **Delete project**, the danger zone (admins only).
 
@@ -299,8 +299,8 @@ Recorded on the Webapp coherence pass project (P-MCO-63, 2026-10-09). Each is th
 
 ### Project state: one vocabulary (Q4)
 
-- **As built:** `ProjectState` has seven values: Pending, Active, Paused, Done, Cancelled, Archived, Decommissioned. Its labels (`ProjectStateBadge.kt`) are mapped onto four badge styles, so Paused, Cancelled, Archived and Decommissioned all look alike. The world tally on the Worlds page uses its own words ("in flight", "queued").
-- **Decided, not built:** one set of labels everywhere, the world tally's words included. Glyphs only where the roadmap needs one in a dense cell. Each state the player can choose gets a visual of its own.
+- **Now:** `ProjectState` has five values: Open, Paused, Done, Shelved, Decommissioned (MCO-579). Open is shown as *planned* or *building* by progress. The labels live in `ProjectStateBadge.kt`.
+- **Decided:** one set of labels everywhere, the world tally's words included. Glyphs only where the roadmap needs one in a dense cell. Each state the player can choose gets a visual of its own.
 
 **What a player chooses, and what Seam derives** (MCO-609, 2026-11-29). A player sets a state only for a fact Seam cannot observe. Everything Seam can see, it works out itself.
 
