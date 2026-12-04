@@ -449,10 +449,9 @@
         font-size: 17px;
     }
 
+    /* Not uppercase: the note carries units ("left of 2 sb"), and "SB" is not how they are written. */
     .work-row__of {
         font-size: 10px;
-        letter-spacing: 0.08em;
-        text-transform: uppercase;
     }
 
     /* The figure goes under the name: beside it, "29 sb 22 st 7 left" has no room at 375. */

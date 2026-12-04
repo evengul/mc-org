@@ -26,6 +26,11 @@ class WorkRowQuantityTest {
         Regex("""<span class="[^"]*\b$cls\b[^"]*">((?:(?!</span></span>).)*</span>|[^<]*)</span>""")
             .find(html)?.groupValues?.get(1)?.replace(Regex("<[^>]+>"), "")
 
+    /** The row's quiet note, tags stripped: everything between it and the chests column that follows. */
+    private fun ofText(html: String): String? =
+        html.substringAfter("""<span class="work-row__of">""", "").substringBefore("""<span class="work-row__chests"""")
+            .replace(Regex("<[^>]+>"), "").ifEmpty { null }
+
     @Test
     fun `a list row rounds up to boxes`() {
         val html = createHTML().div { workRowCollapsed(1, 2, state("minecraft:iron_nugget", "Iron Nugget (Item)", 296_800)) }
@@ -39,7 +44,8 @@ class WorkRowQuantityTest {
         val html = createHTML().div { workRowCollapsed(1, 2, state("minecraft:packed_ice", "Packed Ice (Block)", 2_281, have = 1_000)) }
 
         assertEquals("21st", textOf(html, "work-row__left"), html)
-        assertContains(html, """<span class="work-row__of">left of 2 sb</span>""")
+        assertEquals("left of 2sb", ofText(html), html)
+        assertContains(html, """<span class="quantity__n">2</span><span class="quantity__unit">sb</span>""")
     }
 
     @Test
@@ -48,6 +54,13 @@ class WorkRowQuantityTest {
 
         assertEquals("17st", textOf(html, "work-row__left"), html)
         assertContains(html, """<span class="work-row__of">stacks of 16</span>""")
+    }
+
+    @Test
+    fun `a gathered banner row gives the need and its stacks in one note`() {
+        val html = createHTML().div { workRowCollapsed(1, 2, state("minecraft:white_banner", "White Banner (Block)", 270, have = 10)) }
+
+        assertEquals("left of 17st · stacks of 16", ofText(html), html)
     }
 
     @Test

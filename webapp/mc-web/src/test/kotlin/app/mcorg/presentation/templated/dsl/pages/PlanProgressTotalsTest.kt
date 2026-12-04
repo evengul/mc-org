@@ -156,7 +156,7 @@ class PlanProgressTotalsTest {
         }
 
         assertTrue(html.contains("work-row__left\"><span class=\"quantity__n\">94<"), "136 needed less 42 logged; got: $html")
-        assertTrue(html.contains("of 136"), "Expected the need alongside it; got: $html")
+        assertTrue(html.contains("left of <span class=\"quantity\"><span class=\"quantity__n\">136<"), "Expected the need alongside it; got: $html")
     }
 
     @Test

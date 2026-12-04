@@ -114,15 +114,11 @@ internal data class WorkRowState(
     val remainingQuantity: Quantity get() = Quantity(remaining, stackSize)
     val needQuantity: Quantity get() = Quantity(need, stackSize)
 
-    /**
-     * The quiet text beside a list row's figure (MCO-707 rules 4 and 6): the need appears only once
-     * something is gathered ("left of 2 sb"), and stacks that are not 64 say so ("stacks of 16").
-     */
-    val rowAside: String?
-        get() = listOfNotNull(
-            if (have > 0) "left of ${needQuantity.rounded().toText()}" else null,
-            remainingQuantity.unitNote() ?: needQuantity.unitNote(),
-        ).joinToString(" · ").ifEmpty { null }
+    /** MCO-707 rule 6: the need appears beside a list row's figure only once something is gathered. */
+    val showsNeed: Boolean get() = have > 0
+
+    /** MCO-707 rule 4: stacks that are not 64 say so ("stacks of 16"). */
+    val unitNote: String? get() = remainingQuantity.unitNote() ?: needQuantity.unitNote()
 
     /**
      * Whether the material comes from something that already makes it, rather than from a trip
@@ -251,7 +247,16 @@ private fun DIV.collapsedBody(worldId: Int, projectId: Int, state: WorkRowState)
             quantity(state.remainingQuantity.rounded(), classes = "work-row__left")
             // The need only once something is gathered, and then with "left": the number counts
             // down, and a done line's bare "0 of 2 sb" would read as nothing gathered.
-            state.rowAside?.let { span("work-row__of") { +it } }
+            // The need is drawn by quantity() too, so its unit is muted like the figure's ("left of 2 sb").
+            if (state.showsNeed || state.unitNote != null) {
+                span("work-row__of") {
+                    if (state.showsNeed) {
+                        +"left of "
+                        quantity(state.needQuantity.rounded())
+                    }
+                    state.unitNote?.let { +(if (state.showsNeed) " · $it" else it) }
+                }
+            }
         }
 
         workRowDrift(worldId, projectId, state)

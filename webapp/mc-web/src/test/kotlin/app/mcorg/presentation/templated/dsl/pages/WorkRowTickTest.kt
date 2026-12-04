@@ -54,8 +54,8 @@ class WorkRowTickTest {
     fun `the row says the number is what is left`() {
         val done = createHTML().div { workRowCollapsed(1, 2, workRowStateOf(ironActivity(), mapOf(iron to 512), stackSizes = StackSizes.UNKNOWN)) }
         val open = createHTML().div { workRowCollapsed(1, 2, workRowStateOf(ironActivity(), mapOf(iron to 40), stackSizes = StackSizes.UNKNOWN)) }
-        assertContains(done, ">0</span></span><span class=\"work-row__of\">left of 512<")
-        assertContains(open, ">472</span></span><span class=\"work-row__of\">left of 512<")
+        assertContains(done, ">0</span></span><span class=\"work-row__of\">left of <span class=\"quantity\"><span class=\"quantity__n\">512<")
+        assertContains(open, ">472</span></span><span class=\"work-row__of\">left of <span class=\"quantity\"><span class=\"quantity__n\">512<")
     }
 
     @Test

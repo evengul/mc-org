@@ -245,7 +245,7 @@ class GatheringPlannerIT : WithUser() {
         assertContains(body, "plan-activity-minecraft-iron_ingot")
         // The row shows what is left, which is the number it leads with: 64 needed, 1 logged.
         assertContains(body, "work-row__left\"><span class=\"quantity__n\">63<")
-        assertContains(body, "of $required")
+        assertContains(body, "left of <span class=\"quantity\"><span class=\"quantity__n\">$required<")
         // Persisted to DB
         assertEquals(1, getProgressCollected(projectId, itemId))
         // Note: OOB overall-progress is only emitted when plan derivation succeeds.
@@ -396,7 +396,7 @@ class GatheringPlannerIT : WithUser() {
         assertContains(body, "plan-activity-minecraft-oak_planks")
         // Row shows persisted value (7), not 0 (count markup is split)
         assertContains(body, "work-row__left\"><span class=\"quantity__n\">${required - 7}<")
-        assertContains(body, "of $required")
+        assertContains(body, "left of <span class=\"quantity\"><span class=\"quantity__n\">$required<")
         // Persisted in DB (no resource_gathering row needed)
         assertEquals(7, getProgressCollected(projectId, derivedItemId))
     }
@@ -426,7 +426,7 @@ class GatheringPlannerIT : WithUser() {
         val body = response.bodyAsText()
         // Row shows accumulated total (25), not just the last delta (15) (count markup is split)
         assertContains(body, "work-row__left\"><span class=\"quantity__n\">${required - 25}<")
-        assertContains(body, "of $required")
+        assertContains(body, "left of <span class=\"quantity\"><span class=\"quantity__n\">$required<")
         assertEquals(25, getProgressCollected(projectId, derivedItemId))
     }
 
@@ -447,7 +447,7 @@ class GatheringPlannerIT : WithUser() {
         val body = response.bodyAsText()
         // 1,281 left rounds up to 21 stacks; the need, 2,281, to 2 boxes (the canvas's own numbers).
         assertContains(body, "work-row__left\"><span class=\"quantity__n\">21</span><span class=\"quantity__unit\">st</span>")
-        assertContains(body, "left of 2 sb")
+        assertContains(body, "left of <span class=\"quantity\"><span class=\"quantity__n\">2</span><span class=\"quantity__unit\">sb<")
     }
 
     // -------------------------------------------------------------------------

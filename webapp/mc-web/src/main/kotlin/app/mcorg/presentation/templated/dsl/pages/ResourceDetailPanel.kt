@@ -77,7 +77,10 @@ fun FlowContent.resourceDetailPanel(
             }
             val breakdown = Quantity(resource.required.toLong(), stackSize).exact()
             span("resource-panel__qty-breakdown") {
-                if (breakdown.any { it.unit != null }) quantity(breakdown)
+                if (breakdown.any { it.unit != null }) {
+                    +"· "
+                    quantity(breakdown)
+                }
             }
             input(type = InputType.number, classes = "resource-panel__qty-input") {
                 name = "required"

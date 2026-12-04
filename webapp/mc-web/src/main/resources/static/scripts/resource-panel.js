@@ -241,7 +241,7 @@
                 wrap.append(unit);
             }
         });
-        breakdown.append(wrap);
+        breakdown.append('· ', wrap);
     }
 
     function submitPanelQty(cell, input) {
