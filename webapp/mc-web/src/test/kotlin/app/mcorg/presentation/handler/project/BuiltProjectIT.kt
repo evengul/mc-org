@@ -130,8 +130,8 @@ class BuiltProjectIT : WithUser() {
     private fun createProject(worldId: Int, state: String): Int = runBlocking {
         val result = DatabaseSteps.update<Unit>(
             sql = SafeSQL.insert(
-                "INSERT INTO projects (name, world_id, description, stage, state, location_x, location_y, location_z, location_dimension) " +
-                    "VALUES ('Built IT Project', ?, '', 'COMPLETED', ?, 0, 0, 0, 'OVERWORLD') RETURNING id"
+                "INSERT INTO projects (name, world_id, description, state, location_x, location_y, location_z, location_dimension) " +
+                    "VALUES ('Built IT Project', ?, '', ?, 0, 0, 0, 'OVERWORLD') RETURNING id"
             ),
             parameterSetter = { stmt, _ ->
                 stmt.setInt(1, worldId)

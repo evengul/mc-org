@@ -199,8 +199,8 @@ class AddResourcesFromSchematicIT : WithUser() {
     private fun createProject(): Int = runBlocking {
         val result = DatabaseSteps.update<Unit>(
             sql = SafeSQL.insert(
-                "INSERT INTO projects (name, world_id, description, stage, state, location_x, location_y, location_z, location_dimension) " +
-                        "VALUES ('Schematic Resources IT', ?, '', 'RESOURCE_GATHERING', 'OPEN', NULL, NULL, NULL, NULL) RETURNING id"
+                "INSERT INTO projects (name, world_id, description, state, location_x, location_y, location_z, location_dimension) " +
+                        "VALUES ('Schematic Resources IT', ?, '', 'OPEN', NULL, NULL, NULL, NULL) RETURNING id"
             ),
             parameterSetter = { stmt, _ -> stmt.setInt(1, worldId) }
         ).process(Unit)
