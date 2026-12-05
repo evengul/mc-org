@@ -172,8 +172,8 @@ class DeleteProjectIT : WithUser() {
     private fun createProject(worldId: Int, name: String = "Delete IT Project"): Int = runBlocking {
         val result = DatabaseSteps.update<Unit>(
             sql = SafeSQL.insert(
-                "INSERT INTO projects (name, world_id, description, stage, state, location_x, location_y, location_z, location_dimension) " +
-                        "VALUES (?, ?, '', 'PLANNING', 'OPEN', NULL, NULL, NULL, NULL) RETURNING id"
+                "INSERT INTO projects (name, world_id, description, state, location_x, location_y, location_z, location_dimension) " +
+                        "VALUES (?, ?, '', 'OPEN', NULL, NULL, NULL, NULL) RETURNING id"
             ),
             parameterSetter = { stmt, _ ->
                 stmt.setString(1, name)

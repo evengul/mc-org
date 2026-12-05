@@ -53,8 +53,8 @@ sides of the line.
 
 ## Project Lifecycle (State)
 
-There is no stage (removed in MCO-579; the `stage` column and `project_stage_changes` linger until the owner
-approves dropping them, and nothing reads or writes them). A project has one stored state, and
+There is no stage (removed in MCO-579; the `stage` column and `project_stage_changes` table were dropped
+in V2_92_0). A project has one stored state, and
 "planned" versus "building" is derived:
 
 ```
@@ -138,7 +138,7 @@ Notifications persist even if related entity is deleted. Read/unread state track
 **Project is deleted:**
 - All item_tasks + action_tasks deleted (CASCADE)
 - All project_dependencies records deleted
-- All project_locations + stage_changes deleted
+- All project_locations deleted
 - idea_id link on other projects: unaffected
 - Cannot be undone (no soft delete)
 
