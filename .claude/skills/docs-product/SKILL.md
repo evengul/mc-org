@@ -60,8 +60,8 @@ overworld materials. It is a **light** theme (there is currently no dark theme).
 | Body, headings (sepia ink) | `--text-primary` | `#2A2218` |
 | Labels, metadata (faded ink) | `--text-muted` | `#7A6B47` |
 | Done items, dimmed content | `--text-disabled` | `#A99B78` |
-| **CTA, active toggle, links — "act" (lapis)** | `--accent` | `#2C6E9E` |
-| CTA hover | `--accent-hover` | `#245C85` |
+| **CTA, active toggle, links — "act" (lapis)** | `--accent` | `#24548A` |
+| CTA hover | `--accent-hover` | `#1C4470` |
 | Accent wash — info callout, badges, focus ring | `--accent-muted` | `#D6E2EC` |
 | Text/icon on an accent fill (cream) | `--on-accent` | `#FCF7EA` |
 | **Success / status / progress — "done" (grass)** | `--green` | `#4F7A2B` |
@@ -93,6 +93,10 @@ Rules that follow from this:
   pale `--accent-muted` wash + ⓘ icon. Solid lapis = act, pale lapis = inform.
 - **Primary (lapis) vs success (grass) are separated by hue**, so a CTA never reads
   as "done"; primary vs status badge are further separated by fill-vs-tint.
+- **Lapis is ink, not framework blue** (MCO-756). It was #2C6E9E (205° / 56% / 40%), which
+  sits among Material's and Bootstrap's blues and read as stock UI on warm paper. Keep it
+  deep (≈212°, lightness ≤ 35%): a lighter or more saturated lapis drifts back toward the
+  default-blue look, and drops below 4.5:1 on `--bg-base`.
 
 ### Colour-blind constraint (load-bearing — the primary user is red-green colour-blind)
 
@@ -163,8 +167,12 @@ Max content width: `1080px`. Mobile breakpoint: `768px`.
 
 | Token | Value | Use |
 |-------|-------|-----|
-| `--radius` | 6px | Everything by default — **buttons always**, cards, inputs, panels |
+| `--radius` | 4px | Everything by default — **buttons always**, cards, inputs, panels |
 | `--radius-pill` | 999px | The project state badge. **Never buttons**, and no other attribute (AI tells, rule 2). |
+
+4px, from 6px (MCO-756): a squarer corner reads as a placed block rather than a soft app card,
+which suits a Minecraft tool, and buttons keep the same corner as the fields beside them. Don't go
+to 0: a hard square at 13px type reads as unstyled browser chrome, not as a block.
 
 Shadows are **ink-coloured** — `rgba(42, 34, 24, …)`, i.e. `--text-primary` at low alpha. A
 shadow on warm paper is a smudge of the same ink, never a neutral grey halo. Two levels only:
@@ -176,8 +184,9 @@ shadow on warm paper is a smudge of the same ink, never a neutral grey halo. Two
 
 Do not invent a third level, and do not write a raw `box-shadow` for these two roles. Both
 tokens exist because the values had already forked across inline `var(--x, fallback)` call
-sites (MCO-388). The one sanctioned raw `box-shadow` is a focus/selection ring
-(`0 0 0 3px var(--accent-muted)`), which is a ring, not elevation.
+sites (MCO-388). Two raw `box-shadow`s are sanctioned, neither of them elevation: a
+focus/selection ring (`0 0 0 3px var(--accent-muted)`), and the primary button's ink lip
+(`inset 0 -2px 0`, see Buttons).
 
 ---
 
@@ -223,7 +232,7 @@ rule. Decision Q4 settled it.)*
 
 ### Buttons
 
-IBM Plex Mono, `--text-ui` size, 8px vertical / 16px horizontal padding, **6px border-radius** (not pill).
+IBM Plex Mono, `--text-ui` size, 8px vertical / 16px horizontal padding, `--radius` (**4px**, not pill).
 
 | Variant | CSS class | Use |
 |---------|-----------|-----|
@@ -232,6 +241,23 @@ IBM Plex Mono, `--text-ui` size, 8px vertical / 16px horizontal padding, **6px b
 | Ghost | `.btn--ghost` | Tertiary / cancel |
 | Danger | `.btn--danger` | Destructive actions |
 | Small modifier | `.btn--sm` | Compact contexts |
+
+**Primary is a stamped block of ink, not a flat slab** (MCO-756). A lapis fill with a transparent
+border and no edge is Material's contained button one-to-one, and it was the main reason primary
+actions read as default Google UI. So `.btn--primary` carries:
+
+- a 1px border in ink at 35% (`rgba(42,34,24,.35)`): darker than the fill, whatever the fill is
+- a 2px bottom lip, `inset 0 -2px 0 rgba(42,34,24,.3)`, flipped to the top on `:active`, so a press
+  reads as the block going down
+
+Only primary gets this. Secondary and ghost stay ink-on-paper; if every button had a lip, none
+would lead.
+
+**An inactive primary is paper, not faded lapis.** `:disabled` draws it as `--bg-raised` with a
+dashed `--border-strong` edge and `--text-muted` label. Dashed is the system's "not yet" (as on
+`.badge--planned`). Lapis at 40% opacity was the palest, muddiest blue in the app and turned up
+exactly where the user waited for something. A control that is inactive by CSS state instead of
+by the `disabled` attribute (`.plan-farm-scale__batch-submit`) uses the same look.
 
 ### Progress Bar
 
@@ -512,7 +538,7 @@ These rules apply to every UI implementation without exception:
 - No inline `style =` — always CSS classes
 - No fonts other than IBM Plex Mono and Inter
 - No icons other than Lucide
-- No pill border-radius on buttons — always `--radius` (6px)
+- No pill border-radius on buttons — always `--radius` (4px)
 - Status badges say their state in words; a glyph beside the words only in the roadmap's dense cells
 - Notices are boxes that say their state in words — never a side stripe, never a full-width banner
 - Mobile minimum tap target: 36px for counter buttons, 44px for primary actions

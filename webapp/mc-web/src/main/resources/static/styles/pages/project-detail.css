@@ -682,14 +682,13 @@
 /* Nothing ticked is the resting state of this section, and a live button there would invite a
    submit that does nothing. Same :has(:checked) reading the import review uses for its own
    submit, rather than JS keeping a disabled attribute in sync. */
-.plan-farm-scale__batch-submit {
-    opacity: 0.5;
+.plan-farm-scale__batch:not(:has(.plan-farm-scale__select-box:checked)) .plan-farm-scale__batch-submit {
     pointer-events: none;
-}
-
-.plan-farm-scale__batch:has(.plan-farm-scale__select-box:checked) .plan-farm-scale__batch-submit {
-    opacity: 1;
-    pointer-events: auto;
+    /* Drawn as an inactive primary (btn.css, MCO-756), not faded lapis. */
+    background: var(--bg-raised);
+    color: var(--text-muted);
+    border: 1px dashed var(--border-strong);
+    box-shadow: none;
 }
 
 .plan-farm-scale__batch-hint {

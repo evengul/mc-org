@@ -31,11 +31,31 @@
 .btn--primary {
     background: var(--accent);
     color: var(--on-accent);
-    border: 1px solid transparent;
+    /* Ink, not a flat slab (MCO-756): a darker edge and a heavier bottom lip make the
+       primary read as a stamped block on paper. The flat fill with a transparent border
+       was the Material contained button one-to-one. Both are rgba of the ink so they
+       darken whatever the fill is, rest or hover. */
+    border: 1px solid rgba(42, 34, 24, 0.35);
+    box-shadow: inset 0 -2px 0 rgba(42, 34, 24, 0.3);
 }
 
 .btn--primary:hover:not(:disabled) {
     background: var(--accent-hover);
+}
+
+.btn--primary:active:not(:disabled) {
+    box-shadow: inset 0 2px 0 rgba(42, 34, 24, 0.3);
+}
+
+/* An inactive primary is paper with a dashed edge, not lapis at 40% opacity: faded lapis
+   was the palest, muddiest blue in the app and turned up exactly where the user waits
+   for something. Dashed is the system's "not yet" (see .badge--planned). */
+.btn--primary:disabled {
+    opacity: 1;
+    background: var(--bg-raised);
+    color: var(--text-muted);
+    border: 1px dashed var(--border-strong);
+    box-shadow: none;
 }
 
 .btn--secondary {
