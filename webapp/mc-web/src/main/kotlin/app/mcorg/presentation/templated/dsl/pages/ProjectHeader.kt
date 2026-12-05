@@ -121,7 +121,7 @@ fun FlowContent.projectHeader(
                 if (action.primary) primaryButton(small = true, classes = classes, block = render)
                 else secondaryButton(small = true, classes = classes, block = render)
             }
-            ghostButton(small = true, classes = "project-heading__edit") {
+            secondaryButton(small = true, classes = "project-heading__edit") {
                 type = ButtonType.button
                 attributes["aria-controls"] = EDIT_FORM_ID
                 attributes["onclick"] =
