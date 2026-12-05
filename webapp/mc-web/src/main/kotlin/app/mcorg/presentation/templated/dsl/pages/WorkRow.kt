@@ -112,6 +112,9 @@ internal data class FarmLineRole(
     val modeLabel: String? = null,
 )
 
+/** What the source chip says on a line inside a farm's Collect block. */
+internal const val FARM_LINE_SWITCH_LABEL = "Switch source"
+
 /** How a line stands, derived rather than stored (see the file KDoc on the deferred override). */
 internal data class WorkRowState(
     val activity: Activity,
@@ -161,6 +164,17 @@ internal data class WorkRowState(
     val slug: String get() = activity.item.id.replace(":", "-")
     val rowId: String get() = "plan-activity-$slug"
     val encodedItemId: String get() = URLEncoder.encode(activity.item.id, StandardCharsets.UTF_8)
+
+    /**
+     * The chip's text. Inside a farm's block the heading names the farm, so the chip says what it
+     * does instead of repeating the farm; everywhere else it names the source.
+     */
+    val methodLabel: String
+        get() = when {
+            farmRole != null -> FARM_LINE_SWITCH_LABEL
+            isSupplied -> supplyPrefixed
+            else -> sourceLabel ?: "Manual"
+        }
 
     /** "Farm · Cobble farm" / "Manual · Break block" — where the material comes from. */
     val supplyPrefixed: String
@@ -247,8 +261,8 @@ private fun DIV.collapsedBody(worldId: Int, projectId: Int, state: WorkRowState)
         )
 
         // Demoted to a ghost chip: which method is a fact you check, not one you act on every row.
-        // Inside a farm's block the heading already names the farm, so the chip keeps only the
-        // switch: it is still the way into the item's chain to pick another source.
+        // Inside a farm's block the heading already names the farm, so the chip does not repeat it
+        // but says what pressing it does: a bare arrow read as an empty pill (MCO-753).
         ghostButton(small = true, classes = "work-row__source") {
             type = ButtonType.button
             attributes["title"] = "Switch how this is sourced"
@@ -258,9 +272,7 @@ private fun DIV.collapsedBody(worldId: Int, projectId: Int, state: WorkRowState)
             attributes["hx-push-url"] = "/worlds/$worldId/projects/$projectId?drill=${state.encodedItemId}"
             attributes["data-drill-nav"] = "in"
             span("work-row__swap") { +"⇆" }
-            if (state.farmRole == null) {
-                span("work-row__method") { +(if (state.isSupplied) state.supplyPrefixed else state.sourceLabel ?: "Manual") }
-            }
+            span("work-row__method") { +state.methodLabel }
         }
 
         span("work-row__remaining") {
