@@ -299,8 +299,8 @@ class FarmRuntimesIT : WithUser() {
             }
 
             assertEquals(HttpStatusCode.OK, row.status)
-            // The block's heading names the farm, so the row keeps only the switch, as on the page.
-            assertFalse(row.bodyAsText().contains("work-row__method"), "the row names no source of its own")
+            // The block's heading names the farm, so the chip says "Switch source", as on the page.
+            assertTrue(row.bodyAsText().contains("Switch source"), "the chip is labelled, not a bare arrow")
         } finally {
             resetProgress(storage, "minecraft:bow")
         }
