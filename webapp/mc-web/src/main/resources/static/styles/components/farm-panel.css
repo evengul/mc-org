@@ -244,11 +244,14 @@
 /* The same farm link the Prerequisites section draws (.plan-pending-farms__project). */
 .plan-farm-scale__planned-project {
     color: var(--accent);
-    text-decoration: none;
+    /* Underlined at rest (MCO-756): it sits in a sentence, and lapis is 2.0:1 against the
+       body ink, so colour alone does not mark it as a link (WCAG 1.4.1). */
+    text-decoration: underline;
+    text-underline-offset: 2px;
 }
 
 .plan-farm-scale__planned-project:hover {
-    text-decoration: underline;
+    color: var(--accent-hover);
 }
 
 /* Why a line is answered when the farm does not make it — the knock-on. Its own row under the

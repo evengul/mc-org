@@ -510,11 +510,14 @@ a.rmg-node:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-mut
 
 .rmg-handstrip__link {
     color: var(--accent);
-    text-decoration: none;
+    /* Underlined at rest (MCO-756): it sits in a sentence, and lapis is 2.0:1 against the
+       body ink, so colour alone does not mark it as a link (WCAG 1.4.1). */
+    text-decoration: underline;
+    text-underline-offset: 2px;
     font-size: 10px;
 }
 
-.rmg-handstrip__link:hover { text-decoration: underline; }
+.rmg-handstrip__link:hover { color: var(--accent-hover); }
 
 /* The phone's goal cards (MCO-728): hidden until the breakpoint swaps them for the graph. */
 .rmg-phone {
@@ -981,12 +984,14 @@ a.rmg-panelrow__card:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--
 
 .rmg-ordering__project {
     color: var(--accent);
-    text-decoration: none;
+    /* Underlined at rest (MCO-756): it sits in a sentence, and lapis is 2.0:1 against the
+       body ink, so colour alone does not mark it as a link (WCAG 1.4.1). */
+    text-decoration: underline;
+    text-underline-offset: 2px;
 }
 
 .rmg-ordering__project:hover {
     color: var(--accent-hover);
-    text-decoration: underline;
 }
 
 /* The graph legend's mark for a hand-made ordering, so the row and the picture agree. */
