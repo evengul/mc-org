@@ -96,7 +96,7 @@ colour alone).
 **Spacing (4px grid):** `--space-1` 4 · `--space-2` 8 · `--space-3` 12 · `--space-4` 16 · `--space-5` 24 ·
 `--space-6` 32 · `--space-8` 48 · `--space-10` 80
 
-**Layout:** `--max-width` 1080px · `--breakpoint-mobile` 768px · `--radius` 6px · `--radius-pill` 999px
+**Layout:** `--max-width` 1080px · `--breakpoint-mobile` 768px · `--radius` 4px · `--radius-pill` 999px
 (badges/chips only, never buttons) · `--transition-base` 150ms ease-in-out
 
 **Elevation:** `--shadow-card` (resting card) · `--shadow-pop` (dropdown/popover). Ink-coloured, two
@@ -436,7 +436,7 @@ in **docs-htmx** — load it for fragment/OOB/inline-edit patterns. Two new-syst
 - No inline `style =` — use CSS classes. (Sole exception: a computed dimension like progress-bar width.)
 - No hardcoded colors / px / font names — always `var(--token)`.
 - Only IBM Plex Mono (`--font-ui`) and Inter (`--font-body`).
-- Buttons use `--radius` (6px), never pill.
+- Buttons use `--radius` (4px), never pill.
 - Status badges say their state in words; warning callouts are left-border, never full-width banners.
 - Import `kotlinx.html.stream.createHTML` — never `kotlinx.html.createHTML`.
 - All responses are HTML fragments — never JSON.

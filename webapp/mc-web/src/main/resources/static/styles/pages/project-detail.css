@@ -16,11 +16,14 @@
 
 .project-detail__idea-link {
     color: var(--accent);
-    text-decoration: none;
+    /* Underlined at rest (MCO-756): it sits in a sentence, and lapis is 2.0:1 against the
+       body ink, so colour alone does not mark it as a link (WCAG 1.4.1). */
+    text-decoration: underline;
+    text-underline-offset: 2px;
 }
 
 .project-detail__idea-link:hover {
-    text-decoration: underline;
+    color: var(--accent-hover);
 }
 
 /* Section labels */
@@ -529,11 +532,14 @@
 
 .plan-pending-farms__project {
     color: var(--accent);
-    text-decoration: none;
+    /* Underlined at rest (MCO-756): it sits in a sentence, and lapis is 2.0:1 against the
+       body ink, so colour alone does not mark it as a link (WCAG 1.4.1). */
+    text-decoration: underline;
+    text-underline-offset: 2px;
 }
 
 .plan-pending-farms__project:hover {
-    text-decoration: underline;
+    color: var(--accent-hover);
 }
 
 /* MCO-401 — farm-scale roll-up. Leads the plan because it is where the roadmap starts:
@@ -682,14 +688,13 @@
 /* Nothing ticked is the resting state of this section, and a live button there would invite a
    submit that does nothing. Same :has(:checked) reading the import review uses for its own
    submit, rather than JS keeping a disabled attribute in sync. */
-.plan-farm-scale__batch-submit {
-    opacity: 0.5;
+.plan-farm-scale__batch:not(:has(.plan-farm-scale__select-box:checked)) .plan-farm-scale__batch-submit {
     pointer-events: none;
-}
-
-.plan-farm-scale__batch:has(.plan-farm-scale__select-box:checked) .plan-farm-scale__batch-submit {
-    opacity: 1;
-    pointer-events: auto;
+    /* Drawn as an inactive primary (btn.css, MCO-756), not faded lapis. */
+    background: var(--bg-raised);
+    color: var(--text-muted);
+    border: 1px dashed var(--border-strong);
+    box-shadow: none;
 }
 
 .plan-farm-scale__batch-hint {

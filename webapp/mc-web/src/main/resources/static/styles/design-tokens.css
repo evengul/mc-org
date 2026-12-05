@@ -64,8 +64,12 @@
     --text-primary: #2A2218;   /* dark sepia ink */
     --text-muted: #7A6B47;     /* faded pencil */
     --text-disabled: #A99B78;  /* disabled controls and placeholders, never body copy */
-    --accent: #2C6E9E;         /* lapis ink — primary / CTA + links (act) */
-    --accent-hover: #245C85;   /* lapis under the pointer */
+    /* Lapis. Deepened from #2C6E9E (MCO-756): at 205deg / 56% / 40% it sat among the
+       framework blues (Material #1976D2, Bootstrap #0D6EFD) and read as stock UI on warm
+       paper, and it missed 4.5:1 on --bg-base (4.21) and on --accent-muted (4.16).
+       212deg and darker reads as ink: 5.95 on base, 5.88 on the wash, cream on it 7.24. */
+    --accent: #24548A;         /* lapis ink — primary / CTA + links (act) */
+    --accent-hover: #1C4470;   /* lapis under the pointer (cream on it 9.3) */
     --accent-muted: #D6E2EC;   /* pale lapis wash */
     --on-accent: #FCF7EA;      /* cream text/icon on a lapis fill */
     --green: #4F7A2B;          /* grass — success / status / growth (done) */
@@ -117,7 +121,9 @@
     /* Layout */
     --max-width: 1080px;
     --breakpoint-mobile: 768px;
-    --radius: 6px;
+    /* 4px, from 6px (MCO-756): a squarer corner reads as a placed block, not a soft
+       app card, and buttons and the fields beside them keep one radius. */
+    --radius: 4px;
     /* Fully-round, for badges/chips/tabs only. Buttons keep --radius — "no pill
        border-radius on buttons" is a standing rule (docs-product). Five sites still
        hardcode 999px (badge, drill, tabs, project-detail x2); they are a follow-up. */

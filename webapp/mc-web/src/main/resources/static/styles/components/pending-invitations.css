@@ -42,7 +42,7 @@
     padding: var(--space-3) var(--space-4);
     background: var(--bg-raised);
     border: 1px solid var(--border);
-    border-radius: 6px;
+    border-radius: var(--radius);
 }
 
 .invitation-row__content {
