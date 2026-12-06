@@ -42,8 +42,10 @@ import kotlinx.html.stream.createHTML
 data class HeaderAction(val label: String, val target: ProjectState, val primary: Boolean = false)
 
 /**
- * The header's buttons are what the project's state allows, and nothing else (MCO-735). Shelve and
- * Decommission are not here: they sit in project settings (MCO-732), a deliberate step away.
+ * The header's buttons are what the project's state allows, and nothing else (MCO-735). Pause,
+ * Shelve and Decommission are not here: they sit in project settings (MCO-732; Pause since the
+ * mobile round), a deliberate step away, where each can say what it does. Their way back (Resume,
+ * Take off the shelf, Back in use) stays here, where a paused project is read.
  *
  * [ready] is [ProjectReadiness.isReady], not whether the offer is still showing: "Not yet" hides
  * the offer on Next up, and the header keeps Mark done either way.
@@ -52,7 +54,6 @@ object ProjectHeaderActions {
     fun of(state: ProjectState, ready: Boolean): List<HeaderAction> = when (state) {
         ProjectState.OPEN -> listOfNotNull(
             HeaderAction("Mark done", ProjectState.DONE, primary = true).takeIf { ready },
-            HeaderAction("Pause", ProjectState.PAUSED),
         )
         ProjectState.PAUSED -> listOf(HeaderAction("Resume", ProjectState.OPEN))
         ProjectState.DONE -> listOf(HeaderAction("Reopen", ProjectState.OPEN))

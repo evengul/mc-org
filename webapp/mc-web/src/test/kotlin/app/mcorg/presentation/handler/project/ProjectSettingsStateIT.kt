@@ -10,6 +10,7 @@ import app.mcorg.pipeline.Result
 import app.mcorg.pipeline.SafeSQL
 import app.mcorg.pipeline.project.handleDecommissionProject
 import app.mcorg.pipeline.project.handleGetProjectSettings
+import app.mcorg.pipeline.project.handlePauseProject
 import app.mcorg.pipeline.project.handleShelveProject
 import app.mcorg.pipeline.world.CreateWorldInput
 import app.mcorg.pipeline.world.CreateWorldStep
@@ -98,6 +99,66 @@ class ProjectSettingsStateIT : WithUser() {
         assertFalse(body.contains(">Shelve project<"))
         assertFalse(body.contains(">Decommission farm<"))
         assertContains(body, ">Delete project<")
+    }
+
+    // ---- Pause (moved here from the header after a mobile round) ------------------------
+
+    @Test
+    fun `an open project offers Pause, and a paused one does not`() = testApplication {
+        val client = setupRoutes()
+        val open = createProject("OPEN")
+        val paused = createProject("PAUSED")
+
+        val openBody = client.get("/worlds/$worldId/projects/$open/settings") { addAuthCookie(this) }.bodyAsText()
+        assertContains(openBody, ">Pause project<")
+        assertContains(openBody, "Next up and the roadmap skip it until you resume.")
+
+        val pausedBody = client.get("/worlds/$worldId/projects/$paused/settings") { addAuthCookie(this) }.bodyAsText()
+        assertFalse(pausedBody.contains(">Pause project<"))
+    }
+
+    @Test
+    fun `pausing an open project pauses it, publishes one ProjectStatusChanged and goes to the project`() = testApplication {
+        val client = setupRoutes()
+        val projectId = createProject("OPEN")
+        RecordedEvents.start()
+
+        val response = post(client, projectId, "pause", "")
+
+        assertEquals(HttpStatusCode.OK, response.status)
+        assertEquals("/worlds/$worldId/projects/$projectId", response.headers["HX-Redirect"])
+        assertEquals("PAUSED", getState(projectId))
+        val published = RecordedEvents.of<ProjectStatusChanged> { it.projectId == projectId }
+        assertEquals(1, published.size, "events: $published")
+        assertEquals(ProjectState.PAUSED, published.single().newState)
+    }
+
+    @Test
+    fun `only an open project can be paused`() = testApplication {
+        val client = setupRoutes()
+        for (state in listOf("PAUSED", "DONE", "SHELVED", "DECOMMISSIONED")) {
+            val projectId = createProject(state)
+            RecordedEvents.start()
+
+            assertEquals(HttpStatusCode.UnprocessableEntity, post(client, projectId, "pause", "").status, state)
+            assertEquals(state, getState(projectId))
+            assertEquals(0, RecordedEvents.of<ProjectStatusChanged> { it.projectId == projectId }.size, state)
+        }
+    }
+
+    @Test
+    fun `a non-member cannot pause`() = testApplication {
+        val client = setupRoutes()
+        val projectId = createProject("OPEN")
+        val outsider = createExtraUser("outsider-pause")
+
+        val response = client.post("/worlds/$worldId/projects/$projectId/settings/pause") {
+            addAuthCookie(this, outsider)
+            header("HX-Request", "true")
+        }
+
+        assertEquals(HttpStatusCode.Forbidden, response.status)
+        assertEquals("OPEN", getState(projectId))
     }
 
     // ---- Shelve ------------------------------------------------------------------------
@@ -281,6 +342,7 @@ class ProjectSettingsStateIT : WithUser() {
                     install(ProjectParamPlugin)
                     route("/settings") {
                         get { call.handleGetProjectSettings() }
+                        post("/pause") { call.handlePauseProject() }
                         post("/shelve") { call.handleShelveProject() }
                         post("/decommission") { call.handleDecommissionProject() }
                     }

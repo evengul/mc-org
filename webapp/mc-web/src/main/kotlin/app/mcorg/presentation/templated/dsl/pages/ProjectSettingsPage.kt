@@ -9,6 +9,7 @@ import app.mcorg.domain.model.project.Project
 import app.mcorg.domain.model.project.ProjectState
 import app.mcorg.domain.model.user.TokenProfile
 import app.mcorg.pipeline.resources.StorageTracking
+import app.mcorg.pipeline.project.canPause
 import app.mcorg.pipeline.project.shelveTarget
 import app.mcorg.presentation.hxConfirm
 import app.mcorg.presentation.hxDeleteWithConfirm
@@ -92,6 +93,7 @@ fun projectSettingsPage(user: TokenProfile, data: ProjectSettingsData): String =
                 }
                 // Neither is a danger zone: both are undone from the project's header, so the page
                 // asks for no confirmation and draws no warning (MCO-732).
+                if (canPause(project.state)) pauseSection(project)
                 if (project.state == ProjectState.DONE) {
                     decommissionSection(project, data.deletion.outputs)
                 } else if (shelveTarget(project.state) != null) {
@@ -120,6 +122,23 @@ fun projectSettingsPage(user: TokenProfile, data: ProjectSettingsData): String =
                     }
                 }
             }
+        }
+    }
+}
+
+private fun FlowContent.pauseSection(project: Project) {
+    section(title = "Pause project", card = true) {
+        form(classes = "settings-form") {
+            hxPost(Link.Worlds.world(project.worldId).project(project.id).settings().to + "/pause")
+            p("settings-form__helper") {
+                +"For a break, not for good: Next up and the roadmap skip it until you resume. "
+                +"Its resources and progress are kept. Resume from the project's header."
+            }
+            secondaryButton(small = true) {
+                type = ButtonType.submit
+                +"Pause project"
+            }
+            fieldError("state")
         }
     }
 }

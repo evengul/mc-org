@@ -50,17 +50,17 @@ class ProjectHeaderTest {
     // ---- one test per state: badge and buttons ----------------------------
 
     @Test
-    fun `planned reads dashed and offers Pause`() {
+    fun `planned reads dashed and offers no state button, since Pause is in settings`() {
         val html = render(project(ProjectState.OPEN, started = false))
         assertContains(html, "badge badge--planned\">Planned<")
-        assertEquals(listOf("Pause"), buttons(html))
+        assertEquals(emptyList(), buttons(html))
     }
 
     @Test
-    fun `building reads lapis and offers Pause`() {
+    fun `building reads lapis and offers no state button`() {
         val html = render(project(ProjectState.OPEN, started = true))
         assertContains(html, "badge badge--building\">Building<")
-        assertEquals(listOf("Pause"), buttons(html))
+        assertEquals(emptyList(), buttons(html))
     }
 
     @Test
@@ -72,16 +72,16 @@ class ProjectHeaderTest {
     }
 
     @Test
-    fun `ready to mark done offers Mark done as the primary button, before Pause`() {
+    fun `ready to mark done offers Mark done as the primary button`() {
         val html = render(project(ProjectState.OPEN, started = true), listOf(row(10, 10)), listOf(task(1, true)))
-        assertEquals(listOf("Mark done", "Pause"), buttons(html))
+        assertEquals(listOf("Mark done"), buttons(html))
         assertTrue(Regex("""btn--primary[^>]*>Mark done<""").containsMatchIn(html) || html.contains("btn--primary project-heading__state"), html)
     }
 
     @Test
     fun `gathered with a task open does not offer Mark done`() {
         val html = render(project(ProjectState.OPEN, started = true), listOf(row(10, 10)), listOf(task(1, true), task(2, false)))
-        assertEquals(listOf("Pause"), buttons(html))
+        assertEquals(emptyList(), buttons(html))
     }
 
     @Test
