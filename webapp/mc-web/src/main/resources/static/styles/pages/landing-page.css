@@ -27,6 +27,12 @@
     color: var(--accent);
 }
 
+.landing-brand-bar__logo-img {
+    display: block;
+    height: 32px;
+    width: auto;
+}
+
 .landing-page {
     display: flex;
     flex-direction: column;

@@ -18,9 +18,15 @@ fun landingPage(microsoftUrl: String, error: SignInError? = null): String = page
     pageTitle = "Sign in",
 ) {
     header("landing-brand-bar") {
+        // The lockup the app header draws, not the word in body type: the sign-in page is the first
+        // the app shows, and it showed no logo at all (mobile round).
         a(classes = "landing-brand-bar__logo") {
             href = "/"
-            +"Seam"
+            attributes["aria-label"] = "Seam home"
+            img(alt = "Seam", src = "/static/seam-lockup-horizontal.svg", classes = "landing-brand-bar__logo-img") {
+                attributes["width"] = "111"
+                attributes["height"] = "40"
+            }
         }
     }
     main {
