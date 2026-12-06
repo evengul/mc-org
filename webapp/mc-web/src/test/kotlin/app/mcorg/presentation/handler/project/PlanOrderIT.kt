@@ -122,6 +122,22 @@ class PlanOrderIT : WithUser() {
         assertContains(body, "Done arranging")
     }
 
+    /** Mobile round: the whole gathering block between the tasks made arranging them a long scroll. */
+    @Test
+    fun `arranging folds the gathering block to one line`() = testApplication {
+        setupRoutes()
+        val project = createProject(withResource = true)
+        createTask(project, "alpha")
+
+        val page = page(project)
+        assertFalse(page.contains("plan-panel__gathering-folded"))
+        val body = client.get("/worlds/$worldId/projects/$project/detail-content?arrange=true") { addAuthCookie(this) }.bodyAsText()
+        val gathering = body.substringAfter("plan-panel__item--gathering").substringBefore("</li>")
+        assertContains(gathering, "plan-panel__gathering-folded")
+        assertContains(gathering, "folded while arranging")
+        assertEquals(listOf("G", "alpha"), planOrder(body), "still a stop with its buttons, in its place")
+    }
+
     // -------------------------------------------------------------------------
     // Moving
     // -------------------------------------------------------------------------

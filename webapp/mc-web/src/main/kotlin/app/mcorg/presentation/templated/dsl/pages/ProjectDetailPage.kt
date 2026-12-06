@@ -634,12 +634,27 @@ private fun FlowContent.planPanel(
                     PlanItem.Gathering -> li("plan-panel__item plan-panel__item--gathering") {
                         if (arrange) arrangeButtons("$base/plan/order/gathering", index, items.lastIndex, "Gathering")
                         // One child, so the li's flex row (buttons beside content) never splits the block's parts.
-                        div("plan-panel__item-body") { gathering() }
+                        div("plan-panel__item-body") {
+                            // Arranging folds the block to its one line (mobile round): drawn whole it
+                            // can be screens long, and the tasks being moved round it go out of sight.
+                            if (arrange) gatheringFolded(plan, resources) else gathering()
+                        }
                     }
                 }
             }
         }
         addTaskInline(project.worldId, project.id)
+    }
+}
+
+/** The Gathering block while arranging: its name and how much is in it, on one line. */
+private fun FlowContent.gatheringFolded(plan: GatheringPlan?, resources: List<ResourceGatheringItem>) {
+    val materials = plan?.activityList?.size ?: resources.size
+    div("plan-panel__gathering-folded") {
+        span("plan-panel__gathering-folded-name") { +"Gathering" }
+        span("plan-panel__gathering-folded-note") {
+            +"$materials ${if (materials == 1) "material" else "materials"} · folded while arranging"
+        }
     }
 }
 

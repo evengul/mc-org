@@ -28,6 +28,9 @@ import kotlinx.html.FlowContent
 import kotlinx.html.InputType
 import kotlinx.html.a
 import kotlinx.html.div
+import kotlinx.html.fieldSet
+import kotlinx.html.legend
+import kotlinx.html.p
 import kotlinx.html.form
 import kotlinx.html.id
 import kotlinx.html.input
@@ -165,9 +168,11 @@ private fun FlowContent.projectEditForm(project: Project, base: String) {
         id = EDIT_FORM_ID
         hxPatch("$base/meta")
         hxSwap("none")
-        div("project-heading__field project-heading__field--name") {
+        // The shared form controls, labelled as every other form is (MCO mobile round): the name, then
+        // the location as its own labelled group, since a bare "X" and "Z" do not say what they are.
+        div("project-heading__field") {
             label("project-heading__label") { htmlFor = "project-edit-name"; +"Name" }
-            input(type = InputType.text, name = "name", classes = "project-meta-edit__input project-meta-edit__input--name") {
+            input(type = InputType.text, name = "name", classes = "form-control") {
                 id = "project-edit-name"
                 value = project.name
                 attributes["maxlength"] = "100"
@@ -176,34 +181,37 @@ private fun FlowContent.projectEditForm(project: Project, base: String) {
             }
             fieldError("name")
         }
-        div("project-heading__field") {
-            label("project-heading__label") { htmlFor = "project-edit-x"; +"X" }
-            input(type = InputType.number, name = "x", classes = "project-meta-edit__input project-meta-edit__input--coord") {
-                id = "project-edit-x"
-                value = project.location?.x?.toString() ?: ""
+        fieldSet("project-heading__location") {
+            legend("project-heading__label") { +"Location (optional)" }
+            div("project-heading__coords") {
+                coordField("x", "X", project.location?.x)
+                coordField("z", "Z", project.location?.z)
             }
-            fieldError("x")
+            p("project-heading__hint") { +"Block coordinates of the build. Both or neither." }
         }
-        div("project-heading__field") {
-            label("project-heading__label") { htmlFor = "project-edit-z"; +"Z" }
-            input(type = InputType.number, name = "z", classes = "project-meta-edit__input project-meta-edit__input--coord") {
-                id = "project-edit-z"
-                value = project.location?.z?.toString() ?: ""
-            }
-            fieldError("z")
-        }
-        div("project-meta-edit__actions") {
-            primaryButton(small = true) {
+        div("project-heading__actions") {
+            primaryButton {
                 type = ButtonType.submit
                 +"Save"
             }
-            ghostButton(small = true) {
+            ghostButton {
                 type = ButtonType.button
                 attributes["onclick"] =
                     "document.getElementById('$HEADING_ID').classList.remove('project-heading--editing');"
                 +"Cancel"
             }
         }
+    }
+}
+
+private fun FlowContent.coordField(name: String, axis: String, value: Int?) {
+    div("project-heading__field") {
+        label("project-heading__label") { htmlFor = "project-edit-$name"; +axis }
+        input(type = InputType.number, name = name, classes = "form-control") {
+            id = "project-edit-$name"
+            this.value = value?.toString() ?: ""
+        }
+        fieldError(name)
     }
 }
 
