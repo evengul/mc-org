@@ -82,8 +82,8 @@ fun FlowContent.ideaPaginationControls(result: PaginatedResult<Idea>, filters: I
         if (result.hasPreviousPage) {
             val prevPage = result.page - 1
             linkButton(ButtonVariant.GHOST, small = true) {
-                href = "/ideas/search?${filtersToQueryString(filters, prevPage)}"
-                hxGet("/ideas/search?page=$prevPage")
+                href = "/designs/search?${filtersToQueryString(filters, prevPage)}"
+                hxGet("/designs/search?page=$prevPage")
                 hxTarget("#ideas-list-container")
                 hxSwap("outerHTML")
                 hxInclude("#idea-filter-form")
@@ -96,8 +96,8 @@ fun FlowContent.ideaPaginationControls(result: PaginatedResult<Idea>, filters: I
                 span("ideas-pagination__page ideas-pagination__page--current") { +"$pageNum" }
             } else {
                 a(classes = "ideas-pagination__page") {
-                    href = "/ideas/search?${filtersToQueryString(filters, pageNum)}"
-                    hxGet("/ideas/search?page=$pageNum")
+                    href = "/designs/search?${filtersToQueryString(filters, pageNum)}"
+                    hxGet("/designs/search?page=$pageNum")
                     hxTarget("#ideas-list-container")
                     hxSwap("outerHTML")
                     hxInclude("#idea-filter-form")
@@ -109,8 +109,8 @@ fun FlowContent.ideaPaginationControls(result: PaginatedResult<Idea>, filters: I
         if (result.hasNextPage) {
             val nextPage = result.page + 1
             linkButton(ButtonVariant.GHOST, small = true) {
-                href = "/ideas/search?${filtersToQueryString(filters, nextPage)}"
-                hxGet("/ideas/search?page=$nextPage")
+                href = "/designs/search?${filtersToQueryString(filters, nextPage)}"
+                hxGet("/designs/search?page=$nextPage")
                 hxTarget("#ideas-list-container")
                 hxSwap("outerHTML")
                 hxInclude("#idea-filter-form")

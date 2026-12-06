@@ -58,9 +58,9 @@ fun draftFormPage(
 ) {
     appHeader(
         user = user,
-        back = HeaderBack("/ideas/create", "My drafts"),
+        back = HeaderBack("/designs/create", "My drafts"),
         breadcrumbBlock = {
-            link("Designs", "/ideas").link("My drafts", "/ideas/create").current(draft.name ?: "New design")
+            link("Designs", "/designs").link("My drafts", "/designs/create").current(draft.name ?: "New design")
         }
     )
     main {
@@ -102,7 +102,7 @@ private fun FlowContent.draftFormContent(
 ) {
     form {
         encType = FormEncType.applicationXWwwFormUrlEncoded
-        hxPost("/ideas/drafts/${draft.id}/publish")
+        hxPost("/designs/drafts/${draft.id}/publish")
         hxTarget("#$DRAFT_FORM_ID")
         hxSwap("outerHTML")
 
@@ -147,7 +147,7 @@ private fun FlowContent.draftFormContent(
             // what you typed instead of quietly dropping it on the way out.
             ghostButton {
                 type = ButtonType.button
-                hxPost("/ideas/drafts/${draft.id}/save")
+                hxPost("/designs/drafts/${draft.id}/save")
                 +"Save for later"
             }
         }

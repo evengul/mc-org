@@ -249,7 +249,7 @@ val IdeaParamPlugin = createRouteScopedPlugin("IdeaParamPlugin") {
  * Resolves `{commentId}` and verifies it belongs to the `{ideaId}` in the same path.
  *
  * The `AND idea_id = ?` is load-bearing (MCO-351). Without it any visible idea id paired with any
- * comment id resolved, so `/ideas/1/comments/{n}` in a loop reached every comment in the hub. It
+ * comment id resolved, so `/designs/1/comments/{n}` in a loop reached every comment in the hub. It
  * only bounds *reachability* — who may act on a comment they can reach is [IdeaCommentAuthorPlugin].
  */
 val IdeaCommentParamPlugin = createRouteScopedPlugin("IdeaCommentParamPlugin") {

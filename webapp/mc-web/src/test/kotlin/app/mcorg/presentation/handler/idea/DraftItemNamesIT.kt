@@ -70,10 +70,10 @@ class DraftItemNamesIT : WithUser() {
 
         routing {
             install(AuthPlugin)
-            route("/ideas/drafts/{draftId}") { get("/edit") { call.handleGetDraftWizard() } }
+            route("/designs/drafts/{draftId}") { get("/edit") { call.handleGetDraftWizard() } }
         }
 
-        val body = client.get("/ideas/drafts/$draftId/edit") { addAuthCookie(this, user) }
+        val body = client.get("/designs/drafts/$draftId/edit") { addAuthCookie(this, user) }
             .also { assertEquals(HttpStatusCode.OK, it.status) }
             .bodyAsText()
 
@@ -87,12 +87,12 @@ class DraftItemNamesIT : WithUser() {
 
         routing {
             install(AuthPlugin)
-            route("/ideas/drafts/{draftId}") { post("/publish") { call.handlePublishDraft() } }
+            route("/designs/drafts/{draftId}") { post("/publish") { call.handlePublishDraft() } }
         }
 
         // Missing the required fields, so the form comes back in place — carrying what was posted.
         val body = client.submitForm(
-            url = "/ideas/drafts/$draftId/publish",
+            url = "/designs/drafts/$draftId/publish",
             formParameters = Parameters.build {
                 append("itemRequirements[minecraft:redstone]", "64")
                 append("itemRequirements[minecraft:retired_thing]", "3")

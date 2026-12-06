@@ -74,10 +74,10 @@ sealed interface Link {
     }
 
     object Ideas : Link {
-        override val to: String = "/ideas"
+        override val to: String = "/designs"
 
         fun single(id: Int): String {
-            return "/ideas/$id"
+            return "/designs/$id"
         }
     }
 

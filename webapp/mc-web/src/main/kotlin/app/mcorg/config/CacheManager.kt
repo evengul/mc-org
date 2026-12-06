@@ -66,8 +66,8 @@ object CacheManager {
      *
      * Keyed on the pair, not on commentId alone (MCO-351). The plugin behind this cache now
      * verifies the comment belongs to the idea in the path, and a commentId-only key would have
-     * handed that check straight back: one legitimate visit to `/ideas/7/comments/12` would cache
-     * "12 exists", and `/ideas/99/comments/12` would then sail through on the cache hit.
+     * handed that check straight back: one legitimate visit to `/designs/7/comments/12` would cache
+     * "12 exists", and `/designs/99/comments/12` would then sail through on the cache hit.
      */
     val ideaCommentExists: Cache<Pair<Int, Int>, Boolean> = Caffeine.newBuilder()
         .maximumSize(2_000)

@@ -215,7 +215,7 @@ class ProjectDetailIT : WithUser() {
         assertEquals(HttpStatusCode.OK, response.status)
         val body = response.bodyAsText()
         assertContains(body, "project-detail__idea")
-        assertContains(body, "href=\"/ideas/$ideaId\"")
+        assertContains(body, "href=\"/designs/$ideaId\"")
         assertContains(body, "Detail IT Idea")
     }
 
@@ -233,7 +233,7 @@ class ProjectDetailIT : WithUser() {
 
         assertEquals(HttpStatusCode.OK, response.status)
         val body = response.bodyAsText()
-        assertFalse(body.contains("/ideas/$ideaId"), "a link the idea route would answer with 404")
+        assertFalse(body.contains("/designs/$ideaId"), "a link the idea route would answer with 404")
         assertFalse(body.contains("Someone Elses Idea"), "the name of someone else's private idea")
     }
 

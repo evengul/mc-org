@@ -61,7 +61,7 @@ fun FlowContent.draftCategorySelect(draft: IdeaDraft) {
                         value = category.name
                         checked = category == selectedCategory
                         required = true
-                        hxGet("/ideas/create/fields/${category.name}?versionRangeType=$versionRangeType&versionFrom=$versionFrom&versionTo=$versionTo")
+                        hxGet("/designs/create/fields/${category.name}?versionRangeType=$versionRangeType&versionFrom=$versionFrom&versionTo=$versionTo")
                         hxTrigger("change")
                         hxTarget("#category-specific-fields")
                         hxSwap("innerHTML")

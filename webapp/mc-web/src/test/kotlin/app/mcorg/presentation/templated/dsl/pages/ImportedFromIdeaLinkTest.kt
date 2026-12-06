@@ -60,7 +60,7 @@ class ImportedFromIdeaLinkTest {
     fun `a public idea is linked for any world member`() {
         val html = render(project(idea(IdeaVisibility.PUBLIC)), worldMate)
 
-        assertContains(html, "href=\"/ideas/7\"")
+        assertContains(html, "href=\"/designs/7\"")
         assertContains(html, "Trident Killer Golem Farm")
     }
 
@@ -68,21 +68,21 @@ class ImportedFromIdeaLinkTest {
     fun `a private idea is linked for the member who imported it`() {
         val html = render(project(idea(IdeaVisibility.PRIVATE)), creator)
 
-        assertContains(html, "href=\"/ideas/7\"")
+        assertContains(html, "href=\"/designs/7\"")
     }
 
     @Test
     fun `a private idea is linked for a superadmin`() {
         val html = render(project(idea(IdeaVisibility.PRIVATE)), superAdmin)
 
-        assertContains(html, "href=\"/ideas/7\"")
+        assertContains(html, "href=\"/designs/7\"")
     }
 
     @Test
     fun `a private idea is neither linked nor named for another world member`() {
         val html = render(project(idea(IdeaVisibility.PRIVATE)), worldMate)
 
-        assertFalse(html.contains("/ideas/7"), "a link the idea route would answer with 404")
+        assertFalse(html.contains("/designs/7"), "a link the idea route would answer with 404")
         assertFalse(html.contains("Trident Killer Golem Farm"), "the name of someone else's private idea")
         assertFalse(html.contains("project-detail__idea"))
     }
@@ -92,7 +92,7 @@ class ImportedFromIdeaLinkTest {
     fun `an idea reverted to a draft is not linked, even for its creator`() {
         val html = render(project(idea(IdeaVisibility.PUBLIC, isActive = false)), creator)
 
-        assertFalse(html.contains("/ideas/7"), "a link the idea route would answer with 404")
+        assertFalse(html.contains("/designs/7"), "a link the idea route would answer with 404")
     }
 
     @Test
@@ -100,6 +100,6 @@ class ImportedFromIdeaLinkTest {
         val html = render(project(importedFromIdea = null), creator)
 
         assertFalse(html.contains("project-detail__idea"))
-        assertFalse(html.contains("/ideas/"))
+        assertFalse(html.contains("/designs/"))
     }
 }

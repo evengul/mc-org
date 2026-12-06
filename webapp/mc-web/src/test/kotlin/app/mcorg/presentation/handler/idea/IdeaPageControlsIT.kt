@@ -60,7 +60,7 @@ class IdeaPageControlsIT : WithUser() {
     fun `the owner can delete their design`() = testApplication {
         val ideaId = createIdea(user)
 
-        val response = app().delete("/ideas/$ideaId") { addAuthCookie(this); htmx() }
+        val response = app().delete("/designs/$ideaId") { addAuthCookie(this); htmx() }
 
         assertEquals(HttpStatusCode.OK, response.status)
         assertFalse(ideaExists(ideaId), "the owner's delete should remove the design")
@@ -74,7 +74,7 @@ class IdeaPageControlsIT : WithUser() {
         val owner = createExtraUser()
         val ideaId = createIdea(owner)
 
-        val response = app().delete("/ideas/$ideaId") { addAuthCookie(this); htmx() }
+        val response = app().delete("/designs/$ideaId") { addAuthCookie(this); htmx() }
 
         assertEquals(HttpStatusCode.Forbidden, response.status)
         assertTrue(ideaExists(ideaId), "a refused delete must not have deleted anything")
@@ -86,7 +86,7 @@ class IdeaPageControlsIT : WithUser() {
         val ideaId = createIdea(owner)
         val admin = createExtraUser("superadmin")
 
-        val response = app().delete("/ideas/$ideaId") { addAuthCookie(this, admin); htmx() }
+        val response = app().delete("/designs/$ideaId") { addAuthCookie(this, admin); htmx() }
 
         assertEquals(HttpStatusCode.Forbidden, response.status)
         assertTrue(ideaExists(ideaId), "only the owner may delete a design")
@@ -97,7 +97,7 @@ class IdeaPageControlsIT : WithUser() {
         val owner = createExtraUser()
         val ideaId = createIdea(owner)
 
-        val response = app().delete("/ideas/$ideaId") { addAuthCookie(this); htmx() }
+        val response = app().delete("/designs/$ideaId") { addAuthCookie(this); htmx() }
 
         assertEquals(HttpStatusCode.Forbidden, response.status)
         assertContains(response.bodyAsText(), "hx-swap-oob=\"afterbegin:#alert-container\"")
@@ -109,9 +109,9 @@ class IdeaPageControlsIT : WithUser() {
     fun `the owner sees Delete on their design`() = testApplication {
         val ideaId = createIdea(user)
 
-        val body = app().get("/ideas/$ideaId") { addAuthCookie(this) }.bodyAsText()
+        val body = app().get("/designs/$ideaId") { addAuthCookie(this) }.bodyAsText()
 
-        assertContains(body, "hx-delete=\"/ideas/$ideaId\"")
+        assertContains(body, "hx-delete=\"/designs/$ideaId\"")
     }
 
     @Test
@@ -122,10 +122,10 @@ class IdeaPageControlsIT : WithUser() {
         val ideaId = createIdea(owner)
         val admin = createExtraUser("superadmin")
 
-        val body = app().get("/ideas/$ideaId") { addAuthCookie(this, admin) }.bodyAsText()
+        val body = app().get("/designs/$ideaId") { addAuthCookie(this, admin) }.bodyAsText()
 
-        assertFalse(body.contains("hx-delete=\"/ideas/$ideaId\""), "the delete button should be the owner's alone")
-        assertContains(body, "hx-post=\"/ideas/$ideaId/revert\"")
+        assertFalse(body.contains("hx-delete=\"/designs/$ideaId\""), "the delete button should be the owner's alone")
+        assertContains(body, "hx-post=\"/designs/$ideaId/revert\"")
     }
 
     @Test
@@ -134,9 +134,9 @@ class IdeaPageControlsIT : WithUser() {
         val ideaId = createIdea(user)
         val commentId = createComment(ideaId, commenter)
 
-        val body = app().get("/ideas/$ideaId") { addAuthCookie(this) }.bodyAsText()
+        val body = app().get("/designs/$ideaId") { addAuthCookie(this) }.bodyAsText()
 
-        assertContains(body, "hx-delete=\"/ideas/$ideaId/comments/$commentId\"")
+        assertContains(body, "hx-delete=\"/designs/$ideaId/comments/$commentId\"")
     }
 
     @Test
@@ -146,9 +146,9 @@ class IdeaPageControlsIT : WithUser() {
         val commentId = createComment(ideaId, owner)
         val admin = createExtraUser("superadmin")
 
-        val body = app().get("/ideas/$ideaId") { addAuthCookie(this, admin) }.bodyAsText()
+        val body = app().get("/designs/$ideaId") { addAuthCookie(this, admin) }.bodyAsText()
 
-        assertContains(body, "hx-delete=\"/ideas/$ideaId/comments/$commentId\"")
+        assertContains(body, "hx-delete=\"/designs/$ideaId/comments/$commentId\"")
     }
 
     @Test
@@ -157,9 +157,9 @@ class IdeaPageControlsIT : WithUser() {
         val ideaId = createIdea(owner)
         val commentId = createComment(ideaId, owner)
 
-        val body = app().get("/ideas/$ideaId") { addAuthCookie(this) }.bodyAsText()
+        val body = app().get("/designs/$ideaId") { addAuthCookie(this) }.bodyAsText()
 
-        assertFalse(body.contains("hx-delete=\"/ideas/$ideaId/comments/$commentId\""))
+        assertFalse(body.contains("hx-delete=\"/designs/$ideaId/comments/$commentId\""))
     }
 
     // --- Deleting a comment: what comes back --------------------------------------------------
@@ -169,7 +169,7 @@ class IdeaPageControlsIT : WithUser() {
         val ideaId = createIdea(createExtraUser())
         val commentId = createComment(ideaId, user)
 
-        val response = app().delete("/ideas/$ideaId/comments/$commentId") { addAuthCookie(this); htmx() }
+        val response = app().delete("/designs/$ideaId/comments/$commentId") { addAuthCookie(this); htmx() }
 
         assertEquals(HttpStatusCode.OK, response.status)
         assertContains(response.bodyAsText(), "id=\"idea-comment-input-section\"")
@@ -184,7 +184,7 @@ class IdeaPageControlsIT : WithUser() {
         createComment(ideaId, user)
         val theirs = createComment(ideaId, commenter)
 
-        val response = app().delete("/ideas/$ideaId/comments/$theirs") { addAuthCookie(this); htmx() }
+        val response = app().delete("/designs/$ideaId/comments/$theirs") { addAuthCookie(this); htmx() }
 
         assertEquals(HttpStatusCode.OK, response.status)
         assertFalse(
@@ -200,15 +200,15 @@ class IdeaPageControlsIT : WithUser() {
         val ideaId = createIdea(createExtraUser())
         val client = app()
 
-        val first = client.put("/ideas/$ideaId/favourite") { addAuthCookie(this); htmx() }.bodyAsText()
+        val first = client.put("/designs/$ideaId/favourite") { addAuthCookie(this); htmx() }.bodyAsText()
 
         assertEquals(1, Regex("<button").findAll(first).count(), "should answer with one button; was: $first")
         assertContains(first, "id=\"idea-favorite-button\"")
-        assertContains(first, "hx-put=\"/ideas/$ideaId/favourite\"")
+        assertContains(first, "hx-put=\"/designs/$ideaId/favourite\"")
         assertContains(first, "Favourite (1)")
         assertFalse(first.contains("Favorite"), "one spelling: Favourite")
 
-        val second = client.put("/ideas/$ideaId/favourite") { addAuthCookie(this); htmx() }.bodyAsText()
+        val second = client.put("/designs/$ideaId/favourite") { addAuthCookie(this); htmx() }.bodyAsText()
 
         assertContains(second, "Favourite (0)")
     }
@@ -217,7 +217,7 @@ class IdeaPageControlsIT : WithUser() {
 
     @Test
     fun `Add Team Member returns the next row and a button for the one after`() = testApplication {
-        val body = app().get("/ideas/create/team-member-field?index=1") { addAuthCookie(this); htmx() }
+        val body = app().get("/designs/create/team-member-field?index=1") { addAuthCookie(this); htmx() }
 
         assertEquals(HttpStatusCode.OK, body.status)
         val html = body.bodyAsText()
@@ -225,16 +225,16 @@ class IdeaPageControlsIT : WithUser() {
         assertContains(html, "name=\"teamMembers[1][role]\"")
         assertContains(html, "name=\"teamMembers[1][contributions]\"")
         assertContains(html, "hx-swap-oob=\"true\"")
-        assertContains(html, "/ideas/create/team-member-field?index=2")
+        assertContains(html, "/designs/create/team-member-field?index=2")
     }
 
     @Test
     fun `Add Team Member refuses an index that is not a non-negative number`() = testApplication {
         val client = app()
 
-        val missing = client.get("/ideas/create/team-member-field") { addAuthCookie(this); htmx() }
-        val negative = client.get("/ideas/create/team-member-field?index=-1") { addAuthCookie(this); htmx() }
-        val text = client.get("/ideas/create/team-member-field?index=two") { addAuthCookie(this); htmx() }
+        val missing = client.get("/designs/create/team-member-field") { addAuthCookie(this); htmx() }
+        val negative = client.get("/designs/create/team-member-field?index=-1") { addAuthCookie(this); htmx() }
+        val text = client.get("/designs/create/team-member-field?index=two") { addAuthCookie(this); htmx() }
 
         // A missing or malformed value is a 400 and an out-of-range one a 422 (`handlePipeline`'s
         // mapping); either way no row comes back.
@@ -246,7 +246,7 @@ class IdeaPageControlsIT : WithUser() {
 
     @Test
     fun `Add Team Member requires signing in`() = testApplication {
-        val response = app().get("/ideas/create/team-member-field?index=1")
+        val response = app().get("/designs/create/team-member-field?index=1")
 
         assertFalse(response.status == HttpStatusCode.OK, "a signed-out request must not get the fragment")
         assertFalse(response.bodyAsText().contains("teamMembers[1][name]"))

@@ -100,7 +100,7 @@ fun kotlinx.html.FlowContent.worldEmptyState(worldId: Int, canCreate: Boolean) {
             p("empty-state-card__body") { +"Other players share the farms and builds they made. Import one and its materials come with it." }
             div("empty-state-card__actions") {
                 linkButton(ButtonVariant.SECONDARY) {
-                    href = "/ideas"
+                    href = "/designs"
                     +"Open designs"
                 }
             }

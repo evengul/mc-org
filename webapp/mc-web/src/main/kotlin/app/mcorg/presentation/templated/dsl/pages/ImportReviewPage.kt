@@ -134,7 +134,7 @@ fun importReviewPage(
         back = HeaderBack(Link.Worlds.world(worldId).roadmap().to, "Roadmap"),
         breadcrumbBlock = {
             if (origin is ImportOrigin.Design) {
-                link("Designs", "/ideas")
+                link("Designs", "/designs")
                     .link(origin.name, Link.Ideas.single(origin.ideaId))
                     .current("Review import")
             } else {

@@ -42,7 +42,7 @@ fun FlowContent.draftVersionFields(draft: IdeaDraft, supportedVersions: List<Min
             id = "draft-version-type"
             name = "versionRangeType"
             required = true
-            hxGet("/ideas/create/version-fields")
+            hxGet("/designs/create/version-fields")
             hxTrigger("change")
             hxTarget("#version-fields")
             hxSwap("innerHTML")

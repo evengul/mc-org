@@ -81,7 +81,7 @@ fun addedTeamMemberFragment(index: Int): String =
 private fun BUTTON.addTeamMemberButtonContent(nextIndex: Int, outOfBand: Boolean = false) {
     id = "add-team-member-button"
     type = ButtonType.button
-    hxGet("/ideas/create/team-member-field?index=$nextIndex")
+    hxGet("/designs/create/team-member-field?index=$nextIndex")
     hxTarget("#team-members-container")
     hxSwap("beforeend")
     if (outOfBand) hxOutOfBands("true")

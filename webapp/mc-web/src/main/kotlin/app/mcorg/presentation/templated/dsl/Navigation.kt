@@ -151,7 +151,7 @@ fun FlowContent.appHeader(
             if (showProfile) {
                 div("app-header__actions") {
                     a(classes = "app-header__link") {
-                        href = "/ideas"
+                        href = "/designs"
                         +"Designs"
                     }
                     a(classes = "app-header__link app-header__profile") {
@@ -251,7 +251,7 @@ private fun FlowContent.navDrawer(
                 }
                 div("nav-drawer__group") {
                     drawerLink("/worlds", "Worlds", count = worldCount)
-                    drawerLink("/ideas", "Designs")
+                    drawerLink("/designs", "Designs")
                     drawerLink("/profile", "Profile")
                     if (user.isSuperAdmin) drawerLink("/admin", "Admin")
                 }

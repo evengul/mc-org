@@ -47,9 +47,9 @@ that was never built. Each design round updates this file in the same PR as its 
 /worlds/:worldId/projects/:projectId                     → project page
 /worlds/:worldId/projects/:projectId?drill=:itemId       → the project page with one target's source chain open
 /worlds/:worldId/projects/:projectId/settings            → project settings
-/ideas                                                   → idea library
-/ideas/:ideaId                                           → one idea
-/ideas/create, /ideas/drafts/:draftId/edit               → draft list, draft form
+/designs                                                 → design library
+/designs/:ideaId                                         → one design
+/designs/create, /designs/drafts/:draftId/edit           → draft list, draft form
 /profile                                                 → profile (your worlds, admin, sign out, delete account)
 /admin                                                   → superadmin only; 404 for everyone else
 /link                                                    → device-code approval for the Seam Notebook mod
@@ -260,9 +260,9 @@ Project settings never has the index: at most four sections, and two of them are
 
 ## Designs (the design library)
 
-`/ideas` — top-level, linked from the desktop header and from the world empty state.
+`/designs` — top-level, linked from the desktop header and from the world empty state.
 
-**Decided (Q7): the library is called Designs**, settled in the Ideas design round (MCO-613, 2026-10-28). Every user-facing string says design (MCO-641): the object is a *design*, the place is *Designs*, "Share with the community" replaces "Publish to hub". The URLs are still `/ideas` until MCO-642 moves them, and code identifiers (`Idea*` types, tables, CSS classes, the `idea_imported` event) stay as they are — out of scope for the rename. A design has *materials* (Litematica's word); a project has *resources* to gather — the import review says so once.
+**Decided (Q7): the library is called Designs**, settled in the Ideas design round (MCO-613, 2026-10-28). Every user-facing string says design (MCO-641): the object is a *design*, the place is *Designs*, "Share with the community" replaces "Publish to hub". The URLs moved to `/designs` in MCO-642, with no redirect from `/ideas` (nothing outside Seam linked to it). Code identifiers (`Idea*` types, tables, CSS classes, the `idea_imported` event) stay as they are — out of scope for the rename. A design has *materials* (Litematica's word); a project has *resources* to gather — the import review says so once.
 
 *(This said "Until that ships, the app says \"Ideas\"" until 2026-11-29.)*
 

@@ -81,7 +81,7 @@ class NavigationTest {
         assertTrue(html.contains("app-header__actions"))
         assertTrue(html.contains(">Designs<"))
         assertFalse(html.contains("Ideas"))
-        assertTrue(html.contains("/ideas"))
+        assertTrue(html.contains("/designs"))
     }
 
     @Test
@@ -142,10 +142,10 @@ class NavigationTest {
 
     @Test
     fun `mobile header on a page with a parent shows the back arrow instead of the mark`() {
-        val html = render { appHeader(back = HeaderBack("/ideas", "Designs")) }
+        val html = render { appHeader(back = HeaderBack("/designs", "Designs")) }
         val mobile = html.substring(html.indexOf("app-header__mobile"))
         assertTrue(mobile.contains("app-header__back"))
-        assertTrue(mobile.contains("href=\"/ideas\""))
+        assertTrue(mobile.contains("href=\"/designs\""))
         assertTrue(mobile.contains("Back to Designs"))
         assertFalse(mobile.contains("app-header__mark"))
     }

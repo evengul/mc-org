@@ -62,8 +62,8 @@ class ImportReviewPageTest {
         val crumb = breadcrumb(
             render(requirements = mapOf(item("glass") to 1), origin = ImportOrigin.Design(42, "Iron farm"))
         )
-        assertContains(crumb, "href=\"/ideas\"")
-        assertContains(crumb, "href=\"/ideas/42\"")
+        assertContains(crumb, "href=\"/designs\"")
+        assertContains(crumb, "href=\"/designs/42\"")
         assertContains(crumb, ">Iron farm<")
         assertFalse(crumb.contains("Worlds"))
         assertFalse(crumb.contains(">World<"))

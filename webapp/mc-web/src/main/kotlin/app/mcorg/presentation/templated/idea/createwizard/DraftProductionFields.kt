@@ -294,7 +294,7 @@ private fun FlowContent.productionModeBlock(
                     // spans dimensions is more than one file (MCO-414), and every one of them is
                     // part of what *this* variant costs.
                     multiple = true
-                    hxPost("/ideas/create/litematic?mode=$index")
+                    hxPost("/designs/create/litematic?mode=$index")
                     hxTarget("#mode-materials-$index")
                     hxSwap("beforeend")
                     hxTrigger("change")

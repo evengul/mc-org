@@ -43,7 +43,7 @@ import kotlin.test.assertTrue
  *
  * `DELETE FROM idea_comments WHERE id = ?` was the entire authorization story: no ownership
  * check, and a param plugin that only asked whether the comment existed, not whether it belonged
- * to the idea in the path. `DELETE /ideas/1/comments/{n}` in a loop wiped the hub's comment and
+ * to the idea in the path. `DELETE /designs/1/comments/{n}` in a loop wiped the hub's comment and
  * rating history. The Delete button was hidden unless `commenterId == userId`, which is the
  * classic tell that the check never made it server-side.
  */
@@ -68,7 +68,7 @@ class DeleteIdeaCommentIT : WithUser() {
     private fun ApplicationTestBuilder.installCommentRoutes() {
         routing {
             install(AuthPlugin)
-            route("/ideas/{ideaId}") {
+            route("/designs/{ideaId}") {
                 install(IdeaParamPlugin)
                 install(IdeaVisibilityPlugin)
                 route("/comments/{commentId}") {
@@ -88,7 +88,7 @@ class DeleteIdeaCommentIT : WithUser() {
         val commentId = createComment(ideaId, user)
         installCommentRoutes()
 
-        val response = client.delete("/ideas/$ideaId/comments/$commentId") { addAuthCookie(this) }
+        val response = client.delete("/designs/$ideaId/comments/$commentId") { addAuthCookie(this) }
 
         assertEquals(HttpStatusCode.OK, response.status)
         assertTrue(commentIsGone(commentId), "the author's own comment should actually be deleted")
@@ -102,7 +102,7 @@ class DeleteIdeaCommentIT : WithUser() {
         installCommentRoutes()
 
         // `user` is neither the comment's author nor the idea's owner.
-        val response = client.delete("/ideas/$ideaId/comments/$commentId") { addAuthCookie(this) }
+        val response = client.delete("/designs/$ideaId/comments/$commentId") { addAuthCookie(this) }
 
         assertEquals(HttpStatusCode.Forbidden, response.status)
         assertTrue(!commentIsGone(commentId), "a refused delete must not have deleted anything")
@@ -118,7 +118,7 @@ class DeleteIdeaCommentIT : WithUser() {
         val commentId = createComment(ideaId, author)
         installCommentRoutes()
 
-        val response = client.delete("/ideas/$ideaId/comments/$commentId") {
+        val response = client.delete("/designs/$ideaId/comments/$commentId") {
             addAuthCookie(this)
             header("HX-Request", "true")
         }
@@ -135,7 +135,7 @@ class DeleteIdeaCommentIT : WithUser() {
         val commentId = createComment(ideaId, commenter)
         installCommentRoutes()
 
-        val response = client.delete("/ideas/$ideaId/comments/$commentId") { addAuthCookie(this) }
+        val response = client.delete("/designs/$ideaId/comments/$commentId") { addAuthCookie(this) }
 
         assertEquals(HttpStatusCode.OK, response.status)
         assertTrue(commentIsGone(commentId), "the idea owner should be able to moderate their own idea")
@@ -149,7 +149,7 @@ class DeleteIdeaCommentIT : WithUser() {
         val admin = createExtraUser("superadmin")
         installCommentRoutes()
 
-        val response = client.delete("/ideas/$ideaId/comments/$commentId") { addAuthCookie(this, admin) }
+        val response = client.delete("/designs/$ideaId/comments/$commentId") { addAuthCookie(this, admin) }
 
         assertEquals(HttpStatusCode.OK, response.status)
         assertTrue(commentIsGone(commentId), "a superadmin should be able to moderate the hub")
@@ -165,7 +165,7 @@ class DeleteIdeaCommentIT : WithUser() {
         val myIdea = createIdea(user)
         installCommentRoutes()
 
-        val response = client.delete("/ideas/$myIdea/comments/$commentId") { addAuthCookie(this) }
+        val response = client.delete("/designs/$myIdea/comments/$commentId") { addAuthCookie(this) }
 
         assertEquals(HttpStatusCode.NotFound, response.status)
         assertTrue(!commentIsGone(commentId), "the comment must survive a mismatched idea id")
@@ -192,7 +192,7 @@ class DeleteIdeaCommentIT : WithUser() {
             val myIdea = createIdea(user)
             installCommentRoutes()
 
-            val response = client.delete("/ideas/$myIdea/comments/$commentId") { addAuthCookie(this) }
+            val response = client.delete("/designs/$myIdea/comments/$commentId") { addAuthCookie(this) }
 
             assertEquals(HttpStatusCode.NotFound, response.status)
 

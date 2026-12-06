@@ -86,7 +86,7 @@ fun FlowContent.draftItemRequirementFields(draft: IdeaDraft, itemNames: Map<Stri
             // A design that spans dimensions is several files (MCO-414); their material lists
             // are summed into one list here.
             multiple = true
-            hxPost("/ideas/create/litematic")
+            hxPost("/designs/create/litematic")
             hxTarget("#draft-item-list")
             hxSwap("beforeend")
             hxTrigger("change")
