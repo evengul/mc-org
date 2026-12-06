@@ -1,0 +1,58 @@
+# Saves the extracted Minecraft server data that mc-data's tests read, from master.
+#
+# GitHub scopes a cache to the ref that saved it, and shares only the default branch's caches
+# with other refs. dev.yml runs on pull requests alone, so the copy each PR saved was visible to
+# that PR and nobody else: every new PR re-downloaded all ~32 server jars. This workflow is the
+# only writer; dev.yml restores. The key ends in the run id so every run saves a new entry, and
+# the newest one matching the prefix is what a restore picks up (new Mojang releases included).
+name: Warm Minecraft server data cache
+on:
+  push:
+    branches: [ master ]
+    paths:
+      - webapp/mc-data/src/test/kotlin/app/mcorg/data/minecraft/extract/ServerFileDownloader.kt
+      - .github/workflows/warm-server-data.yml
+  schedule:
+    - cron: '17 3 * * 1' # Weekly: picks up new releases, and keeps the entry from 7-day eviction
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  warm:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./webapp
+    # The key prefix hashes the downloader, so it is spelled out per step: hashFiles in a job-level
+    # env would run before the checkout and hash nothing.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Cache Maven packages
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.m2/repository
+          key: maven-${{ runner.os }}-${{ hashFiles('**/pom.xml') }}
+          restore-keys: |
+            maven-${{ runner.os }}-
+      - name: Set up JDK 25
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: 'temurin'
+          java-version: '25'
+      - name: Restore the previous copy
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: webapp/mc-data/src/test/resources/servers/extracted
+          key: minecraft-server-data-${{ hashFiles('webapp/mc-data/src/test/kotlin/app/mcorg/data/minecraft/extract/ServerFileDownloader.kt') }}-
+          restore-keys: |
+            minecraft-server-data-${{ hashFiles('webapp/mc-data/src/test/kotlin/app/mcorg/data/minecraft/extract/ServerFileDownloader.kt') }}-
+      # Any test class that extends ServerFileTest runs ServerFileDownloader in its @BeforeAll,
+      # which downloads only the versions that are missing.
+      - name: Download missing server versions
+        run: mvn test -B -pl mc-data -am -Dtest=ExtractItemsStepTest -Dsurefire.failIfNoSpecifiedTests=false
+      - name: Save
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: webapp/mc-data/src/test/resources/servers/extracted
+          key: minecraft-server-data-${{ hashFiles('webapp/mc-data/src/test/kotlin/app/mcorg/data/minecraft/extract/ServerFileDownloader.kt') }}-${{ github.run_id }}

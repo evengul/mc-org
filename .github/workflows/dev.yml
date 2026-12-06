@@ -27,9 +27,13 @@ jobs:
   compile:
     uses: ./.github/workflows/compile.yml
 
+  # The test jobs do not wait for `compile`. kotlin-maven-plugin has no skip switch and no
+  # up-to-date check with incremental compilation off (MCO-378), so each job recompiled every
+  # module anyway, `-Dmaven.main.skip=true` notwithstanding: waiting for compile's artifact only
+  # put ~105s in front of them. They now build in-reactor from the checkout and start at once;
+  # `compile` still gates deploy-dev and remains the only job that packages the jar.
   unit-tests:
     name: Unit Tests
-    needs: compile
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -48,27 +52,25 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '25'
-      - name: Restore local Maven artifacts
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: maven-local-modules
-          path: ~/.m2/repository/app/mcorg
-      - name: Cache Minecraft server data
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # Restore only: warm-server-data.yml saves it, from master. A cache saved here would be
+      # scoped to this PR's ref and invisible to every other PR, so each new PR missed and
+      # re-downloaded every server jar (~40s of mc-data's tests) before saving its own copy.
+      - name: Restore Minecraft server data
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: webapp/mc-data/src/test/resources/servers/extracted
-          key: minecraft-server-data-${{ hashFiles('webapp/mc-data/src/test/kotlin/app/mcorg/data/minecraft/extract/ServerFileDownloader.kt') }}
+          key: minecraft-server-data-${{ hashFiles('webapp/mc-data/src/test/kotlin/app/mcorg/data/minecraft/extract/ServerFileDownloader.kt') }}-
           restore-keys: |
+            minecraft-server-data-${{ hashFiles('webapp/mc-data/src/test/kotlin/app/mcorg/data/minecraft/extract/ServerFileDownloader.kt') }}-
             minecraft-server-data-
       - name: Generate JWT signing keys
         working-directory: ./webapp/mc-web
         run: bash create-keys.sh
       - name: Run unit tests
-        run: mvn test -B -Dmaven.main.skip=true
+        run: mvn test -B
 
   integration-tests:
     name: Integration Tests
-    needs: compile
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -87,22 +89,17 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '25'
-      - name: Restore local Maven artifacts
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: maven-local-modules
-          path: ~/.m2/repository/app/mcorg
       - name: Generate JWT signing keys
         working-directory: ./webapp/mc-web
         run: bash create-keys.sh
       - name: Run database tests
-        run: mvn test -pl mc-web -Dsurefire.excludedGroups= -Dgroups=database -B -Dmaven.main.skip=true
+        run: mvn test -pl mc-web -am -Dsurefire.excludedGroups= -Dgroups=database -B
 
   deploy-dev:
     if: >-
       github.actor != 'dependabot[bot]'
       && contains(github.event.pull_request.labels.*.name, 'preview')
-    needs: [unit-tests, integration-tests]
+    needs: [compile, unit-tests, integration-tests]
     environment: dev
     runs-on: ubuntu-latest
     permissions:
