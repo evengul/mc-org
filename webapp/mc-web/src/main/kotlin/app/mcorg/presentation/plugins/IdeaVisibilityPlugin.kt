@@ -14,7 +14,7 @@ import io.ktor.server.application.createRouteScopedPlugin
 /**
  * A private idea is visible only to its creator (MCO-291).
  *
- * Installed on the whole `/ideas/{ideaId}` subtree rather than just the detail page: importing,
+ * Installed on the whole `/designs/{ideaId}` subtree rather than just the detail page: importing,
  * favouriting and commenting would each otherwise be a way to reach someone else's private design.
  *
  * Responds 404 rather than 403 — telling a stranger "this exists but is not yours" leaks the

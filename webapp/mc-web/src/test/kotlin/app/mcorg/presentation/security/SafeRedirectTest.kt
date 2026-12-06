@@ -23,7 +23,7 @@ class SafeRedirectTest {
 
         @Test
         fun `a path with a query string`() {
-            assertEquals("/ideas?category=FARM", safeRedirectPath("/ideas?category=FARM"))
+            assertEquals("/designs?category=FARM", safeRedirectPath("/designs?category=FARM"))
         }
 
         @Test

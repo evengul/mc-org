@@ -11,7 +11,7 @@ import kotlinx.html.*
 import kotlinx.html.stream.createHTML
 
 suspend fun ApplicationCall.handleGetCreateCategoryFields() {
-    // The category is a path parameter (/ideas/create/fields/{category}), so read it off the
+    // The category is a path parameter (/designs/create/fields/{category}), so read it off the
     // merged parameters — request.queryParameters never sees it.
     val categoryParam = parameters["category"]?.uppercase() ?: run {
         respondHtml(createHTML().div {

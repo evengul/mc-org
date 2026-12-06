@@ -41,7 +41,7 @@ class TeamAuthorFieldsTest {
             )
         )
 
-        assertContains(html, "hx-get=\"/ideas/create/team-member-field?index=2\"")
+        assertContains(html, "hx-get=\"/designs/create/team-member-field?index=2\"")
         assertFalse(html.contains("addTeamMember()"))
     }
 
@@ -50,6 +50,6 @@ class TeamAuthorFieldsTest {
         val html = render(null)
 
         assertContains(html, "name=\"teamMembers[0][name]\"")
-        assertContains(html, "hx-get=\"/ideas/create/team-member-field?index=1\"")
+        assertContains(html, "hx-get=\"/designs/create/team-member-field?index=1\"")
     }
 }

@@ -39,7 +39,7 @@ fun FlowContent.draftAuthorFields(draft: IdeaDraft, defaultName: String = "") {
         select(classes = "form-control") {
             id = "draft-author-type"
             name = "authorType"
-            hxGet("/ideas/create/author-fields")
+            hxGet("/designs/create/author-fields")
             hxTrigger("change")
             hxTarget("#author-fields-container")
             hxSwap("outerHTML")

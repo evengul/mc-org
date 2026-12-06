@@ -185,18 +185,18 @@ class DraftLifecycleIT : WithUser() {
 
         routing {
             install(AuthPlugin)
-            route("/ideas/create") {
+            route("/designs/create") {
                 get { call.handleGetDraftList() }
             }
         }
 
         // A real redirect, because "New Idea" on the hub is an ordinary link. Answering 200 with
         // an HX-Redirect header rendered a blank page for anyone without drafts yet (MCO-310).
-        val response = client.get("/ideas/create") { addAuthCookie(this, ideaCreator) }
+        val response = client.get("/designs/create") { addAuthCookie(this, ideaCreator) }
         assertEquals(HttpStatusCode.Found, response.status)
         val location = response.headers[HttpHeaders.Location]
         assertNotNull(location)
-        assertContains(location, "/ideas/drafts/")
+        assertContains(location, "/designs/drafts/")
         assertContains(location, "/edit")
     }
 
@@ -207,12 +207,12 @@ class DraftLifecycleIT : WithUser() {
 
         routing {
             install(AuthPlugin)
-            route("/ideas/create") {
+            route("/designs/create") {
                 get { call.handleGetDraftList() }
             }
         }
 
-        val response = client.get("/ideas/create") {
+        val response = client.get("/designs/create") {
             addAuthCookie(this, ideaCreator)
             header("HX-Request", "true")
         }
@@ -234,12 +234,12 @@ class DraftLifecycleIT : WithUser() {
 
         routing {
             install(AuthPlugin)
-            route("/ideas/create") {
+            route("/designs/create") {
                 get { call.handleGetDraftList() }
             }
         }
 
-        val response = client.get("/ideas/create") { addAuthCookie(this, ideaCreator) }
+        val response = client.get("/designs/create") { addAuthCookie(this, ideaCreator) }
         assertEquals(HttpStatusCode.OK, response.status)
         assertContains(response.bodyAsText(), "My drafts")
     }
@@ -252,16 +252,16 @@ class DraftLifecycleIT : WithUser() {
 
         routing {
             install(AuthPlugin)
-            route("/ideas/create") {
+            route("/designs/create") {
                 get { call.handleGetDraftList() }
             }
         }
 
         // Every blank draft is the same blank draft. Listing them produced a column of
         // indistinguishable "Untitled Draft" rows after a couple of aborted visits.
-        val response = client.get("/ideas/create") { addAuthCookie(this, ideaCreator) }
+        val response = client.get("/designs/create") { addAuthCookie(this, ideaCreator) }
         assertEquals(HttpStatusCode.Found, response.status)
-        assertContains(response.headers[HttpHeaders.Location]!!, "/ideas/drafts/$draftId/edit")
+        assertContains(response.headers[HttpHeaders.Location]!!, "/designs/drafts/$draftId/edit")
     }
 
     @Test
@@ -271,13 +271,13 @@ class DraftLifecycleIT : WithUser() {
 
         routing {
             install(AuthPlugin)
-            route("/ideas/create") {
+            route("/designs/create") {
                 post { call.handleCreateDraft() }
             }
         }
 
-        val response = client.post("/ideas/create") { addAuthCookie(this, ideaCreator) }
-        assertContains(response.headers["HX-Redirect"]!!, "/ideas/drafts/$draftId/edit")
+        val response = client.post("/designs/create") { addAuthCookie(this, ideaCreator) }
+        assertContains(response.headers["HX-Redirect"]!!, "/designs/drafts/$draftId/edit")
         assertEquals(1, runBlocking { (GetDraftsStep(ideaCreator.id).process(Unit) as Result.Success).value.size })
     }
 
@@ -287,13 +287,13 @@ class DraftLifecycleIT : WithUser() {
 
         routing {
             install(AuthPlugin)
-            route("/ideas/create") {
+            route("/designs/create") {
                 get { call.handleGetDraftList() }
             }
         }
 
         // Creating is open to everyone now; only putting a design on the hub is privileged.
-        val response = client.get("/ideas/create") { addAuthCookie(this) }
+        val response = client.get("/designs/create") { addAuthCookie(this) }
         assertEquals(HttpStatusCode.Found, response.status)
         assertNotNull(response.headers[HttpHeaders.Location])
     }
@@ -305,16 +305,16 @@ class DraftLifecycleIT : WithUser() {
 
         routing {
             install(AuthPlugin)
-            route("/ideas/create") {
+            route("/designs/create") {
                 post { call.handleCreateDraft() }
             }
         }
 
-        val response = client.post("/ideas/create") { addAuthCookie(this, ideaCreator) }
+        val response = client.post("/designs/create") { addAuthCookie(this, ideaCreator) }
         assertEquals(HttpStatusCode.OK, response.status)
         val hxRedirect = response.headers["HX-Redirect"]
         assertNotNull(hxRedirect)
-        assertContains(hxRedirect, "/ideas/drafts/")
+        assertContains(hxRedirect, "/designs/drafts/")
     }
 
     @Test
@@ -324,12 +324,12 @@ class DraftLifecycleIT : WithUser() {
 
         routing {
             install(AuthPlugin)
-            route("/ideas/drafts/{draftId}") {
+            route("/designs/drafts/{draftId}") {
                 get("/edit") { call.handleGetDraftWizard() }
             }
         }
 
-        val response = client.get("/ideas/drafts/$draftId/edit") { addAuthCookie(this, ideaCreator) }
+        val response = client.get("/designs/drafts/$draftId/edit") { addAuthCookie(this, ideaCreator) }
         assertEquals(HttpStatusCode.OK, response.status)
         val body = response.bodyAsText()
         assertContains(body, "app-header")
@@ -356,13 +356,13 @@ class DraftLifecycleIT : WithUser() {
 
         routing {
             install(AuthPlugin)
-            route("/ideas/drafts/{draftId}") {
+            route("/designs/drafts/{draftId}") {
                 post("/save") { call.handleSaveDraftForm() }
             }
         }
 
         val response = client.submitForm(
-            url = "/ideas/drafts/$draftId/save",
+            url = "/designs/drafts/$draftId/save",
             formParameters = Parameters.build {
                 append("category", "TNT")
                 append("categoryData.specs.key[]", "TNT per piston")
@@ -397,12 +397,12 @@ class DraftLifecycleIT : WithUser() {
 
         routing {
             install(AuthPlugin)
-            route("/ideas/drafts/{draftId}") {
+            route("/designs/drafts/{draftId}") {
                 delete { call.handleDeleteDraft() }
             }
         }
 
-        val response = client.delete("/ideas/drafts/$draftId") { addAuthCookie(this, ideaCreator) }
+        val response = client.delete("/designs/drafts/$draftId") { addAuthCookie(this, ideaCreator) }
         assertEquals(HttpStatusCode.OK, response.status)
 
         // Draft should no longer exist
@@ -434,16 +434,16 @@ class DraftLifecycleIT : WithUser() {
 
         routing {
             install(AuthPlugin)
-            route("/ideas/drafts/{draftId}") {
+            route("/designs/drafts/{draftId}") {
                 post("/publish") { call.handlePublishDraft() }
             }
         }
 
-        val response = client.post("/ideas/drafts/$draftId/publish") { addAuthCookie(this, ideaCreator) }
+        val response = client.post("/designs/drafts/$draftId/publish") { addAuthCookie(this, ideaCreator) }
         assertEquals(HttpStatusCode.OK, response.status)
         val hxRedirect = response.headers["HX-Redirect"]
         assertNotNull(hxRedirect)
-        assertContains(hxRedirect, "/ideas/")
+        assertContains(hxRedirect, "/designs/")
 
         // Draft should be deleted
         val draft = runBlocking { GetDraftStep().process(GetDraftInput(draftId, ideaCreator.id)) }
@@ -463,12 +463,12 @@ class DraftLifecycleIT : WithUser() {
 
         routing {
             install(AuthPlugin)
-            route("/ideas/drafts/{draftId}") {
+            route("/designs/drafts/{draftId}") {
                 post("/publish") { call.handlePublishDraft() }
             }
         }
 
-        val response = client.post("/ideas/drafts/$draftId/publish") { addAuthCookie(this, ideaCreator) }
+        val response = client.post("/designs/drafts/$draftId/publish") { addAuthCookie(this, ideaCreator) }
         assertEquals(HttpStatusCode.BadRequest, response.status)
 
         // Draft should still exist
@@ -484,13 +484,13 @@ class DraftLifecycleIT : WithUser() {
 
         routing {
             install(AuthPlugin)
-            route("/ideas/drafts/{draftId}") {
+            route("/designs/drafts/{draftId}") {
                 post("/publish") { call.handlePublishDraft() }
             }
         }
 
         val response = client.submitForm(
-            url = "/ideas/drafts/$draftId/publish",
+            url = "/designs/drafts/$draftId/publish",
             formParameters = Parameters.build { append("name", "x") },
         ) {
             addAuthCookie(this, ideaCreator)
@@ -512,14 +512,14 @@ class DraftLifecycleIT : WithUser() {
 
         routing {
             install(AuthPlugin)
-            route("/ideas/drafts/{draftId}") {
+            route("/designs/drafts/{draftId}") {
                 post("/publish") { call.handlePublishDraft() }
             }
         }
 
         // `user` has no publishing role — that no longer blocks turning a draft into an idea, it
         // only keeps the result off the community hub.
-        val response = client.post("/ideas/drafts/$draftId/publish") { addAuthCookie(this) }
+        val response = client.post("/designs/drafts/$draftId/publish") { addAuthCookie(this) }
         assertEquals(HttpStatusCode.OK, response.status)
 
         val ideaId = response.headers["HX-Redirect"]!!.substringAfterLast('/').toInt()
@@ -531,13 +531,13 @@ class DraftLifecycleIT : WithUser() {
     fun `POST publish without authentication returns redirect`() = testApplication {
         routing {
             install(AuthPlugin)
-            route("/ideas/drafts/{draftId}") {
+            route("/designs/drafts/{draftId}") {
                 post("/publish") { call.handlePublishDraft() }
             }
         }
 
         val client = createClient { followRedirects = false }
-        val response = client.post("/ideas/drafts/1/publish")
+        val response = client.post("/designs/drafts/1/publish")
         assertEquals(HttpStatusCode.Found, response.status)
     }
 
@@ -550,7 +550,7 @@ class DraftLifecycleIT : WithUser() {
 
         routing {
             install(AuthPlugin)
-            route("/ideas/{ideaId}") {
+            route("/designs/{ideaId}") {
                 install(IdeaParamPlugin)
                 route("/revert") {
                     post { call.handleRevertIdeaToDraft() }
@@ -558,11 +558,11 @@ class DraftLifecycleIT : WithUser() {
             }
         }
 
-        val response = client.post("/ideas/$ideaId/revert") { addAuthCookie(this, ideaCreator) }
+        val response = client.post("/designs/$ideaId/revert") { addAuthCookie(this, ideaCreator) }
         assertEquals(HttpStatusCode.OK, response.status)
         val hxRedirect = response.headers["HX-Redirect"]
         assertNotNull(hxRedirect)
-        assertContains(hxRedirect, "/ideas/drafts/")
+        assertContains(hxRedirect, "/designs/drafts/")
         assertContains(hxRedirect, "/edit")
     }
 
@@ -574,7 +574,7 @@ class DraftLifecycleIT : WithUser() {
 
         routing {
             install(AuthPlugin)
-            route("/ideas/{ideaId}") {
+            route("/designs/{ideaId}") {
                 install(IdeaParamPlugin)
                 route("/revert") {
                     post { call.handleRevertIdeaToDraft() }
@@ -582,7 +582,7 @@ class DraftLifecycleIT : WithUser() {
             }
         }
 
-        val response = client.post("/ideas/$ideaId/revert") { addAuthCookie(this, other) }
+        val response = client.post("/designs/$ideaId/revert") { addAuthCookie(this, other) }
         assertEquals(HttpStatusCode.Forbidden, response.status)
     }
 
@@ -593,7 +593,7 @@ class DraftLifecycleIT : WithUser() {
 
         routing {
             install(AuthPlugin)
-            route("/ideas/{ideaId}") {
+            route("/designs/{ideaId}") {
                 install(IdeaParamPlugin)
                 route("/revert") {
                     post { call.handleRevertIdeaToDraft() }
@@ -602,7 +602,7 @@ class DraftLifecycleIT : WithUser() {
         }
 
         val unauthClient = createClient { followRedirects = false }
-        val response = unauthClient.post("/ideas/$ideaId/revert")
+        val response = unauthClient.post("/designs/$ideaId/revert")
         assertEquals(HttpStatusCode.Found, response.status)
     }
 

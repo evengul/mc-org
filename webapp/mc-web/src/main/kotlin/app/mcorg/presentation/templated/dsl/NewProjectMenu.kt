@@ -48,7 +48,7 @@ fun FlowContent.newProjectMenu(worldId: Int) {
                 }
             }
             a(classes = "np-menu__door") {
-                href = "/ideas"
+                href = "/designs"
                 span("np-menu__door-text") {
                     span("np-menu__door-title") { +"From a design" }
                     span("np-menu__door-sub") { +"browse Designs" }

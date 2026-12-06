@@ -39,10 +39,10 @@ fun draftListPage(
 ) {
     appHeader(
         user = user,
-        back = HeaderBack("/ideas", "Designs"),
+        back = HeaderBack("/designs", "Designs"),
         pageName = "My drafts",
         breadcrumbBlock = {
-            link("Designs", "/ideas").current("My drafts")
+            link("Designs", "/designs").current("My drafts")
         }
     )
     main {
@@ -50,7 +50,7 @@ fun draftListPage(
             pageHeading(title = "My drafts", titleInHeader = true) {
                 linkButton(ButtonVariant.PRIMARY) {
                     href = "#"
-                    attributes["hx-post"] = "/ideas/create"
+                    attributes["hx-post"] = "/designs/create"
                     attributes["hx-swap"] = "none"
                     +"New design"
                 }
@@ -94,13 +94,13 @@ fun kotlinx.html.FlowContent.draftCard(draft: IdeaDraft) {
         }
         div("draft-card__actions") {
             linkButton(ButtonVariant.SECONDARY, small = true) {
-                href = "/ideas/drafts/${draft.id}/edit"
+                href = "/designs/drafts/${draft.id}/edit"
                 +"Continue editing"
             }
             if (draft.sourceIdeaId != null) {
                 ghostButton(small = true) {
                     type = ButtonType.button
-                    attributes["hx-delete"] = "/ideas/drafts/${draft.id}"
+                    attributes["hx-delete"] = "/designs/drafts/${draft.id}"
                     hxTarget("#draft-${draft.id}")
                     hxSwap("outerHTML")
                     attributes["hx-confirm"] = "Cancel editing? The design will be restored and made visible again. Your changes will be lost."
@@ -109,7 +109,7 @@ fun kotlinx.html.FlowContent.draftCard(draft: IdeaDraft) {
             } else {
                 dangerButton(small = true) {
                     type = ButtonType.button
-                    attributes["hx-delete"] = "/ideas/drafts/${draft.id}"
+                    attributes["hx-delete"] = "/designs/drafts/${draft.id}"
                     hxTarget("#draft-${draft.id}")
                     hxSwap("outerHTML")
                     attributes["hx-confirm"] = "Discard this draft?"

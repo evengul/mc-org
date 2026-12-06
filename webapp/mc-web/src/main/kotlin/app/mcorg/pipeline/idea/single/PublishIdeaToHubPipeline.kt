@@ -15,7 +15,7 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
 
 /**
- * PATCH /ideas/{ideaId}/public — move a private design onto the community hub (MCO-291).
+ * PATCH /designs/{ideaId}/public — move a private design onto the community hub (MCO-291).
  *
  * The route carries [app.mcorg.presentation.plugins.IdeaPublisherPlugin], so the caller is known to
  * hold the publishing role. Ownership is a separate question and is checked here, mirroring

@@ -46,8 +46,8 @@ fun ideaPage(
     pageTitle = idea.name,
     user = user,
 ) {
-    appHeader(user = user, back = HeaderBack("/ideas", "Designs")) {
-        link("Designs", "/ideas").current(idea.name)
+    appHeader(user = user, back = HeaderBack("/designs", "Designs")) {
+        link("Designs", "/designs").current(idea.name)
     }
     main {
         container {

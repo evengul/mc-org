@@ -123,7 +123,7 @@ class PluginRefusalIT : WithUser() {
     fun `an unknown idea under the comment routes is one clean 404`() = testApplication {
         // IdeaParamPlugin answers 404; IdeaVisibilityPlugin and IdeaCommentParamPlugin come after.
         val response = assertNoUnhandledException {
-            app().delete("/ideas/987654321/comments/1") { addAuthCookie(this) }
+            app().delete("/designs/987654321/comments/1") { addAuthCookie(this) }
         }
 
         assertEquals(HttpStatusCode.NotFound, response.status)

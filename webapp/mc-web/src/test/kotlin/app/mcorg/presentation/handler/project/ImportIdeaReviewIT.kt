@@ -190,7 +190,7 @@ class ImportIdeaReviewIT : WithUser() {
         setupRoutes()
         val before = countProjects()
 
-        val response = client.get("/ideas/$ideaId/import/review?worldId=$worldId") { addAuthCookie(this) }
+        val response = client.get("/designs/$ideaId/import/review?worldId=$worldId") { addAuthCookie(this) }
 
         assertEquals(HttpStatusCode.OK, response.status)
         val body = response.bodyAsText()
@@ -210,7 +210,7 @@ class ImportIdeaReviewIT : WithUser() {
     fun `review without a world is refused`() = testApplication {
         setupRoutes()
 
-        val response = client.get("/ideas/$ideaId/import/review") { addAuthCookie(this) }
+        val response = client.get("/designs/$ideaId/import/review") { addAuthCookie(this) }
 
         assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
     }
@@ -220,7 +220,7 @@ class ImportIdeaReviewIT : WithUser() {
         setupRoutes()
         val outsider = createExtraUser("idea-review-outsider")
 
-        val response = client.get("/ideas/$ideaId/import/review?worldId=$worldId") {
+        val response = client.get("/designs/$ideaId/import/review?worldId=$worldId") {
             addAuthCookie(this, outsider)
         }
 
@@ -233,7 +233,7 @@ class ImportIdeaReviewIT : WithUser() {
     fun `air never reaches the review screen`() = testApplication {
         setupRoutes()
 
-        val response = client.get("/ideas/$airyIdeaId/import/review?worldId=$worldId") { addAuthCookie(this) }
+        val response = client.get("/designs/$airyIdeaId/import/review?worldId=$worldId") { addAuthCookie(this) }
 
         assertEquals(HttpStatusCode.OK, response.status)
         val body = response.bodyAsText()
@@ -249,7 +249,7 @@ class ImportIdeaReviewIT : WithUser() {
         // source found` in the plan, because nothing produces water: it is not an item.
         setupRoutes()
 
-        val response = client.get("/ideas/$airyIdeaId/import/review?worldId=$worldId") { addAuthCookie(this) }
+        val response = client.get("/designs/$airyIdeaId/import/review?worldId=$worldId") { addAuthCookie(this) }
 
         val body = response.bodyAsText()
         assertContains(body, "minecraft:water_bucket=1", message = "one bucket, however many cells")
@@ -266,7 +266,7 @@ class ImportIdeaReviewIT : WithUser() {
         // the user needs is 592 redstone, which is an ordinary ask.
         setupRoutes()
 
-        val response = client.get("/ideas/$placedIdeaId/import/review?worldId=$worldId") {
+        val response = client.get("/designs/$placedIdeaId/import/review?worldId=$worldId") {
             addAuthCookie(this)
         }
 
@@ -289,7 +289,7 @@ class ImportIdeaReviewIT : WithUser() {
         setupRoutes()
         val client = createClient { followRedirects = false }
 
-        val response = client.post("/ideas/$placedIdeaId/import") {
+        val response = client.post("/designs/$placedIdeaId/import") {
             addAuthCookie(this)
             contentType(ContentType.Application.FormUrlEncoded)
             setBody(
@@ -316,7 +316,7 @@ class ImportIdeaReviewIT : WithUser() {
         // creative-only rows, the one kind that asks for a decision before the import lands.
         setupRoutes()
 
-        val response = client.get("/ideas/$expensiveIdeaId/import/review?worldId=$worldId") {
+        val response = client.get("/designs/$expensiveIdeaId/import/review?worldId=$worldId") {
             addAuthCookie(this)
         }
 
@@ -334,7 +334,7 @@ class ImportIdeaReviewIT : WithUser() {
         // of problem this is. The warning informs; the checkbox stays ticked.
         setupRoutes()
 
-        val response = client.get("/ideas/$cappedIdeaId/import/review?worldId=$worldId") {
+        val response = client.get("/designs/$cappedIdeaId/import/review?worldId=$worldId") {
             addAuthCookie(this)
         }
 
@@ -358,7 +358,7 @@ class ImportIdeaReviewIT : WithUser() {
 
         // The review screen never renders an air row, so this is a hand-rolled post — the
         // point being that "air is never a material" holds where the list becomes final too.
-        val response = client.post("/ideas/$airyIdeaId/import") {
+        val response = client.post("/designs/$airyIdeaId/import") {
             addAuthCookie(this)
             contentType(ContentType.Application.FormUrlEncoded)
             setBody(
@@ -382,7 +382,7 @@ class ImportIdeaReviewIT : WithUser() {
         setupRoutes()
         val client = createClient { followRedirects = false }
 
-        val response = client.post("/ideas/$ideaId/import") {
+        val response = client.post("/designs/$ideaId/import") {
             addAuthCookie(this)
             contentType(ContentType.Application.FormUrlEncoded)
             setBody(
@@ -411,7 +411,7 @@ class ImportIdeaReviewIT : WithUser() {
         setupRoutes()
         val client = createClient { followRedirects = false }
 
-        val response = client.post("/ideas/$ideaId/import") {
+        val response = client.post("/designs/$ideaId/import") {
             addAuthCookie(this)
             contentType(ContentType.Application.FormUrlEncoded)
             setBody("worldId=$worldId&" + materials("minecraft:iron_ingot" to 64))
@@ -430,7 +430,7 @@ class ImportIdeaReviewIT : WithUser() {
         setupRoutes()
         val client = createClient { followRedirects = false }
 
-        val response = client.post("/ideas/$multiModeIdeaId/import") {
+        val response = client.post("/designs/$multiModeIdeaId/import") {
             addAuthCookie(this)
             contentType(ContentType.Application.FormUrlEncoded)
             setBody("worldId=$worldId&" + materials("minecraft:oak_planks" to 10))
@@ -462,7 +462,7 @@ class ImportIdeaReviewIT : WithUser() {
     fun `the review lists the runtime modes as information, with nothing to choose`() = testApplication {
         setupRoutes()
 
-        val body = client.get("/ideas/$multiModeIdeaId/import/review?worldId=$worldId") {
+        val body = client.get("/designs/$multiModeIdeaId/import/review?worldId=$worldId") {
             addAuthCookie(this)
         }.bodyAsText()
 
@@ -476,7 +476,7 @@ class ImportIdeaReviewIT : WithUser() {
     fun `a design with one way to run it says nothing about modes on review`() = testApplication {
         setupRoutes()
 
-        val body = client.get("/ideas/$ideaId/import/review?worldId=$worldId") {
+        val body = client.get("/designs/$ideaId/import/review?worldId=$worldId") {
             addAuthCookie(this)
         }.bodyAsText()
 
@@ -488,7 +488,7 @@ class ImportIdeaReviewIT : WithUser() {
         setupRoutes()
         val client = createClient { followRedirects = false }
 
-        val response = client.post("/ideas/$ideaId/import") {
+        val response = client.post("/designs/$ideaId/import") {
             addAuthCookie(this)
             contentType(ContentType.Application.FormUrlEncoded)
             setBody("worldId=$worldId&" + materials("minecraft:iron_ingot" to 64))
@@ -506,7 +506,7 @@ class ImportIdeaReviewIT : WithUser() {
         setupRoutes()
         val client = createClient { followRedirects = false }
 
-        val review = client.get("/ideas/$unknownProductionIdeaId/import/review?worldId=$worldId") {
+        val review = client.get("/designs/$unknownProductionIdeaId/import/review?worldId=$worldId") {
             addAuthCookie(this)
         }
 
@@ -520,7 +520,7 @@ class ImportIdeaReviewIT : WithUser() {
         // seeds an id first owns its name (MCO-361).
         assertContains(body, "minecraft:oak_planks=12")
 
-        val response = client.post("/ideas/$unknownProductionIdeaId/import") {
+        val response = client.post("/designs/$unknownProductionIdeaId/import") {
             addAuthCookie(this)
             contentType(ContentType.Application.FormUrlEncoded)
             setBody("worldId=$worldId&" + materials("minecraft:oak_planks" to 12))
@@ -542,7 +542,7 @@ class ImportIdeaReviewIT : WithUser() {
     fun `the review screen offers to record the idea as already built`() = testApplication {
         setupRoutes()
 
-        val response = client.get("/ideas/$ideaId/import/review?worldId=$worldId") { addAuthCookie(this) }
+        val response = client.get("/designs/$ideaId/import/review?worldId=$worldId") { addAuthCookie(this) }
 
         val body = response.bodyAsText()
         assertContains(body, "This is already built in my world")
@@ -558,7 +558,7 @@ class ImportIdeaReviewIT : WithUser() {
         setupRoutes()
         val client = createClient { followRedirects = false }
 
-        val response = client.post("/ideas/$ideaId/import") {
+        val response = client.post("/designs/$ideaId/import") {
             addAuthCookie(this)
             contentType(ContentType.Application.FormUrlEncoded)
             setBody(
@@ -597,7 +597,7 @@ class ImportIdeaReviewIT : WithUser() {
         RecordedEvents.start()
         val client = createClient { followRedirects = false }
 
-        val response = client.post("/ideas/$ideaId/import") {
+        val response = client.post("/designs/$ideaId/import") {
             addAuthCookie(this)
             contentType(ContentType.Application.FormUrlEncoded)
             setBody("worldId=$worldId&name=Announced Iron Farm&" + materials("minecraft:iron_ingot" to 64))
@@ -626,7 +626,7 @@ class ImportIdeaReviewIT : WithUser() {
         RecordedEvents.start()
         val client = createClient { followRedirects = false }
 
-        val response = client.post("/ideas/$ideaId/import") {
+        val response = client.post("/designs/$ideaId/import") {
             addAuthCookie(this)
             contentType(ContentType.Application.FormUrlEncoded)
             setBody("worldId=$worldId&name=Announced Standing Farm&alreadyBuilt=on&" + materials("minecraft:iron_ingot" to 64))
@@ -645,7 +645,7 @@ class ImportIdeaReviewIT : WithUser() {
         setupRoutes()
         val client = createClient { followRedirects = false }
 
-        val response = client.post("/ideas/$multiModeIdeaId/import") {
+        val response = client.post("/designs/$multiModeIdeaId/import") {
             addAuthCookie(this)
             contentType(ContentType.Application.FormUrlEncoded)
             setBody(
@@ -677,7 +677,7 @@ class ImportIdeaReviewIT : WithUser() {
         // Striking every row is refused for an ordinary import — it would import everything at
         // the moment the user asked for nothing. Here the list is moot either way, so the
         // guard must not fire: the same post with the box ticked has to succeed.
-        val response = client.post("/ideas/$ideaId/import") {
+        val response = client.post("/designs/$ideaId/import") {
             addAuthCookie(this)
             contentType(ContentType.Application.FormUrlEncoded)
             setBody(
@@ -696,7 +696,7 @@ class ImportIdeaReviewIT : WithUser() {
         setupRoutes()
         val client = createClient { followRedirects = false }
 
-        val response = client.post("/ideas/$ideaId/import") {
+        val response = client.post("/designs/$ideaId/import") {
             addAuthCookie(this)
             contentType(ContentType.Application.FormUrlEncoded)
             setBody("worldId=$worldId&name=Planned Iron Farm&" + materials("minecraft:iron_ingot" to 64))
@@ -720,7 +720,7 @@ class ImportIdeaReviewIT : WithUser() {
 
         // Unchecking every row sends a list where every row is struck. Importing the idea's
         // full list here would do the opposite of what the user just asked for.
-        val response = client.post("/ideas/$ideaId/import") {
+        val response = client.post("/designs/$ideaId/import") {
             addAuthCookie(this)
             contentType(ContentType.Application.FormUrlEncoded)
             setBody("worldId=$worldId&" + materials("!minecraft:iron_ingot" to 64))
@@ -737,7 +737,7 @@ class ImportIdeaReviewIT : WithUser() {
 
         // Also the shape a review page rendered before MCO-315 would send. There is no
         // "import the whole idea instead" fallback, by design.
-        val response = client.post("/ideas/$ideaId/import") {
+        val response = client.post("/designs/$ideaId/import") {
             addAuthCookie(this)
             contentType(ContentType.Application.FormUrlEncoded)
             setBody("worldId=$worldId&qty[minecraft:iron_ingot]=64")
@@ -752,7 +752,7 @@ class ImportIdeaReviewIT : WithUser() {
         setupRoutes()
         val before = countProjects()
 
-        val response = client.post("/ideas/$ideaId/import") {
+        val response = client.post("/designs/$ideaId/import") {
             addAuthCookie(this)
             contentType(ContentType.Application.FormUrlEncoded)
             setBody("worldId=$worldId&" + materials("minecraft:not_a_real_item" to 1))
@@ -768,7 +768,7 @@ class ImportIdeaReviewIT : WithUser() {
         val outsider = createExtraUser("idea-import-outsider")
         val before = countProjects()
 
-        val response = client.post("/ideas/$ideaId/import") {
+        val response = client.post("/designs/$ideaId/import") {
             addAuthCookie(this, outsider)
             contentType(ContentType.Application.FormUrlEncoded)
             setBody("worldId=$worldId&" + materials("minecraft:iron_ingot" to 1))
@@ -786,7 +786,7 @@ class ImportIdeaReviewIT : WithUser() {
         val member = createExtraUser("idea-review-member")
         addWorldMember(member.id, worldId, Role.MEMBER)
 
-        val response = client.get("/ideas/$ideaId/import/review?worldId=$worldId") {
+        val response = client.get("/designs/$ideaId/import/review?worldId=$worldId") {
             addAuthCookie(this, member)
         }
 
@@ -800,7 +800,7 @@ class ImportIdeaReviewIT : WithUser() {
         addWorldMember(member.id, worldId, Role.MEMBER)
         val before = countProjects()
 
-        val response = client.post("/ideas/$ideaId/import") {
+        val response = client.post("/designs/$ideaId/import") {
             addAuthCookie(this, member)
             contentType(ContentType.Application.FormUrlEncoded)
             setBody("worldId=$worldId&" + materials("minecraft:iron_ingot" to 1))
@@ -820,7 +820,7 @@ class ImportIdeaReviewIT : WithUser() {
         val struck = (1..BULK_ROWS).filter { it % 7 == 0 }.map { "minecraft:bulk_item_$it" }.toSet()
         val rows = (1..BULK_ROWS).map { "minecraft:bulk_item_$it" to it }
 
-        val response = client.post("/ideas/$wideIdeaId/import") {
+        val response = client.post("/designs/$wideIdeaId/import") {
             addAuthCookie(this)
             contentType(ContentType.Application.FormUrlEncoded)
             setBody(
@@ -854,7 +854,7 @@ class ImportIdeaReviewIT : WithUser() {
         )
         val truncated = full.split(";").take(2 + 466).joinToString(";")
 
-        val response = client.post("/ideas/$wideIdeaId/import") {
+        val response = client.post("/designs/$wideIdeaId/import") {
             addAuthCookie(this)
             contentType(ContentType.Application.FormUrlEncoded)
             setBody("worldId=$worldId&name=Cut Short&${ReviewedMaterialsCodec.FIELD}=$truncated")
@@ -870,7 +870,7 @@ class ImportIdeaReviewIT : WithUser() {
         setupRoutes()
         val unauth = createClient { followRedirects = false }
 
-        val response = unauth.get("/ideas/$ideaId/import/review?worldId=$worldId")
+        val response = unauth.get("/designs/$ideaId/import/review?worldId=$worldId")
 
         assertEquals(HttpStatusCode.Found, response.status)
     }
@@ -883,7 +883,7 @@ class ImportIdeaReviewIT : WithUser() {
     fun `a design with two ways of building it offers the choice on the review`() = testApplication {
         setupRoutes()
 
-        val response = client.get("/ideas/$cobbleIdeaId/import/review?worldId=$worldId") { addAuthCookie(this) }
+        val response = client.get("/designs/$cobbleIdeaId/import/review?worldId=$worldId") { addAuthCookie(this) }
 
         assertEquals(HttpStatusCode.OK, response.status)
         val body = response.bodyAsText()
@@ -896,7 +896,7 @@ class ImportIdeaReviewIT : WithUser() {
     fun `the default is the author's first variant, not the largest build`() = testApplication {
         setupRoutes()
 
-        val body = client.get("/ideas/$cobbleIdeaId/import/review?worldId=$worldId") { addAuthCookie(this) }
+        val body = client.get("/designs/$cobbleIdeaId/import/review?worldId=$worldId") { addAuthCookie(this) }
             .bodyAsText()
 
         // `position` is the author's ordering and explicitly not a ranking; defaulting to the
@@ -910,7 +910,7 @@ class ImportIdeaReviewIT : WithUser() {
     fun `choosing the other variant changes the material list`() = testApplication {
         setupRoutes()
 
-        val body = client.get("/ideas/$cobbleIdeaId/import/review?worldId=$worldId&buildTimeMode=4+modules") {
+        val body = client.get("/designs/$cobbleIdeaId/import/review?worldId=$worldId&buildTimeMode=4+modules") {
             addAuthCookie(this)
         }.bodyAsText()
 
@@ -923,7 +923,7 @@ class ImportIdeaReviewIT : WithUser() {
     fun `the chosen variant rides the form so the POST imports what was on screen`() = testApplication {
         setupRoutes()
 
-        val body = client.get("/ideas/$cobbleIdeaId/import/review?worldId=$worldId&buildTimeMode=4+modules") {
+        val body = client.get("/designs/$cobbleIdeaId/import/review?worldId=$worldId&buildTimeMode=4+modules") {
             addAuthCookie(this)
         }.bodyAsText()
 
@@ -935,7 +935,7 @@ class ImportIdeaReviewIT : WithUser() {
     fun `importing a variant records its materials and its rate, not a sibling's`() = testApplication {
         setupRoutes()
 
-        val response = client.post("/ideas/$cobbleIdeaId/import") {
+        val response = client.post("/designs/$cobbleIdeaId/import") {
             addAuthCookie(this)
             contentType(ContentType.Application.FormUrlEncoded)
             setBody(
@@ -962,7 +962,7 @@ class ImportIdeaReviewIT : WithUser() {
     fun `a design with one material list offers no choice at all`() = testApplication {
         setupRoutes()
 
-        val body = client.get("/ideas/$ideaId/import/review?worldId=$worldId") { addAuthCookie(this) }
+        val body = client.get("/designs/$ideaId/import/review?worldId=$worldId") { addAuthCookie(this) }
             .bodyAsText()
 
         // Every idea in the bank before MCO-463, and most after it. The screen must look exactly
@@ -975,7 +975,7 @@ class ImportIdeaReviewIT : WithUser() {
     fun `a variant name that no longer exists falls back rather than importing nothing`() = testApplication {
         setupRoutes()
 
-        val body = client.get("/ideas/$cobbleIdeaId/import/review?worldId=$worldId&buildTimeMode=8+modules") {
+        val body = client.get("/designs/$cobbleIdeaId/import/review?worldId=$worldId&buildTimeMode=8+modules") {
             addAuthCookie(this)
         }.bodyAsText()
 
@@ -986,7 +986,7 @@ class ImportIdeaReviewIT : WithUser() {
     private fun ApplicationTestBuilder.setupRoutes() {
         routing {
             install(AuthPlugin)
-            route("/ideas/{ideaId}") {
+            route("/designs/{ideaId}") {
                 install(IdeaParamPlugin)
                 route("/import") {
                     get("/review") { call.handleReviewIdeaImport() }

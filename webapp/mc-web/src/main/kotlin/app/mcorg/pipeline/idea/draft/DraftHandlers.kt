@@ -56,7 +56,7 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 
 /**
- * GET /ideas/create
+ * GET /designs/create
  * Shows draft list if user has drafts; creates a new draft and redirects if none.
  */
 suspend fun ApplicationCall.handleGetDraftList() {
@@ -75,10 +75,10 @@ suspend fun ApplicationCall.handleGetDraftList() {
         val draftList = GetDraftsStep(user.id).run(Unit)
         val untouched = draftList.firstOrNull { it.isUntouched }
         when {
-            draftList.isEmpty() -> DraftListOutcome.Redirect("/ideas/drafts/${CreateDraftStep(user.id).run(Unit)}/edit")
+            draftList.isEmpty() -> DraftListOutcome.Redirect("/designs/drafts/${CreateDraftStep(user.id).run(Unit)}/edit")
             // Every blank draft is the same blank draft — send them back to it rather than
             // showing a list of indistinguishable "Untitled Draft" rows.
-            draftList.all { it.isUntouched } -> DraftListOutcome.Redirect("/ideas/drafts/${untouched!!.id}/edit")
+            draftList.all { it.isUntouched } -> DraftListOutcome.Redirect("/designs/drafts/${untouched!!.id}/edit")
             else -> DraftListOutcome.ShowList(draftList)
         }
     }
@@ -90,7 +90,7 @@ private sealed interface DraftListOutcome {
 }
 
 /**
- * POST /ideas/create
+ * POST /designs/create
  * Creates a new draft and redirects to wizard.
  */
 suspend fun ApplicationCall.handleCreateDraft() {
@@ -98,7 +98,7 @@ suspend fun ApplicationCall.handleCreateDraft() {
 
     handlePipeline(
         onSuccess = { draftId ->
-            clientRedirect("/ideas/drafts/$draftId/edit")
+            clientRedirect("/designs/drafts/$draftId/edit")
         }
     ) {
         // Reuse a blank draft if one is already lying around, so repeated "New Draft" clicks do
@@ -109,7 +109,7 @@ suspend fun ApplicationCall.handleCreateDraft() {
 }
 
 /**
- * GET /ideas/drafts/:draftId/edit
+ * GET /designs/drafts/:draftId/edit
  * Shows wizard at the draft's current_stage (or query param ?stage=).
  */
 suspend fun ApplicationCall.handleGetDraftWizard() {
@@ -130,7 +130,7 @@ suspend fun ApplicationCall.handleGetDraftWizard() {
 }
 
 /**
- * DELETE /ideas/drafts/:draftId
+ * DELETE /designs/drafts/:draftId
  * Discards draft (ownership enforced in SQL).
  * If the draft is an edit of a published idea (source_idea_id set), restores the idea and redirects to it.
  */
@@ -146,7 +146,7 @@ suspend fun ApplicationCall.handleDeleteDraft() {
         onSuccess = {
             if (sourceIdeaId != null) {
                 CacheManager.onIdeaCreated(sourceIdeaId)
-                clientRedirect("/ideas/$sourceIdeaId")
+                clientRedirect("/designs/$sourceIdeaId")
             } else {
                 respondHtml("")
             }
@@ -163,7 +163,7 @@ suspend fun ApplicationCall.handleDeleteDraft() {
 }
 
 /**
- * POST /ideas/drafts/:draftId/publish
+ * POST /designs/drafts/:draftId/publish
  *
  * The single-page form (MCO-310) posts every field at once, so this saves what was submitted before
  * validating it — there is no longer a per-stage save that ran first. On failure it re-renders the
@@ -220,7 +220,7 @@ suspend fun ApplicationCall.handlePublishDraft() {
 
     handlePipeline(
         onSuccess = { ideaId ->
-            clientRedirect("/ideas/$ideaId")
+            clientRedirect("/designs/$ideaId")
         }
     ) {
         val draft = GetDraftStep().run(GetDraftInput(draftId, user.id))
@@ -258,7 +258,7 @@ private suspend fun ApplicationCall.respondDraftNotFound() = respondRefusal(
 )
 
 /**
- * POST /ideas/drafts/:draftId/save
+ * POST /designs/drafts/:draftId/save
  *
  * Keeps what has been typed without validating or turning it into an idea, so a half-finished
  * design survives being interrupted. Nothing is required here — that is the point.
@@ -271,7 +271,7 @@ suspend fun ApplicationCall.handleSaveDraftForm() {
     val params = receiveParameters()
 
     handlePipeline(
-        onSuccess = { redirectClientOrBrowser("/ideas/create") }
+        onSuccess = { redirectClientOrBrowser("/designs/create") }
     ) {
         UpdateDraftStep().run(
             UpdateDraftInput(draftId, user.id, buildFormJson(params, user.minecraftUsername), DraftWizardStage.REVIEW.name)
@@ -542,7 +542,7 @@ private fun extractCategoryValue(field: CategoryField, params: Parameters, param
 }
 
 /**
- * POST /ideas/{ideaId}/revert
+ * POST /designs/{ideaId}/revert
  * Reverts a published idea to draft state for editing.
  * Only available to the idea creator or superadmin.
  */
@@ -563,7 +563,7 @@ suspend fun ApplicationCall.handleRevertIdeaToDraft() {
     handlePipeline(
         onSuccess = { draftId ->
             CacheManager.onIdeaDeleted(ideaId)
-            clientRedirect("/ideas/drafts/$draftId/edit")
+            clientRedirect("/designs/drafts/$draftId/edit")
         }
     ) {
         RevertIdeaToDraftStep().run(RevertIdeaToDraftInput(ideaId, user.id))

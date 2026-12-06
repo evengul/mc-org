@@ -191,8 +191,8 @@ class DraftProductionFieldsTest {
         // and byte budget instead of multiplying it by the variant count.
         val html = markup(fourVariants)
 
-        assertContains(html, "/ideas/create/litematic?mode=0")
-        assertContains(html, "/ideas/create/litematic?mode=1")
+        assertContains(html, "/designs/create/litematic?mode=0")
+        assertContains(html, "/designs/create/litematic?mode=1")
         assertContains(html, "#mode-materials-0")
         assertContains(html, "#mode-materials-1")
     }

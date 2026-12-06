@@ -57,7 +57,7 @@ class IdeaVisibilityIT : WithUser() {
     private fun ApplicationTestBuilder.installIdeaRoutes() {
         routing {
             install(AuthPlugin)
-            route("/ideas/{ideaId}") {
+            route("/designs/{ideaId}") {
                 install(IdeaParamPlugin)
                 install(IdeaVisibilityPlugin)
                 get { call.handleGetIdea() }
@@ -77,7 +77,7 @@ class IdeaVisibilityIT : WithUser() {
         val ideaId = createIdea(IdeaVisibility.PRIVATE, owner)
         installIdeaRoutes()
 
-        val response = client.get("/ideas/$ideaId") { addAuthCookie(this) }
+        val response = client.get("/designs/$ideaId") { addAuthCookie(this) }
 
         // 404 rather than 403 — "exists but not yours" leaks every private design.
         assertEquals(HttpStatusCode.NotFound, response.status)
@@ -88,7 +88,7 @@ class IdeaVisibilityIT : WithUser() {
         val ideaId = createIdea(IdeaVisibility.PRIVATE, user)
         installIdeaRoutes()
 
-        val response = client.get("/ideas/$ideaId") { addAuthCookie(this) }
+        val response = client.get("/designs/$ideaId") { addAuthCookie(this) }
 
         assertEquals(HttpStatusCode.OK, response.status)
     }
@@ -99,7 +99,7 @@ class IdeaVisibilityIT : WithUser() {
         val ideaId = createIdea(IdeaVisibility.PUBLIC, owner)
         installIdeaRoutes()
 
-        val response = client.get("/ideas/$ideaId") { addAuthCookie(this) }
+        val response = client.get("/designs/$ideaId") { addAuthCookie(this) }
 
         assertEquals(HttpStatusCode.OK, response.status)
     }
@@ -111,7 +111,7 @@ class IdeaVisibilityIT : WithUser() {
         val ideaId = createIdea(IdeaVisibility.PRIVATE, user)
         installIdeaRoutes()
 
-        val response = client.patch("/ideas/$ideaId/public") { addAuthCookie(this) }
+        val response = client.patch("/designs/$ideaId/public") { addAuthCookie(this) }
 
         assertEquals(HttpStatusCode.Forbidden, response.status)
         assertEquals(IdeaVisibility.PRIVATE, visibilityOf(ideaId))
@@ -125,10 +125,10 @@ class IdeaVisibilityIT : WithUser() {
         val theirs = createIdea(IdeaVisibility.PRIVATE, createExtraUser())
         installIdeaRoutes()
 
-        val forbidden = client.patch("/ideas/$mine/public") { addAuthCookie(this); header("HX-Request", "true") }
+        val forbidden = client.patch("/designs/$mine/public") { addAuthCookie(this); header("HX-Request", "true") }
         // A non-publisher on someone else's private idea: the visibility gate answers, and the
         // publisher gate behind it must not answer a second time.
-        val hidden = client.patch("/ideas/$theirs/public") { addAuthCookie(this); header("HX-Request", "true") }
+        val hidden = client.patch("/designs/$theirs/public") { addAuthCookie(this); header("HX-Request", "true") }
 
         assertEquals(HttpStatusCode.Forbidden, forbidden.status)
         assertContains(forbidden.bodyAsText(), "hx-swap-oob=\"afterbegin:#alert-container\"")
@@ -145,7 +145,7 @@ class IdeaVisibilityIT : WithUser() {
         val ideaId = createIdea(IdeaVisibility.PRIVATE, publisher)
         installIdeaRoutes()
 
-        val response = client.patch("/ideas/$ideaId/public") { addAuthCookie(this, publisher) }
+        val response = client.patch("/designs/$ideaId/public") { addAuthCookie(this, publisher) }
 
         assertEquals(HttpStatusCode.OK, response.status)
         assertEquals(IdeaVisibility.PUBLIC, visibilityOf(ideaId))
@@ -159,7 +159,7 @@ class IdeaVisibilityIT : WithUser() {
         installIdeaRoutes()
 
         // Stopped by the visibility gate before ownership is ever considered.
-        val response = client.patch("/ideas/$ideaId/public") { addAuthCookie(this, publisher) }
+        val response = client.patch("/designs/$ideaId/public") { addAuthCookie(this, publisher) }
 
         assertEquals(HttpStatusCode.NotFound, response.status)
         assertEquals(IdeaVisibility.PRIVATE, visibilityOf(ideaId))
@@ -174,7 +174,7 @@ class IdeaVisibilityIT : WithUser() {
         val ideaId = createIdea(IdeaVisibility.PUBLIC, owner)
         installIdeaRoutes()
 
-        val response = client.patch("/ideas/$ideaId/public") { addAuthCookie(this, publisher) }
+        val response = client.patch("/designs/$ideaId/public") { addAuthCookie(this, publisher) }
 
         assertEquals(HttpStatusCode.Forbidden, response.status)
     }

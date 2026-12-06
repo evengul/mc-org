@@ -96,7 +96,7 @@ class BatchImportWizardIT : WithUser() {
 
         assertEquals(HttpStatusCode.SeeOther, response.status, response.bodyAsText())
         val location = response.headers["Location"]!!
-        assertContains(location, "/ideas/$first/import/review")
+        assertContains(location, "/designs/$first/import/review")
         assertContains(location, "worldId=$worldId")
         assertContains(location, "queue=$first,$second,$third")
         assertContains(location, "returnTo=$planProjectId")
@@ -163,7 +163,7 @@ class BatchImportWizardIT : WithUser() {
     fun `an ordinary review is untouched by the wizard`() = testApplication {
         setupRoutes()
 
-        val body = client.get("/ideas/$first/import/review?worldId=$worldId") { addAuthCookie(this) }.bodyAsText()
+        val body = client.get("/designs/$first/import/review?worldId=$worldId") { addAuthCookie(this) }.bodyAsText()
 
         assertFalse(body.contains("Review 1 of"))
         assertContains(body, "Create project")
@@ -177,7 +177,7 @@ class BatchImportWizardIT : WithUser() {
         setupRoutes()
         val client = createClient { followRedirects = false }
 
-        val response = client.post("/ideas/$first/import") {
+        val response = client.post("/designs/$first/import") {
             addAuthCookie(this)
             contentType(ContentType.Application.FormUrlEncoded)
             setBody(
@@ -189,7 +189,7 @@ class BatchImportWizardIT : WithUser() {
 
         assertEquals(HttpStatusCode.SeeOther, response.status, response.bodyAsText())
         val location = response.headers["Location"]!!
-        assertContains(location, "/ideas/$second/import/review")
+        assertContains(location, "/designs/$second/import/review")
         assertContains(location, "queue=$first,$second,$third", message = "the queue survives the hop")
         // It really did create — this is a hand-off, not a detour.
         assertEquals(1, countProjectsNamed("First Farm"))
@@ -200,7 +200,7 @@ class BatchImportWizardIT : WithUser() {
         setupRoutes()
         val client = createClient { followRedirects = false }
 
-        val response = client.post("/ideas/$third/import") {
+        val response = client.post("/designs/$third/import") {
             addAuthCookie(this)
             contentType(ContentType.Application.FormUrlEncoded)
             setBody(
@@ -221,7 +221,7 @@ class BatchImportWizardIT : WithUser() {
         val client = createClient { followRedirects = false }
 
         // MCO-457's rule, and the reason the queue is optional rather than always-on.
-        val response = client.post("/ideas/$second/import") {
+        val response = client.post("/designs/$second/import") {
             addAuthCookie(this)
             contentType(ContentType.Application.FormUrlEncoded)
             setBody("worldId=$worldId&name=Lone Farm&" + materials("minecraft:oak_planks" to 16))
@@ -239,7 +239,7 @@ class BatchImportWizardIT : WithUser() {
     private fun ApplicationTestBuilder.setupRoutes() {
         routing {
             install(AuthPlugin)
-            route("/ideas/{ideaId}") {
+            route("/designs/{ideaId}") {
                 install(IdeaParamPlugin)
                 route("/import") {
                     get("/review") { call.handleReviewIdeaImport() }
@@ -260,7 +260,7 @@ class BatchImportWizardIT : WithUser() {
     private fun batchUrl() = "/worlds/$worldId/projects/$planProjectId/farm-suggestions/import"
 
     private fun reviewUrl(ideaId: Int, queue: List<Int>) =
-        "/ideas/$ideaId/import/review?worldId=$worldId" +
+        "/designs/$ideaId/import/review?worldId=$worldId" +
             "&${ImportQueue.QUEUE_PARAM}=${queue.joinToString(",")}" +
             "&${ImportQueue.RETURN_PARAM}=$planProjectId"
 

@@ -45,7 +45,9 @@ import io.ktor.server.routing.route
 
 class IdeaHandler {
     fun Route.ideaRoutes() {
-        route("/ideas") {
+        // The library moved from /ideas to /designs (MCO-642). There is no redirect from the old
+        // address: no one outside Seam linked to it yet.
+        route("/designs") {
             get {
                 call.handleGetIdeas()
             }

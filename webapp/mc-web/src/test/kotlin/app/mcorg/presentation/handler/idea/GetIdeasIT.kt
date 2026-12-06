@@ -43,7 +43,7 @@ class GetIdeasIT : WithUser() {
         }
     }
 
-    // --- GET /ideas ---
+    // --- GET /designs ---
 
     @Test
     fun `GET ideas returns 200 with pageShell and ideas-list-container`() = testApplication {
@@ -52,12 +52,12 @@ class GetIdeasIT : WithUser() {
 
         routing {
             install(AuthPlugin)
-            route("/ideas") {
+            route("/designs") {
                 get { call.handleGetIdeas() }
             }
         }
 
-        val response = client.get("/ideas") { addAuthCookie(this) }
+        val response = client.get("/designs") { addAuthCookie(this) }
 
         assertEquals(HttpStatusCode.OK, response.status)
         val body = response.bodyAsText()
@@ -71,31 +71,31 @@ class GetIdeasIT : WithUser() {
     fun `the create entry point is visible to a user without the publishing role (MCO-291)`() = testApplication {
         routing {
             install(AuthPlugin)
-            route("/ideas") {
+            route("/designs") {
                 get { call.handleGetIdeas() }
             }
         }
 
         // `user` holds no roles. Opening the route is not enough — the button that leads to it
         // must not be gated either, or creating stays unreachable in practice.
-        val response = client.get("/ideas") { addAuthCookie(this) }
+        val response = client.get("/designs") { addAuthCookie(this) }
 
         val body = response.bodyAsText()
         assertContains(body, "page-heading__actions")
         assertContains(body, "New design")
-        assertContains(body, "/ideas/create")
+        assertContains(body, "/designs/create")
     }
 
     @Test
     fun `GET ideas shows empty state when no ideas exist`() = testApplication {
         routing {
             install(AuthPlugin)
-            route("/ideas") {
+            route("/designs") {
                 get { call.handleGetIdeas() }
             }
         }
 
-        val response = client.get("/ideas") { addAuthCookie(this) }
+        val response = client.get("/designs") { addAuthCookie(this) }
 
         assertEquals(HttpStatusCode.OK, response.status)
         val body = response.bodyAsText()
@@ -111,12 +111,12 @@ class GetIdeasIT : WithUser() {
 
         routing {
             install(AuthPlugin)
-            route("/ideas") {
+            route("/designs") {
                 get { call.handleGetIdeas() }
             }
         }
 
-        val response = client.get("/ideas?page=2") { addAuthCookie(this) }
+        val response = client.get("/designs?page=2") { addAuthCookie(this) }
 
         assertEquals(HttpStatusCode.OK, response.status)
         val body = response.bodyAsText()
@@ -130,16 +130,16 @@ class GetIdeasIT : WithUser() {
 
         routing {
             install(AuthPlugin)
-            route("/ideas") {
+            route("/designs") {
                 get { call.handleGetIdeas() }
             }
         }
 
-        val response = client.get("/ideas")
+        val response = client.get("/designs")
         assertEquals(HttpStatusCode.Found, response.status)
     }
 
-    // --- GET /ideas/search (fragment) ---
+    // --- GET /designs/search (fragment) ---
 
     @Test
     fun `GET ideas search returns ideas-list-container fragment`() = testApplication {
@@ -148,12 +148,12 @@ class GetIdeasIT : WithUser() {
 
         routing {
             install(AuthPlugin)
-            route("/ideas") {
+            route("/designs") {
                 get("/search") { call.handleSearchIdeas() }
             }
         }
 
-        val response = client.get("/ideas/search") { addAuthCookie(this) }
+        val response = client.get("/designs/search") { addAuthCookie(this) }
 
         assertEquals(HttpStatusCode.OK, response.status)
         val body = response.bodyAsText()
@@ -169,12 +169,12 @@ class GetIdeasIT : WithUser() {
 
         routing {
             install(AuthPlugin)
-            route("/ideas") {
+            route("/designs") {
                 get("/search") { call.handleSearchIdeas() }
             }
         }
 
-        val response = client.get("/ideas/search?category=FARM") { addAuthCookie(this) }
+        val response = client.get("/designs/search?category=FARM") { addAuthCookie(this) }
 
         assertEquals(HttpStatusCode.OK, response.status)
         val body = response.bodyAsText()
@@ -190,13 +190,13 @@ class GetIdeasIT : WithUser() {
 
         routing {
             install(AuthPlugin)
-            route("/ideas") {
+            route("/designs") {
                 get("/search") { call.handleSearchIdeas() }
             }
         }
 
-        val p1 = client.get("/ideas/search?page=1") { addAuthCookie(this) }
-        val p2 = client.get("/ideas/search?page=2") { addAuthCookie(this) }
+        val p1 = client.get("/designs/search?page=1") { addAuthCookie(this) }
+        val p2 = client.get("/designs/search?page=2") { addAuthCookie(this) }
 
         assertEquals(HttpStatusCode.OK, p1.status)
         assertEquals(HttpStatusCode.OK, p2.status)
@@ -212,7 +212,7 @@ class GetIdeasIT : WithUser() {
         assertFalse(body1 == body2)
     }
 
-    // --- GET /ideas/:ideaId ---
+    // --- GET /designs/:ideaId ---
 
     @Test
     fun `GET idea detail returns 200 with idea content`() = testApplication {
@@ -220,13 +220,13 @@ class GetIdeasIT : WithUser() {
 
         routing {
             install(AuthPlugin)
-            route("/ideas/{ideaId}") {
+            route("/designs/{ideaId}") {
                 install(IdeaParamPlugin)
                 get { call.handleGetIdea() }
             }
         }
 
-        val response = client.get("/ideas/$ideaId") { addAuthCookie(this) }
+        val response = client.get("/designs/$ideaId") { addAuthCookie(this) }
 
         assertEquals(HttpStatusCode.OK, response.status)
         val body = response.bodyAsText()

@@ -81,7 +81,7 @@ class SchematicUploadLimitIT : WithUser() {
         "/worlds/{world}/projects/from-schematic/review",
         "/worlds/{world}/projects/from-schematic",
         "/worlds/{world}/projects/{project}/resources/from-schematic",
-        "/ideas/create/litematic",
+        "/designs/create/litematic",
     )
 
     private fun path(route: String) = route
@@ -131,7 +131,7 @@ class SchematicUploadLimitIT : WithUser() {
     fun `a chunked upload under the cap still goes through`() = testApplication {
         realRouter()
 
-        val response = postChunked("/ideas/create/litematic") { filePart("loader.litematic", litematicBytes) }
+        val response = postChunked("/designs/create/litematic") { filePart("loader.litematic", litematicBytes) }
 
         assertEquals(HttpStatusCode.OK, response.status, response.bodyAsText())
         assertContains(response.bodyAsText(), "item-req")
@@ -162,7 +162,7 @@ class SchematicUploadLimitIT : WithUser() {
         // The idea form's inputs post `litematicFile`; a message for `schematicFile` found no slot.
         realRouter()
 
-        val response = client.post("/ideas/create/litematic") {
+        val response = client.post("/designs/create/litematic") {
             addAuthCookie(this)
             header("HX-Request", "true")
             setBody(ByteArrayContent(ByteArray(MAX_SCHEMATIC_UPLOAD_BYTES.toInt() + 1), multipartType))
