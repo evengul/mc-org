@@ -226,15 +226,6 @@ internal fun planProgressTotals(plan: GatheringPlan, progressMap: Map<String, In
 }
 
 /**
- * The gathering planner.
- *
- * The lens pills (List / Next up / Sessions) are gone (MCO-481). Two of the three were stubs
- * rendering "coming soon", so the strip was a whole level of navigation carrying one real
- * destination. Next up is a widget below instead — the answer is worth having *while* you work,
- * not somewhere you have to go. Sessions stays unbuilt: MCO-224 specs it as geography trips and
- * MCO-225 says that data does not exist yet, so it would render its own fallback.
- */
-/**
  * A production added, re-rated or removed in the Produces panel changes what this content shows —
  * Collect's times and order, a built project's MAKES and FEEDS, the "nothing made" empty state —
  * but the panel cannot know which view is open behind it. Its endpoints announce the change
@@ -243,17 +234,26 @@ internal fun planProgressTotals(plan: GatheringPlan, progressMap: Map<String, In
  *
  * Every variant of the content carries it. It lived in Collect alone, so on a built project, or a
  * planning one with no farm to collect from, adding what it makes changed nothing on the page until
- * a reload (mobile round).
+ * a reload (mobile round). In Arrange mode it fetches Arrange mode, or the change would end it.
  */
-private fun FlowContent.productionsRefresh(project: Project) {
+private fun FlowContent.productionsRefresh(project: Project, arrange: Boolean) {
     div("project-content__refresh") {
         attributes["hidden"] = ""
-        attributes["hx-get"] = "/worlds/${project.worldId}/projects/${project.id}/detail-content?oob=true"
+        attributes["hx-get"] = "/worlds/${project.worldId}/projects/${project.id}/detail-content?oob=true${if (arrange) "&arrange=true" else ""}"
         attributes["hx-trigger"] = "productionsChanged from:body"
         attributes["hx-swap"] = "none"
     }
 }
 
+/**
+ * The gathering planner.
+ *
+ * The lens pills (List / Next up / Sessions) are gone (MCO-481). Two of the three were stubs
+ * rendering "coming soon", so the strip was a whole level of navigation carrying one real
+ * destination. Next up is a widget below instead — the answer is worth having *while* you work,
+ * not somewhere you have to go. Sessions stays unbuilt: MCO-224 specs it as geography trips and
+ * MCO-225 says that data does not exist yet, so it would render its own fallback.
+ */
 fun FlowContent.gatheringPlannerContent(
     project: Project,
     resources: List<ResourceGatheringItem>,
@@ -282,7 +282,7 @@ fun FlowContent.gatheringPlannerContent(
     /** What the world's plans ask of a Done farm (MCO-605); null where nothing does. */
     farmAsks: FarmAsks? = null,
 ) {
-    productionsRefresh(project)
+    productionsRefresh(project, arrange)
     // A built project has nothing left to plan: what it makes, what it feeds, and its upkeep.
     if (project.isBuilt) {
         builtProjectContent(project, tasks, productions, farmAsks, stackSizes)
@@ -649,11 +649,12 @@ private fun FlowContent.planPanel(
 
 /** The Gathering block while arranging: its name and how much is in it, on one line. */
 private fun FlowContent.gatheringFolded(plan: GatheringPlan?, resources: List<ResourceGatheringItem>) {
-    val materials = plan?.activityList?.size ?: resources.size
+    // The block's rows: every line of the plan, gathered, smelted or crafted, not only the raw ones.
+    val lines = plan?.activityList?.size ?: resources.size
     div("plan-panel__gathering-folded") {
         span("plan-panel__gathering-folded-name") { +"Gathering" }
         span("plan-panel__gathering-folded-note") {
-            +"$materials ${if (materials == 1) "material" else "materials"} · folded while arranging"
+            +"${formatPlainCount(lines.toLong())} to gather and make · folded while arranging"
         }
     }
 }

@@ -386,7 +386,7 @@
     min-width: 0;
 }
 
-.plan-panel__items .task-row .plan-panel__gathering-folded {
+.plan-panel__gathering-folded {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
@@ -404,7 +404,7 @@
     color: var(--text-muted);
 }
 
-.plan-panel__arrange-buttons {
+.plan-panel__items .task-row .plan-panel__arrange-buttons {
     margin-right: var(--space-2);
 }
 
@@ -456,45 +456,6 @@
 
 /* Meta chips that live in the heading's meta line (Produces) */
 .project-meta-field {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-2);
-}
-
-.project-meta-edit {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-2);
-    flex-wrap: wrap;
-}
-
-.project-meta-edit__input,
-.project-meta-edit__select {
-    padding: var(--space-1) var(--space-2);
-    background: var(--bg-raised);
-    border: 1px solid var(--accent);
-    border-radius: var(--radius);
-    color: var(--text-primary);
-    font-size: var(--text-sm);
-    font-family: var(--font-body);
-}
-
-.project-meta-edit__input--name {
-    font-family: var(--font-ui);
-    font-size: 20px;
-    font-weight: 600;
-    min-width: 16rem;
-}
-
-.project-meta-edit__input--coord {
-    width: 5rem;
-}
-
-.project-meta-edit__input--reason {
-    min-width: 16rem;
-}
-
-.project-meta-edit__actions {
     display: inline-flex;
     align-items: center;
     gap: var(--space-2);

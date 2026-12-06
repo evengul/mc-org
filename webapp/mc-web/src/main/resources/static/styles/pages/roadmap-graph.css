@@ -527,7 +527,6 @@ a.rmg-node:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-mut
     gap: var(--space-3);
 }
 
-.rmg-phone__line { margin: 0; font-size: 12px; }
 
 .rmg-phonecard {
     display: flex;
