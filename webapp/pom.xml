@@ -144,6 +144,16 @@
                 <version>${kotlin.version}</version>
                 <configuration>
                     <jvmTarget>${java.version}</jvmTarget>
+                    <args>
+                        <!--
+                          Generate bytecode on every core instead of one (0 = one thread per core).
+                          mc-web is ~60k lines of main and ~60k of test sources and is four fifths
+                          of a full build; this took its compile from ~44s to ~30s. Incremental
+                          compilation is no alternative: besides MCO-378, a one-line edit in mc-web
+                          still took ~47s with it on.
+                        -->
+                        <arg>-Xbackend-threads=0</arg>
+                    </args>
                     <compilerPlugins>
                         <plugin>kotlinx-serialization</plugin>
                     </compilerPlugins>
