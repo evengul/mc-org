@@ -45,8 +45,15 @@ open class WithUser {
         return@runBlocking createdUser.copy(roles = roles.toList())
     }
 
+    /**
+     * Signed tokens by profile. Signing is an RSA private-key operation, and a test class sends
+     * dozens of requests as the same handful of users; re-signing for each one showed up in the
+     * database tier's profile. Keyed by the whole profile, so a changed role or active world signs anew.
+     */
+    private val tokens = mutableMapOf<TokenProfile, String>()
+
     protected fun addAuthCookie(httpRequestBuilder: HttpRequestBuilder, user: TokenProfile = this.user) {
-        val jwt = runBlocking { CreateTokenStep.process(user).getOrNull()!! }
+        val jwt = tokens.getOrPut(user) { runBlocking { CreateTokenStep.process(user).getOrNull()!! } }
         httpRequestBuilder.cookie(AUTH_COOKIE, jwt)
     }
 

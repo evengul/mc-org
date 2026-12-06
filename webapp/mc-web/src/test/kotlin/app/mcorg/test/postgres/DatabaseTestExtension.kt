@@ -18,11 +18,23 @@ import java.sql.DriverManager
 class DatabaseTestExtension : BeforeAllCallback {
 
     companion object {
+        /** Set once [beforeAll] has migrated this JVM's container; see there. */
+        @Volatile
+        private var migrated = false
+
         private val postgres: PostgreSQLContainer by lazy {
             PostgreSQLContainer(DockerImageName.parse("postgres:18"))
-                .withDatabaseName("mcorg_test")
+                // One database name per surefire fork. Forks run in parallel, and with
+                // testcontainers.reuse.enable a reused container is matched by its config: two
+                // forks with the same name would share one database and truncate each other's rows.
+                .withDatabaseName("mcorg_test_" + (System.getProperty("seam.test.fork") ?: "fork0"))
                 .withUsername("test_user")
                 .withPassword("test_password")
+                // No SCRAM handshake. The provider below opens a fresh connection for every
+                // DB call, and Postgres's default scram-sha-256 makes each one a 4096-round
+                // PBKDF2 on both ends — profiled at most of the database tier's CPU. A
+                // throwaway container on localhost has nothing to authenticate against.
+                .withEnv("POSTGRES_HOST_AUTH_METHOD", "trust")
                 .withReuse(true) // Reuse container across test runs for speed
         }
 
@@ -127,13 +139,16 @@ class DatabaseTestExtension : BeforeAllCallback {
             postgres.start()
         }
 
-        // Run Flyway migrations to set up schema
-        val flyway = Flyway.configure()
-            .dataSource(getJdbcUrl(), getUsername(), getPassword())
-            .locations("classpath:db/migration")
-            .load()
-
-        flyway.migrate()
+        // Migrate once per JVM: the schema cannot change between classes, and migrate() on an
+        // up-to-date schema still validates every migration's checksum, once per test class.
+        if (!migrated) {
+            Flyway.configure()
+                .dataSource(getJdbcUrl(), getUsername(), getPassword())
+                .locations("classpath:db/migration")
+                .load()
+                .migrate()
+            migrated = true
+        }
 
         installProvider()
 

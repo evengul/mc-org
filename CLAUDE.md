@@ -82,7 +82,8 @@ What each flag maps to (run these by hand only if you must bypass the script):
 | Tier        | test.sh flag    | Equivalent maven invocation                                                      |
 |-------------|-----------------|----------------------------------------------------------------------------------|
 | Unit        | *(default)*     | `mvn test`                                                                        |
-| Database    | `--database`    | `mvn test -pl mc-web -Dsurefire.excludedGroups= -Dgroups=database`                |
+| Database    | `--database --exclude-unit-tests` | `mvn test -pl mc-web -Dsurefire.excludedGroups= -Dgroups=database`                |
+| Unit + DB   | `--database`    | `mvn test -Dseam.test.database.skip=false` (one compile; mc-web's `database-tests` execution) |
 | Integration | `--integration` | `mvn failsafe:integration-test failsafe:verify -pl mc-web`                        |
 
 This mirrors CI (`.github/workflows/dev.yml`): the `unit-tests` job runs the default
