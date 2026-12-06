@@ -386,6 +386,24 @@
     min-width: 0;
 }
 
+.plan-panel__gathering-folded {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-2);
+    min-height: 32px;
+}
+
+.plan-panel__gathering-folded-name {
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+.plan-panel__gathering-folded-note {
+    font-size: var(--text-sm);
+    color: var(--text-muted);
+}
+
 .plan-panel__items .task-row .plan-panel__arrange-buttons {
     margin-right: var(--space-2);
 }
@@ -438,45 +456,6 @@
 
 /* Meta chips that live in the heading's meta line (Produces) */
 .project-meta-field {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-2);
-}
-
-.project-meta-edit {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-2);
-    flex-wrap: wrap;
-}
-
-.project-meta-edit__input,
-.project-meta-edit__select {
-    padding: var(--space-1) var(--space-2);
-    background: var(--bg-raised);
-    border: 1px solid var(--accent);
-    border-radius: var(--radius);
-    color: var(--text-primary);
-    font-size: var(--text-sm);
-    font-family: var(--font-body);
-}
-
-.project-meta-edit__input--name {
-    font-family: var(--font-ui);
-    font-size: 20px;
-    font-weight: 600;
-    min-width: 16rem;
-}
-
-.project-meta-edit__input--coord {
-    width: 5rem;
-}
-
-.project-meta-edit__input--reason {
-    min-width: 16rem;
-}
-
-.project-meta-edit__actions {
     display: inline-flex;
     align-items: center;
     gap: var(--space-2);
@@ -1168,9 +1147,9 @@
 
 .project-heading__form {
     display: none;
-    align-items: flex-end;
-    flex-wrap: wrap;
-    gap: var(--space-3);
+    flex-direction: column;
+    gap: var(--space-4);
+    max-width: 28rem;
     margin-block: var(--space-5);
 }
 
@@ -1186,11 +1165,50 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-1);
+    min-width: 0;
 }
 
 .project-heading__label {
-    font-size: var(--text-label);
+    font-size: var(--text-sm);
+    font-weight: 500;
+    color: var(--text-primary);
+}
+
+.project-heading__location {
+    border: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.project-heading__location > legend {
+    padding: 0;
+    margin-bottom: var(--space-2);
+}
+
+/* X and Z share the line, each half of it: one label and one control apiece, the same size. */
+.project-heading__coords {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-3);
+}
+
+.project-heading__coords .project-heading__label {
+    font-weight: 400;
     color: var(--text-muted);
+}
+
+.project-heading__hint {
+    margin: 0;
+    font-size: var(--text-xs);
+    color: var(--text-muted);
+}
+
+.project-heading__actions {
+    display: flex;
+    gap: var(--space-2);
 }
 
 /* The add-task trigger lines up with the plan's left edge, not 8px inside it. */

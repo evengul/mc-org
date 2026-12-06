@@ -226,6 +226,26 @@ internal fun planProgressTotals(plan: GatheringPlan, progressMap: Map<String, In
 }
 
 /**
+ * A production added, re-rated or removed in the Produces panel changes what this content shows —
+ * Collect's times and order, a built project's MAKES and FEEDS, the "nothing made" empty state —
+ * but the panel cannot know which view is open behind it. Its endpoints announce the change
+ * (`productionsChanged`), and this fetches the content again out of band, so the panel stays open
+ * over a page that already reads the change.
+ *
+ * Every variant of the content carries it. It lived in Collect alone, so on a built project, or a
+ * planning one with no farm to collect from, adding what it makes changed nothing on the page until
+ * a reload (mobile round). In Arrange mode it fetches Arrange mode, or the change would end it.
+ */
+private fun FlowContent.productionsRefresh(project: Project, arrange: Boolean) {
+    div("project-content__refresh") {
+        attributes["hidden"] = ""
+        attributes["hx-get"] = "/worlds/${project.worldId}/projects/${project.id}/detail-content?oob=true${if (arrange) "&arrange=true" else ""}"
+        attributes["hx-trigger"] = "productionsChanged from:body"
+        attributes["hx-swap"] = "none"
+    }
+}
+
+/**
  * The gathering planner.
  *
  * The lens pills (List / Next up / Sessions) are gone (MCO-481). Two of the three were stubs
@@ -262,6 +282,7 @@ fun FlowContent.gatheringPlannerContent(
     /** What the world's plans ask of a Done farm (MCO-605); null where nothing does. */
     farmAsks: FarmAsks? = null,
 ) {
+    productionsRefresh(project, arrange)
     // A built project has nothing left to plan: what it makes, what it feeds, and its upkeep.
     if (project.isBuilt) {
         builtProjectContent(project, tasks, productions, farmAsks, stackSizes)
@@ -613,12 +634,28 @@ private fun FlowContent.planPanel(
                     PlanItem.Gathering -> li("plan-panel__item plan-panel__item--gathering") {
                         if (arrange) arrangeButtons("$base/plan/order/gathering", index, items.lastIndex, "Gathering")
                         // One child, so the li's flex row (buttons beside content) never splits the block's parts.
-                        div("plan-panel__item-body") { gathering() }
+                        div("plan-panel__item-body") {
+                            // Arranging folds the block to its one line (mobile round): drawn whole it
+                            // can be screens long, and the tasks being moved round it go out of sight.
+                            if (arrange) gatheringFolded(plan, resources) else gathering()
+                        }
                     }
                 }
             }
         }
         addTaskInline(project.worldId, project.id)
+    }
+}
+
+/** The Gathering block while arranging: its name and how much is in it, on one line. */
+private fun FlowContent.gatheringFolded(plan: GatheringPlan?, resources: List<ResourceGatheringItem>) {
+    // The block's rows: every line of the plan, gathered, smelted or crafted, not only the raw ones.
+    val lines = plan?.activityList?.size ?: resources.size
+    div("plan-panel__gathering-folded") {
+        span("plan-panel__gathering-folded-name") { +"Gathering" }
+        span("plan-panel__gathering-folded-note") {
+            +"${formatPlainCount(lines.toLong())} to gather and make · folded while arranging"
+        }
     }
 }
 

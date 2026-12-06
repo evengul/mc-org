@@ -15,8 +15,8 @@ const val SETTINGS_INDEX_MIN_SECTIONS = 3
 
 /**
  * A settings page's stacked sections with an index of them (MCO-731): a list in a left column on
- * desktop that marks the section in view (`settings-index.js`), a row of jump links under the
- * heading on a phone. Drawn only from [SETTINGS_INDEX_MIN_SECTIONS] sections up. World settings,
+ * desktop that marks the section in view (`settings-index.js`), and nothing on a phone, where the
+ * sections stack and read top to bottom (mobile round). Drawn only from [SETTINGS_INDEX_MIN_SECTIONS] sections up. World settings,
  * project settings and Profile share it.
  *
  * Each section is a [settingsSection] whose id is one of [items].

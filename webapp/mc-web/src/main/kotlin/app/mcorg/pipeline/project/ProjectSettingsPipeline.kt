@@ -96,6 +96,36 @@ suspend fun ApplicationCall.handleShelveProject() {
     }
 }
 
+/**
+ * POST /worlds/{worldId}/projects/{projectId}/settings/pause
+ *
+ * Moved here from the project's header after a mobile round: one tap there paused a project
+ * without saying what pausing does. Only an open project can be paused. It answers with the
+ * project's page, where the Paused badge and Resume say it worked.
+ */
+suspend fun ApplicationCall.handlePauseProject() {
+    val projectId = getProjectId()
+    val project = "/worlds/${getWorldId()}/projects/$projectId"
+    handlePipeline<Project>(onSuccess = { redirectClientOrBrowser(project) }) {
+        val current = GetProjectStateStep.run(projectId)
+        PauseAllowedStep(current).run(Unit)
+        changeProjectState(this@handlePauseProject, projectId, ProjectState.PAUSED, null)
+    }
+}
+
+/** Whether Pause is offered: an open project only. The page offers Pause exactly when this is true. */
+fun canPause(current: ProjectState): Boolean = current == ProjectState.OPEN
+
+internal data class PauseAllowedStep(val current: ProjectState) : Step<Unit, AppFailure.ValidationError, Unit> {
+    override suspend fun process(input: Unit): Result<AppFailure.ValidationError, Unit> =
+        if (canPause(current)) Result.success(Unit)
+        else Result.failure(
+            AppFailure.ValidationError(
+                listOf(ValidationFailure.CustomValidation("state", "A ${current.label.lowercase()} project can't be paused."))
+            )
+        )
+}
+
 /** Where Shelve takes a project, or null when it cannot be shelved from [current]. The page offers Shelve exactly when this is not null. */
 fun shelveTarget(current: ProjectState): ProjectState? = when {
     current == ProjectState.SHELVED || current == ProjectState.DECOMMISSIONED -> null

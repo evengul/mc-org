@@ -146,7 +146,7 @@ class GatherInsteadIT : WithUser() {
         val table = before.substringAfter("id=\"roadmap-to-build\"").substringBefore("rmg-section rmg-graph")
         assertContains(table, "Iron Farm")
         assertContains(table, "/worlds/${w.id}/roadmap/gather-instead")
-        assertContains(table, "aria-label=\"Gather instead of building Iron Farm\"")
+        assertContains(table, "aria-label=\"Skip building Iron Farm and gather what it would make by hand\"")
 
         val response = post(w.id, "/roadmap/gather-instead", w.iron)
         assertEquals(HttpStatusCode.SeeOther, response.status)
@@ -195,7 +195,7 @@ class GatherInsteadIT : WithUser() {
         val table = page(w.id).substringAfter("id=\"roadmap-to-build\"").substringBefore("rmg-section rmg-graph")
 
         assertContains(table, "State")
-        assertEquals(2, table.split("Gather instead of building").size - 1)
+        assertEquals(2, table.split("aria-label=\"Skip building ").size - 1)
 
         deleteWorld(w.id)
     }
@@ -231,8 +231,8 @@ class GatherInsteadIT : WithUser() {
         val table = page(w.id).substringAfter("id=\"roadmap-to-build\"").substringBefore("rmg-section rmg-graph")
 
         assertContains(table, "Dig Perimeter", message = "it is work upstream of a goal")
-        assertContains(table, "Gather instead of building Iron Farm")
-        assertFalse(table.contains("Gather instead of building Dig Perimeter"), "not a farm, so nothing to gather instead")
+        assertContains(table, "Skip building Iron Farm and gather")
+        assertFalse(table.contains("Skip building Dig Perimeter"), "not a farm, so nothing to gather instead")
 
         deleteWorld(w.id)
     }
@@ -256,7 +256,7 @@ class GatherInsteadIT : WithUser() {
         assertFalse(isGatheredInstead(w.iron))
         val body = client.get("/worlds/${w.id}/roadmap") { addAuthCookie(this, member) }.bodyAsText()
         assertContains(body, "Iron Farm")
-        assertFalse(body.contains("Gather instead of building"))
+        assertFalse(body.contains("Skip building "))
 
         deleteWorld(w.id)
     }

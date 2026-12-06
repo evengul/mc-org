@@ -238,7 +238,7 @@ private fun headerMeta(view: RoadmapGraphView, isWorldAdmin: Boolean): String? =
  * is partial a chained farm is indented under the one it waits on, as before.
  *
  * No hours: prices are only relatively calibrated (MCO-564), and the board's hours column is
- * MCO-573's. "Gather instead" is on every row for a world admin (MCO-574), an action rather than a
+ * MCO-573's. "Skip it, gather by hand" is on every row for a world admin (MCO-574), an action rather than a
  * recommendation, so it needs no price.
  */
 private fun FlowContent.toBuildSection(view: RoadmapGraphView, toBuild: RoadmapToBuild.ToBuild, canEdit: Boolean) {
@@ -278,7 +278,7 @@ private fun FlowContent.toBuildSection(view: RoadmapGraphView, toBuild: RoadmapT
                     ariaCell {}
                     ariaCell("rmg-tone-muted") { +"Before any of them" }
                     repeat(4) { ariaCell {} }
-                    ariaCell("rmg-tobuild__num") { +f(view.byHandNow) }
+                    ariaCell("rmg-tobuild__num", label = "Hand list") { +f(view.byHandNow) }
                     if (canEdit) ariaCell {}
                 }
             }
@@ -289,9 +289,11 @@ private fun FlowContent.toBuildSection(view: RoadmapGraphView, toBuild: RoadmapT
                 ariaRow("rmg-tobuild__row$band$start") {
                     if (chain) ariaCell("rmg-tone-muted rmg-tobuild__step") { row.step?.let { +"$it" } }
                     ariaCell("rmg-tobuild__name rmg-tobuild__name--depth-$depth") {
-                        if (chain && row.step == 1) div("rmg-tobuild__start-label") { +"Start here" }
+                        // "Start here" is inside the link: it reads as the start of the name, and was
+                        // tapped as one (mobile round).
                         a(classes = "rmg-tobuild__link") {
                             href = "/worlds/${view.roadmap.worldId}/projects/${row.projectId}"
+                            if (chain && row.step == 1) span("rmg-tobuild__start-label") { +"Start here" }
                             +row.name
                         }
                     }
@@ -303,13 +305,20 @@ private fun FlowContent.toBuildSection(view: RoadmapGraphView, toBuild: RoadmapT
                             div("rmg-tobuild__gathered") { +gatheredText(it) }
                         }
                     }
-                    ariaCell("rmg-tobuild__waits") { waitsCell(row, view.stackSizes) }
-                    ariaCell("rmg-tone-muted") { +RoadmapToBuild.suppliesText(row.supplies) }
-                    ariaCell("rmg-tobuild__num${if (row.singleItem != null) " rmg-tobuild__num--named" else ""}") {
+                    // On a phone the header row is hidden and each row is a card, so a cell carries its
+                    // column's name to print beside its value (`data-label`); a farm that waits on
+                    // nothing leaves the line out there rather than print a bare "nothing".
+                    val waitsNothing = row.waitsOn.isEmpty() && !row.unsettled
+                    ariaCell("rmg-tobuild__waits${if (waitsNothing) " rmg-tobuild__waits--none" else ""}", label = "Waits on") {
+                        waitsCell(row, view.stackSizes)
+                    }
+                    ariaCell("rmg-tone-muted", label = "Supplies") { +RoadmapToBuild.suppliesText(row.supplies) }
+                    ariaCell("rmg-tobuild__num${if (row.singleItem != null) " rmg-tobuild__num--named" else ""}", label = "Items supplied") {
                         +RoadmapToBuild.itemsText(row, view.stackSizes)
                     }
                     if (chain) {
-                        ariaCell("rmg-tobuild__num") {
+                        // A farm outside the order has no step and no figure: no label either.
+                        ariaCell("rmg-tobuild__num", label = row.step?.let { "Hand list after" }) {
                             row.step?.let { +(view.chainLeftAfter.getOrNull(it - 1)?.let(f) ?: "unknown") }
                         }
                     }
@@ -322,7 +331,7 @@ private fun FlowContent.toBuildSection(view: RoadmapGraphView, toBuild: RoadmapT
                     if (chain) ariaCell {}
                     ariaCell { +if (count == 2) "both" else "all ${RoadmapToBuild.countWord(count)}" }
                     repeat(3) { ariaCell {} }
-                    ariaCell("rmg-tobuild__num") { +f(toBuild.totalItems) }
+                    ariaCell("rmg-tobuild__num", label = "Items supplied") { +f(toBuild.totalItems) }
                     if (chain) ariaCell {}
                     if (canEdit) ariaCell {}
                 }
@@ -360,8 +369,10 @@ private fun FlowContent.gatherInsteadForm(worldId: Int, row: RoadmapToBuild.Row)
     classes = "rmg-tobuild__gather",
     action = "/worlds/$worldId/roadmap/gather-instead",
     projectId = row.projectId,
-    text = "Gather instead",
-    label = "Gather instead of building ${row.name}",
+    // Says what is skipped and what is done instead: "Gather instead" alone read as an instruction
+    // to gather the farm's items for something, not as a choice not to build it (mobile round).
+    text = "Skip it, gather by hand",
+    label = "Skip building ${row.name} and gather what it would make by hand",
 )
 
 /**
@@ -529,8 +540,10 @@ private inline fun DIV.ariaCell(
     header: Boolean = false,
     rowHeader: Boolean = false,
     span: Int = 1,
+    label: String? = null,
     crossinline block: SPAN.() -> Unit,
 ) = span(classes) {
+    label?.let { attributes["data-label"] = it }
     attributes["role"] = when {
         header -> "columnheader"
         rowHeader -> "rowheader"
@@ -608,7 +621,6 @@ private fun FlowContent.graphSection(view: RoadmapGraphView) {
  */
 private fun FlowContent.phoneGoalCards(view: RoadmapGraphView, graph: Graph) {
     div("rmg-phone") {
-        p("rmg-phone__line rmg-tone-muted") { +"What feeds each goal. The graph is drawn on a wider screen." }
         view.terminals.forEachIndexed { index, terminal ->
             val stats = view.terminalStats[terminal.projectId]
             a(classes = "rmg-phonecard") {

@@ -28,6 +28,9 @@ import kotlinx.html.FlowContent
 import kotlinx.html.InputType
 import kotlinx.html.a
 import kotlinx.html.div
+import kotlinx.html.fieldSet
+import kotlinx.html.legend
+import kotlinx.html.p
 import kotlinx.html.form
 import kotlinx.html.id
 import kotlinx.html.input
@@ -39,8 +42,10 @@ import kotlinx.html.stream.createHTML
 data class HeaderAction(val label: String, val target: ProjectState, val primary: Boolean = false)
 
 /**
- * The header's buttons are what the project's state allows, and nothing else (MCO-735). Shelve and
- * Decommission are not here: they sit in project settings (MCO-732), a deliberate step away.
+ * The header's buttons are what the project's state allows, and nothing else (MCO-735). Pause,
+ * Shelve and Decommission are not here: they sit in project settings (MCO-732; Pause since the
+ * mobile round), a deliberate step away, where each can say what it does. Their way back (Resume,
+ * Take off the shelf, Back in use) stays here, where a paused project is read.
  *
  * [ready] is [ProjectReadiness.isReady], not whether the offer is still showing: "Not yet" hides
  * the offer on Next up, and the header keeps Mark done either way.
@@ -49,7 +54,6 @@ object ProjectHeaderActions {
     fun of(state: ProjectState, ready: Boolean): List<HeaderAction> = when (state) {
         ProjectState.OPEN -> listOfNotNull(
             HeaderAction("Mark done", ProjectState.DONE, primary = true).takeIf { ready },
-            HeaderAction("Pause", ProjectState.PAUSED),
         )
         ProjectState.PAUSED -> listOf(HeaderAction("Resume", ProjectState.OPEN))
         ProjectState.DONE -> listOf(HeaderAction("Reopen", ProjectState.OPEN))
@@ -165,9 +169,11 @@ private fun FlowContent.projectEditForm(project: Project, base: String) {
         id = EDIT_FORM_ID
         hxPatch("$base/meta")
         hxSwap("none")
-        div("project-heading__field project-heading__field--name") {
+        // The shared form controls, labelled as every other form is (MCO mobile round): the name, then
+        // the location as its own labelled group, since a bare "X" and "Z" do not say what they are.
+        div("project-heading__field") {
             label("project-heading__label") { htmlFor = "project-edit-name"; +"Name" }
-            input(type = InputType.text, name = "name", classes = "project-meta-edit__input project-meta-edit__input--name") {
+            input(type = InputType.text, name = "name", classes = "form-control") {
                 id = "project-edit-name"
                 value = project.name
                 attributes["maxlength"] = "100"
@@ -176,34 +182,37 @@ private fun FlowContent.projectEditForm(project: Project, base: String) {
             }
             fieldError("name")
         }
-        div("project-heading__field") {
-            label("project-heading__label") { htmlFor = "project-edit-x"; +"X" }
-            input(type = InputType.number, name = "x", classes = "project-meta-edit__input project-meta-edit__input--coord") {
-                id = "project-edit-x"
-                value = project.location?.x?.toString() ?: ""
+        fieldSet("project-heading__location") {
+            legend("project-heading__label") { +"Location (optional)" }
+            div("project-heading__coords") {
+                coordField("x", "X", project.location?.x)
+                coordField("z", "Z", project.location?.z)
             }
-            fieldError("x")
+            p("project-heading__hint") { +"Block coordinates of the build. Both or neither." }
         }
-        div("project-heading__field") {
-            label("project-heading__label") { htmlFor = "project-edit-z"; +"Z" }
-            input(type = InputType.number, name = "z", classes = "project-meta-edit__input project-meta-edit__input--coord") {
-                id = "project-edit-z"
-                value = project.location?.z?.toString() ?: ""
-            }
-            fieldError("z")
-        }
-        div("project-meta-edit__actions") {
-            primaryButton(small = true) {
+        div("project-heading__actions") {
+            primaryButton {
                 type = ButtonType.submit
                 +"Save"
             }
-            ghostButton(small = true) {
+            ghostButton {
                 type = ButtonType.button
                 attributes["onclick"] =
                     "document.getElementById('$HEADING_ID').classList.remove('project-heading--editing');"
                 +"Cancel"
             }
         }
+    }
+}
+
+private fun FlowContent.coordField(name: String, axis: String, value: Int?) {
+    div("project-heading__field") {
+        label("project-heading__label") { htmlFor = "project-edit-$name"; +axis }
+        input(type = InputType.number, name = name, classes = "form-control") {
+            id = "project-edit-$name"
+            this.value = value?.toString() ?: ""
+        }
+        fieldError(name)
     }
 }
 

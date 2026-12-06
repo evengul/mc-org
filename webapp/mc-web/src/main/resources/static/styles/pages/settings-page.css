@@ -4,8 +4,8 @@
    ========================================================================== */
 
 /* --- Index and layout (MCO-731) ---
-   From three sections up the page has an index: a left column on desktop, a row of jump links
-   under the heading on a phone. Without one the sections stack as they always did. */
+   From three sections up the page has an index: a left column on desktop, and none on a phone.
+   Without one the sections stack as they always did. */
 
 .settings-layout--indexed {
     display: grid;
@@ -43,34 +43,15 @@
     font-weight: 600;
 }
 
+/* No index on a phone (mobile round): a row of jump links above sections that stack anyway was
+   one more tab strip to scroll sideways, and the page reads top to bottom without it. */
 @media (max-width: 767px) {
     .settings-layout--indexed {
-        display: flex;
-        flex-direction: column;
-        gap: var(--space-4);
+        display: block;
     }
 
     .settings-index {
-        position: static;
-        flex-direction: row;
-        gap: var(--space-2);
-        overflow-x: auto;
-        padding-bottom: var(--space-1);
-    }
-
-    .settings-index__link {
-        flex-shrink: 0;
-        min-height: 44px;
-        display: inline-flex;
-        align-items: center;
-        border-left: none;
-        border-bottom: 2px solid transparent;
-        padding-inline: var(--space-3);
-        white-space: nowrap;
-    }
-
-    .settings-index__link[aria-current="true"] {
-        border-bottom-color: var(--accent);
+        display: none;
     }
 }
 

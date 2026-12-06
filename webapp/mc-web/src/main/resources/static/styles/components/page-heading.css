@@ -4,7 +4,11 @@
    line of values under it, and optional actions to its right.
    ======================================== */
 
+/* Positioned so a dropdown among the actions can hang from the heading: on a phone the "+ New"
+   panel spans the heading's width (np-menu.css). MCO-725 moved that menu here from the world bar;
+   with nothing positioned, the panel was placed against the page, far below its button. */
 .page-heading {
+    position: relative;
     display: flex;
     align-items: flex-end;
     justify-content: space-between;
@@ -40,4 +44,30 @@
     align-items: center;
     gap: var(--space-2);
     flex-shrink: 0;
+}
+
+/* On a phone outside a world the page's name is in the header bar (appHeader's pageName), so the
+   h1 is hidden visually there and kept for screen readers and the outline. What is left of the
+   heading (the meta line, the actions) needs no top margin under the bar's name. */
+@media (max-width: 767px) {
+    .page-heading--title-in-header {
+        margin-block-start: var(--space-3);
+    }
+
+    /* Nothing left to show (Admin, Profile): no margin either, or it is an empty band. */
+    .page-heading--title-in-header:not(:has(.page-heading__meta, .page-heading__actions)) {
+        margin-block: 0;
+    }
+
+    .page-heading--title-in-header .page-heading__title {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+        border: 0;
+    }
 }

@@ -31,8 +31,9 @@ import io.ktor.server.application.ApplicationCall
 
 /**
  * `?oob=true` answers with the plan marked out of band, for a caller that refreshes it without
- * being its swap target: the Collect section, after a farm's rates change in a panel left open
- * over it (MCO-604). The panel only stays open for a plan that arrives that way.
+ * being its swap target: the content's own `productionsChanged` listener, after a production is
+ * added, re-rated or removed in the Produces panel left open over it (MCO-604). The panel only
+ * stays open for a plan that arrives that way.
  */
 suspend fun ApplicationCall.handleGetDetailContent() =
     respondGatheringPlannerContent(

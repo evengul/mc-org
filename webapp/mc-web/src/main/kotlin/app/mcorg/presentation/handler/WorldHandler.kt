@@ -10,6 +10,7 @@ import app.mcorg.pipeline.project.handleGetProject
 import app.mcorg.pipeline.project.handleGetProjectSettings
 import app.mcorg.pipeline.project.handleDecommissionProject
 import app.mcorg.pipeline.project.handleSetStorageTracked
+import app.mcorg.pipeline.project.handlePauseProject
 import app.mcorg.pipeline.project.handleShelveProject
 import app.mcorg.pipeline.project.handleGetDetailContent
 import app.mcorg.pipeline.world.roadmap.handleClearGatherInstead
@@ -293,6 +294,7 @@ class WorldHandler {
                             get { call.handleGetProjectSettings() }
                             patch("/storage-tracked") { call.handleSetStorageTracked() }
                             // Participant-level like /meta/state, which these go through (MCO-732).
+                            post("/pause") { call.handlePauseProject() }
                             post("/shelve") { call.handleShelveProject() }
                             post("/decommission") { call.handleDecommissionProject() }
                         }

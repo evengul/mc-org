@@ -82,10 +82,9 @@
     color: var(--text-muted);
 }
 
-/* On a phone the panel hangs from the world bar (positioned in world-tabs.css), not from the
-   trigger, and spans it. The trigger is at the bar's right end until the bar wraps (below
-   ~360px), then at its left, so anchoring to the trigger on either side opens the panel past one
-   edge of the screen. */
+/* On a phone the panel hangs from the page heading (positioned in page-heading.css), not from the
+   trigger, and spans it: the trigger is the heading's right-hand action, so a panel anchored to it
+   opens past the left edge. */
 @media (max-width: 767px) {
     /* Door notes shrink to their first words on a phone (MCO-729). */
     .np-menu__wide { display: none; }

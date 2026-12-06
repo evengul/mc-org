@@ -57,6 +57,15 @@ class NothingPlannedTest {
         assertTrue(html.contains("plan-panel"))
     }
 
+    /** Mobile round: adding what it makes from this panel left the page as it was until a reload. */
+    @Test
+    fun `the empty state fetches itself again when a production changes`() {
+        val html = render()
+
+        assertContains(html, """hx-trigger="productionsChanged from:body"""")
+        assertContains(html, """hx-get="/worlds/3/projects/5/detail-content?oob=true"""")
+    }
+
     @Test
     fun `nothing planned needs no plan, no resources, no tasks and no productions`() {
         assertTrue(isNothingPlanned(null, emptyList(), emptyList(), ProductionsView(emptyList())))

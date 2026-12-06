@@ -22,7 +22,7 @@ fun ideasPage(
     pageTitle = "Designs",
     user = user,
 ) {
-    appHeader(user = user) {
+    appHeader(user = user, pageName = "Designs") {
         current("Designs")
     }
     main {
@@ -34,7 +34,7 @@ fun ideasPage(
             // Sits above the layout grid, not inside it: as a grid child it landed in the second
             // row *under* the filter sidebar, which was tolerable when only creators saw it and is
             // not now that it is every user's way in.
-            pageHeading(title = "Designs") {
+            pageHeading(title = "Designs", titleInHeader = true) {
                 linkButton(ButtonVariant.PRIMARY) {
                     href = "${Link.Ideas.to}/create"
                     +"New design"

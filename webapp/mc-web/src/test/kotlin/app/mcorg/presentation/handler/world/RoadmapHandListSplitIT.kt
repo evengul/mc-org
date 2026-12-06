@@ -124,7 +124,7 @@ class RoadmapHandListSplitIT : WithUser() {
 
             val body = client.get("/worlds/$worldId/roadmap") { addAuthCookie(this) }.bodyAsText()
 
-            assertContains(body, "What feeds each goal. The graph is drawn on a wider screen.")
+            assertFalse(body.contains("The graph is drawn on a wider screen"), "the SUPPLY heading says what the cards are")
             val card = body.substringAfter("class=\"rmg-phonecard\"").substringBefore("</a>")
             assertContains(card, "href=\"/worlds/$worldId/projects/$storage\"")
             assertContains(card, "Goal 1 of 1")

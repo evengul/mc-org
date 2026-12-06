@@ -402,6 +402,7 @@ a.rmg-node:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-mut
 /* Where the order starts: the accent wash, and the words above the name. */
 .rmg-tobuild__row--start { background: var(--accent-muted); }
 .rmg-tobuild__start-label {
+    display: block;
     font-size: 11px;
     font-weight: 600;
     color: var(--accent);
@@ -526,7 +527,6 @@ a.rmg-node:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-mut
     gap: var(--space-3);
 }
 
-.rmg-phone__line { margin: 0; font-size: 12px; }
 
 .rmg-phonecard {
     display: flex;
@@ -789,6 +789,17 @@ a.rmg-panelrow__card:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--
     .rmg-tobuild__row { grid-template-columns: 1fr; gap: var(--space-1); }
     .rmg-tobuild__row--head { display: none; }
     .rmg-tobuild__num { text-align: left; }
+
+    /* With the header row hidden, each value says which column it is (mobile round), so a line
+       reads as a phrase: "Supplies Storage System only", "Waits on Nether Hub". The label is the
+       column's own sentence-case name in the muted tone, not bold or capitals: it introduces the
+       value rather than competing with it. A farm that waits on nothing leaves that line out. */
+    .rmg-tobuild__row [data-label]::before {
+        content: attr(data-label);
+        margin-right: var(--space-1);
+        color: var(--text-muted);
+    }
+    .rmg-tobuild__waits--none { display: none; }
 
     /* `gather instead ▸` takes the card's last line, at its start like everything else on it. */
     .rmg-tobuild__table--actions .rmg-tobuild__row { grid-template-columns: 1fr; }

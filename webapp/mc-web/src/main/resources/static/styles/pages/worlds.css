@@ -11,7 +11,9 @@ svg.icon        { fill: none; stroke: currentColor; stroke-width: 2;
                   display: block; flex: none; }
 
 /* ── App main column ── */
-.worlds-main { padding-block: var(--space-5) var(--space-8); }
+/* No top padding: `main` and the page heading's own margin already space the h1 from the header,
+   as on every other page. A third 24px put Worlds 72px down (mobile round). */
+.worlds-main { padding-block: 0 var(--space-8); }
 
 /* ── Page header row (title + New world) ── */
 .worlds-head { margin-bottom: var(--space-4); }
