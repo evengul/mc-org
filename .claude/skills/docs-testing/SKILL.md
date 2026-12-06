@@ -210,7 +210,10 @@ Use `webapp/scripts/test.sh` — it handles key generation, compilation, and tes
 ./webapp/scripts/test.sh --exclude-unit-tests --database  # Database tests only
 ```
 
-The script runs `mvn test-compile` before any tests. New IT tests tagged `@Tag("database")`
+Each invocation compiles once: with both tiers, mc-web's `database-tests` surefire execution runs the
+tagged tests after the unit tests in the same build. mc-web tests run in two forks, each with its own
+PostgreSQL container (see `DatabaseTestExtension`); `-- -Dsurefire.forkCount=1` serialises them when
+chasing an ordering bug. New IT tests tagged `@Tag("database")`
 are picked up automatically by `--database`.
 
 **No Docker, no database tier — and that is not a blocker.** Check `docker info` before

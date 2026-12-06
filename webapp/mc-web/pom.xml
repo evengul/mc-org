@@ -17,6 +17,9 @@
         <!-- MCO-570: see the maven-dependency-plugin note under <build>. `@{}` is surefire's
              late replacement — the path only exists once dependency:properties has run. -->
         <surefire.agentArgLine>-javaagent:@{net.bytebuddy:byte-buddy-agent:jar}</surefire.agentArgLine>
+        <surefire.forkCount>2</surefire.forkCount>
+        <!-- The database-tests execution below; test.sh flips it with -Dseam.test.database.skip=false. -->
+        <seam.test.database.skip>true</seam.test.database.skip>
     </properties>
 
     <repositories>
@@ -98,6 +101,43 @@
             <plugin>
                 <artifactId>maven-surefire-plugin</artifactId>
                 <version>3.6.1</version>
+                <!--
+                  Two forks, each its own JVM with its own Testcontainers PostgreSQL (seam.test.fork
+                  names the database, see DatabaseTestExtension). Classes still run one at a time
+                  inside a fork, so a class sees exactly the isolation it had with one fork: global
+                  caches and fake providers are per JVM, and the database is per fork. A third and
+                  fourth fork bought nothing on a 4-core box. Override with -Dsurefire.forkCount=N.
+                -->
+                <configuration>
+                    <forkCount>${surefire.forkCount}</forkCount>
+                    <reuseForks>true</reuseForks>
+                    <systemPropertyVariables>
+                        <!-- Prefixed: a bare ${surefire.forkNumber} reached the fork as an empty string. -->
+                        <seam.test.fork>fork${surefire.forkNumber}</seam.test.fork>
+                    </systemPropertyVariables>
+                </configuration>
+                <executions>
+                    <!--
+                      The database tier as a second run in the same build, so test.sh with its database flag
+                      compiles once instead of once per tier. Off unless -Dseam.test.database.skip=false;
+                      CI's integration-tests job still runs the tier on its own with -Dgroups.
+                      excludedGroups names a tag nothing carries: left empty, the parent's
+                      `database` exclusion would merge back in and the run would select nothing.
+                    -->
+                    <execution>
+                        <id>database-tests</id>
+                        <phase>test</phase>
+                        <goals>
+                            <goal>test</goal>
+                        </goals>
+                        <configuration>
+                            <skip>${seam.test.database.skip}</skip>
+                            <groups>database</groups>
+                            <excludedGroups>none</excludedGroups>
+                            <reportsDirectory>${project.build.directory}/surefire-reports-database</reportsDirectory>
+                        </configuration>
+                    </execution>
+                </executions>
             </plugin>
             <plugin>
                 <artifactId>maven-failsafe-plugin</artifactId>

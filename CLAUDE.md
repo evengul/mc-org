@@ -74,7 +74,7 @@ entry point that knows how to run each tier:
 
 # Everything after a literal `--` is forwarded verbatim to the underlying `mvn` runs.
 # Narrow to one class (note the -pl, since passthrough targets the reactor):
-./webapp/scripts/test.sh --database -- -pl mc-web -Dtest=GetProjectListIT -Dsurefire.failIfNoSpecifiedTests=false
+./webapp/scripts/test.sh --database -- -pl mc-web -Dtest=BuiltProjectIT -Dsurefire.failIfNoSpecifiedTests=false
 ```
 
 What each flag maps to (run these by hand only if you must bypass the script):
@@ -82,7 +82,8 @@ What each flag maps to (run these by hand only if you must bypass the script):
 | Tier        | test.sh flag    | Equivalent maven invocation                                                      |
 |-------------|-----------------|----------------------------------------------------------------------------------|
 | Unit        | *(default)*     | `mvn test`                                                                        |
-| Database    | `--database`    | `mvn test -pl mc-web -Dsurefire.excludedGroups= -Dgroups=database`                |
+| Database    | `--database --exclude-unit-tests` | `mvn test -pl mc-web -am -Dsurefire.excludedGroups= -Dgroups=database`            |
+| Unit + DB   | `--database`    | `mvn test -am -Dseam.test.database.skip=false` (one compile; mc-web's `database-tests` execution) |
 | Integration | `--integration` | `mvn failsafe:integration-test failsafe:verify -pl mc-web`                        |
 
 This mirrors CI (`.github/workflows/dev.yml`): the `unit-tests` job runs the default

@@ -73,20 +73,32 @@ if [[ ! -f mc-web/src/main/resources/keys/private_key.pem ]]; then
     (cd mc-web && bash create-keys.sh)
 fi
 
-echo "Compiling..."
-mvn test-compile -B
-
-if [[ "$UNIT" == true ]]; then
+# One Maven run per invocation where possible. With Kotlin incremental compilation off (MCO-378)
+# every `mvn test` recompiles all six modules from scratch (~45s), so the old separate
+# `test-compile` pass, and a second `mvn test` for the database tier, each paid it again.
+TEST_RAN=false
+if [[ "$UNIT" == true && "$DATABASE" == true ]]; then
+    echo "Running unit and database tests..."
+    # mc-web's `database-tests` surefire execution runs the tagged tier after the unit tier,
+    # in its own forks, in the same build.
+    # -am: a passthrough `-pl mc-web` must still build the siblings from source (MCO-285).
+    mvn test -am -B -Dseam.test.database.skip=false ${PASSTHROUGH[@]+"${PASSTHROUGH[@]}"}
+    TEST_RAN=true
+elif [[ "$UNIT" == true ]]; then
     echo "Running unit tests..."
     mvn test -B ${PASSTHROUGH[@]+"${PASSTHROUGH[@]}"}
-fi
-
-if [[ "$DATABASE" == true ]]; then
+    TEST_RAN=true
+elif [[ "$DATABASE" == true ]]; then
     echo "Running database tests..."
     mvn test -pl mc-web -am -Dsurefire.excludedGroups= -Dgroups=database -B ${PASSTHROUGH[@]+"${PASSTHROUGH[@]}"}
+    TEST_RAN=true
 fi
 
 if [[ "$INTEGRATION" == true ]]; then
     echo "Running integration tests..."
-    mvn failsafe:integration-test failsafe:verify -pl mc-web -am -B ${PASSTHROUGH[@]+"${PASSTHROUGH[@]}"}
+    # The failsafe goals run outside the lifecycle and compile nothing; compile here unless a
+    # test run above already compiled the whole reactor (passthrough args may have narrowed it).
+    COMPILE=()
+    [[ "$TEST_RAN" == true && ${#PASSTHROUGH[@]} -eq 0 ]] || COMPILE=(test-compile)
+    mvn ${COMPILE[@]+"${COMPILE[@]}"} failsafe:integration-test failsafe:verify -pl mc-web -am -B ${PASSTHROUGH[@]+"${PASSTHROUGH[@]}"}
 fi

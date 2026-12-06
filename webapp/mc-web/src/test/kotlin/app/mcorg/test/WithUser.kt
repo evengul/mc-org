@@ -12,6 +12,7 @@ import io.ktor.client.request.*
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.fail
 import java.util.*
+import java.util.concurrent.ConcurrentHashMap
 
 open class WithUser {
     protected val user: TokenProfile by lazy {
@@ -45,8 +46,15 @@ open class WithUser {
         return@runBlocking createdUser.copy(roles = roles.toList())
     }
 
+    /**
+     * Signed tokens by profile. Signing is an RSA private-key operation, and a test class sends
+     * dozens of requests as the same handful of users; re-signing for each one showed up in the
+     * database tier's profile. Keyed by the whole profile, so a changed role or active world signs anew.
+     */
+    private val tokens = ConcurrentHashMap<TokenProfile, String>()
+
     protected fun addAuthCookie(httpRequestBuilder: HttpRequestBuilder, user: TokenProfile = this.user) {
-        val jwt = runBlocking { CreateTokenStep.process(user).getOrNull()!! }
+        val jwt = tokens.computeIfAbsent(user) { runBlocking { CreateTokenStep.process(it).getOrNull()!! } }
         httpRequestBuilder.cookie(AUTH_COOKIE, jwt)
     }
 
