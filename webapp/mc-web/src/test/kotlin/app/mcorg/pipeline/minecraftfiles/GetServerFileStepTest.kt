@@ -35,7 +35,9 @@ import kotlin.test.assertTrue
 @WireMockTest
 class GetServerFileStepTest {
 
-    private val version = MinecraftVersion.Release(1, 21, 4)
+    // Its own version: downloadTempFiles() filters the shared java.io.tmpdir by `server-<version>`,
+    // and another fork may be downloading 1.21.4 there at the same time (see GetServerFileTimeoutTest).
+    private val version = MinecraftVersion.Release(1, 63, 8)
     private val payload = "not a real server.jar, but the digest does not care".toByteArray()
 
     private lateinit var wireMock: WireMock

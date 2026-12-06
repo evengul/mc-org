@@ -27,7 +27,10 @@ import kotlin.test.assertIs
  */
 class GetServerFileTimeoutTest {
 
-    private val version = MinecraftVersion.Release(1, 21, 4)
+    // A version no other test downloads. `a timeout leaves no temp file behind` diffs the shared
+    // java.io.tmpdir by the step's `server-<version>` prefix, and surefire runs mc-web in two
+    // forks: with 1.21.4, GetServerFileStepTest's temp files in the other fork showed up here.
+    private val version = MinecraftVersion.Release(1, 63, 7)
     private var server: ServerSocket? = null
 
     @AfterEach
