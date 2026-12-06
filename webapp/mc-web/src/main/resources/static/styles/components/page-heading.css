@@ -4,7 +4,11 @@
    line of values under it, and optional actions to its right.
    ======================================== */
 
+/* Positioned so a dropdown among the actions can hang from the heading: on a phone the "+ New"
+   panel spans the heading's width (np-menu.css). MCO-725 moved that menu here from the world bar;
+   with nothing positioned, the panel was placed against the page, far below its button. */
 .page-heading {
+    position: relative;
     display: flex;
     align-items: flex-end;
     justify-content: space-between;
