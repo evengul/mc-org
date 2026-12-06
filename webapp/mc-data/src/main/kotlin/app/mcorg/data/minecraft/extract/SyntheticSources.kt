@@ -241,6 +241,28 @@ object SyntheticSources {
             )
         )
 
+        // Brittle ice (26.4): "any water block that borders the Blue Ice block horizontally will
+        // turn into Brittle Ice" (26.4 snapshot 4). The data's only route is its own block loot,
+        // Silk Touch only, so without this the plan was an Ice Cave trip with a Silk Touch pickaxe
+        // — MCO-712.
+        //
+        // Obsidian's shape: the water becomes the block, so the bucket is the input. Two things
+        // are deliberately not charged, both by the "tools are not materials" rule above:
+        //  - the blue ice. It stays where it is and turns every water block beside it, so it is
+        //    a catalyst. Charging one per brittle ice would over-count by the whole build, and
+        //    the model has no fixed setup cost to put a single one in.
+        //  - Silk Touch. Brittle ice drops itself to nothing else, so this assumes the block is
+        //    formed where it is used. Moving it needs the same Silk Touch the ice cave route
+        //    does, as obsidian needs a diamond pickaxe and is not charged one either.
+        // Filtered out of every version without `brittle_ice` by [all].
+        add(
+            source(
+                "synthetic/brittle_ice.json", SourceType.MechanicTypes.IN_WORLD_TRANSFORM,
+                produces = produce("minecraft:brittle_ice"),
+                requires = listOf(require("minecraft:water_bucket")),
+            )
+        )
+
         // Plant it and wait. See [GROWN_CROPS] for why these consume nothing and why growth
         // time is not priced here.
         GROWN_CROPS.forEach { crop ->

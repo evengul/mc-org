@@ -247,6 +247,24 @@ class SyntheticSourcesTest {
     }
 
     /**
+     * MCO-712 — brittle ice's only route in the data is its own block loot, Silk Touch only.
+     * Water next to blue ice turns into it, so the water is the input and the blue ice, which
+     * stays, is not.
+     */
+    @Test
+    fun `brittle ice forms from water poured next to blue ice`() {
+        val brittle = producing("minecraft:brittle_ice").single()
+
+        assertEquals(SourceType.MechanicTypes.IN_WORLD_TRANSFORM, brittle.type)
+        assertEquals("synthetic/brittle_ice.json", brittle.filename)
+        assertEquals(
+            listOf("minecraft:water_bucket"),
+            brittle.requiredItems.map { it.first.id },
+            "the water becomes the block; the blue ice is a catalyst and is not spent",
+        )
+    }
+
+    /**
      * Cobblestone, stone and basalt form the same way in principle and are deliberately left
      * out — for each you either build a farm (a project, already covered by farm supply) or
      * just mine the ordinary block. MCO-495's acceptance criteria say so explicitly, so this

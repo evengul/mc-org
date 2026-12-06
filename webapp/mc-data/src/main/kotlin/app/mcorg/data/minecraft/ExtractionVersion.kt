@@ -88,7 +88,13 @@ package app.mcorg.data.minecraft
  *       its hanging roots (the `till/rooted_dirt` loot table folds into that transform rather than
  *       standing alone). Scrape and wax-off are skipped (MCO-314), and 26.4's `honeycomb.json` is
  *       never read.
+ *  - 12: a synthetic in-world source for 26.4's `brittle_ice`: water bordering blue ice turns into
+ *       it. The data's only route is its own block loot, Silk Touch only, which sent the plan to an
+ *       Ice Cave with a Silk Touch pickaxe. The water bucket is the input and the blue ice is a
+ *       catalyst. Versions without the item drop the entry, so only 26.4's output changes, but every
+ *       version re-ingests once, as with any bump — MCO-712
+ *       (2026-12).
  */
 object ExtractionVersion {
-    const val CURRENT = 11
+    const val CURRENT = 12
 }
