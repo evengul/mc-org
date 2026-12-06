@@ -137,6 +137,8 @@ class DatabaseTestExtension : BeforeAllCallback {
         // Start PostgreSQL container if not already running
         if (!postgres.isRunning) {
             postgres.start()
+            // A restarted container is empty, whatever an earlier class migrated.
+            migrated = false
         }
 
         // Migrate once per JVM: the schema cannot change between classes, and migrate() on an
