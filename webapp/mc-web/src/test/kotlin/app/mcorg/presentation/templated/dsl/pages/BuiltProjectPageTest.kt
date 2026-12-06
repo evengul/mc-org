@@ -53,6 +53,19 @@ class BuiltProjectPageTest {
 
     private fun ask(itemId: String, name: String, rate: Int, vararg plans: PlanAsk) = ItemAsk(itemId, name, rate, plans.toList())
 
+    /**
+     * Mobile round: "+ Add what it makes" on a built project updated the panel and the header chip,
+     * and left MAKES, FEEDS and "nothing made" as they were until a reload. The listener lived in
+     * Collect, which a built project does not draw.
+     */
+    @Test
+    fun `a built project fetches itself again when a production changes`() {
+        val html = render(ProjectState.DONE)
+
+        assertContains(html, """hx-trigger="productionsChanged from:body"""")
+        assertContains(html, """hx-get="/worlds/3/projects/5/detail-content?oob=true"""")
+    }
+
     @Test
     fun `a done farm shows MAKES with a row per production and rates as N per hour`() {
         val html = render(ProjectState.DONE, witch)

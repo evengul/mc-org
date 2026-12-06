@@ -57,17 +57,6 @@ internal fun FlowContent.collectSection(
         }
     }
 
-    // A rate changed in a farm's Produces panel ("Add a rate", opened from this section) changes
-    // the times and the order here, but the panel belongs to the farm and cannot know which plan is
-    // open behind it. Its endpoints announce the change (`productionsChanged`), and the plan fetches
-    // itself again out of band: the panel stays open over a plan that already reads the new rate.
-    div("collect__refresh") {
-        attributes["hidden"] = ""
-        attributes["hx-get"] = "/worlds/$worldId/projects/$projectId/detail-content?oob=true"
-        attributes["hx-trigger"] = "productionsChanged from:body"
-        attributes["hx-swap"] = "none"
-    }
-
     div("work-panel collect-panel" + if (hasChests) " work-panel--chests" else "") {
         blocks.shown.forEach { collectBlock(worldId, projectId, it, byItem, leadIds, stateOf) }
 

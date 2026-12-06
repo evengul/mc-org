@@ -234,6 +234,26 @@ internal fun planProgressTotals(plan: GatheringPlan, progressMap: Map<String, In
  * not somewhere you have to go. Sessions stays unbuilt: MCO-224 specs it as geography trips and
  * MCO-225 says that data does not exist yet, so it would render its own fallback.
  */
+/**
+ * A production added, re-rated or removed in the Produces panel changes what this content shows —
+ * Collect's times and order, a built project's MAKES and FEEDS, the "nothing made" empty state —
+ * but the panel cannot know which view is open behind it. Its endpoints announce the change
+ * (`productionsChanged`), and this fetches the content again out of band, so the panel stays open
+ * over a page that already reads the change.
+ *
+ * Every variant of the content carries it. It lived in Collect alone, so on a built project, or a
+ * planning one with no farm to collect from, adding what it makes changed nothing on the page until
+ * a reload (mobile round).
+ */
+private fun FlowContent.productionsRefresh(project: Project) {
+    div("project-content__refresh") {
+        attributes["hidden"] = ""
+        attributes["hx-get"] = "/worlds/${project.worldId}/projects/${project.id}/detail-content?oob=true"
+        attributes["hx-trigger"] = "productionsChanged from:body"
+        attributes["hx-swap"] = "none"
+    }
+}
+
 fun FlowContent.gatheringPlannerContent(
     project: Project,
     resources: List<ResourceGatheringItem>,
@@ -262,6 +282,7 @@ fun FlowContent.gatheringPlannerContent(
     /** What the world's plans ask of a Done farm (MCO-605); null where nothing does. */
     farmAsks: FarmAsks? = null,
 ) {
+    productionsRefresh(project)
     // A built project has nothing left to plan: what it makes, what it feeds, and its upkeep.
     if (project.isBuilt) {
         builtProjectContent(project, tasks, productions, farmAsks, stackSizes)
