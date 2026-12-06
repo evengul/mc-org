@@ -402,6 +402,7 @@ a.rmg-node:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-mut
 /* Where the order starts: the accent wash, and the words above the name. */
 .rmg-tobuild__row--start { background: var(--accent-muted); }
 .rmg-tobuild__start-label {
+    display: block;
     font-size: 11px;
     font-weight: 600;
     color: var(--accent);
@@ -789,6 +790,20 @@ a.rmg-panelrow__card:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--
     .rmg-tobuild__row { grid-template-columns: 1fr; gap: var(--space-1); }
     .rmg-tobuild__row--head { display: none; }
     .rmg-tobuild__num { text-align: left; }
+
+    /* With the header row hidden, each value says which column it is (mobile round): "Supplies
+       Storage System only" rather than a bare project name under the farm's. A farm that waits on
+       nothing leaves that line out. */
+    .rmg-tobuild__row [data-label]::before {
+        content: attr(data-label);
+        margin-right: var(--space-2);
+        color: var(--text-muted);
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+    }
+    .rmg-tobuild__waits--none { display: none; }
 
     /* `gather instead ▸` takes the card's last line, at its start like everything else on it. */
     .rmg-tobuild__table--actions .rmg-tobuild__row { grid-template-columns: 1fr; }
