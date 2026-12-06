@@ -954,6 +954,39 @@ class CuratedSelectionTest {
         )
     }
 
+    /**
+     * MCO-712. On 26.4-rc-1 brittle ice has exactly one source in the data, its own block loot
+     * (Silk Touch, in an Ice Cave). The fixture is that, plus the synthetic transform and the
+     * water bucket it spends — the real source set, not a reduced one.
+     *
+     * What this pins is not a cost comparison: once the transform exists, breaking brittle ice
+     * counts as re-collecting a placed block ([isSelfBlockLoot]; brittle ice is not natural
+     * terrain), so the ice cave route stops competing. Without the transform that same block
+     * loot is the plan, which is the bug.
+     */
+    @Test
+    fun `brittle ice is made by water next to blue ice, not mined out of an ice cave`() {
+        val sources = listOf(
+            blockLoot("brittle_ice", "minecraft:brittle_ice"),
+            recipe(
+                "synthetic/brittle_ice.json",
+                inputs = listOf(item("minecraft:water_bucket") to 1),
+                output = "minecraft:brittle_ice" to 1,
+                type = ResourceSource.SourceType.MechanicTypes.IN_WORLD_TRANSFORM
+            ),
+            ResourceSource(
+                type = ResourceSource.SourceType.MechanicTypes.COLLECT,
+                filename = "synthetic/water_bucket.json",
+                producedItems = listOf(item("minecraft:water_bucket") to ResourceQuantity.ItemQuantity(1))
+            )
+        )
+
+        val result = plan(sources, "minecraft:brittle_ice", amount = 32)
+
+        assertEquals("mcorg:in_world_transform:synthetic/brittle_ice.json", result.sourceKeyOf("minecraft:brittle_ice"))
+        assertTrue(result.complete)
+    }
+
     @Test
     fun `honey bottle prefers bottling a beehive over chest loot`() {
         val sources = listOf(
