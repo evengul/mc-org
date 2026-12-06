@@ -57,7 +57,7 @@ fun worldListPage(
     pageTitle = "Worlds",
     user = user,
 ) {
-    appHeader(user = user, worldCount = worlds.size)
+    appHeader(user = user, worldCount = worlds.size, pageName = "Worlds")
     main {
         container {
             div {
@@ -94,7 +94,7 @@ fun FlowContent.worldsContent(
             }
 
             div("worlds-head") {
-                pageHeading("Worlds", "${worlds.size} world${if (worlds.size == 1) "" else "s"}") {
+                pageHeading("Worlds", "${worlds.size} world${if (worlds.size == 1) "" else "s"}", titleInHeader = true) {
                     newWorldButton(user, primary = false, label = "+ New world")
                 }
             }

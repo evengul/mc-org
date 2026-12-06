@@ -101,6 +101,13 @@ fun FlowContent.appHeader(
     back: HeaderBack? = null,
     projectSettingsHref: String? = null,
     worldCount: Int? = null,
+    /**
+     * The page's name, for the phone bar's centre outside a world, where it would otherwise be
+     * empty. The page draws its h1 with `pageHeading(titleInHeader = true)` alongside, so the
+     * phone shows the name once, in the bar (mobile round). Ignored inside a world: the centre is
+     * the world's name there.
+     */
+    pageName: String? = null,
     breadcrumbBlock: (BreadcrumbBuilder.() -> BreadcrumbBuilder)? = null
 ) {
     val showProfile = user != null
@@ -173,11 +180,17 @@ fun FlowContent.appHeader(
                     }
                 }
             }
-            // Centre: the world name, linking to the roadmap; empty outside a world.
+            // Centre: the world name, linking to the roadmap; outside a world, the page's name.
             if (worldId != null) {
                 a(classes = "app-header__world-name app-header__world-name--link") {
                     href = Link.Worlds.world(worldId).roadmap().to
                     +(worldName ?: "Seam")
+                }
+            } else if (pageName != null) {
+                // Not a heading: the page's h1 is still in the page, hidden on a phone only.
+                span("app-header__world-name") {
+                    attributes["aria-hidden"] = "true"
+                    +pageName
                 }
             }
             if (user != null) {

@@ -121,9 +121,14 @@ fun FlowContent.pageHeading(
     meta: String? = null,
     /** The meta line when it is more than text: a badge, meters, a link (the project header, MCO-735). Wins over [meta]. */
     metaContent: (FlowContent.() -> Unit)? = null,
+    /**
+     * The page's name is in the phone header's centre (`appHeader(pageName = …)`), so on a phone
+     * the h1 is hidden visually and kept for screen readers; the meta line and actions stay.
+     */
+    titleInHeader: Boolean = false,
     actions: (FlowContent.() -> Unit)? = null,
 ) {
-    div("page-heading") {
+    div(if (titleInHeader) "page-heading page-heading--title-in-header" else "page-heading") {
         div("page-heading__text") {
             pageHeadingTitle(title)
             if (metaContent != null) {

@@ -116,6 +116,30 @@ class NavigationTest {
         assertTrue(mobile.contains("app-header__menu"))
     }
 
+    /** Mobile round: outside a world the bar's centre was empty while the page spent a line on its h1. */
+    @Test
+    fun `mobile header outside a world names the page in the centre, hidden from screen readers`() {
+        val html = render { appHeader(user = app.mcorg.test.fixtures.TestDataFactory.createTestTokenProfile(), pageName = "Worlds") }
+        val mobile = html.substring(html.indexOf("app-header__mobile"), html.indexOf("<dialog"))
+        assertContains(mobile, """<span class="app-header__world-name" aria-hidden="true">Worlds</span>""")
+    }
+
+    @Test
+    fun `inside a world the centre is the world, whatever the page's name`() {
+        val html = render { appHeader(worldName = "Creative", worldId = 7, pageName = "Settings") }
+        val mobile = html.substring(html.indexOf("app-header__mobile"))
+        assertContains(mobile, "Creative")
+        assertFalse(mobile.contains(">Settings<"))
+    }
+
+    @Test
+    fun `a heading whose title is in the header keeps its h1 and says so in a class`() {
+        val html = render { pageHeading("Worlds", "1 world", titleInHeader = true) }
+        assertContains(html, "page-heading page-heading--title-in-header")
+        assertContains(html, """<h1 class="page-heading__title">Worlds</h1>""")
+        assertContains(html, "1 world")
+    }
+
     @Test
     fun `mobile header on a page with a parent shows the back arrow instead of the mark`() {
         val html = render { appHeader(back = HeaderBack("/ideas", "Designs")) }

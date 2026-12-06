@@ -40,13 +40,14 @@ fun draftListPage(
     appHeader(
         user = user,
         back = HeaderBack("/ideas", "Designs"),
+        pageName = "My drafts",
         breadcrumbBlock = {
             link("Designs", "/ideas").current("My drafts")
         }
     )
     main {
         container {
-            pageHeading(title = "My drafts") {
+            pageHeading(title = "My drafts", titleInHeader = true) {
                 linkButton(ButtonVariant.PRIMARY) {
                     href = "#"
                     attributes["hx-post"] = "/ideas/create"

@@ -71,13 +71,14 @@ fun adminPage(
     appHeader(
         user = currentUser,
         back = HeaderBack("/profile", "Profile"),
+        pageName = "Admin",
         breadcrumbBlock = {
             link("Profile", "/profile").current("Admin")
         }
     )
     main {
         container {
-            pageHeading(title = "Admin")
+            pageHeading(title = "Admin", titleInHeader = true)
             div("admin-page__sections") {
                 userManagementSection(users, totalUserCount, currentPage = 1)
                 worldManagementSection(worlds, totalWorldCount, currentPage = 1)

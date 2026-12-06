@@ -47,13 +47,14 @@ fun profilePage(user: TokenProfile, worlds: List<ProfileWorld> = emptyList()): S
 ) {
     appHeader(
         user = user,
+        pageName = user.minecraftUsername,
         breadcrumbBlock = {
             current("Profile")
         }
     )
     main {
         container {
-            pageHeading(title = user.minecraftUsername)
+            pageHeading(title = user.minecraftUsername, titleInHeader = true)
             div("profile-page__sections") {
                 worldsSection(worlds)
                 if (user.isSuperAdmin) adminSection()
