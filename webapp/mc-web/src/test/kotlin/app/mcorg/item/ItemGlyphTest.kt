@@ -72,6 +72,31 @@ class ItemGlyphTest {
         assertTrue(ItemGlyph.isRenderable("minecraft:zorkmid"), "an unknown id is still a real item")
     }
 
+    /**
+     * MCO-713. The snapshot above is 26.2, so it cannot see 26.4's items; these are the 28 ids
+     * 26.4-rc-1's registry adds over 26.3. Remove this once the snapshot is refreshed past 26.4.
+     */
+    @Test
+    fun `every item 26_4 adds resolves to a glyph`() {
+        val added = listOf(
+            "brittle_ice", "calcite_pillar", "calcite_slab", "calcite_stairs", "calcite_wall",
+            "chiseled_packed_ice", "chiseled_soulshale", "frostbite_spawn_egg", "ice_ball",
+            "ice_crystal", "icicle", "music_disc_flurry", "packed_ice_brick_slab",
+            "packed_ice_brick_stairs", "packed_ice_brick_wall", "packed_ice_bricks", "polished_calcite",
+            "polished_calcite_brick_slab", "polished_calcite_brick_stairs", "polished_calcite_brick_wall",
+            "polished_calcite_bricks", "polished_calcite_slab", "polished_calcite_stairs",
+            "polished_calcite_wall", "snow_brick_slab", "snow_brick_stairs", "snow_brick_wall", "snow_bricks",
+        ).map { "minecraft:$it" }
+
+        assertEquals(emptyList(), ItemGlyph.unmapped(added))
+        listOf("brittle_ice", "chiseled_packed_ice", "icicle", "ice_crystal").forEach {
+            assertEquals("ice", ItemGlyph.resolve(it)?.name, "$it is ice-cave ice")
+        }
+        assertEquals("mob-drop", ItemGlyph.resolve("ice_ball")?.name, "the Frostbite drops it; it is not a block")
+        assertEquals("stone", ItemGlyph.resolve("chiseled_soulshale")?.name)
+        assertEquals("slab", ItemGlyph.resolve("packed_ice_brick_slab")?.name, "shape still beats the ice rule")
+    }
+
     @Test
     fun `technical ids are excluded rather than reported as gaps`() {
         listOf("minecraft:air", "minecraft:water", "potted_cactus", "minecraft:piston_head")

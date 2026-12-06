@@ -136,11 +136,17 @@ object ItemGlyph {
                 "^farmland$|^dirt_path$|^moss_block$|^pale_moss_block$",
             "dirt",
         ),
-        rule("^ice$|^packed_ice$|^blue_ice$|^snow$|^snow_block$|^powder_snow$|^snowball$", "ice"),
+        rule(
+            "^ice$|^packed_ice$|^blue_ice$|^snow$|^snow_block$|^powder_snow$|^snowball$|" +
+                // 26.4's ice cave blocks: brittle ice, chiseled packed ice, and the icicle and
+                // ice crystal growths (MCO-713). The Frostbite's ice ball is a mob drop.
+                "^brittle_ice$|^chiseled_packed_ice$|^icicle$|^ice_crystal$",
+            "ice",
+        ),
         rule(
             "stone|cobblestone|deepslate|granite|diorite|andesite|tuff|calcite|basalt|blackstone|" +
                 "sandstone|prismarine|quartz|purpur|netherrack|obsidian|bedrock|magma_block|" +
-                "dripstone|^sponge$|^wet_sponge$|^cobweb$|^infested_|cinnabar|sulfur",
+                "dripstone|^sponge$|^wet_sponge$|^cobweb$|^infested_|cinnabar|sulfur|soulshale",
             "stone",
         ),
         // --- redstone ---
@@ -180,7 +186,7 @@ object ItemGlyph {
             "^bone$|^bone_meal$|^string$|^spider_eye$|^gunpowder$|^ender_pearl$|^ender_eye$|" +
                 "^blaze_powder$|^ghast_tear$|^slime_ball$|^magma_cream$|^phantom_membrane$|" +
                 "^rabbit_foot$|^rabbit_hide$|^leather$|^feather$|^ink_sac$|^glow_ink_sac$|" +
-                "^shulker_shell$|scute$|^nautilus_shell$|^dragon_breath$|^totem_of_undying$|" +
+                "^shulker_shell$|scute$|^nautilus_shell$|^dragon_breath$|^totem_of_undying$|^ice_ball$|" +
                 "^goat_horn$|^trial_key$|^ominous_trial_key$|^frogspawn$|^popped_chorus_fruit$|^sugar$",
             "mob-drop",
         ),
