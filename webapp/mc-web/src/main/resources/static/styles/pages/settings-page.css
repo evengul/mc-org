@@ -44,9 +44,12 @@
 }
 
 @media (max-width: 767px) {
+    /* `stretch`, not the desktop grid's `start`: a start-aligned row is as wide as its links and
+       pushes the whole page sideways, where a stretched one is the screen's width and scrolls. */
     .settings-layout--indexed {
         display: flex;
         flex-direction: column;
+        align-items: stretch;
         gap: var(--space-4);
     }
 
