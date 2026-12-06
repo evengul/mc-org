@@ -58,8 +58,9 @@ const val STORAGE_TRACKING_SECTION_ID = "project-storage-tracking"
 /**
  * A project's settings: what changes how the project behaves, rather than what it is.
  *
- * The name, state and location stay inline in the project's header, where they are edited often
- * and read every time. This page holds what is set once and then left alone (MCO-540), and the
+ * The name and location stay inline in the project's header, where they are edited often and read
+ * every time, and so do the state moves that are routine (Mark done, Resume, Reopen). Pause, Shelve
+ * and Decommission are here, where each can say what it does; their way back is in the header. This page holds what is set once and then left alone (MCO-540), and the
  * delete, which used to sit beside the name, one click from a mistake.
  */
 fun projectSettingsPage(user: TokenProfile, data: ProjectSettingsData): String = pageShell(
@@ -91,8 +92,8 @@ fun projectSettingsPage(user: TokenProfile, data: ProjectSettingsData): String =
                 ) {
                     storageTrackingSection(project.worldId, project.id, data.tracking)
                 }
-                // Neither is a danger zone: both are undone from the project's header, so the page
-                // asks for no confirmation and draws no warning (MCO-732).
+                // None of these is a danger zone: each is undone from the project's header, so the
+                // page asks for no confirmation and draws no warning (MCO-732).
                 if (canPause(project.state)) pauseSection(project)
                 if (project.state == ProjectState.DONE) {
                     decommissionSection(project, data.deletion.outputs)

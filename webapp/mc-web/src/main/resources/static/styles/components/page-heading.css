@@ -54,6 +54,11 @@
         margin-block-start: var(--space-3);
     }
 
+    /* Nothing left to show (Admin, Profile): no margin either, or it is an empty band. */
+    .page-heading--title-in-header:not(:has(.page-heading__meta, .page-heading__actions)) {
+        margin-block: 0;
+    }
+
     .page-heading--title-in-header .page-heading__title {
         position: absolute;
         width: 1px;
