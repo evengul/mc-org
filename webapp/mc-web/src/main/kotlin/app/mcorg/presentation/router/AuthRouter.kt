@@ -3,6 +3,7 @@ package app.mcorg.presentation.router
 import app.mcorg.pipeline.auth.handleGetSignIn
 import app.mcorg.pipeline.auth.handleDemoSignIn
 import app.mcorg.pipeline.auth.handleSignIn
+import app.mcorg.pipeline.auth.handleStartMicrosoftSignIn
 import app.mcorg.presentation.handler.*
 import app.mcorg.presentation.plugins.SeamRateLimit
 import app.mcorg.presentation.plugins.rateLimited
@@ -12,6 +13,11 @@ fun Route.authRouter() {
     // Not limited: a JWT check and a page, and AuthPlugin sends every signed-out request here.
     get("/sign-in") {
         call.handleGetSignIn()
+    }
+    // Not limited either: a random value, a cookie and a redirect. Mints the OAuth nonce on the
+    // click rather than on every render of the page above (MCO-437).
+    get("/sign-in/microsoft") {
+        call.handleStartMicrosoftSignIn()
     }
     get("/sign-out") {
         call.handleGetSignOut()

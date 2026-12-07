@@ -12,8 +12,11 @@ import com.github.tomakehurst.wiremock.junit5.WireMockTest
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.cookie
 import io.ktor.client.request.get
+import io.ktor.client.request.header
 import io.ktor.client.statement.bodyAsText
+import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.Url
 import io.ktor.http.setCookie
 import io.ktor.server.routing.route
 import io.ktor.server.testing.testApplication
@@ -24,6 +27,7 @@ import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.extension.ExtendWith
 import java.net.URLEncoder
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -196,25 +200,111 @@ class MicrosoftSignInIT {
         wireMock.verifyThat(0, WireMock.postRequestedFor(WireMock.urlEqualTo("/consumers/oauth2/v2.0/token")))
     }
 
+    // --- MCO-437: the nonce is minted on click, not on render ------------------------------------
+
     @Test
-    fun `the sign-in page issues a nonce cookie and puts its twin in the state`() = testApplication {
+    fun `the sign-in page sets no nonce cookie, and its button starts the sign-in`() = testApplication {
+        // Rendering used to mint the nonce. The cookie holds one value, so any later render — a
+        // second tab, a prefetch, an HTMX request AuthPlugin bounced here — replaced it, and the
+        // sign-in already under way at Microsoft came back to `invalid_state`.
         val client = createClient { followRedirects = false }
 
         routing { route("/auth") { authRouter() } }
 
-        val response = client.get("/auth/sign-in")
+        val response = client.get("/auth/sign-in?redirect_to=/worlds/4")
 
+        assertNull(
+            response.setCookie().find { it.name == OAUTH_STATE_COOKIE },
+            "rendering the sign-in page must not touch the nonce cookie",
+        )
+        val body = response.bodyAsText()
+        assertTrue(
+            body.contains("href=\"/auth/sign-in/microsoft?redirect_to=%2Fworlds%2F4\""),
+            "the button should go through the start route, carrying redirect_to",
+        )
+        assertFalse(body.contains("oauth2/v2.0/authorize"), "the page should not link to Microsoft itself")
+    }
+
+    @Test
+    fun `starting a sign-in issues a nonce cookie and sends its twin to Microsoft in state`() = testApplication {
+        val client = createClient { followRedirects = false }
+
+        routing { route("/auth") { authRouter() } }
+
+        val response = client.get("/auth/sign-in/microsoft?redirect_to=/worlds/4")
+
+        assertEquals(HttpStatusCode.Found, response.status)
         val nonceCookie = response.setCookie().find { it.name == OAUTH_STATE_COOKIE }
-        assertNotNull(nonceCookie, "sign-in should issue the nonce cookie")
+        assertNotNull(nonceCookie, "starting a sign-in should issue the nonce cookie")
         assertTrue(nonceCookie.value.isNotBlank(), "the nonce should not be empty")
         assertTrue(nonceCookie.httpOnly, "the nonce cookie must not be readable from JavaScript")
 
+        val location = Url(assertNotNull(response.headers["Location"]))
+        assertEquals("/consumers/oauth2/v2.0/authorize", location.encodedPath)
         // The same value has to reach Microsoft in `state`, or the callback can never match it.
-        val body = response.bodyAsText()
-        assertTrue(
-            body.contains(URLEncoder.encode("${nonceCookie.value}:", "UTF-8")),
-            "the sign-in URL should carry the cookie's nonce in its state parameter",
-        )
+        assertEquals("${nonceCookie.value}:/worlds/4", location.parameters["state"])
+    }
+
+    @Test
+    fun `a prefetch of the start route mints no nonce, and nothing caches the redirect`() = testApplication {
+        // Code review of MCO-437: a speculative load of the button's target — hover preloading,
+        // a link preview — would otherwise replace the cookie of a sign-in under way in another tab.
+        val client = createClient { followRedirects = false }
+
+        routing { route("/auth") { authRouter() } }
+
+        listOf("Sec-Purpose" to "prefetch", "Sec-Purpose" to "prefetch;prerender", "Purpose" to "prefetch").forEach { (name, value) ->
+            val prefetch = client.get("/auth/sign-in/microsoft") { header(name, value) }
+            assertEquals(HttpStatusCode.NoContent, prefetch.status, "$name: $value")
+            assertNull(prefetch.setCookie().find { it.name == OAUTH_STATE_COOKIE }, "$name: $value")
+            assertEquals("no-store", prefetch.headers[HttpHeaders.CacheControl], "$name: $value")
+        }
+
+        // The real click's redirect carries a one-off nonce, so it must not be cached either.
+        val click = client.get("/auth/sign-in/microsoft")
+        assertEquals("no-store", click.headers[HttpHeaders.CacheControl])
+    }
+
+    @Test
+    fun `starting a sign-in refuses an off-site redirect_to`() = testApplication {
+        val client = createClient { followRedirects = false }
+
+        routing { route("/auth") { authRouter() } }
+
+        val response = client.get("/auth/sign-in/microsoft?redirect_to=//evil.example")
+
+        val state = Url(assertNotNull(response.headers["Location"])).parameters["state"]
+        assertEquals("/", assertNotNull(state).substringAfter(':'))
+    }
+
+    @Test
+    fun `rendering the sign-in page again mid-flight does not break the sign-in`() = testApplication {
+        // The MCO-437 scenario end to end: start in one tab, render the page in another, finish
+        // the first. The browser is modelled by hand so every cookie it would hold is explicit.
+        val client = createClient { followRedirects = false }
+
+        routing { route("/auth") { authRouter() } }
+
+        stubMicrosoftTokenEndpoint()
+        stubXboxAuthEndpoint()
+        stubXstsAuthEndpoint()
+        stubMinecraftTokenEndpoint()
+        stubMinecraftProfileEndpoint()
+
+        val start = client.get("/auth/sign-in/microsoft?redirect_to=/worlds/4")
+        val nonce = assertNotNull(start.setCookie().find { it.name == OAUTH_STATE_COOKIE }).value
+        val state = assertNotNull(Url(assertNotNull(start.headers["Location"])).parameters["state"])
+
+        val secondRender = client.get("/auth/sign-in") { cookie(OAUTH_STATE_COOKIE, nonce) }
+        val cookieNow = secondRender.setCookie().find { it.name == OAUTH_STATE_COOKIE }?.value ?: nonce
+
+        val callback = client.get(
+            "/auth/oidc/microsoft-redirect?code=code123&state=${URLEncoder.encode(state, "UTF-8")}",
+        ) { cookie(OAUTH_STATE_COOKIE, cookieNow) }
+
+        assertEquals(HttpStatusCode.Found, callback.status)
+        assertEquals("/worlds/4", callback.headers["Location"])
+        assertNotNull(callback.setCookie().find { it.name == AUTH_COOKIE && it.value.isNotEmpty() })
     }
 
     /** A fixed nonce for tests, paired with [withNonceCookie]. */
