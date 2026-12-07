@@ -98,6 +98,31 @@ Uploads still pass through the app, because the type check needs the bytes:
 Object keys are `files/<stored_file.id>`. The id is a random UUID, so no key is ever built from
 user input.
 
+### The page's Content-Security-Policy
+
+`img-src` names the bucket endpoint's origin (`contentSecurityPolicy` in `HTTP.kt`), and only that
+one: without it the browser refuses every signed URL a page renders. A file that is not an image
+(a schematic download) is a navigation, which the policy does not cover.
+
+### Design images (MCO-645)
+
+A design carries a headpiece, the image the Designs card shows, and a gallery after it, up to
+`MAX_DESIGN_IMAGES` in all (`idea_image`, ordered by `position`; the first is the headpiece).
+
+- **The original is not kept.** The upload is checked with `FileKind.IMAGE.refusalFor` (the same
+  check `StoreFileStep` makes), then scaled by `DesignImageScaler` to two sizes, and both are
+  stored with `StoreFileStep`: a page size, at most 1600 px on its long side, and a 176 px square
+  for the card (88 CSS px at 2x, centre-cropped). JPEG, or PNG when the image has transparency.
+- **WebP** is read by TwelveMonkeys' `imageio-webp`, which registers itself with ImageIO; the JDK
+  reads PNG and JPEG only. Nothing is ever written as WebP.
+- **Off the call thread, one at a time.** Scaling runs on `ImageScalingDispatcher`
+  (`Dispatchers.Default`, parallelism 1), and the header's pixel count is checked before any pixel
+  is decoded, so a small file claiming 20,000 × 20,000 is refused without 1.6 GB of raster.
+- **Removing an image deletes both files**, after the row. So does deleting the design: the file
+  ids are read first, since the delete cascades to the rows.
+- **Images change at once**, through `/designs/{id}/images`, not with the form's Save; a design
+  that has not been saved yet has nowhere to put one, and its form says so.
+
 ### Cost
 
 R2's free tier covers 10 GB-month of storage, 1 million writes and 10 million reads a month.

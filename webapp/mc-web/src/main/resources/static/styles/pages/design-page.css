@@ -24,10 +24,13 @@
     display: contents;
 }
 
+.design-page__block--headpiece { order: 0; }
 .design-page__block--facts     { order: 1; }
 .design-page__block--import    { order: 2; }
 .design-page__block--makes     { order: 3; }
 .design-page__block--materials { order: 4; }
+/* Same order as materials and later in the main column, so it follows them on a phone too. */
+.design-page__block--gallery   { order: 4; }
 .design-page__block--reference { order: 5; }
 .design-page__block--sharing   { order: 6; }
 .design-page__block--comments  { order: 7; }
@@ -474,4 +477,60 @@
         min-width: 36px;
         height: 36px;
     }
+}
+
+/* A design's images (MCO-645). The headpiece fills the column; on a phone the board gives it a
+   180 px band, cropped to the middle. On desktop it shows whole, up to a height that leaves the
+   Makes table in view. */
+.design-image {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: var(--radius);
+    background: var(--bg-raised);
+}
+
+.design-page__block--headpiece .design-image {
+    height: 180px;
+    object-fit: cover;
+}
+
+@media (min-width: 1024px) {
+    .design-page__block--headpiece .design-image {
+        height: auto;
+        max-height: 480px;
+        object-fit: contain;
+        object-position: left top;
+    }
+}
+
+.design-gallery {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    padding-top: var(--space-4);
+    border-top: 1px solid var(--border);
+}
+
+.design-gallery__title {
+    margin: 0;
+    font-family: var(--font-ui);
+    font-size: var(--text-base);
+    font-weight: 600;
+}
+
+.design-gallery__list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+}
+
+/* A phone screenshot is tall: shown whole, but never taller than a screen's worth. */
+.design-gallery__list .design-image {
+    width: auto;
+    max-width: 100%;
+    max-height: 480px;
 }

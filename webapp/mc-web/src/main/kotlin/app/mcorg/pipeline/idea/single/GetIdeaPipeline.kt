@@ -1,5 +1,7 @@
 package app.mcorg.pipeline.idea.single
 
+import app.mcorg.pipeline.idea.images.DesignImage
+import app.mcorg.pipeline.idea.images.GetDesignImagesStep
 import app.mcorg.domain.model.idea.Comment
 import app.mcorg.domain.model.idea.Idea
 import app.mcorg.domain.model.idea.IdeaProductionMode
@@ -58,6 +60,9 @@ suspend fun ApplicationCall.handleGetIdea(
         val itemIds = materials.map { it.itemId }.toSet() +
             productionModes.flatMap { it.rates.keys + it.requirements.keys }
         val items = GetItemFactsStep.run(itemIds)
+        // IdeaVisibilityPlugin has already decided this reader may see the design, which is what
+        // lets the page sign its image URLs (MCO-645).
+        val images = GetDesignImagesStep.run(ideaId)
 
         // What only a signed-in reader, or only the owner, sees. Signed out neither is read: the
         // page names no world and counts no imports (MCO-691).
@@ -74,7 +79,11 @@ suspend fun ApplicationCall.handleGetIdea(
         val canManage = user != null && (isCreator || user.isSuperAdmin)
         val worldShares = if (canManage) GetWorldSharesStep.run(ideaId to idea.createdBy) else emptyList()
 
-        DesignPageData(idea, comments, materials, productionModes, items, importWorlds, runWorlds.isNotEmpty(), importedProjects, worldShares, importLimitedToShares = sharedWorldIds != null)
+        DesignPageData(
+            idea, comments, materials, productionModes, items, importWorlds, runWorlds.isNotEmpty(), importedProjects, worldShares,
+            importLimitedToShares = sharedWorldIds != null,
+            images = images,
+        )
     }
 }
 
@@ -94,6 +103,8 @@ data class DesignPageData(
     val worldShares: List<WorldShare> = emptyList(),
     /** Whether [importWorlds] was narrowed to the worlds the design is shared with (MCO-774). */
     val importLimitedToShares: Boolean = false,
+    /** Headpiece first, then the gallery (MCO-645). */
+    val images: List<DesignImage> = emptyList(),
 )
 
 /** One line of an idea's material list. [name] is null when the item is not in the ingested catalog. */

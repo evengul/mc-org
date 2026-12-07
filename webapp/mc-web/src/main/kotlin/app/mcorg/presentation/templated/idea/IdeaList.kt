@@ -19,6 +19,7 @@ import app.mcorg.presentation.templated.dsl.itemName
 import app.mcorg.presentation.templated.dsl.linkButton
 import app.mcorg.presentation.templated.dsl.pages.ratePerHourText
 import app.mcorg.presentation.templated.utils.label
+import app.mcorg.storage.FileStorage
 import io.ktor.http.encodeURLParameter
 import kotlinx.html.*
 
@@ -119,42 +120,61 @@ internal fun searchSummary(view: DesignLibraryView.Search, query: String): Strin
  * since it is what the reader asked about.
  */
 private fun FlowContent.designRow(design: DesignSummary, madeItem: DesignOutput?) {
-    a(href = Link.Ideas.single(design.id), classes = "design-row") {
-        span("design-row__head") {
-            span("design-row__name") { +design.name }
-            // Only the owner is ever shown an unshared private design (MCO-291), so this says which
-            // of theirs nobody else can see. Muted text, not a badge (MCO-659 rule 2).
-            if (design.visibility == IdeaVisibility.PRIVATE && design.sharedWith.isEmpty()) {
-                span("design-row__vis") { +"Private" }
-            }
-        }
-        // The worlds it is shared with (MCO-774): all of them for its owner, the reader's own for
-        // anyone else. A line of its own, since world names have no length limit and beside the
-        // name they squeeze it to a sliver on a phone.
-        if (design.visibility == IdeaVisibility.PRIVATE && design.sharedWith.isNotEmpty()) {
-            span("design-row__vis design-row__vis--worlds") { +"Shared with ${design.sharedWith.joinToString(", ")}" }
-        }
-        span("design-row__meta") {
-            // A version range or a credit nobody has given yet is left out, not guessed (MCO-640).
-            +listOfNotNull(design.category.label(), design.versionRange?.short(), design.author?.creditPhrase())
-                .joinToString(" · ")
-        }
-        if (madeItem != null) {
-            span("design-row__makes") { output(madeItem) }
+    val image = design.headpieceCardFileId
+    // With a headpiece the row is the board's image row (MCO-743 board 4): the thumbnail beside
+    // the text. Without one it is the plain row, so the shelf keeps its rhythm either way.
+    a(href = Link.Ideas.single(design.id), classes = if (image == null) "design-row" else "design-row design-row--image") {
+        if (image == null) {
+            designRowText(design, madeItem)
         } else {
-            design.makesLine()?.let { makes(it) }
-        }
-        // A sum, so a plain count (MCO-707 rule 3). A design with no base list says nothing.
-        if (design.materialCount > 0) {
-            span("design-row__size") {
-                +"${formatPlainCount(design.materialCount.toLong())} ${if (design.materialCount == 1) "material" else "materials"}"
-                +" · ${formatPlainCount(design.itemCount)} ${if (design.itemCount == 1L) "item" else "items"}"
+            // Signed only here, after GetDesignSummariesStep kept to what this viewer may see.
+            img(classes = "design-row__thumb") {
+                src = FileStorage.signedUrl(image)
+                alt = ""
+                attributes["width"] = "88"
+                attributes["height"] = "88"
+                attributes["loading"] = "lazy"
             }
+            span("design-row__body") { designRowText(design, madeItem) }
         }
     }
 }
 
-private fun A.makes(line: MakesLine) {
+private fun FlowOrPhrasingContent.designRowText(design: DesignSummary, madeItem: DesignOutput?) {
+    span("design-row__head") {
+        span("design-row__name") { +design.name }
+        // Only the owner is ever shown an unshared private design (MCO-291), so this says which
+        // of theirs nobody else can see. Muted text, not a badge (MCO-659 rule 2).
+        if (design.visibility == IdeaVisibility.PRIVATE && design.sharedWith.isEmpty()) {
+            span("design-row__vis") { +"Private" }
+        }
+    }
+    // The worlds it is shared with (MCO-774): all of them for its owner, the reader's own for
+    // anyone else. A line of its own, since world names have no length limit and beside the
+    // name they squeeze it to a sliver on a phone.
+    if (design.visibility == IdeaVisibility.PRIVATE && design.sharedWith.isNotEmpty()) {
+        span("design-row__vis design-row__vis--worlds") { +"Shared with ${design.sharedWith.joinToString(", ")}" }
+    }
+    span("design-row__meta") {
+        // A version range or a credit nobody has given yet is left out, not guessed (MCO-640).
+        +listOfNotNull(design.category.label(), design.versionRange?.short(), design.author?.creditPhrase())
+            .joinToString(" · ")
+    }
+    if (madeItem != null) {
+        span("design-row__makes") { output(madeItem) }
+    } else {
+        design.makesLine()?.let { makes(it) }
+    }
+    // A sum, so a plain count (MCO-707 rule 3). A design with no base list says nothing.
+    if (design.materialCount > 0) {
+        span("design-row__size") {
+            +"${formatPlainCount(design.materialCount.toLong())} ${if (design.materialCount == 1) "material" else "materials"}"
+            +" · ${formatPlainCount(design.itemCount)} ${if (design.itemCount == 1L) "item" else "items"}"
+        }
+    }
+}
+
+private fun FlowOrPhrasingContent.makes(line: MakesLine) {
     span("design-row__makes") {
         span("design-row__makes-label") { +"Makes" }
         when (line) {

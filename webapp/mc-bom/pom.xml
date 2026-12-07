@@ -50,6 +50,8 @@
         <flyway.version>13.13.0</flyway.version>
         <wiremock.version>3.13.2</wiremock.version>
         <mockk.version>1.14.12</mockk.version>
+        <!-- Design images (MCO-645): the JDK's ImageIO has no WebP reader. -->
+        <twelvemonkeys.version>3.15.3</twelvemonkeys.version>
         <!-- mockk's transitive ByteBuddy historically lagged (1.13.13 pinned 1.10.9,
              which cannot instrument classes on JVM 21 — mockk then mocked Ktor calls as
              null). Force a current ByteBuddy. 1.18.10 covers Java 8-25, so the eventual
@@ -105,6 +107,11 @@
             </dependency>
 
             <!-- ============ Libraries without an upstream BOM ============ -->
+            <dependency>
+                <groupId>com.twelvemonkeys.imageio</groupId>
+                <artifactId>imageio-webp</artifactId>
+                <version>${twelvemonkeys.version}</version>
+            </dependency>
             <!-- kotlinx-serialization publishes no BOM; pin core + json together.
                  Pinned here so the whole reactor uses one version (Ktor otherwise
                  drags serialization-core down to an older transitive version). -->
