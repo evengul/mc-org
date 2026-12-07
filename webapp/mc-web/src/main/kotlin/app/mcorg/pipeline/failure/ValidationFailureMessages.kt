@@ -5,7 +5,7 @@ package app.mcorg.pipeline.failure
  * idea form's callout, or in the alert that stands in for a missing slot.
  *
  * The label comes from the parameter name, so `farmName` reads "Farm name" and
- * `categoryData.size.width` reads "Size › width". A [ValidationFailure.CustomValidation] carries
+ * `categoryData.specs.key[]` reads "Specs › key". A [ValidationFailure.CustomValidation] carries
  * its own sentence and is shown as written.
  */
 fun ValidationFailure.userMessage(): String {

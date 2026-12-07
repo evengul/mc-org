@@ -14,10 +14,24 @@ import app.mcorg.presentation.templated.dsl.SearchableSelectOption
  * - Search and filter UI generation
  *
  * **Deliberately loose (MCO-204).** Every category keeps only the handful of fields that are
- * universal, genuinely filterable, or consumed by the product (item requirements, size, version).
- * Everything else goes in the free-form [specs] block. Promote a spec to a first-class typed
- * field when it shows up consistently in real submissions — not before. Designing a tight schema
- * from a handful of hand-entered ideas is guessing, and guessing costs import speed.
+ * genuinely filterable — today, the select that says what kind of design it is (FARM has none;
+ * BUILD adds materials). Everything else goes in the free-form [specs] block. The rule runs both
+ * ways:
+ *
+ * - **Promote** a spec to a first-class typed field when it shows up consistently in real
+ *   submissions — not before. Designing a tight schema from a handful of hand-entered ideas is
+ *   guessing, and guessing costs import speed.
+ * - **Demote** a typed field that real submissions never earned: nothing reads it, it is rarely
+ *   filled, or [specs] already says it as well. Size and the tileable / directional / AFK-able
+ *   toggles went this way (MCO-440). Nothing read size, and a boolean with a `false` default
+ *   made every idea claim "no" whether or not its author was asked, so its filter matched
+ *   unfilled ideas rather than answers. A promoted boolean needs a third state (unknown), or it
+ *   repeats that.
+ *
+ * A demoted field's key stays in old rows' `category_data` and is ignored: everything here reads
+ * category data through the schema, so a key it no longer defines is neither shown nor filtered
+ * on. No migration deletes it, which keeps a demotion reversible by putting the field back; the
+ * form rebuilds category data from the schema, so the key goes when that design is next saved.
  *
  * Note that name, description, author, labels, difficulty and version range live on the Idea
  * itself — never duplicate them here.
@@ -50,48 +64,11 @@ object IdeaCategorySchemas {
         helpText = "Comma-separated URLs"
     }
 
-    /**
-     * Optional footprint. Sub-fields are optional too, so a partially known size still saves.
-     */
-    private fun IdeaCategorySchemaBuilder.sizeField() = structField("size") {
-        label = "Size (X × Y × Z)"
-        fields {
-            numberField("x") { label = "X dimension" }
-            numberField("y") { label = "Y dimension" }
-            numberField("z") { label = "Z dimension" }
-        }
-    }
-
-    private fun IdeaCategorySchemaBuilder.tileable() = booleanField("tileable") {
-        label = "Tileable"
-        filterable = true
-        defaultValue = false
-    }
-
-    private fun IdeaCategorySchemaBuilder.directional() = booleanField("directional") {
-        label = "Directional"
-        filterable = true
-        defaultValue = false
-        helpText = "Must face a specific direction"
-    }
-
     val FARM = ideaCategory(IdeaCategory.FARM) {
-        sizeField()
-
         // Production moved out of category data entirely (MCO-412): it is relational now, and it
         // belongs to any idea rather than to the FARM category — a mob farm inside a storage build
         // produces too. The form renders it from its own section; leaving the field here as well
         // would offer two places to type the same number into two different stores.
-
-        tileable()
-        directional()
-
-        booleanField("afkable") {
-            label = "AFK-able"
-            filterable = true
-            defaultValue = false
-            helpText = "Can be used while AFK"
-        }
 
         specs()
         references()
@@ -118,10 +95,6 @@ object IdeaCategorySchemas {
             )
         }
 
-        sizeField()
-        tileable()
-        directional()
-
         specs()
         references()
     }
@@ -146,10 +119,6 @@ object IdeaCategorySchemas {
             )
         }
 
-        sizeField()
-        tileable()
-        directional()
-
         specs()
         references()
     }
@@ -168,10 +137,6 @@ object IdeaCategorySchemas {
                 SearchableSelectOption(value = "other", label = "Other"),
             )
         }
-
-        sizeField()
-        tileable()
-        directional()
 
         specs()
         references()
@@ -194,10 +159,6 @@ object IdeaCategorySchemas {
             )
         }
 
-        sizeField()
-        tileable()
-        directional()
-
         specs()
         references()
     }
@@ -216,17 +177,11 @@ object IdeaCategorySchemas {
             )
         }
 
-        sizeField()
-        tileable()
-        directional()
-
         specs()
         references()
     }
 
     val BUILD = ideaCategory(IdeaCategory.BUILD) {
-        sizeField()
-
         selectField("buildStyle") {
             label = "Build style"
             filterable = true

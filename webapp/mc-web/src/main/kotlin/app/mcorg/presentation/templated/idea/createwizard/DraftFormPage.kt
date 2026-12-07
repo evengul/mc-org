@@ -122,7 +122,7 @@ private fun FlowContent.draftFormContent(
             draftCategorySelect(draft)
         }
 
-        optionalSection("Design details", "Size, and anything else measurable") {
+        optionalSection("Design details", "Specs, and where the design came from") {
             draftCategorySchemaFields(draft)
         }
 

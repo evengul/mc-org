@@ -49,40 +49,6 @@ class ValidateIdeaCategoryDataStepTest {
         }
     }
 
-    // --- Booleans ---
-
-    @Test
-    fun `boolean field with true returns success`() {
-        val params = createParameters("categoryData.afkable" to listOf("true"))
-        val step = ValidateIdeaCategoryDataStep(IdeaCategory.FARM)
-
-        val result = TestUtils.executeAndAssertSuccess(step, params)
-
-        assertEquals(CategoryValue.BooleanValue(true), result["afkable"])
-    }
-
-    @Test
-    fun `boolean field with on returns success as true`() {
-        val params = createParameters("categoryData.tileable" to listOf("on"))
-        val step = ValidateIdeaCategoryDataStep(IdeaCategory.FARM)
-
-        val result = TestUtils.executeAndAssertSuccess(step, params)
-
-        assertEquals(CategoryValue.BooleanValue(true), result["tileable"])
-    }
-
-    @Test
-    fun `boolean field with invalid value returns failure`() {
-        val params = createParameters("categoryData.afkable" to listOf("maybe"))
-        val step = ValidateIdeaCategoryDataStep(IdeaCategory.FARM)
-
-        val result = TestUtils.executeAndAssertFailure(step, params)
-
-        assertTrue(result.any {
-            it is ValidationFailure.InvalidFormat && it.message?.contains("Boolean value expected") == true
-        })
-    }
-
     // --- Selects ---
 
     @Test
@@ -153,66 +119,6 @@ class ValidateIdeaCategoryDataStepTest {
 
         val materials = assertIs<CategoryValue.MultiSelectValue>(result["materials"]).values
         assertEquals(setOf("Stone", "Glass"), materials)
-    }
-
-    // --- Size struct (optional, including its sub-fields) ---
-
-    @Test
-    fun `struct field with all sub-values returns success`() {
-        val params = createParameters(
-            "categoryData.size.x" to listOf("16"),
-            "categoryData.size.y" to listOf("10"),
-            "categoryData.size.z" to listOf("16")
-        )
-        val step = ValidateIdeaCategoryDataStep(IdeaCategory.FARM)
-
-        val result = TestUtils.executeAndAssertSuccess(step, params)
-
-        val size = assertIs<CategoryValue.MapValue>(result["size"]).value
-        assertEquals(CategoryValue.IntValue(16), size["x"])
-        assertEquals(CategoryValue.IntValue(10), size["y"])
-        assertEquals(CategoryValue.IntValue(16), size["z"])
-    }
-
-    @Test
-    fun `struct field keeps the sub-values that were provided`() {
-        val params = createParameters(
-            "categoryData.size.x" to listOf("16"),
-            "categoryData.size.y" to listOf(""),
-            "categoryData.size.z" to listOf("")
-        )
-        val step = ValidateIdeaCategoryDataStep(IdeaCategory.FARM)
-
-        val result = TestUtils.executeAndAssertSuccess(step, params)
-
-        val size = assertIs<CategoryValue.MapValue>(result["size"]).value
-        assertEquals(mapOf<String, CategoryValue>("x" to CategoryValue.IntValue(16)), size)
-    }
-
-    @Test
-    fun `struct field with no sub-values is omitted entirely`() {
-        val params = createParameters(
-            "categoryData.size.x" to listOf(""),
-            "categoryData.size.y" to listOf(""),
-            "categoryData.size.z" to listOf("")
-        )
-        val step = ValidateIdeaCategoryDataStep(IdeaCategory.FARM)
-
-        val result = TestUtils.executeAndAssertSuccess(step, params)
-
-        assertNull(result["size"])
-    }
-
-    @Test
-    fun `number sub-field with non-integer returns failure`() {
-        val params = createParameters("categoryData.size.x" to listOf("not-a-number"))
-        val step = ValidateIdeaCategoryDataStep(IdeaCategory.FARM)
-
-        val result = TestUtils.executeAndAssertFailure(step, params)
-
-        assertTrue(result.any {
-            it is ValidationFailure.InvalidFormat && it.parameterName == "categoryData.size.x"
-        })
     }
 
     // --- Specs block: the free-form label -> value replacement for typed fields ---
@@ -290,7 +196,7 @@ class ValidateIdeaCategoryDataStepTest {
         assertNull(result["specs"])
     }
 
-    // --- Production rate: item -> rate, the one field the engine consumes ---
+    // --- References ---
 
     @Test
     fun `references parse as a comma-separated list`() {
@@ -319,11 +225,30 @@ class ValidateIdeaCategoryDataStepTest {
         assertContains(error.message, "Unknown field provided: playersRequired")
     }
 
+    /** MCO-440 demoted these; the form no longer renders them, so a post carrying one is stale. */
+    @Test
+    fun `demoted fields return unknown field failures`() {
+        val params = createParameters(
+            "categoryData.size.x" to listOf("16"),
+            "categoryData.tileable" to listOf("true"),
+            "categoryData.directional" to listOf("true"),
+            "categoryData.afkable" to listOf("true"),
+        )
+        val step = ValidateIdeaCategoryDataStep(IdeaCategory.FARM)
+
+        val result = TestUtils.executeAndAssertFailure(step, params)
+
+        assertEquals(
+            setOf("size", "tileable", "directional", "afkable").map { "Unknown field provided: $it" }.toSet(),
+            result.map { assertIs<ValidationFailure.CustomValidation>(it).message }.toSet()
+        )
+    }
+
     @Test
     fun `unknown field returns failure`() {
         val params = createParameters(
             "categoryData.unknownField" to listOf("some value"),
-            "categoryData.afkable" to listOf("true")
+            "categoryData.references" to listOf("https://youtu.be/abc")
         )
         val step = ValidateIdeaCategoryDataStep(IdeaCategory.FARM)
 
@@ -339,14 +264,13 @@ class ValidateIdeaCategoryDataStepTest {
         val params = createParameters(
             "title" to listOf("Iron Farm"),
             "description" to listOf("A simple iron farm"),
-            "categoryData.afkable" to listOf("true")
+            "categoryData.references" to listOf("https://youtu.be/abc")
         )
         val step = ValidateIdeaCategoryDataStep(IdeaCategory.FARM)
 
         val result = TestUtils.executeAndAssertSuccess(step, params)
 
-        assertEquals(1, result.size)
-        assertEquals(CategoryValue.BooleanValue(true), result["afkable"])
+        assertEquals(setOf("references"), result.keys)
     }
 
     @Test
@@ -383,12 +307,6 @@ class ValidateIdeaCategoryDataStepTest {
     @Test
     fun `a fully blank form stores nothing`() {
         val params = ParametersBuilder().apply {
-            append("categoryData.size.x", "")
-            append("categoryData.size.y", "")
-            append("categoryData.size.z", "")
-            append("categoryData.tileable", "")
-            append("categoryData.directional", "")
-            append("categoryData.afkable", "")
             append("categoryData.specs.key[]", "")
             append("categoryData.specs.value[]", "")
             append("categoryData.references", "")
@@ -403,25 +321,21 @@ class ValidateIdeaCategoryDataStepTest {
     @Test
     fun `all validation failures are collected before returning`() {
         val params = createParameters(
-            "categoryData.size.x" to listOf("not-a-number"),
             "categoryData.storageType" to listOf("invalid-option"),
-            "categoryData.tileable" to listOf("maybe")
+            "categoryData.specs.key[]" to listOf("Villagers", "Golems"),
+            "categoryData.specs.value[]" to listOf("3")
         )
         val step = ValidateIdeaCategoryDataStep(IdeaCategory.STORAGE)
 
         val result = TestUtils.executeAndAssertFailure(step, params)
 
-        assertEquals(3, result.size)
+        assertEquals(2, result.size)
+        assertTrue(result.none { it is ValidationFailure.CustomValidation && it.message?.startsWith("Unknown field") == true })
     }
 
     @Test
     fun `a complete farm submission is decoded`() {
         val params = createParameters(
-            "categoryData.size.x" to listOf("10"),
-            "categoryData.size.y" to listOf("20"),
-            "categoryData.size.z" to listOf("30"),
-            "categoryData.tileable" to listOf("true"),
-            "categoryData.afkable" to listOf("true"),
             "categoryData.specs.key[]" to listOf("Villagers"),
             "categoryData.specs.value[]" to listOf("3"),
             "categoryData.references" to listOf("https://youtu.be/abc")
@@ -431,12 +345,11 @@ class ValidateIdeaCategoryDataStepTest {
         val result = TestUtils.executeAndAssertSuccess(step, params)
 
         assertEquals(
-            // productionRate left the schema in MCO-412 — production is relational now.
-            setOf("size", "tileable", "afkable", "specs", "references"),
+            // productionRate left the schema in MCO-412 — production is relational now — and
+            // size and the toggles in MCO-440.
+            setOf("specs", "references"),
             result.keys
         )
-        val size = assertIs<CategoryValue.MapValue>(result["size"]).value
-        assertEquals(CategoryValue.IntValue(20), size["y"])
         val specs = assertIs<CategoryValue.MapValue>(result["specs"]).value
         assertEquals(CategoryValue.TextValue("3"), specs["Villagers"])
     }

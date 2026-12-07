@@ -9,7 +9,7 @@ class ValidationFailureMessagesTest {
     fun `a parameter name reads as words, first one capitalised`() {
         assertEquals("Farm name", fieldLabel("farmName"))
         assertEquals("Channel id", fieldLabel("channel_id"))
-        assertEquals("Size › width", fieldLabel("categoryData.size.width"))
+        assertEquals("Specs › key", fieldLabel("categoryData.specs.key[]"))
         assertEquals("Tags", fieldLabel("tags[]"))
         assertEquals("Team members › role", fieldLabel("teamMembers[0][role]"))
     }

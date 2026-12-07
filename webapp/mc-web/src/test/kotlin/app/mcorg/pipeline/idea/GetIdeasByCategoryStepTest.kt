@@ -120,33 +120,6 @@ class GetIdeasByCategoryStepTest : WithUser() {
         assertEquals("Iron Farm", result.value.items.first().name)
     }
 
-    @Test
-    fun `should filter by boolean category field`() = runBlocking {
-        // Given: Farm ideas with different afkable values
-        createTestIdea(
-            name = "AFK Iron Farm",
-            category = IdeaCategory.FARM,
-            categoryData = """{"afkable": {"type": "app.mcorg.domain.model.idea.schema.CategoryValue.BooleanValue", "value": true}, "specs": {"type": "app.mcorg.domain.model.idea.schema.CategoryValue.MapValue", "value": {"Normal": {"type": "app.mcorg.domain.model.idea.schema.CategoryValue.MapValue", "value": {"item.minecraft.golden_carrot": {"type": "app.mcorg.domain.model.idea.schema.CategoryValue.IntValue", "value": 5000}}}}}}"""
-        )
-        createTestIdea(
-            name = "Manual Iron Farm",
-            category = IdeaCategory.FARM,
-            categoryData = """{"afkable": {"type": "app.mcorg.domain.model.idea.schema.CategoryValue.BooleanValue", "value": false}, "specs": {"type": "app.mcorg.domain.model.idea.schema.CategoryValue.MapValue", "value": {"Normal": {"type": "app.mcorg.domain.model.idea.schema.CategoryValue.MapValue", "value": {"item.minecraft.golden_carrot": {"type": "app.mcorg.domain.model.idea.schema.CategoryValue.IntValue", "value": 5000}}}}}}"""
-        )
-
-        // When: Filtering for AFK-able farms
-        val filters = IdeaSearchFilters(
-            category = IdeaCategory.FARM,
-            categoryFilters = mapOf("afkable" to FilterValue.BooleanValue(true))
-        )
-        val result = SearchIdeasStep.process(filters)
-
-        // Then: Only AFK-able farm returned
-        assertTrue(result is Result.Success)
-        assertEquals(1, result.value.items.size)
-        assertEquals("AFK Iron Farm", result.value.items.first().name)
-    }
-
     /**
      * The slim schema has no filterable numeric field yet — a numeric spec gets promoted to one
      * once real submissions justify it. This covers the SQL builder's range branch in the
@@ -299,7 +272,7 @@ class GetIdeasByCategoryStepTest : WithUser() {
             difficulty = IdeaDifficulty.END_GAME,
             ratingAverage = 4.5,
             // language=json
-            categoryData =  """{"specs": {"type": "app.mcorg.domain.model.idea.schema.CategoryValue.IntValue", "value": 5000}, "afkable": {"type": "app.mcorg.domain.model.idea.schema.CategoryValue.BooleanValue", "value": true}}"""
+            categoryData =  """{"specs": {"type": "app.mcorg.domain.model.idea.schema.CategoryValue.IntValue", "value": 5000}}"""
         )
 
         // When: Applying multiple filters
@@ -308,7 +281,6 @@ class GetIdeasByCategoryStepTest : WithUser() {
             difficulties = listOf(IdeaDifficulty.END_GAME),
             minRating = 4.5,
             categoryFilters = mapOf(
-                "afkable" to FilterValue.BooleanValue(true),
                 "specs" to FilterValue.NumberRange(1000.0, null)
             )
         )

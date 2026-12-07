@@ -68,18 +68,25 @@ class IdeaFilterParserTest {
         assertEquals("1.20.1", filters.minecraftVersion)
     }
 
+    /**
+     * MCO-440 demoted size and the three toggles. A bookmarked URL that still carries their
+     * filters is ignored, not an error — and the toggles must not reach the JSONB query, where
+     * they matched ideas nobody had filled in rather than ideas whose author said yes.
+     */
     @Test
-    fun `parse boolean category filter`() {
-        val params = parametersOf(
-            "category" to listOf("FARM"),
-            "categoryFilters[afkable]" to listOf("true")
-        )
-        val filters = IdeaFilterParser.parse(params)
+    fun `ignore the demoted tileable, directional and afkable filters`() {
+        IdeaCategory.entries.forEach { category ->
+            val params = parametersOf(
+                "category" to listOf(category.name),
+                "categoryFilters[afkable]" to listOf("true"),
+                "categoryFilters[tileable]" to listOf("true"),
+                "categoryFilters[directional]" to listOf("true"),
+                "categoryFilters[size_min]" to listOf("1"),
+            )
+            val filters = IdeaFilterParser.parse(params)
 
-        assertEquals(1, filters.categoryFilters.size)
-        val afkableFilter = filters.categoryFilters["afkable"]
-        assertTrue(afkableFilter is FilterValue.BooleanValue)
-        assertEquals(true, afkableFilter.value)
+            assertTrue(filters.categoryFilters.isEmpty(), "$category kept ${filters.categoryFilters}")
+        }
     }
 
     @Test
@@ -136,16 +143,16 @@ class IdeaFilterParserTest {
     fun `parse combined filters`() {
         val params = parametersOf(
             "query" to listOf("iron"),
-            "category" to listOf("FARM"),
+            "category" to listOf("BUILD"),
             "difficulty[]" to listOf("START_OF_GAME", "END_GAME"),
             "minRating" to listOf("4.0"),
-            "categoryFilters[afkable]" to listOf("true"),
-            "categoryFilters[tileable]" to listOf("true")
+            "categoryFilters[buildStyle]" to listOf("modern"),
+            "categoryFilters[materials][]" to listOf("Stone")
         )
         val filters = IdeaFilterParser.parse(params)
 
         assertEquals("iron", filters.query)
-        assertEquals(IdeaCategory.FARM, filters.category)
+        assertEquals(IdeaCategory.BUILD, filters.category)
         assertEquals(2, filters.difficulties.size)
         assertEquals(4.0, filters.minRating)
         assertEquals(2, filters.categoryFilters.size)
@@ -190,7 +197,7 @@ class IdeaFilterParserTest {
     @Test
     fun `ignore category filters when no category selected`() {
         val params = parametersOf(
-            "categoryFilters[afkable]" to listOf("true")
+            "categoryFilters[storageType]" to listOf("chest_hall")
         )
         val filters = IdeaFilterParser.parse(params)
 
