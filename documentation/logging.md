@@ -142,6 +142,43 @@ them before then: create the new token, `flyctl secrets set` it, and revoke the 
 When Axiom is unreachable or its MCP token has expired, `flyctl logs -a mcorg --no-tail` still
 reads the last lines from Fly directly.
 
+## Alerts
+
+Axiom monitors on the `mcorg` dataset are the only alerting Seam has. Fly's health check on
+`/test/ping` routes traffic and restarts machines, and tells nobody. Every monitor sends to one
+email notifier, **Seam alerts**, at `alerts@seam.gg`, which a Cloudflare Email Routing rule on
+`seam.gg` forwards to the owner. Set up in MCO-344.
+
+| Monitor | Type | Fires when |
+|---------|------|------------|
+| Ingest: no success line in 26 h | Threshold, every 30 min over 1560 min, below 1 | `Server-files ingestion completed successfully` has not been logged for 26 h |
+| Ingest: run failed or lock stuck | Match event | a line has `Server-files ingestion failed`, `Unexpected error during server-files ingestion` or `looks stuck` |
+| Ingest: version has items with no Seam glyph | Match event, low priority | an `unmappedItemCount=N` summary line has N > 0 (MCO-713) |
+
+The first monitor is the one that matters. It catches every way the nightly ingest can go wrong,
+including the ones nothing logs: a run that never fired, a process that hung past the watchdog, or a
+shipper that stopped delivering (an expired token, a crashed `mcorg-log-shipper`). So when it fires,
+first check whether *any* `mcorg` lines are reaching Axiom. Then check
+`flyctl machine status <ingest-scheduler id> -a mcorg` for the exit code, and the
+`minecraft_version_ingestion` ledger for the version marked `FAILED`. The second monitor reports the
+same failures as soon as the line is written, and the stuck-lock line names the
+`pg_terminate_backend` call that recovers it. The ingest exits 0 when the version list has nothing
+new, and it still logs the success line, so a quiet night does not fire it.
+
+Three facts about these lines, measured on 2026-12-07:
+
+- **The ingest machine has no process group.** Its `fly.app.process_group` is empty, while the web
+  machine's is `app`. Filter on `message`, never on the process group, or the monitor sees nothing.
+- **Every deploy runs an ingest.** `prod.yml` recreates `ingest-scheduler`, a new machine starts at
+  once, and Fly's `daily` schedule then counts from that moment. So the run time drifts with
+  deploys. The 26 h window does not depend on it.
+- **An empty window counts as 0.** On an events dataset, `count()` over no matches is 0 rather than
+  "no data", so "below 1" fires without `alertOnNoData`. A test monitor proved this, and proved
+  delivery, before it was deleted.
+
+A monitor created before its first matching line exists, or whose first run is aligned to a time
+before that line, fires once on creation and resolves on the next run.
+
 ## Retention
 
 **30 days**, set on the Axiom dataset when it was created (MCO-343). With usernames and UUIDs in
