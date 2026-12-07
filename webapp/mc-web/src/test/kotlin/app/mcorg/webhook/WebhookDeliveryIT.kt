@@ -134,8 +134,8 @@ class WebhookDeliveryIT : WithUser() {
         val ids = (1..20).map { insertDelivery(subId) }.toSet()
 
         val (first, second) = runBlocking {
-            val a = async { WebhookStore.claimDueDeliveries(WebhookDeliveryPoller.MAX_ATTEMPTS) }
-            val b = async { WebhookStore.claimDueDeliveries(WebhookDeliveryPoller.MAX_ATTEMPTS) }
+            val a = async { WebhookStore.claimDueDeliveries(WebhookDeliveryPoller.MAX_ATTEMPTS).getOrThrow() }
+            val b = async { WebhookStore.claimDueDeliveries(WebhookDeliveryPoller.MAX_ATTEMPTS).getOrThrow() }
             a.await() to b.await()
         }
 
@@ -158,8 +158,8 @@ class WebhookDeliveryIT : WithUser() {
         val subId = insertSubscription(worldId, wm.httpBaseUrl + "/hook", "x", """["*"]""")
         insertDelivery(subId)
 
-        val first = runBlocking { WebhookStore.claimDueDeliveries(WebhookDeliveryPoller.MAX_ATTEMPTS) }
-        val second = runBlocking { WebhookStore.claimDueDeliveries(WebhookDeliveryPoller.MAX_ATTEMPTS) }
+        val first = runBlocking { WebhookStore.claimDueDeliveries(WebhookDeliveryPoller.MAX_ATTEMPTS).getOrThrow() }
+        val second = runBlocking { WebhookStore.claimDueDeliveries(WebhookDeliveryPoller.MAX_ATTEMPTS).getOrThrow() }
 
         assertEquals(1, first.size, "the first poll should claim the row")
         assertTrue(second.isEmpty(), "a claimed row must not be handed out again inside the lease")
@@ -173,12 +173,12 @@ class WebhookDeliveryIT : WithUser() {
         val subId = insertSubscription(worldId, wm.httpBaseUrl + "/hook", "x", """["*"]""")
         val deliveryId = insertDelivery(subId)
 
-        runBlocking { WebhookStore.claimDueDeliveries(WebhookDeliveryPoller.MAX_ATTEMPTS) }
-        assertTrue(runBlocking { WebhookStore.claimDueDeliveries(WebhookDeliveryPoller.MAX_ATTEMPTS) }.isEmpty())
+        runBlocking { WebhookStore.claimDueDeliveries(WebhookDeliveryPoller.MAX_ATTEMPTS).getOrThrow() }
+        assertTrue(runBlocking { WebhookStore.claimDueDeliveries(WebhookDeliveryPoller.MAX_ATTEMPTS).getOrThrow() }.isEmpty())
 
         ageClaim(deliveryId, minutes = 10)
 
-        val reclaimed = runBlocking { WebhookStore.claimDueDeliveries(WebhookDeliveryPoller.MAX_ATTEMPTS) }
+        val reclaimed = runBlocking { WebhookStore.claimDueDeliveries(WebhookDeliveryPoller.MAX_ATTEMPTS).getOrThrow() }
         assertEquals(listOf(deliveryId), reclaimed.map { it.id })
     }
 
@@ -201,20 +201,20 @@ class WebhookDeliveryIT : WithUser() {
         // strand, so it deliberately does not spend an attempt.
         assertEquals(
             listOf(deliveryId),
-            runBlocking { WebhookStore.claimDueDeliveries(WebhookDeliveryPoller.MAX_ATTEMPTS) }.map { it.id },
+            runBlocking { WebhookStore.claimDueDeliveries(WebhookDeliveryPoller.MAX_ATTEMPTS).getOrThrow() }.map { it.id },
         )
 
         // Every reclaim after that does spend one.
         repeat(WebhookDeliveryPoller.MAX_ATTEMPTS) { strand ->
             ageClaim(deliveryId, minutes = 10)
-            val reclaimed = runBlocking { WebhookStore.claimDueDeliveries(WebhookDeliveryPoller.MAX_ATTEMPTS) }
+            val reclaimed = runBlocking { WebhookStore.claimDueDeliveries(WebhookDeliveryPoller.MAX_ATTEMPTS).getOrThrow() }
             assertEquals(listOf(deliveryId), reclaimed.map { it.id }, "strand #$strand should still be reclaimable")
             assertEquals(strand + 1, deliveryStatus(subId).second, "strand #$strand should have spent an attempt")
         }
 
         ageClaim(deliveryId, minutes = 10)
         assertTrue(
-            runBlocking { WebhookStore.claimDueDeliveries(WebhookDeliveryPoller.MAX_ATTEMPTS) }.isEmpty(),
+            runBlocking { WebhookStore.claimDueDeliveries(WebhookDeliveryPoller.MAX_ATTEMPTS).getOrThrow() }.isEmpty(),
             "a row that has stranded MAX_ATTEMPTS times must stop being reclaimed",
         )
 
@@ -238,9 +238,9 @@ class WebhookDeliveryIT : WithUser() {
         val subId = insertSubscription(worldId, wm.httpBaseUrl + "/hook", "x", """["*"]""")
         val deliveryId = insertDelivery(subId)
 
-        runBlocking { WebhookStore.claimDueDeliveries(WebhookDeliveryPoller.MAX_ATTEMPTS) }   // poller A claims
+        runBlocking { WebhookStore.claimDueDeliveries(WebhookDeliveryPoller.MAX_ATTEMPTS).getOrThrow() }   // poller A claims
         ageClaim(deliveryId, minutes = 10)                                                    // A stalls past its lease
-        runBlocking { WebhookStore.claimDueDeliveries(WebhookDeliveryPoller.MAX_ATTEMPTS) }   // poller B reclaims
+        runBlocking { WebhookStore.claimDueDeliveries(WebhookDeliveryPoller.MAX_ATTEMPTS).getOrThrow() }   // poller B reclaims
         runBlocking { WebhookStore.markDelivered(listOf(deliveryId)) }                        // B succeeds
         assertEquals("DELIVERED", deliveryStatus(subId).first)
 
@@ -261,11 +261,11 @@ class WebhookDeliveryIT : WithUser() {
         val subId = insertSubscription(worldId, wm.httpBaseUrl + "/hook", "x", """["*"]""")
         insertDelivery(subId)
 
-        runBlocking { WebhookStore.claimDueDeliveries(WebhookDeliveryPoller.MAX_ATTEMPTS) }
+        runBlocking { WebhookStore.claimDueDeliveries(WebhookDeliveryPoller.MAX_ATTEMPTS).getOrThrow() }
 
         // No PENDING row remains, so the old query returned null here and the poller would have
         // slept until the once-a-day cleanup — a 24 hour delay on a webhook.
-        val next = runBlocking { WebhookStore.findNextScheduledDeliveryAt() }
+        val next = runBlocking { WebhookStore.findNextScheduledDeliveryAt().getOrThrow() }
         assertTrue(next != null, "an in-flight claim should still schedule a wake for its expiry")
     }
 
@@ -301,7 +301,7 @@ class WebhookDeliveryIT : WithUser() {
     fun `findNextScheduledDeliveryAt is null when the outbox is empty`() = runBlocking {
         // Fresh world, no subscription, no deliveries at all.
         createWorld("wh-empty")
-        assertEquals(null, WebhookStore.findNextScheduledDeliveryAt())
+        assertEquals(null, WebhookStore.findNextScheduledDeliveryAt().getOrThrow())
     }
 
     @Test
@@ -313,7 +313,7 @@ class WebhookDeliveryIT : WithUser() {
         val soonerAt = Instant.now().plusSeconds(30)
         setNextAttemptAt(insertDelivery(soonerSubId), soonerAt)
 
-        val next = runBlocking { WebhookStore.findNextScheduledDeliveryAt() }
+        val next = runBlocking { WebhookStore.findNextScheduledDeliveryAt().getOrThrow() }
 
         assertTrue(next != null && next.isBefore(soonerAt.plusSeconds(1)) && next.isAfter(soonerAt.minusSeconds(1)))
     }
@@ -325,7 +325,7 @@ class WebhookDeliveryIT : WithUser() {
         setNextAttemptAt(insertDelivery(subId), Instant.now().plusSeconds(30))
         deactivateSubscription(subId)
 
-        assertEquals(null, runBlocking { WebhookStore.findNextScheduledDeliveryAt() })
+        assertEquals(null, runBlocking { WebhookStore.findNextScheduledDeliveryAt().getOrThrow() })
     }
 
     @Test
@@ -339,7 +339,7 @@ class WebhookDeliveryIT : WithUser() {
         // One failure: rescheduled ~30s out (first-attempt backoff) -- this is the timestamp
         // `awaitNextWake` would wake the loop on, not a fixed 5s tick.
         assertEquals("PENDING" to 1, deliveryStatus(subId))
-        val afterFirstFailure = runBlocking { WebhookStore.findNextScheduledDeliveryAt() }
+        val afterFirstFailure = runBlocking { WebhookStore.findNextScheduledDeliveryAt().getOrThrow() }
         val expectedAt = Instant.now().plusSeconds(30)
         assertTrue(
             afterFirstFailure != null &&
@@ -359,14 +359,14 @@ class WebhookDeliveryIT : WithUser() {
         repeat(2) {
             setNextAttemptAt(ids.single(), Instant.now().minusSeconds(1))
             runBlocking {
-                WebhookStore.claimDueDeliveries(WebhookDeliveryPoller.MAX_ATTEMPTS)
+                WebhookStore.claimDueDeliveries(WebhookDeliveryPoller.MAX_ATTEMPTS).getOrThrow()
                 WebhookStore.failOrReschedule(ids, WebhookDeliveryPoller.MAX_ATTEMPTS, "boom")
             }
         }
 
         assertEquals("FAILED" to 3, deliveryStatus(subId))
         // Nothing left to schedule: the loop can now park indefinitely again.
-        assertEquals(null, runBlocking { WebhookStore.findNextScheduledDeliveryAt() })
+        assertEquals(null, runBlocking { WebhookStore.findNextScheduledDeliveryAt().getOrThrow() })
     }
 
     // --- helpers -------------------------------------------------------------
