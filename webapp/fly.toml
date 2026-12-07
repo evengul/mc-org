@@ -31,6 +31,9 @@ primary_region = 'arn'
   # compute after 300s idle and master runs ~530s active per day, so a database probe on a 30s
   # interval would pin it awake permanently. /test/ready exists for the dependency check and is
   # called on demand instead.
+  #
+  # The path must be auth-exempt (AUTH_EXEMPT_PATHS in AuthPlugin.kt), or the checker is redirected
+  # to sign-in and every machine is marked down. PingIT reads this file and fails if it is not.
   [[http_service.checks]]
     interval = "30s"
     timeout = "5s"

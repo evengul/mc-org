@@ -17,6 +17,7 @@ import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.extension.ExtendWith
+import java.io.File
 import java.sql.Connection
 import java.sql.SQLTransientConnectionException
 import kotlin.test.assertEquals
@@ -73,6 +74,33 @@ class PingIT {
         val response = createClient { followRedirects = false }.get("/test/ping")
 
         assertEquals(HttpStatusCode.OK, response.status)
+    }
+
+    /**
+     * The `path` of every `[[http_service.checks]]` in a Fly config. Module tests run from
+     * `webapp/mc-web`, so the tomls are one level up. A regex rather than a TOML parser: `path` is
+     * the only key of that name in either file, and the test below fails if that stops being true
+     * in a way that finds nothing.
+     */
+    private fun flyCheckPaths(file: String): List<String> =
+        File("../$file").readLines()
+            .mapNotNull { Regex("""^\s*path\s*=\s*["'](.+)["']\s*$""").find(it)?.groupValues?.get(1) }
+
+    @Test
+    fun `every path Fly health-checks answers 200 without authentication`() = testApplication {
+        // MCO-432. The test above pins /test/ping; this pins whatever fly.toml and dev.fly.toml
+        // actually point at. Repointing a check at a path AuthPlugin does not exempt would 302 the
+        // checker, and Fly would mark every machine down, with the rest of the suite green.
+        application { configureAppRouter() }
+        val client = createClient { followRedirects = false }
+
+        for (file in listOf("fly.toml", "dev.fly.toml")) {
+            val paths = flyCheckPaths(file)
+            kotlin.test.assertTrue(paths.isNotEmpty(), "$file: no health-check path found; is the check still configured?")
+            for (path in paths) {
+                assertEquals(HttpStatusCode.OK, client.get(path).status, "$file checks $path")
+            }
+        }
     }
 
     @Test
