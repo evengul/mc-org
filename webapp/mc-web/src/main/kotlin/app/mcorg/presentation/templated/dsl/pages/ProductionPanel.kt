@@ -168,11 +168,15 @@ fun FlowContent.productionsPanel(worldId: Int, projectId: Int, view: Productions
                 }
             }
         }
-        input(type = InputType.number, classes = "form-control production-row__rate") {
-            id = "production-panel-rate"
-            placeholder = "rate/hr"
-            min = "0"
-            attributes["aria-label"] = "Rate per hour for the item to add"
+        // The add form stacks its fields; the unit stays on the input's line, as in the rows above.
+        div("production-row__controls") {
+            input(type = InputType.number, classes = "form-control production-row__rate") {
+                id = "production-panel-rate"
+                placeholder = "rate"
+                min = "0"
+                attributes["aria-label"] = "Rate per hour for the item to add"
+            }
+            span("production-row__unit") { +"/ hour" }
         }
         div("item-search-field") {
             input(type = InputType.text, classes = "form-control") {
@@ -216,7 +220,7 @@ private fun FlowContent.productionList(base: String, productions: List<ProjectPr
                         attributes["hx-swap"] = "innerHTML"
                         attributes["hx-trigger"] = "change"
                     }
-                    span("production-row__unit") { +"/hr" }
+                    span("production-row__unit") { +"/ hour" }
                     ghostButton(small = true, classes = "production-row__delete") {
                         type = ButtonType.button
                         attributes["aria-label"] = "Remove ${production.name}" + (mode?.let { " from ${it.name}" } ?: "")
@@ -232,18 +236,16 @@ private fun FlowContent.productionList(base: String, productions: List<ProjectPr
 }
 
 /**
- * What one mode makes, as (item name, rate per hour) pairs: "Oak Log · 48,000/hr" for one item,
- * "Bone 700 · Blaze Rod 500 /hr" for several. Used by the import review's list of modes.
+ * What one mode makes, as (item name, rate per hour) pairs: "Oak Log · 48,000 / hour" for one
+ * item, "Bone 700 · Blaze Rod 500 / hour" for several. Used by the import review's list of modes.
  */
 internal fun makesLine(items: List<Pair<String, Int>>): String = when (items.size) {
     0 -> "Nothing recorded"
-    1 -> items.single().let { (name, rate) -> "$name · ${rateText(rate)}" }
+    1 -> items.single().let { (name, rate) -> "$name · ${ratePerHourText(rate)}" }
     else -> items.joinToString(" · ") { (name, rate) ->
         "$name ${if (rate > 0) "%,d".format(Locale.ROOT, rate) else "?"}"
-    } + " /hr"
+    } + " / hour"
 }
-
-private fun rateText(rate: Int) = if (rate > 0) "${"%,d".format(Locale.ROOT, rate)}/hr" else "rate unknown"
 
 /** Full fragment for GET /productions/panel and the POST/DELETE re-renders. */
 fun productionsPanelFragment(worldId: Int, projectId: Int, view: ProductionsView): String =

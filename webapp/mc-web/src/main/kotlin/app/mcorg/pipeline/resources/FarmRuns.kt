@@ -79,9 +79,9 @@ data class ModeRun(
  * What one plan asks of one farm (MCO-603): each mode it needs, and for how long.
  *
  * A farm runs one mode at a time, so its time is the sum of its modes' times. [setBy] is the item
- * that sets the longest mode — the one a heading names, "set by Iron Nugget, 296,800 at 1,000/hr".
+ * that sets the longest mode — the one a heading names, "set by Iron Nugget, 296,800 at 1,000 / hour".
  * It is not always the biggest line: Copper Library's Witch hut farm is set by 384 Glass Bottle at
- * 785/hr, not by 599 Stick at 1,580/hr.
+ * 785 / hour, not by 599 Stick at 1,580 / hour.
  */
 data class FarmRun(
     val projectId: Int,

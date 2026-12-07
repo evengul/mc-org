@@ -318,19 +318,19 @@ private fun DIV.modeHead(mode: ModeRun) {
     timeLeft(hoursLeft, mode.hoursNeeded, inProgress)
     span("collect-block__detail") {
         +if (inProgress) {
-            "· ${"%,d".format(Locale.ROOT, setBy.line.left)} to go at ${"%,d".format(Locale.ROOT, setBy.ratePerHour)}/hr"
+            "· ${"%,d".format(Locale.ROOT, setBy.line.left)} to go at ${ratePerHourText(setBy.ratePerHour)}"
         } else {
-            "${"%,d".format(Locale.ROOT, setBy.ratePerHour)}/hr"
+            ratePerHourText(setBy.ratePerHour)
         }
     }
 }
 
-/** "set by Iron Nugget, 296,800 at 1,000/hr" — what is left, since that is what the time is from. */
+/** "set by Iron Nugget, 296,800 at 1,000 / hour" — what is left, since that is what the time is from. */
 private fun setByText(setBy: ItemRun): String {
     val name = splitKind(setBy.line.itemName).first
     val amount = "%,d".format(Locale.ROOT, setBy.line.left)
-    val rate = "%,d".format(Locale.ROOT, setBy.ratePerHour)
-    return if (setBy.line.logged > 0) "set by $name, $amount to go at $rate/hr" else "set by $name, $amount at $rate/hr"
+    val rate = ratePerHourText(setBy.ratePerHour)
+    return if (setBy.line.logged > 0) "set by $name, $amount to go at $rate" else "set by $name, $amount at $rate"
 }
 
 /** "Honeycomb rate is 0", or the first of several and how many more. */

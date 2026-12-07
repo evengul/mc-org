@@ -166,7 +166,7 @@ class FarmRuntimesIT : WithUser() {
 
         val body = page(storage)
 
-        assertContains(body, "set by Iron Nugget, 296,800 at 1,000/hr")
+        assertContains(body, "set by Iron Nugget, 296,800 at 1,000 / hour")
         // The heading is the one place that says it (decided 2026-11-26): no label on the row.
         assertFalse(body.contains("sets the time"))
         // 455 Bow is a small job by quantity, but it is what the skeleton farm runs for.
