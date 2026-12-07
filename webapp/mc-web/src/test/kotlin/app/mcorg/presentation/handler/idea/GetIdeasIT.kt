@@ -335,7 +335,7 @@ class GetIdeasIT : WithUser() {
         assertEquals(HttpStatusCode.OK, response.status)
         val body = response.bodyAsText()
         assertContains(body, "Iron Farm")
-        assertContains(body, "idea-detail")
+        assertContains(body, "design-page")
         assertContains(body, "app-header")
         // The breadcrumb itself, not the nav link, which says Designs on every page.
         assertContains(body, Regex("""class="breadcrumb__item"[^>]*>Designs</a>"""))

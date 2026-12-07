@@ -203,7 +203,7 @@ val IdeaOwnerPlugin = createRouteScopedPlugin("IdeaOwnerPlugin") {
 
         // Fails closed: a database error denies rather than admits.
         if (permitted !is Result.Success || !permitted.value) {
-            call.forbid("You can only delete your own designs.")
+            call.forbid("You can only change your own designs.")
         }
     }
 }

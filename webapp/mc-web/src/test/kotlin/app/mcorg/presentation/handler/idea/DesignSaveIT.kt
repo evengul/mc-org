@@ -267,7 +267,7 @@ class DesignSaveIT : WithUser() {
 
         val body = app().get("/designs/$ideaId") { addAuthCookie(this, owner) }.bodyAsText()
 
-        assertContains(body, "Needs: a material list, a version range, who made it")
+        assertContains(body, "Before it can be shared, it needs a material list, a version range and who made it.")
         assertFalse(body.contains("hx-patch=\"/designs/$ideaId/public\""), "no Share button that would refuse")
     }
 
@@ -279,7 +279,7 @@ class DesignSaveIT : WithUser() {
 
         val page = client.get("/designs/$ideaId") { addAuthCookie(this, owner) }.bodyAsText()
         assertContains(page, "hx-patch=\"/designs/$ideaId/public\"")
-        assertFalse(page.contains("Needs:"))
+        assertFalse(page.contains("Before it can be shared"))
         // Share swaps only the control, so the page states privacy there and nowhere else: a
         // "Private" badge beside it stayed after sharing (MCO-640 UX review).
         assertFalse(page.contains("badge--status"), "no second privacy state outside the control")
@@ -300,7 +300,7 @@ class DesignSaveIT : WithUser() {
         val response = app().patch("/designs/$ideaId/public") { addAuthCookie(this, owner); htmx() }
 
         assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
-        assertContains(response.bodyAsText(), "Needs: a material list, who made it")
+        assertContains(response.bodyAsText(), "Before it can be shared, it needs a material list and who made it.")
         assertEquals(IdeaVisibility.PRIVATE, idea(ideaId).visibility)
     }
 

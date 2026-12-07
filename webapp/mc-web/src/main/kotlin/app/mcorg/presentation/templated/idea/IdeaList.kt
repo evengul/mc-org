@@ -180,11 +180,6 @@ internal fun MinecraftVersionRange.short(): String = when (this) {
     is MinecraftVersionRange.Bounded -> "${from.short()}–${to.short()}"
 }
 
-private fun MinecraftVersion.short(): String = when (this) {
-    is MinecraftVersion.Release -> if (patch == 0) "$major.$minor" else "$major.$minor.$patch"
-    else -> toString()
-}
-
 /** The page's own address for [filters], for links that change one of them. */
 internal fun designsHref(filters: DesignFilters): String {
     val params = buildList {

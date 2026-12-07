@@ -4,8 +4,8 @@ import app.mcorg.config.CacheManager
 import app.mcorg.pipeline.DatabaseSteps
 import app.mcorg.pipeline.SafeSQL
 import app.mcorg.presentation.handler.handlePipeline
+import app.mcorg.presentation.templated.idea.designCommentCountOob
 import app.mcorg.presentation.templated.idea.ideaCommentFormOob
-import app.mcorg.presentation.templated.idea.ideaRatingDistributionOob
 import app.mcorg.presentation.utils.getIdeaCommentId
 import app.mcorg.presentation.utils.getIdeaId
 import app.mcorg.presentation.utils.getUser
@@ -18,18 +18,18 @@ suspend fun ApplicationCall.handleDeleteIdeaComment() {
     val userId = this.getUser().id
 
     handlePipeline(
-        onSuccess = { (commenterId, distribution) ->
+        onSuccess = { (commenterId, count) ->
             respondHtml(
-                ideaRatingDistributionOob(distribution.total, distribution.average, distribution.countPerStar) +
                 // The form goes back to whoever lost their comment. The design's owner or a
                 // superadmin removing someone else's must keep the state they already had.
-                if (commenterId == userId) ideaCommentFormOob(ideaId) else ""
+                (if (commenterId == userId) ideaCommentFormOob(ideaId) else "") +
+                designCommentCountOob(count)
             )
         }
     ) {
         val commenterId = deleteIdeaCommentStep.run(ideaId to ideaCommentId)
         CacheManager.onIdeaCommentDeleted(ideaId, ideaCommentId)
-        commenterId to FetchRatingDistributionStep(ideaId).run(Unit)
+        commenterId to CountIdeaCommentsStep.run(ideaId)
     }
 }
 

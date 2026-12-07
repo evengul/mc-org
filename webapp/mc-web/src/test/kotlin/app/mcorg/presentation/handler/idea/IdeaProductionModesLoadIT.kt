@@ -84,7 +84,7 @@ class IdeaProductionModesLoadIT : WithUser() {
     }
 
     @Test
-    fun `a design that makes nothing renders without a Produces section or an error`() = testApplication {
+    fun `a design that makes nothing renders without a Makes section or an error`() = testApplication {
         val ideaId = createIdea()
         installIdeaRoute()
 
@@ -93,11 +93,11 @@ class IdeaProductionModesLoadIT : WithUser() {
         assertEquals(HttpStatusCode.OK, response.status)
         val body = response.bodyAsText()
         assertContains(body, "A design")
-        assertFalse("idea-detail__productions" in body, "a design with no modes has no Produces section")
+        assertFalse("id=\"design-makes\"" in body, "a design with no modes has no Makes section")
     }
 
     @Test
-    fun `a design that makes something renders its Produces section`() = testApplication {
+    fun `a design that makes something renders its Makes section`() = testApplication {
         // The control for the test above: without it, a section that never renders would pass.
         val ideaId = createIdea()
         addMode(ideaId, "minecraft:bamboo", 1200)
@@ -106,7 +106,7 @@ class IdeaProductionModesLoadIT : WithUser() {
         val response = client.get("/designs/$ideaId") { addAuthCookie(this) }
 
         assertEquals(HttpStatusCode.OK, response.status)
-        assertContains(response.bodyAsText(), "idea-detail__productions")
+        assertContains(response.bodyAsText(), "id=\"design-makes\"")
     }
 
     private fun addMode(ideaId: Int, itemId: String, ratePerHour: Int) = runBlocking {
