@@ -1,6 +1,7 @@
 package app.mcorg.config
 
 import io.ktor.client.HttpClient
+import io.ktor.client.HttpClientConfig
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.engine.cio.CIO
 import io.ktor.client.network.sockets.ConnectTimeoutException
@@ -75,36 +76,10 @@ object OutboundHttp {
     val engine: HttpClientEngine = CIO.create()
 
     /** The JSON API client. See the class comment for what runs through it. */
-    val api: HttpClient = HttpClient(engine) {
-        install(ContentNegotiation) {
-            json(Json {
-                ignoreUnknownKeys = true
-                isLenient = true
-            })
-        }
-        install(HttpTimeout) {
-            requestTimeoutMillis = API_TIMEOUT_MS
-            connectTimeoutMillis = CONNECT_TIMEOUT_MS
-            socketTimeoutMillis = API_TIMEOUT_MS
-        }
-        // MCO-354. Nothing outbound retried before this, so a single 502 from Xbox Live —
-        // historically flaky — ended a sign-in outright.
-        install(HttpRequestRetry) {
-            maxRetries = MAX_RETRIES
-            retryIf { _, response -> response.request.isReplayable() && isTransientStatus(response.status) }
-            retryOnExceptionIf { request, cause -> request.build().isReplayable() && isTransientCause(cause) }
-            exponentialDelay(maxDelayMs = RETRY_MAX_DELAY_MS, randomizationMs = RETRY_JITTER_MS)
-        }
-    }
+    val api: HttpClient = HttpClient(engine) { apiClientConfig() }
 
     /** The webhook delivery client. See the class comment for why it is not [api]. */
-    val webhook: HttpClient = HttpClient(engine) {
-        install(HttpTimeout) {
-            requestTimeoutMillis = WEBHOOK_TIMEOUT_MS
-            connectTimeoutMillis = WEBHOOK_TIMEOUT_MS
-            socketTimeoutMillis = WEBHOOK_TIMEOUT_MS
-        }
-    }
+    val webhook: HttpClient = HttpClient(engine) { webhookClientConfig() }
 
     /**
      * The skin texture download (MCO-722). A separate client because it wants what [api] must not do:
@@ -112,14 +87,7 @@ object OutboundHttp {
      * walk off it), and no retry or content negotiation, which a PNG has no use for. The caller
      * bounds the body; this client only bounds the time.
      */
-    val textures: HttpClient = HttpClient(engine) {
-        followRedirects = false
-        install(HttpTimeout) {
-            requestTimeoutMillis = API_TIMEOUT_MS
-            connectTimeoutMillis = CONNECT_TIMEOUT_MS
-            socketTimeoutMillis = API_TIMEOUT_MS
-        }
-    }
+    val textures: HttpClient = HttpClient(engine) { texturesClientConfig() }
 
     /** Idempotent: Ktor's `close()` is a compare-and-set on both the client and the engine. */
     fun shutdown() {
@@ -132,6 +100,56 @@ object OutboundHttp {
     }
 
     private val logger = LoggerFactory.getLogger(OutboundHttp::class.java)
+}
+
+/*
+ * Each client's whole policy, as a function so a test can build the same client on a MockEngine
+ * (MCO-637) rather than a hand-copied lookalike that drifts from it.
+ *
+ * [OutboundCallLogging] is installed after [HttpRequestRetry] on purpose: installed later, its
+ * `Send` hook runs inside the retry loop, so it logs every attempt, not just the call as a whole.
+ */
+internal fun HttpClientConfig<*>.apiClientConfig() {
+    install(ContentNegotiation) {
+        json(Json {
+            ignoreUnknownKeys = true
+            isLenient = true
+        })
+    }
+    install(HttpTimeout) {
+        requestTimeoutMillis = OutboundHttp.API_TIMEOUT_MS
+        connectTimeoutMillis = OutboundHttp.CONNECT_TIMEOUT_MS
+        socketTimeoutMillis = OutboundHttp.API_TIMEOUT_MS
+    }
+    // MCO-354. Nothing outbound retried before this, so a single 502 from Xbox Live —
+    // historically flaky — ended a sign-in outright.
+    install(HttpRequestRetry) {
+        maxRetries = MAX_RETRIES
+        retryIf { _, response -> response.request.isReplayable() && isTransientStatus(response.status) }
+        retryOnExceptionIf { request, cause -> request.build().isReplayable() && isTransientCause(cause) }
+        exponentialDelay(maxDelayMs = RETRY_MAX_DELAY_MS, randomizationMs = RETRY_JITTER_MS)
+        modifyRequest { it.attributes.put(OUTBOUND_ATTEMPT, retryCount + 1) }
+    }
+    install(OutboundCallLogging) { client = API_CLIENT }
+}
+
+internal fun HttpClientConfig<*>.webhookClientConfig() {
+    install(HttpTimeout) {
+        requestTimeoutMillis = OutboundHttp.WEBHOOK_TIMEOUT_MS
+        connectTimeoutMillis = OutboundHttp.WEBHOOK_TIMEOUT_MS
+        socketTimeoutMillis = OutboundHttp.WEBHOOK_TIMEOUT_MS
+    }
+    install(OutboundCallLogging) { client = WEBHOOK_CLIENT }
+}
+
+internal fun HttpClientConfig<*>.texturesClientConfig() {
+    followRedirects = false
+    install(HttpTimeout) {
+        requestTimeoutMillis = OutboundHttp.API_TIMEOUT_MS
+        connectTimeoutMillis = OutboundHttp.CONNECT_TIMEOUT_MS
+        socketTimeoutMillis = OutboundHttp.API_TIMEOUT_MS
+    }
+    install(OutboundCallLogging) { client = TEXTURES_CLIENT }
 }
 
 /** Ties [OutboundHttp.shutdown] to the Ktor lifecycle. Call once from `Application.module()`. */

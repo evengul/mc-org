@@ -1,5 +1,6 @@
 package app.mcorg.webhook
 
+import app.mcorg.config.OUTBOUND_DELIVERY_IDS
 import app.mcorg.config.OutboundHttp
 import io.ktor.client.HttpClient
 import io.ktor.client.request.header
@@ -162,6 +163,7 @@ class WebhookDeliveryPoller(
             header(HttpHeaders.UserAgent, OutboundHttp.USER_AGENT)
             header(WebhookSigner.HEADER, signature)
             header(DELIVERY_IDS_HEADER, deliveryIds.joinToString(","))
+            attributes.put(OUTBOUND_DELIVERY_IDS, deliveryIds)
             setBody(body)
         }
         if (response.status.isSuccess()) null else "HTTP ${response.status.value}"

@@ -4,11 +4,16 @@ import ch.qos.logback.classic.Level
 import ch.qos.logback.classic.Logger
 import ch.qos.logback.classic.spi.ILoggingEvent
 import ch.qos.logback.core.read.ListAppender
+import app.mcorg.config.apiClientConfig
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
 import io.ktor.server.request.receiveText
 import io.ktor.server.response.respondRedirect
 import io.ktor.server.response.respondText
@@ -18,6 +23,8 @@ import io.ktor.server.routing.route
 import io.ktor.server.routing.routing
 import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -56,6 +63,11 @@ class InboundCallLoggingTest {
     private fun inboundLines(): List<String> =
         appender.list.map { it.formattedMessage }.filter { it.startsWith("inbound ") }
 
+    private val outbound = HttpClient(MockEngine) {
+        engine { addHandler { respond("", HttpStatusCode.OK) } }
+        apiClientConfig()
+    }
+
     private fun withApp(block: suspend ApplicationTestBuilder.() -> Unit) = testApplication {
         application {
             configureMonitoring()
@@ -64,6 +76,11 @@ class InboundCallLoggingTest {
                     get("/projects/{projectId}") { call.respondText("ok") }
                 }
                 post("/submit") { call.respondText(call.receiveText().length.toString()) }
+                get("/signin") {
+                    // The sign-in handlers reach Microsoft from a pipeline step on Dispatchers.IO.
+                    withContext(Dispatchers.IO) { outbound.get("https://login.live.com/oauth20_token.srf") }
+                    call.respondText("ok")
+                }
                 get("/redirect") {
                     call.respondRedirect("https://login.example/authorize?state=$secret&client_id=x")
                 }
@@ -82,6 +99,15 @@ class InboundCallLoggingTest {
         assertTrue(" status=200 " in line, line)
         assertTrue(Regex(" ms=\\d+ ").containsMatchIn(line), line)
         assertTrue(line.endsWith(" call=trace-abc"), line)
+    }
+
+    @Test
+    fun `an outbound call carries the call id of the request that caused it`() = withApp {
+        client.get("/signin") { header(HttpHeaders.XRequestId, "signin-123") }
+
+        val outboundLine = appender.list.map { it.formattedMessage }.single { it.startsWith("outbound ") }
+        assertTrue(outboundLine.contains(" call=signin-123 "), outboundLine)
+        assertTrue(inboundLines().single().endsWith(" call=signin-123"))
     }
 
     @Test

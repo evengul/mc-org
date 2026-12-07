@@ -31,7 +31,9 @@ There is deliberately **no real email anywhere in the system** — see below.
      format.")` with the base64-decoded header or payload as `%s`. The auth cookie is that input,
      and anyone can send one. See `ConvertTokenStep`, which logs the exception's class only.
 2. **Log `request.path()`, never `request.uri`.** `uri` includes the query string; `path()` does
-   not. Ktor's `CallLogging.defaultFormat` already uses `path()`.
+   not. The same goes for a URL Seam calls out to: log its host and encoded path, never the URL
+   itself. Ktor's `CallLogging.defaultFormat` used `path()`, but appended a redirect's `Location`
+   header whole; `Monitoring.kt` has its own format since MCO-637.
 3. **Never log a response body from an upstream API.** Status, URL and byte count only. A truncated
    body at DEBUG is acceptable, because DEBUG is off in production.
 4. **Never log whole domain events or entities.** `SeamEvent` payloads carry project and idea names.
@@ -69,6 +71,8 @@ There is deliberately **no real email anywhere in the system** — see below.
 | `ErrorBoundary` (`defaultHandleError`) | previously nothing at all | **Added** (MCO-350). Failure type, method, `path()`, user id. No exception object is attached. Levelled so ordinary outcomes stay quiet: validation, redirects and a missing token are silent, an expired token and a missing row are INFO, a refused authorization is WARN. **Caveat:** not every `AppFailure` variant is a `data object` — `FileError(source, filename)`, `IllegalConfigurationError(reason)`, `ConvertTokenError(errorCode, arguments)` and `ChecksumMismatch` carry free text that the generated `toString()` prints in full. `filename` exists to hold an uploaded schematic name and `arguments` can hold a JWT claim value. Both are unpopulated on today's `mc-web` paths, so this is latent rather than live — but do not populate them without giving the variant a redacting `toString()`. |
 | `StatusPages` boundary (`Routing.kt`) | every uncaught `Throwable` | **Fixed** (MCO-326 review). Previously Ktor's `logError(call, cause)`, which hands the throwable to slf4j — and the rendered trace starts with `getMessage()`, so both libraries in the section above leaked through it. Now an app-owned line: exception types, `httpMethod`, `path()`, call id, and a stack trace with messages stripped (`describeWithoutMessages`). Pinned by `StatusPagesIT`, which asserts against the captured **log line**, not just the rendered page — the page was always clean, which is why this went unnoticed. |
 | `ConvertTokenStep` | previously any java-jwt failure it did not map, at ERROR with the exception | **Fixed** (MCO-719, MCO-596). A malformed cookie is an `invalidToken()` and logs nothing; an unmapped java-jwt failure logs its class at INFO; anything else logs at ERROR via `describeWithoutMessages`. No message from java-jwt reaches the log. Pinned by `AuthPluginIT`, which sends a cookie whose payload decodes to non-JSON text and asserts that text is absent from every captured line. |
+| `CallLogging` (`Monitoring.kt`), the `inbound` line | one line per request: method, `path()`, route template, numeric status, `ms`, call id, `prefetch=1` | **Added** (MCO-637). Replaces Ktor's default format, which appended `-> <Location>` to every redirect, so each sign-in logged the Microsoft authorize URL with its `state` query parameter. No query string, header or body. `prefetch=1` is a verdict on `Sec-Purpose`/`Purpose`, never their text. Pinned by `InboundCallLoggingTest`, which reads every logger and seeds a secret into a query, `Authorization`, a cookie, a body and a redirect target. |
+| `OutboundCallLogging`, the `outbound` line | one line per attempt on all three `OutboundHttp` clients: client, method, host, path, status or `error=<exception class>`, `ms` (to response headers; the body is never read), `attempt`, `bytes` (`Content-Length`, else `-`), call id | **Added** (MCO-637). Ktor's `Logging` plugin is not used: it logs full URLs with query strings, and `Authorization` at HEADERS. The `webhook` client logs `delivery=<first id> batch=<n>` and **no path**, because a subscriber's callback URL can carry its token in the path (Discord's `/api/webhooks/{id}/{token}`). An exception's message is never logged (rule 1). `call=-` for calls no request caused (webhook delivery, the nightly ingest). Pinned by `OutboundCallLoggingTest`, which seeds a secret into a query, `Authorization`, the request and response bodies, an exception message and a webhook path. |
 | `GetServerFileStep` timeout | version + the configured budgets | **Accepted** (MCO-346, reworded MCO-552). No exception message at all since the download moved onto the shared Ktor client: a mid-body stall arrives as a chain of `ClosedByteChannelException`s with the socket timeout at the root, and none of their messages says anything a fixed line does not. The generic branch still attaches the throwable for a non-timeout failure — a Mojang CDN URL and a Ktor stack, no user data. |
 
 ### The call id is user-visible
@@ -119,6 +123,18 @@ stream, and logback writes every level to stdout, so filter on `message` for the
 ```
 ['mcorg'] | where message has_cs "ERROR" | project _time, message
 ```
+
+The `inbound` and `outbound` lines (MCO-637) are `key=value` pairs, so `parse-kv` splits them.
+Where a sign-in's time went, by upstream host:
+
+```
+['mcorg']
+| where message has_cs "outbound client=api"
+| parse-kv message as (host:string, path:string, status:string, ms:long, attempt:long, call:string) with (pair_delimiter=" ", kv_delimiter="=")
+| summarize avg(ms), max(ms), count() by host, path
+```
+
+Group by `call` instead to read one sign-in's calls in order.
 
 The shipper is deployed by hand (`flyctl deploy -c webapp/log-shipper/fly.toml`); its secrets are
 listed in that file. Two choices in it were measured, not assumed (2026-12-07):
