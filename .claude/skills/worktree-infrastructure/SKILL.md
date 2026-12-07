@@ -224,10 +224,14 @@ needs a flag, and `cost-diagnostics` and friends are covered automatically.
   refuses to touch the main checkout.
 - **No teardown** — the repository dies with the worktree, and deleting a
   symlink never touches what it points at.
-- **Maven 3.8 caveat:** `maven.config` is fed straight to the CLI parser, so a
-  `#` comment line makes every `mvn` exit 1. The file holds nothing but the two
-  flags. (Maven 3.9's `maven.repo.local.tail` would do the repo half natively; we
-  are on 3.8.7.)
+- **No comments in `maven.config`:** Maven 3.8 fed it straight to the CLI
+  parser, so a `#` comment line made every `mvn` exit 1. The file holds nothing
+  but the two flags, one per line. The build now requires Maven 3.9 (CLAUDE.md,
+  "Maven 3.9"), whose `maven.repo.local.tail` could do the repo half natively;
+  the symlink farm is kept because it works and needs no migration. **Check the
+  isolation is still live** after a Maven upgrade, from `webapp/` in a worktree:
+  `mvn -q help:evaluate -Dexpression=settings.localRepository -DforceStdout`
+  must print the worktree's `webapp/.m2/repository`, not `~/.m2/repository`.
 
 ### Kotlin daemon fan-out (MCO-477)
 

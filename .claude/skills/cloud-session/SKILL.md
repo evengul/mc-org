@@ -28,6 +28,7 @@ rest carry on **in the background** (MCO-658):
 | Step | Skipped when |
 |------|--------------|
 | Temurin JDK 25 into `/opt/jdk25` (the image ships 21; `pom.xml` needs 25) | `/opt/jdk25/bin/java` exists |
+| Maven 3.9.16 into `/opt/maven39` (`pom.xml` enforces 3.9+) | `mvn -v` on the script's `PATH` already says 3.9 or newer |
 | JWT signing keys (`create-keys.sh`) | `mc-web/src/main/resources/keys/` has them |
 | `local.env` from `local.env.example`, `DB_PASSWORD=supersecret` | `local.env` exists |
 | `dockerd`, then `mcorg-db` (`start-db.sh`) | Docker answers / the container runs |
@@ -70,7 +71,8 @@ Run it in the background while you read code; it is 7 s per version plus the bui
 
 | Symptom | Cause | Fix |
 |---------|-------|-----|
-| `java -version` says 21, or Maven fails on `release 25` | the hook did not run, or this shell predates it | `.claude/hooks/cloud-session-start.sh`, then `export JAVA_HOME=/opt/jdk25 PATH=/opt/jdk25/bin:$PATH` |
+| `java -version` says 21, or Maven fails on `release 25` | the hook did not run, or this shell predates it | `.claude/hooks/cloud-session-start.sh`, then `export JAVA_HOME=/opt/jdk25 PATH=/opt/maven39/bin:/opt/jdk25/bin:$PATH` |
+| `Seam needs Maven 3.9+`, or `requires Maven version 3.9.0` | the image's older `mvn` is first on `PATH` | as above: the hook, then the same `export` |
 | `Cannot connect to the Docker daemon` | a resume restarts processes but keeps the filesystem | `webapp/scripts/cloud-setup.sh` |
 | `service docker start` returns but no daemon | its init script cannot raise ulimit in the sandbox | don't use it; the script starts `dockerd` directly |
 | dockerd refuses with "pid file found" | a stale `/var/run/docker.pid` | the script removes it when the pid is not `dockerd` |

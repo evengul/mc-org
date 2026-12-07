@@ -20,7 +20,7 @@
 # migrate-locally.sh wait on it (lib/build.sh), failing if it failed. Its outcome is in
 # $SEAM_CLOUD_STATUS ("ok", "running", or "failed at: <step>").
 #
-# After it, in a fresh shell: export JAVA_HOME=/opt/jdk25 PATH=/opt/jdk25/bin:$PATH
+# After it, in a fresh shell: export JAVA_HOME=/opt/jdk25 PATH=/opt/maven39/bin:/opt/jdk25/bin:$PATH
 # (the hook does this for the session through $CLAUDE_ENV_FILE).
 set -euo pipefail
 
@@ -45,6 +45,16 @@ WEBAPP_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 # shellcheck source=lib/build.sh
 . "$WEBAPP_DIR/scripts/lib/build.sh"
 JDK_DIR=/opt/jdk25
+MAVEN_DIR=/opt/maven39
+MAVEN_VERSION=3.9.16
+# Ahead of the image's mvn whether or not it is there yet: once installed, it wins.
+export PATH="$MAVEN_DIR/bin:$PATH"
+# -B: no colour codes around the version. Needs JAVA_HOME, so only after the JDK step.
+maven_is_3_9() {
+    local v
+    v=$(mvn -B -v 2>/dev/null | sed -n 's/^Apache Maven \([0-9.]*\).*/\1/p' | head -1)
+    [[ -n "$v" ]] && printf '3.9.0\n%s\n' "$v" | sort -V -C
+}
 LOG="$SEAM_CLOUD_LOG"
 CURRENT_STEP=""
 # Appended, not truncated: the SessionStart run's log is the record of the cold start, and a later
@@ -142,6 +152,20 @@ if [[ ! -x "$JDK_DIR/bin/java" ]]; then
     rm -rf "$JDK_DIR" && mv "$tmp" "$JDK_DIR"
 fi
 export JAVA_HOME="$JDK_DIR" PATH="$JDK_DIR/bin:$PATH"
+
+# 1b. Maven 3.9 — webapp/pom.xml enforces it (exec-maven-plugin 3.7+ needs it). Installed only
+#     when the image's own mvn is older or missing; Central is already reachable for the build.
+if ! maven_is_3_9; then
+    step "installing Maven $MAVEN_VERSION into $MAVEN_DIR"
+    tmp="$(mktemp -d /opt/maven39.partial.XXXXXX)"
+    url="https://repo1.maven.org/maven2/org/apache/maven/apache-maven/$MAVEN_VERSION/apache-maven-$MAVEN_VERSION-bin.tar.gz"
+    run curl -fsSL "$url" -o "$tmp/maven.tar.gz"
+    run bash -o pipefail -c "echo \"\$(curl -fsSL '$url.sha512' | cut -c1-128)  $tmp/maven.tar.gz\" | sha512sum -c -"
+    run tar -xzf "$tmp/maven.tar.gz" -C "$tmp" --strip-components=1
+    rm -f "$tmp/maven.tar.gz"
+    rm -rf "$MAVEN_DIR" && mv "$tmp" "$MAVEN_DIR"
+    maven_is_3_9 || { echo "cloud-setup: $MAVEN_DIR/bin/mvn is not Maven 3.9+" >&2; exit 1; }
+fi
 
 # 2. JWT signing keys — gitignored, so a fresh clone has none, and without them the demo sign-in
 #    answers 500 and screenshot.js exits 3. Before the build: they are read off the classpath.
