@@ -16,13 +16,25 @@ import kotlinx.html.classes
 import kotlinx.html.div
 import kotlinx.html.id
 import kotlinx.html.input
+import kotlinx.html.fieldSet
 import kotlinx.html.label
+import kotlinx.html.legend
 import kotlinx.html.p
 import kotlinx.html.span
 
 
+/**
+ * The order the boards draw the categories in (F1): what most designs are first, Other last. Every
+ * category appears once whatever the enum's own order.
+ */
+private val FORM_CATEGORY_ORDER: List<IdeaCategory> = run {
+    val preferred = listOf("FARM", "STORAGE", "BUILD", "CART_TECH", "TNT", "SLIMESTONE", "OTHER")
+    val byName = IdeaCategory.entries.associateBy { it.name }
+    preferred.mapNotNull { byName[it] } + IdeaCategory.entries.filter { it.name !in preferred }
+}
+
 /** The required "what kind of thing is this" picker. */
-fun FlowContent.draftCategorySelect(data: DesignFormData) {
+fun FlowContent.draftCategorySelect(data: DesignFormData, messages: FieldMessages = emptyMap()) {
     val selectedCategory = data.category
     val versionRange = data.versionRange ?: MinecraftVersionRange.Unbounded
 
@@ -43,14 +55,13 @@ fun FlowContent.draftCategorySelect(data: DesignFormData) {
         else -> ""
     }
 
-    div {
-        label {
-            +"Category"
-            span("required-indicator") { +"*" }
-        }
-        div("category-select") {
-            IdeaCategory.entries.forEach { category ->
-                label("filter-radio-label") {
+    // Radios drawn as buttons (board F1): one answer of seven, said with `--radius`, never pills.
+    fieldSet("form-group design-category") {
+        id = "draft-category"
+        legend("form-label") { +"Category" }
+        div("design-category__options") {
+            FORM_CATEGORY_ORDER.forEach { category ->
+                label("design-category__option") {
                     input(type = InputType.radio) {
                         classes += "category-radio"
                         name = "category"
@@ -62,11 +73,11 @@ fun FlowContent.draftCategorySelect(data: DesignFormData) {
                         hxTarget("#category-specific-fields")
                         hxSwap("innerHTML")
                     }
-                    +category.label()
+                    span { +category.label() }
                 }
             }
         }
-        fieldError("category")
+        fieldError("category", messages["category"])
     }
 }
 
@@ -85,7 +96,7 @@ fun FlowContent.draftCategorySchemaFields(data: DesignFormData) {
                 renderCreateField(versionRange, field, data.categoryData?.get(field.key))
             }
         } else {
-            p("subtle") { +"Pick a category above to see the fields that fit it." }
+            p("form-help-text") { +"Pick a category to see the fields that fit it." }
         }
     }
 }

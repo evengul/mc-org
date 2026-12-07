@@ -7,6 +7,7 @@ import io.ktor.http.parametersOf
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
@@ -103,7 +104,9 @@ class ValidateIdeaProductionsStepTest {
 
         val error = errors.single() as ValidationFailure.CustomValidation
         assertEquals("productionRate[0][minecraft:Blue Ice]", error.parameterName)
-        assertTrue(error.message.contains("minecraft:Blue Ice"), "the message quotes the id: ${error.message}")
+        // Player copy (MCO-645): the field names the id, the words never do.
+        assertFalse(error.message.contains("minecraft:"), "the message names an id: ${error.message}")
+        assertTrue(error.message.contains("isn't in the versions it works in"), error.message)
     }
 
     @Test
@@ -115,8 +118,7 @@ class ValidateIdeaProductionsStepTest {
             "productionRate[0][minecraft:nonsense]" to "",
         )
 
-        assertEquals(1, errors.size)
-        assertTrue((errors.single() as ValidationFailure.CustomValidation).message.contains("minecraft:nonsense"))
+        assertEquals("productionRate[0][minecraft:nonsense]", errors.single().parameterName)
     }
 
     @Test

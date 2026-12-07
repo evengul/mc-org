@@ -34,6 +34,7 @@ import kotlinx.html.p
 import kotlinx.html.script
 import kotlinx.html.span
 import kotlinx.html.stream.createHTML
+import kotlinx.html.UL
 import kotlinx.html.ul
 import kotlinx.html.unsafe
 
@@ -69,15 +70,10 @@ fun FlowContent.draftProductionFields(data: DesignFormData, itemNames: Map<Strin
     val isFarm = data.category == IdeaCategory.FARM
     val hasRates = modes.any { it.rates.isNotEmpty() }
 
-    div("wizard-section") {
+    div("design-makes-fields") {
         id = "draft-productions"
         attributes["data-mode-count"] = modes.size.toString()
 
-        label { +"Produces" }
-        p("form-help") {
-            +"What this design makes, per hour. Leave empty for anything that produces nothing — "
-            +"a storage system, a base, a decorative build."
-        }
 
         // Recommended, not required (MCO-412). Requiring it would undo MCO-310, whose whole point
         // was making capture fast enough that the bank fills up — and an author who has watched a
@@ -136,25 +132,27 @@ fun FlowContent.draftProductionFields(data: DesignFormData, itemNames: Map<Strin
         }
 
         div("production-mode-actions") {
-            ghostButton(small = true) {
-                type = ButtonType.button
-                id = "add-production-mode"
-                attributes["onclick"] = "addProductionMode('RUNTIME')"
-                +"This farm can be run another way"
+            div("production-mode-action") {
+                ghostButton {
+                    type = ButtonType.button
+                    id = "add-production-mode"
+                    attributes["onclick"] = "addProductionMode('RUNTIME')"
+                    +"It can be run another way"
+                }
+                p("form-help-text") { +"Same build, another output, like a tree farm's oak and birch modes." }
             }
             // The second door, and the one MCO-463 exists for. Phrased as a question about the
-            // design rather than about the schema — an author knows whether their farm has a
-            // bigger version; nobody knows what a "build-time mode" is until they are told.
-            ghostButton(small = true) {
-                type = ButtonType.button
-                id = "add-build-time-mode"
-                attributes["onclick"] = "addProductionMode('BUILD_TIME')"
-                +"…or built another way"
+            // design rather than about the schema: an author knows whether their farm has a bigger
+            // version; nobody knows what a "build-time mode" is until they are told.
+            div("production-mode-action") {
+                ghostButton {
+                    type = ButtonType.button
+                    id = "add-build-time-mode"
+                    attributes["onclick"] = "addProductionMode('BUILD_TIME')"
+                    +"It can be built another way"
+                }
+                p("form-help-text") { +"Other materials, like 4 modules or one. Each way gets its own .litematic." }
             }
-        }
-        p("form-help") {
-            +"Built another way means it costs different materials — a 4-module farm against a "
-            +"single one. Each gets its own .litematic, and you pick one when you import it."
         }
 
         script {
@@ -218,6 +216,17 @@ private fun FlowContent.productionModeBlock(
             }
         }
 
+        ul("wizard-item-list production-mode__rates") {
+            id = "production-rates-$index"
+            mode.rates.entries
+                .sortedWith(compareByDescending<Map.Entry<String, Int?>> { it.value ?: -1 }.thenBy { it.key })
+                .forEach { (itemId, rate) ->
+                    productionRateRow(index, itemId, itemDisplayName(itemId, itemNames[itemId]), rate)
+                }
+        }
+
+        // Picking an item makes its row, and the rate is typed on the row (MCO-442): a one-item farm
+        // needs no Add click. Once a mode has a row the search folds behind "+ Add another item".
         div("production-mode__add") {
             // A real catalog search, one per mode, scoped by the mode index (MCO-417). Before this
             // the field took a raw id and the script prepended "minecraft:" to it, so "Blue Ice"
@@ -227,46 +236,13 @@ private fun FlowContent.productionModeBlock(
                 scope = "production-$index",
                 versionRange = versionRange,
                 placeholder = "Search items by name...",
+                labelText = "Item",
             )
-            input(type = InputType.number, classes = "form-control production-item-rate") {
-                // Optional on purpose: knowing a farm makes bamboo is worth recording even when
-                // nobody has timed it, and an invented rate would be worse than none.
-                placeholder = "Per hour (optional)"
-                min = "0"
-                attributes["data-mode-index"] = index.toString()
-            }
-            secondaryButton(small = true) {
-                type = ButtonType.button
-                attributes["onclick"] = "addProductionRate(this)"
-                +"Add"
-            }
         }
-
-        ul("wizard-item-list production-mode__rates") {
-            id = "production-rates-$index"
-            mode.rates.entries
-                .sortedWith(compareByDescending<Map.Entry<String, Int?>> { it.value ?: -1 }.thenBy { it.key })
-                .forEach { (itemId, rate) ->
-                    li("item-req") {
-                        // The add-a-rate script de-duplicates on this attribute. Without it a row
-                        // that came back from a saved draft is invisible to that lookup, so re-adding
-                        // the item appends a second hidden input with the same name and the *old*
-                        // value wins on parse — the correction disappears with no feedback.
-                        // Scoped per mode by the enclosing <ul>, since one item can appear in several.
-                        attributes["data-item-id"] = itemId
-                        val label = itemDisplayName(itemId, itemNames[itemId])
-                        span { +if (rate == null) "$label — rate unmeasured" else "$label × $rate/h" }
-                        hiddenInput {
-                            name = "productionRate[$index][$itemId]"
-                            value = rate?.toString() ?: ""
-                        }
-                        ghostButton(small = true) {
-                            type = ButtonType.button
-                            attributes["onclick"] = "this.closest('li').remove()"
-                            +"Remove"
-                        }
-                    }
-                }
+        ghostButton(classes = "production-mode__another") {
+            type = ButtonType.button
+            attributes["onclick"] = "showProductionSearch(this)"
+            +"+ Add another item"
         }
 
         // A build-time variant costs different materials from its siblings, which is the whole
@@ -323,6 +299,51 @@ private fun FlowContent.productionModeBlock(
 }
 
 /**
+ * One item a mode makes, with its rate editable in place. An empty rate is an unmeasured one: knowing
+ * a farm makes bamboo is worth recording even when nobody has timed it, and an invented rate would
+ * be worse than none. [productionScript]'s `addProductionRate` builds the same markup client-side.
+ */
+private fun UL.productionRateRow(index: String, itemId: String, name: String, rate: Int?) {
+    li("item-req production-rate") {
+        // The add-a-rate script de-duplicates on this attribute. Scoped per mode by the enclosing
+        // <ul>, since one item can appear in several.
+        attributes["data-item-id"] = itemId
+        val inputId = "production-rate-$index-${itemId.replace(':', '-')}"
+        span("production-rate__name") { +name }
+        label("production-rate__label") {
+            htmlFor = inputId
+            +"Per hour"
+        }
+        input(type = InputType.number, classes = "form-control production-rate__input") {
+            id = inputId
+            this.name = "productionRate[$index][$itemId]"
+            min = "0"
+            value = rate?.toString() ?: ""
+        }
+        ghostButton(classes = "production-rate__remove") {
+            type = ButtonType.button
+            attributes["onclick"] = "this.closest('li').remove()"
+            attributes["aria-label"] = "Remove $name"
+            +"Remove"
+        }
+    }
+}
+
+/**
+ * The "What it makes" disclosure's summary line (board F2): "Nothing listed", or the fastest output,
+ * "Ice 72,000 / hour", and how many more there are.
+ */
+internal fun whatItMakesSummary(modes: List<DesignFormProductionMode>, itemNames: Map<String, String>): String {
+    val rates = modes.flatMap { it.rates.entries }
+    if (rates.isEmpty()) return "Nothing listed"
+    val top = rates.sortedWith(compareByDescending<Map.Entry<String, Int?>> { it.value ?: -1 }).first()
+    val name = itemDisplayName(top.key, itemNames[top.key])
+    val lead = top.value?.let { "$name ${"%,d".format(Locale.ROOT, it)} / hour" } ?: name
+    val more = rates.map { it.key }.distinct().size - 1
+    return if (more > 0) "$lead, and $more more" else lead
+}
+
+/**
  * The one line an author reads to tell two variants apart without expanding either.
  *
  * Deliberately leads with the total rather than the item count: "1,600 cobblestone" next to
@@ -346,37 +367,56 @@ private fun materialsSummary(requirements: Map<String, Int>): String {
  * still checks ids server-side — drafts saved before this could carry anything.
  */
 private fun productionScript() = """
-    function addProductionRate(btn) {
-        var block = btn.closest('.production-mode');
+    /** Makes the picked item's row in its mode and puts the cursor in its rate (MCO-442). */
+    function addProductionRate(block) {
         var index = block.dataset.modeIndex;
-        var combo = block.querySelector('.item-search-combo');
-        var rateInput = block.querySelector('.production-item-rate');
+        var combo = block.querySelector('.production-mode__add .item-search-combo');
         var itemId = selectedItemIn(combo);
         var itemLabel = selectedItemLabelIn(combo);
-        var rawRate = rateInput.value.trim();
-        var rate = rawRate === '' ? null : parseInt(rawRate, 10);
-        // Nothing picked from the results yet — typing a name into the box is not a choice.
         if (!itemId) return;
-        if (rate !== null && (isNaN(rate) || rate < 0)) return;
 
         var list = document.getElementById('production-rates-' + index);
         var existing = list.querySelector('[data-item-id="' + itemId + '"]');
-        if (existing) existing.remove();
-
-        var li = document.createElement('li');
-        li.className = 'item-req';
-        li.dataset.itemId = itemId;
-        var label = rate === null ? itemLabel + ' — rate unmeasured' : itemLabel + ' × ' + rate + '/h';
-        li.innerHTML = '<span></span>' +
-            '<input type="hidden" name="productionRate[' + index + '][' + itemId + ']" value="' + (rate === null ? '' : rate) + '">' +
-            '<button type="button" class="${buttonClasses(ButtonVariant.GHOST, small = true)}" onclick="this.closest(\'li\').remove()">Remove</button>';
-        // As text: the name comes from the catalog, and markup built from it is not ours to trust.
-        li.querySelector('span').textContent = label;
-        list.appendChild(li);
+        if (!existing) {
+            var inputId = 'production-rate-' + index + '-' + itemId.replace(':', '-');
+            var li = document.createElement('li');
+            li.className = 'item-req production-rate';
+            li.dataset.itemId = itemId;
+            li.innerHTML = '<span class="production-rate__name"></span>' +
+                '<label class="production-rate__label" for="' + inputId + '">Per hour</label>' +
+                '<input type="number" min="0" class="form-control production-rate__input" id="' + inputId + '"' +
+                ' name="productionRate[' + index + '][' + itemId + ']" value="">' +
+                '<button type="button" class="${buttonClasses(ButtonVariant.GHOST, classes = "production-rate__remove")}" onclick="this.closest(\'li\').remove()">Remove</button>';
+            // As text: the name comes from the catalog, and markup built from it is not ours to trust.
+            li.querySelector('.production-rate__name').textContent = itemLabel;
+            li.querySelector('button').setAttribute('aria-label', 'Remove ' + itemLabel);
+            list.appendChild(li);
+            existing = li;
+        }
         clearSelectedItem(combo);
-        rateInput.value = '';
+        block.classList.remove('production-mode--adding');
+        existing.querySelector('input[type=number]').focus();
         refreshProductionRecommendation();
     }
+
+    function showProductionSearch(button) {
+        var block = button.closest('.production-mode');
+        block.classList.add('production-mode--adding');
+        var input = block.querySelector('.production-mode__add .item-search-input');
+        if (input) input.focus();
+    }
+
+    // A pick in a mode's search is the add. Read in the capture phase: selectSearchedItem
+    // (item-search.js) empties the result list as it runs, so by the bubble phase the option is out
+    // of the document and no longer knows its mode. The add itself waits until the pick has filled
+    // the combo.
+    document.addEventListener('click', function (event) {
+        var option = event.target && event.target.closest && event.target.closest('.item-search-option');
+        var add = option && option.closest('.production-mode__add');
+        if (!add) return;
+        var block = add.closest('.production-mode');
+        setTimeout(function () { addProductionRate(block); }, 0);
+    }, true);
 
     function refreshProductionRecommendation() {
         var note = document.getElementById('production-recommendation');

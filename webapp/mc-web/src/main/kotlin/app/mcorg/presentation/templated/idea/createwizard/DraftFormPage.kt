@@ -1,5 +1,8 @@
 package app.mcorg.presentation.templated.idea.createwizard
 
+import app.mcorg.domain.model.idea.schema.CategoryValue
+import app.mcorg.pipeline.idea.images.DesignImage
+import kotlinx.html.hr
 import app.mcorg.presentation.templated.dsl.pageHeading
 import app.mcorg.presentation.templated.dsl.primaryButton
 import app.mcorg.domain.model.minecraft.MinecraftVersion
@@ -40,7 +43,14 @@ import kotlinx.html.unsafe
 /**
  * What the form is for: a new design ([ideaId] null) or an existing one, and what it shows.
  */
-data class DesignForm(val ideaId: Int?, val data: DesignFormData) {
+data class DesignForm(
+    val ideaId: Int?,
+    val data: DesignFormData,
+    /** The design's images, headpiece first (MCO-645). Always empty for a new design. */
+    val images: List<DesignImage> = emptyList(),
+    /** The Materials summary for [data]'s list as it stands. */
+    val materials: MaterialsSummary = MaterialsSummary.EMPTY,
+) {
     /** Where Save posts: one route for a new design, the design's own for an existing one. */
     val action: String get() = if (ideaId == null) "/designs/create" else "/designs/$ideaId/edit"
 }
@@ -77,12 +87,8 @@ fun designFormPage(
     )
     main {
         container {
-            pageHeading(title = if (form.ideaId == null) "New design" else "Edit $title")
-            div("idea-form-head") {
-                p("idea-form__subtitle") {
-                    +"A name and a category are all you need. Everything else is optional, and it stays private until you share it with the community."
-                }
-            }
+            // The design's name, or "New design", and no lead (MCO-721, board F1).
+            pageHeading(title = title)
             div {
                 id = DESIGN_FORM_ID
                 designFormContent(form, supportedVersions, itemNames, errors, user.minecraftUsername)
@@ -113,61 +119,55 @@ private fun FlowContent.designFormContent(
     defaultAuthorName: String,
 ) {
     val data = form.data
-    form {
+    form(classes = "idea-form") {
         encType = FormEncType.applicationXWwwFormUrlEncoded
         hxPost(form.action)
         hxTarget("#$DESIGN_FORM_ID")
         hxSwap("outerHTML")
 
+        val messages: FieldMessages = errors.associate { it.parameterName to it.designFormMessage().atField }
+
         if (errors.isNotEmpty()) {
+            // Words carry the state: no stripe, no glyph (MCO-659). Each reason links to its field.
             div("callout callout--error") {
+                attributes["role"] = "alert"
                 div("callout__body") {
-                    // The state in words: without its stripe and glyph (MCO-659) the box would
-                    // otherwise read as a note, not a failed save.
-                    span("callout__lead") { +"Couldn't save the design." }
-                    errors.forEach { error -> p { +error.userMessage() } }
+                    span("callout__lead") { +"Couldn't save." }
+                    errors.forEach { error ->
+                        p { a(href = "#${designFormAnchor(error.parameterName)}") { +error.designFormMessage().inCallout } }
+                    }
                 }
             }
         }
 
-        div("idea-form__required") {
-            draftBasicInfoFields(data)
-            draftCategorySelect(data)
-        }
+        // Always visible: the two answers a save needs, and the fast path for everything else.
+        draftNameField(data, messages)
+        draftCategorySelect(data, messages)
+        draftItemRequirementFields(data, itemNames, form.materials)
 
-        optionalSection("Design details", "Specs, and where the design came from") {
-            draftCategorySchemaFields(data)
-        }
-
-        // A section is opened when an answer in it is what stopped the save, so the fix is not left
-        // inside a closed section (MCO-453). A shared design refused for what sharing needs
-        // (MCO-640) opens both sections those answers live in.
+        // A section opens itself when an answer in it is what stopped the save, so the fix is not
+        // left inside a closed section (MCO-453).
+        fun refused(vararg prefixes: String) = errors.any { e -> prefixes.any { e.parameterName.startsWith(it) } }
+        // A shared design refused for what sharing needs (MCO-640) opens the sections those answers live in.
         val sharingRefused = errors.any { it.parameterName == SHARING_PARAM }
 
-        // "Materials" alone stopped covering this section when production moved in (MCO-412):
-        // it now holds both what the design consumes and what it makes.
-        optionalSection(
-            "Materials and output",
-            "What it takes to build and what it produces — or drop in a .litematic",
-            open = sharingRefused,
-        ) {
-            draftItemRequirementFields(data, itemNames)
-            draftProductionFields(data, itemNames)
-        }
-
-        val versionsOrCreditRefused = errors.any { it.parameterName in VERSIONS_AND_CREDIT_PARAMS }
-        optionalSection("Versions and credit", versionsAndCreditSummary(data), open = versionsOrCreditRefused || sharingRefused) {
+        whatItMakesSection(data, itemNames, open = refused("productionMode", "productionRate"))
+        aboutItSection(form, messages, open = refused("description", "difficulty", "categoryData"))
+        optionalSection("Versions and credit", versionsAndCreditSummary(data), open = refused(*VERSIONS_AND_CREDIT_PARAMS.toTypedArray()) || sharingRefused) {
             draftVersionFields(data, supportedVersions)
+            hr("idea-form__rule")
             draftAuthorFields(data, defaultAuthorName)
         }
 
         div("idea-form__actions") {
             // One Save (MCO-640): a design that is not finished is a private one, so there is no
             // second, lesser save to keep it somewhere else.
-            primaryButton {
+            primaryButton(classes = "idea-form__save") {
                 type = ButtonType.submit
                 +"Save"
             }
+            // What sharing will need, as a sentence, never an error (board F4).
+            p("form-help-text") { +saveHint(data) }
         }
 
         // One definition for every item-search combo in this form — requirements and one per
@@ -175,9 +175,60 @@ private fun FlowContent.designFormContent(
         // hardcodes `selectSearchedItem` as a global, and whichever group rendered last would
         // otherwise define the winner (MCO-417).
         script {
-            unsafe { raw(draftItemSearchScript()) }
+            unsafe { raw(draftItemSearchScript() + "\n" + materialsScript()) }
         }
     }
+}
+
+/**
+ * "What it makes" (board F2). Its own function so the next issues that grow it (MCO-454, MCO-484,
+ * MCO-452: uses, duping) add their rows here without touching the form's frame.
+ */
+private fun FlowContent.whatItMakesSection(data: DesignFormData, itemNames: Map<String, String>, open: Boolean) {
+    optionalSection("What it makes", whatItMakesSummary(data.productionModes.orEmpty(), itemNames), open = open) {
+        draftProductionFields(data, itemNames)
+    }
+}
+
+/**
+ * "About it" (board F7): the image first, then description, difficulty, and the category's own
+ * fields, whose last is the reference links. Its own function for the same reason as
+ * [whatItMakesSection].
+ */
+private fun FlowContent.aboutItSection(form: DesignForm, messages: FieldMessages, open: Boolean) {
+    optionalSection("About it", aboutItSummary(form), open = open) {
+        designImageFields(form.ideaId, form.images)
+        draftDescriptionField(form.data, messages)
+        draftDifficultyField(form.data, messages)
+        draftCategorySchemaFields(form.data)
+    }
+}
+
+/** What "About it" holds, readable while it is collapsed: "1 image · 1 link", or what it asks for. */
+internal fun aboutItSummary(form: DesignForm): String {
+    val data = form.data
+    val links = (data.categoryData?.get("references") as? CategoryValue.MultiSelectValue)
+        ?.values?.count { it.isNotBlank() } ?: 0
+    val parts = listOfNotNull(
+        form.images.size.takeIf { it > 0 }?.let { if (it == 1) "1 image" else "$it images" },
+        "description".takeIf { !data.description.isNullOrBlank() },
+        "difficulty".takeIf { data.difficulty != null },
+        links.takeIf { it > 0 }?.let { if (it == 1) "1 link" else "$it links" },
+    )
+    return if (parts.isEmpty()) "Image, description, difficulty, links" else parts.joinToString(" · ").replaceFirstChar { it.uppercase() }
+}
+
+/**
+ * The hint under Save (boards F1, F4, F6): a new design is private until shared, and once something
+ * sharing needs is missing, which, in words.
+ */
+internal fun saveHint(data: DesignFormData): String {
+    val missing = listOfNotNull(
+        "the versions it was built for".takeIf { data.versionRange == null },
+        "who made it, or that you don't know".takeIf { data.author == null },
+    )
+    return if (missing.isEmpty()) "A saved design is private until you share it."
+    else "To share it later, it needs ${missing.joinToString(" and ")}."
 }
 
 /**
@@ -204,14 +255,13 @@ private val VERSIONS_AND_CREDIT_PARAMS =
     setOf(CreditAnswer.PARAM, CreditAnswer.NAMES_PARAM, "versionRangeType", "versionFrom", "versionTo")
 
 /**
- * What the "Versions and credit" section holds, readable while it is collapsed: "1.21 and later ·
- * author unknown". An answer nobody has given yet is left out rather than guessed (MCO-453,
- * MCO-640), and with neither given it says where to give them.
+ * What the "Versions and credit" section holds, readable while it is collapsed (boards F1, F2, F6):
+ * "1.21 and later · author unknown", or "All versions · credit not set" on a new design. A credit
+ * nobody has given is said to be unset, never guessed (MCO-453, MCO-640).
  */
 internal fun versionsAndCreditSummary(data: DesignFormData): String =
-    listOfNotNull(data.versionRange?.summaryText(), data.author?.creditPhrase())
-        .joinToString(" · ")
-        .ifEmpty { "Which versions it works in, and who made it" }
+    (data.versionRange ?: MinecraftVersionRange.Unbounded).summaryText() + " · " +
+        (data.author?.creditPhrase() ?: "credit not set")
 
 private fun MinecraftVersionRange.summaryText(): String = when (this) {
     MinecraftVersionRange.Unbounded -> "All versions"

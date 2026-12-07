@@ -17,10 +17,18 @@ import kotlinx.html.visit
  * `name`. The slot needs no id: a message is placed in the slot for its field inside the form
  * that sent the request ([fieldMessages]), so two forms on one page may both have a `name`.
  */
-fun FlowContent.fieldError(field: String) {
+fun FlowContent.fieldError(field: String, message: String? = null) {
     p("form-error") {
         attributes[FIELD_SLOT] = fieldKey(field)
         attributes["aria-live"] = "polite"
+        // Filled by the server when a whole form is re-rendered with its refusals (MCO-645), the
+        // same span a partial would have swapped in.
+        if (message != null) {
+            span {
+                attributes[FIELD_MESSAGE] = fieldKey(field)
+                +message
+            }
+        }
     }
 }
 

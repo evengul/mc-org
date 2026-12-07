@@ -160,7 +160,7 @@ class AuthorCreditTest {
     }
 
     @Test
-    fun `the section summary says author unknown, and leaves out a credit nobody gave`() {
+    fun `the section summary says author unknown, and says when a credit is not set`() {
         val unknown = DesignFormData(
             author = Author.Unknown,
             versionRange = MinecraftVersionRange.LowerBounded(MinecraftVersion.Release(1, 21, 0)),
@@ -171,9 +171,9 @@ class AuthorCreditTest {
             "All versions · by Mossbottom",
             versionsAndCreditSummary(DesignFormData(author = Author.SingleAuthor("Mossbottom"), versionRange = MinecraftVersionRange.Unbounded))
         )
-        // A range nobody chose is left out too, rather than read as "All versions" (MCO-640).
-        assertEquals("by Mossbottom", versionsAndCreditSummary(DesignFormData(author = Author.SingleAuthor("Mossbottom"))))
-        assertEquals("Which versions it works in, and who made it", versionsAndCreditSummary(DesignFormData()))
+        // Boards F1 and F6 (MCO-645): a new design reads "All versions · credit not set". A credit
+        // nobody gave is said to be unset, never filled with the uploader's name.
+        assertEquals("All versions · credit not set", versionsAndCreditSummary(DesignFormData()))
     }
 
     private fun team(vararg names: String) =

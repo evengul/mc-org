@@ -118,7 +118,9 @@ data class ValidateIdeaProductionsStep(
             val index = modes.entries.first { itemId in it.value.second }.key
             ValidationFailure.CustomValidation(
                 "productionRate[$index][$itemId]",
-                "\"$itemId\" is not an item in this version. Use the exact id, like minecraft:blue_ice.",
+                // Player copy (MCO-645): the id is what is wrong, but the id is not something the
+                // author ever typed or saw.
+                "One of the items it makes isn't in the versions it works in. Remove it, or pick it again from the search.",
             )
         }
     }
