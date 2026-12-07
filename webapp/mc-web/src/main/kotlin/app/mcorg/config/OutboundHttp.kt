@@ -178,12 +178,15 @@ fun Application.configureOutboundHttp() {
  * both retries wait 2s (+ ≤250ms jitter): a hop that is down adds ~4.5s, and the four retryable
  * hops (the Microsoft token exchange is not one) add ~18s in the worst case before the flow fails
  * as it would have anyway. `respectRetryAfterHeader` is on by default, so a 503 carrying
- * `Retry-After` waits as long as it says — inside the 30s request timeout, which bounds the lot.
+ * `Retry-After` waits as long as it says. On the JSON calls the 30s request timeout bounds that;
+ * the server.jar download sets its request timeout to infinite and is bounded only by its own
+ * wall clock (`GetServerFileStep`).
  *
  * A 429 is not retried (MCO-425). Retrying it here meant two more requests into a throttle within
  * seconds, and the rate limiter in [DefaultApiProvider] only ever saw the last response. It now
- * goes straight back to the provider, which closes its gate for that host until the 429's
- * `Retry-After` has passed, so the next call fails locally instead of reaching the upstream.
+ * goes straight back to the caller as a 429. For piston-meta the provider closes its gate for that
+ * host until `Retry-After` has passed ([ApiConfig.gatesOnTooManyRequests]), and the ingest stops
+ * its run on the first 429 rather than carrying on into the throttle.
  */
 private const val MAX_RETRIES = 2
 private const val RETRY_MAX_DELAY_MS = 2_000L

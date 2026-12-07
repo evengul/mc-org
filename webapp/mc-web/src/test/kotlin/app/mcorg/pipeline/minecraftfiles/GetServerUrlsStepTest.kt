@@ -76,6 +76,41 @@ class GetServerUrlsStepTest {
     }
 
     @Test
+    fun `a throttled metadata GET stops the step instead of dropping the rest as missing`() = runBlocking {
+        // MCO-425. After a 429 the provider's gate refuses every later call with
+        // RateLimitExceeded; read as "no server.jar", each of those versions used to vanish
+        // from the run without a word about throttling.
+        val requested = mutableListOf<String>()
+        val manifestUrl = MojangLauncherMetaApiConfig.getVersionManifestUrl()
+        MojangLauncherMetaApiConfig.useFakeProvider { _, url ->
+            requested += url
+            when (url) {
+                manifestUrl -> Result.success(loadFixture("fixtures/mojang/version_manifest_v2.json"))
+                else -> Result.failure(AppFailure.ApiError.HttpError(429))
+            }
+        }
+
+        val result = GetServerUrlsStep.process(listOf(MinecraftVersion.Release(1, 21, 3), MinecraftVersion.Release(1, 20, 4)))
+
+        assertEquals(AppFailure.ApiError.HttpError(429), assertIs<Result.Failure<AppFailure>>(result).error)
+        assertEquals(listOf(manifestUrl, "https://piston-meta.mojang.com/v1/packages/bbbbbbbb/1.21.3.json"), requested)
+    }
+
+    @Test
+    fun `a call refused by the closed gate stops the step too`() = runBlocking {
+        routeFixtures()
+        val manifestUrl = MojangLauncherMetaApiConfig.getVersionManifestUrl()
+        MojangLauncherMetaApiConfig.useFakeProvider { _, url ->
+            if (url == manifestUrl) Result.success(loadFixture("fixtures/mojang/version_manifest_v2.json"))
+            else Result.failure(AppFailure.ApiError.RateLimitExceeded)
+        }
+
+        val result = GetServerUrlsStep.process(listOf(MinecraftVersion.Release(1, 21, 3)))
+
+        assertEquals(AppFailure.ApiError.RateLimitExceeded, assertIs<Result.Failure<AppFailure>>(result).error)
+    }
+
+    @Test
     fun `resolves year-based release version`() = runBlocking {
         routeFixtures()
 

@@ -17,6 +17,15 @@ sealed class ApiConfig(
         FAKE
     }
 
+    /**
+     * Whether a 429 from this host closes [DefaultApiProvider]'s gate for *every* caller until its
+     * `Retry-After` (MCO-425). Right for a host that throttles Seam as one client — piston-meta,
+     * which only the ingest calls. Wrong for the sign-in hosts: Microsoft and Xbox throttle per
+     * account or token as often as per IP, and a gate keyed by host would turn one player's 429
+     * into every player's failed sign-in. Those get the 429 back as an `HttpError`, unretried.
+     */
+    open val gatesOnTooManyRequests: Boolean get() = false
+
     var provider: ProviderType = ProviderType.DEFAULT
     var fakeResponses : ((httpMethod: HttpMethod, url: String) -> Result<AppFailure.ApiError, String>)? = null
 
@@ -65,6 +74,7 @@ object MinecraftApiConfig : ApiConfig(AppConfig.minecraftBaseUrl) {
 
 object MojangLauncherMetaApiConfig : ApiConfig(AppConfig.launcherMetaBaseUrl) {
     override fun getContentType() = ContentType.Application.Json
+    override val gatesOnTooManyRequests get() = true
 
     fun getVersionManifestUrl() = "${baseUrl}/mc/game/version_manifest_v2.json"
 }
@@ -83,7 +93,10 @@ object MojangTexturesApiConfig : ApiConfig("https://textures.minecraft.net") {
  * client's own behaviour — retry, timeouts, rate limiting — rather than a fake (MCO-354).
  * [ApiConfig] is sealed, so a test source set cannot subclass it and needs this seam.
  */
-class TestApiConfig(baseUrl: String = "https://api.example.com") : ApiConfig(baseUrl) {
+class TestApiConfig(
+    baseUrl: String = "https://api.example.com",
+    override val gatesOnTooManyRequests: Boolean = false,
+) : ApiConfig(baseUrl) {
     override fun getContentType(): ContentType = ContentType.Application.Json
     override fun acceptContentType(): ContentType = ContentType.Application.Json
     override fun getUserAgent(): String = "Seam-Test/1.0"

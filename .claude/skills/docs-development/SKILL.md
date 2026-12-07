@@ -358,8 +358,8 @@ and there are exactly three paths out of the app (MCO-552):
 
 | Path | Client | Policy |
 |------|--------|--------|
-| JSON services — Microsoft, Xbox, XSTS, Minecraft services, Mojang piston-meta | `OutboundHttp.api` via `ApiProvider` | 30s request / 10s connect / 30s socket; bounded retry (MCO-354): GETs and `retrySafe = true` POSTs on 5xx or a refused connection, never on a timeout or a 429; rate limiter keyed by `ApiConfig.baseUrl`, which a 429 closes until its `Retry-After` (default 60s, cap 15min, MCO-425) |
-| Mojang server.jar download (`GetServerFileStep`) | `OutboundHttp.api` **directly** — streams to a temp file with a SHA-1 digest, which the `Step` shape cannot express | Same engine and retry; timeouts overridden per request (`DownloadTimeouts`) |
+| JSON services — Microsoft, Xbox, XSTS, Minecraft services, Mojang piston-meta | `OutboundHttp.api` via `ApiProvider` | 30s request / 10s connect / 30s socket; bounded retry (MCO-354): GETs and `retrySafe = true` POSTs on 5xx or a refused connection, never on a timeout or a 429; rate limiter keyed by `ApiConfig.baseUrl`; on piston-meta only (`ApiConfig.gatesOnTooManyRequests`), a 429 closes it until its `Retry-After` (default 60s, cap 15min, MCO-425) |
+| Mojang server.jar download (`GetServerFileStep`) | `OutboundHttp.api` **directly** — streams to a temp file with a SHA-1 digest, which the `Step` shape cannot express | Same engine and retry (so no retry on a 429: the ingest stops its run on the first one, MCO-425); timeouts overridden per request (`DownloadTimeouts`) |
 | Webhook delivery (`WebhookDeliveryPoller`) | `OutboundHttp.webhook` | 5s everything, **no** transport retry (the outbox is the retry), no rate limiter, no content negotiation — see `OutboundHttp`'s class comment for why that is a second client and not four per-request overrides |
 
 `ApiProvider` (`config/ApiProvider.kt`) is the `Step`-shaped face of the first row: `get`/`post`

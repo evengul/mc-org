@@ -120,12 +120,32 @@ class ApiRetryIT {
     }
 
     /*
-     * MCO-425. A 429 is not retried; it closes the provider's gate for that host instead.
+     * MCO-425. A 429 is not retried. On a config that opts in (piston-meta), it closes the
+     * provider's gate for that host; on the others (the sign-in hosts) it is returned and nothing
+     * else changes.
      *
      * The limiter is process-wide and keyed by ApiConfig.baseUrl, so these use a base URL of their
      * own: a gate one of them closes must not refuse the other tests' calls to the same WireMock.
      */
-    private fun gatedProvider(key: String) = DefaultApiProvider(TestApiConfig("$baseUrl/gate-$key"))
+    private fun gatedProvider(key: String) =
+        DefaultApiProvider(TestApiConfig("$baseUrl/gate-$key", gatesOnTooManyRequests = true))
+
+    @Test
+    fun `a 429 on a host that does not gate is returned once, and does not refuse the next caller`() {
+        // The sign-in hosts: one player's throttle must not become every player's failed sign-in.
+        wireMock.register(
+            WireMock.get("/per-account").willReturn(WireMock.aResponse().withStatus(429).withHeader("Retry-After", "900"))
+        )
+        val provider = DefaultApiProvider(TestApiConfig("$baseUrl/no-gate"))
+
+        val first = runBlocking { provider.get<Unit, Payload>("$baseUrl/per-account").process(Unit) }
+        val second = runBlocking { provider.get<Unit, Payload>("$baseUrl/per-account").process(Unit) }
+
+        assertEquals(429, assertIs<AppFailure.ApiError.HttpError>(assertIs<Result.Failure<AppFailure.ApiError>>(first).error).statusCode)
+        assertEquals(429, assertIs<AppFailure.ApiError.HttpError>(assertIs<Result.Failure<AppFailure.ApiError>>(second).error).statusCode)
+        // Two calls, two requests: neither was retried, and the second was not refused locally.
+        wireMock.verifyThat(2, WireMock.getRequestedFor(WireMock.urlEqualTo("/per-account")))
+    }
 
     @Test
     fun `a 429 is sent once, and the next call is refused locally until Retry-After has passed`() {
@@ -173,7 +193,8 @@ class ApiRetryIT {
         val provider = gatedProvider("zero")
 
         runBlocking { provider.get<Unit, Payload>("$baseUrl/brief").process(Unit) }
-        Thread.sleep(5) // Past the reset instant, which is "now" plus zero.
+        // No sleep: "retry now" closes nothing. (The same-clock-tick case this guards against
+        // cannot be produced over a socket; deleting the guard does not fail this test.)
         val second = runBlocking { provider.get<Unit, Payload>("$baseUrl/brief").process(Unit) }
 
         assertIs<Result.Success<Payload>>(second)

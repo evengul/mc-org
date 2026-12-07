@@ -232,7 +232,7 @@ class DefaultApiProvider(
                     }
 
                     // Update rate limiting information from response headers
-                    updateRateLimit(config.baseUrl, response)
+                    updateRateLimit(config, response)
 
                     if (response.status.isSuccess()) {
                         Result.success(resultMapper(response))
@@ -303,8 +303,9 @@ class DefaultApiProvider(
         }
     }
 
-    private suspend fun updateRateLimit(baseUrl: String, response: HttpResponse) {
-        if (response.status == HttpStatusCode.TooManyRequests) {
+    private suspend fun updateRateLimit(config: ApiConfig, response: HttpResponse) {
+        val baseUrl = config.baseUrl
+        if (response.status == HttpStatusCode.TooManyRequests && config.gatesOnTooManyRequests) {
             closeGateOnTooManyRequests(baseUrl, response)
             return
         }
@@ -326,16 +327,18 @@ class DefaultApiProvider(
      *
      * The shared client no longer retries a 429, so this is the one place that hears it — and
      * it must act on it, because none of the upstreams sends the `X-Ratelimit-*` headers the
-     * branch above reads. Without this, the ingest's per-release metadata loop
-     * (`GetServerUrlsStep`) would carry on firing a GET per release into the throttle.
+     * caller reads. Without this, the ingest would carry on firing requests into the throttle.
      *
      * Keyed by base URL like the rest of the limiter, so one 429 refuses every caller of that host
-     * locally until the window passes. That is the intended reading of a 429 from a host that
-     * sees all of Seam as one client IP.
+     * locally until the window passes — which is why only a config that opts in via
+     * [ApiConfig.gatesOnTooManyRequests] gets here.
      */
     private suspend fun closeGateOnTooManyRequests(baseUrl: String, response: HttpResponse) {
         val retryAfter = parseRetryAfter(response.headers[HttpHeaders.RetryAfter], Instant.now())
         val wait = (retryAfter ?: TOO_MANY_REQUESTS_DEFAULT_WAIT).coerceIn(Duration.ZERO, TOO_MANY_REQUESTS_MAX_WAIT)
+        // "Retry now" closes nothing: checkRateLimit reopens strictly after resetTime, so a gate
+        // ending at Instant.now() would still refuse a call made in the same clock tick.
+        if (wait.isZero) return
         val resetTime = Instant.now().plus(wait)
         rateLimitMutex.withLock {
             rateLimitState[baseUrl] = RateLimitInfo(limit = 0, remaining = 0, resetTime = resetTime)
@@ -363,7 +366,9 @@ internal val TOO_MANY_REQUESTS_MAX_WAIT: Duration = Duration.ofMinutes(15)
 
 /**
  * RFC 9110 §10.2.3: either delay-seconds or an HTTP-date. Null when absent or neither; a date in
- * the past reads as zero.
+ * the past reads as zero. Only the IMF-fixdate form of HTTP-date is read; the obsolete RFC 850 and
+ * asctime forms read as null and so get [TOO_MANY_REQUESTS_DEFAULT_WAIT] — none of our upstreams
+ * has been seen sending a date at all.
  */
 internal fun parseRetryAfter(value: String?, now: Instant): Duration? {
     val trimmed = value?.trim()?.takeIf { it.isNotEmpty() } ?: return null
