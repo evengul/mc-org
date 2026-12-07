@@ -1,5 +1,6 @@
 package app.mcorg.pipeline.failure
 
+import app.mcorg.logging.redacted
 import app.mcorg.pipeline.Step
 import java.net.URLEncoder
 
@@ -33,6 +34,13 @@ sealed interface AppFailure {
             fun toRedirect(): Redirect =
                 if (errorCode == SignOutReason.EXPIRED_TOKEN.code) SignOutReason.EXPIRED_TOKEN.redirect()
                 else SignOutReason.INVALID_TOKEN.redirect()
+
+            // MCO-423. ErrorBoundary logs this type at INFO, and `incorrectClaim`'s "value" is read
+            // from the token the client sent. The claim *names* are ours and are what makes the
+            // line useful, so only the values are redacted.
+            override fun toString() = "ConvertTokenError(errorCode=$errorCode, arguments=${
+                arguments.map { (key, value) -> if (key == "claim") key to value else key to redacted(value) }
+            })"
         }
     }
 
@@ -60,6 +68,8 @@ sealed interface AppFailure {
             override fun toString() = "HttpError(statusCode=$statusCode, body=<${body?.length ?: 0} chars>)"
         }
         data object SerializationError : ApiError
+        // Keeps the generated toString(): SHA-1s of a public Mojang jar, and the only clue to which
+        // download went wrong (MCO-423).
         data class ChecksumMismatch(val expected: String, val actual: String) : ApiError
         data object UnknownError : ApiError
     }
@@ -81,9 +91,16 @@ sealed interface AppFailure {
         }
     }
 
+    // Deliberately keeps the generated toString(): every reason is a message we wrote plus an
+    // operator's own environment value, and it is the whole of IngestServerFiles' failure line.
+    // Redact it here if a reason ever carries user-authored content (MCO-423).
     data class IllegalConfigurationError(val reason: String) : AppFailure
 
-    data class FileError(val source: Class<Step<*, *, *>>, val filename: String? = null) : AppFailure
+    data class FileError(val source: Class<Step<*, *, *>>, val filename: String? = null) : AppFailure {
+        // MCO-423. `filename` exists to hold an uploaded schematic's name — user-authored content,
+        // which documentation/logging.md keeps out of the log stream. The step is what debugs it.
+        override fun toString() = "FileError(source=${source.simpleName}, filename=${redacted(filename)})"
+    }
 
     companion object {
         fun customValidationError(field: String, message: String) = ValidationError(

@@ -74,8 +74,9 @@ past it is an allowlist entry stating why the spliced value cannot carry request
 logger when its message can carry data — kotlinx-serialization appends the JSON input, PostgreSQL
 appends `DETAIL: Key (col)=(value)`. See [documentation/logging.md](../../documentation/logging.md).
 
-**Secret-bearing types:** any data class holding a token, a bearer or HMAC secret, or a verbatim
-upstream response body needs an explicit `toString()` using `app.mcorg.logging.redacted(...)`. The
+**Secret-bearing types:** any data class holding a token, a bearer or HMAC secret, a verbatim
+upstream response body, or user-authored content (a filename, a claim value read from a request, free
+text a user typed) needs an explicit `toString()` using `app.mcorg.logging.redacted(...)`. The
 compiler-generated `toString()` prints every field, so a type without one is a single
 `logger.debug("$thing")` away from leaking. Add a case to `RedactionTest` when you add a type.
 

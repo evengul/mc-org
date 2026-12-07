@@ -159,9 +159,10 @@ internal fun unexpectedErrorMessage(reference: String?): String {
  *
  * What goes in the line is governed by documentation/logging.md: the failure type, the method and
  * **path** (never `uri`, which carries the query string), and the user id when one is established.
- * The `AppFailure` variants are `data object`s with no cause field, so there is no exception here
- * to leak even by accident — and the call id arrives on its own via MDC, which is what ties this
- * line to the id printed on the user's error page.
+ * `error` renders through its `toString()`. No variant carries a cause, so there is no exception
+ * here to leak; the ones holding a claim value or a filename redact it (MCO-423, `RedactionTest`).
+ * The call id arrives on its own via MDC, which is what ties this line to the id printed on the
+ * user's error page.
  */
 private fun ApplicationCall.logFailure(error: AppFailure, volume: FailureVolume) {
     if (volume == FailureVolume.SILENT) return
