@@ -223,6 +223,10 @@ jobs:
             RSA_PUBLIC_KEY="${{ secrets.RSA_PUBLIC_KEY }}" \
             RSA_PRIVATE_KEY="${{ secrets.RSA_PRIVATE_KEY }}" \
             PREVIEW_PASSWORD="${{ secrets.PREVIEW_PASSWORD }}" \
+            FILE_STORAGE_ENDPOINT="${{ secrets.PREVIEW_FILE_STORAGE_ENDPOINT }}" \
+            FILE_STORAGE_BUCKET=seam-files-preview \
+            FILE_STORAGE_ACCESS_KEY_ID="${{ secrets.PREVIEW_FILE_STORAGE_ACCESS_KEY_ID }}" \
+            FILE_STORAGE_SECRET_ACCESS_KEY="${{ secrets.PREVIEW_FILE_STORAGE_SECRET_ACCESS_KEY }}" \
             --app mcorg-dev-${{ github.event.number }} --stage
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}

@@ -1,5 +1,6 @@
 package app.mcorg.presentation.plugins
 
+import app.mcorg.storage.FileKind
 import io.ktor.server.plugins.bodylimit.RequestBodyLimit
 import io.ktor.server.routing.Route
 
@@ -39,3 +40,18 @@ fun Route.limitSchematicUploads() {
         bodyLimit { MAX_SCHEMATIC_UPLOAD_BYTES }
     }
 }
+
+/**
+ * Caps the request body of a route that stores a file of [kind] (MCO-776), the same way
+ * [limitSchematicUploads] does: before the body is buffered, not after. `StoreFileStep` checks the
+ * file's own size again; this one bounds what reaches memory at all.
+ *
+ * The cap is the file's plus room for the multipart framing and the form's other fields.
+ */
+fun Route.limitFileUploads(kind: FileKind) {
+    install(RequestBodyLimit) {
+        bodyLimit { kind.maxBytes + MULTIPART_ALLOWANCE_BYTES }
+    }
+}
+
+private const val MULTIPART_ALLOWANCE_BYTES: Long = 64L * 1024

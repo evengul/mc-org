@@ -1,0 +1,90 @@
+# File storage
+
+Where the bytes of files users upload live: a design's image (MCO-441) and the `.litematic`
+files a design was built from (MCO-455). Decided in MCO-776, December 2026.
+
+## The decision
+
+**Cloudflare R2, read by the browser straight from the bucket through signed URLs.** The app
+never serves a file's bytes.
+
+| Environment | Bucket | Where it runs |
+| --- | --- | --- |
+| Production | R2 `seam-files` | Cloudflare |
+| PR previews | R2 `seam-files-preview` | Cloudflare, its own token |
+| Local, worktrees, cloud sessions | Garage `seam-local` | `docker-compose-local.yaml`, started by `start-db.sh` |
+| `database` test tier | Garage `seam-test` | Testcontainers (`GarageContainer`) |
+
+Every environment uses the same S3 client (`S3FileStore`), so the code a test runs is the code
+production runs. Garage rather than MinIO because MinIO's open-source edition is no longer
+maintained.
+
+### Why the app never serves the bytes
+
+Production runs on one Fly machine with one shared CPU, and Ktor answers every request on one
+call thread (MCO-602). A route that streams a file holds that thread for as long as the transfer
+takes. A list of designs with twenty thumbnails would be twenty such requests in a row, and every
+other request would wait behind them.
+
+### How a file reaches the browser
+
+The route that renders a page has already decided whether the viewer may see the design. It puts
+`FileStorage.signedUrl(file)` in the HTML. The browser fetches from R2 directly. Signing is a
+local HMAC computation: it makes no network call and touches no database.
+
+- **Stable URLs.** A URL is signed as of the start of the current hour and is valid for two
+  hours. Every render within one hour hands out the same URL, so the browser's cache holds
+  (`Cache-Control: private, max-age=3600` is stored with each object).
+- **What the URL does not check.** Anyone holding the URL can read the file until it expires,
+  between one and two hours. That is the price of not having a route of its own. A route that
+  checked visibility and then redirected would cost one request on the call thread and one
+  database read per image.
+- **Downloads.** `signedUrl(file, downloadAs = "name.litematic")` makes the browser save the file
+  instead of showing it.
+- **Rate limiting.** The signed-out reads are the public pages themselves (MCO-691), and the
+  limits belong on those routes. The bucket adds nothing to rate-limit.
+
+### Uploads
+
+Uploads still pass through the app, because the type check needs the bytes:
+
+- **Size.** Capped per kind (`FileKind.maxBytes`: 5 MB for images, 8 MB for schematics). The
+  route caps the body before buffering it with `limitFileUploads(kind)` (`UploadLimitPlugin`).
+  `StoreFileStep` checks the size again.
+- **Type.** The type is read from the bytes and never from the declared header or the file name.
+  Images must be PNG, JPEG or WebP. A schematic must be gzip whose content starts with an NBT
+  compound. The detected type is what is stored and what the bucket serves.
+- **Off the call thread.** The PUT to the bucket runs on `Dispatchers.IO`.
+- **Order.** The bytes are written first, then the `stored_file` row. If the row cannot be
+  written, the bytes are removed. Deleting goes the other way round: bytes first, then the row.
+  A failure in between therefore leaves a row whose delete can be retried, never bytes that
+  nothing points at.
+
+Object keys are `files/<stored_file.id>`. The id is a random UUID, so no key is ever built from
+user input.
+
+### Cost
+
+R2's free tier covers 10 GB-month of storage, 1 million writes and 10 million reads a month.
+Egress is free. With images capped at 5 MB and schematics usually far below their 8 MB cap, Seam
+stays in the free tier for thousands of designs.
+
+## Rejected
+
+**Postgres `bytea`.** It would mean one store and Neon backups for free. But every worktree's Neon
+branch forks the database, so the images would bloat every fork. The bytes would also have to be
+served by the app, on the one call thread.
+
+**A Fly volume, as the primary store or as a cache in front of R2.** The cost is small
+($0.15/GB a month), and that is not the problem:
+
+- A cache on disk is still served by Ktor, so it holds the call thread exactly as `bytea` would.
+  Any cache belongs in the browser or at Cloudflare's edge, never on the machine.
+- A volume sits on one physical server and is not replicated. Fly's own docs say a single machine
+  with a single volume is at risk of downtime and data loss, and has downtime on every deploy.
+- "Disk first, backed up to R2" gives two sources of truth, and the durability would come from R2
+  anyway.
+
+**A public bucket on a custom domain.** Cloudflare's CDN would cache it, but every file would be
+readable by anyone who has its key, and R2 presigned URLs do not work on custom domains. This is
+worth revisiting for public designs only, if measurements ever show that reads from R2 are slow.

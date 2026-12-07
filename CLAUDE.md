@@ -168,6 +168,9 @@ when the PR carries the **`preview`** label.
   outbound call) goes inside a `rateLimited(SeamRateLimit.X)` block. Production refuses any request
   that did not come through Cloudflare (`EDGE_ORIGIN_SECRET`), which is what makes the per-address
   limits trustworthy.
+- **Uploaded files live in R2 (Garage locally), served by signed URL, never by the app** —
+  [documentation/file-storage.md](documentation/file-storage.md). Store with `StoreFileStep`, put
+  `FileStorage.signedUrl(file)` in the HTML only after the route has checked who may see it.
 - **Every environment variable is listed in [documentation/configuration.md](documentation/configuration.md)**
   — what it does, which environments require it, its default, and where it is set. `readConfig()`
   in `mc-web/.../config/ConfigLoader.kt` is the only place in `src/main` that calls
