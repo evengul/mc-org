@@ -35,7 +35,7 @@ object StylesheetBundle : AssetBundle(dir = "/static/styles", extension = "css")
     )
 
     val PAGES = listOf(
-        "admin-page", "draft-list", "idea-hub", "idea-wizard", "import-review", "landing-page", "legal-page",
+        "admin-page", "design-page", "draft-list", "idea-hub", "idea-wizard", "import-review", "landing-page", "legal-page",
         "profile-page", "project-detail", "roadmap", "roadmap-graph",
         "settings-page", "worlds",
     )

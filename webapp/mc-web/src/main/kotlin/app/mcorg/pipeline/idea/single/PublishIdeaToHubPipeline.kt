@@ -10,8 +10,8 @@ import app.mcorg.pipeline.idea.commonsteps.GetIdeaStep
 import app.mcorg.presentation.handler.defaultHandleError
 import app.mcorg.presentation.handler.handlePipeline
 import app.mcorg.presentation.handler.respondInPlace
-import app.mcorg.presentation.templated.idea.IDEA_VISIBILITY_ID
-import app.mcorg.presentation.templated.idea.ideaVisibilityControlFragment
+import app.mcorg.presentation.templated.idea.DESIGN_SHARING_ID
+import app.mcorg.presentation.templated.idea.designSharingFragment
 import app.mcorg.presentation.utils.getIdeaId
 import app.mcorg.presentation.utils.getUser
 import app.mcorg.presentation.utils.respondHtml
@@ -40,13 +40,13 @@ suspend fun ApplicationCall.handlePublishIdeaToHub() {
         is Result.Success -> result.value
     }
     if (needs.isNotEmpty()) {
-        respondInPlace(ideaVisibilityControlFragment(idea, user, needs), target = "#$IDEA_VISIBILITY_ID")
+        respondInPlace(designSharingFragment(idea, user, needs), target = "#$DESIGN_SHARING_ID")
         return
     }
 
     handlePipeline(
         onSuccess = {
-            respondHtml(ideaVisibilityControlFragment(idea.copy(visibility = IdeaVisibility.PUBLIC), user, emptyList()))
+            respondHtml(designSharingFragment(idea.copy(visibility = IdeaVisibility.PUBLIC), user, emptyList()))
         }
     ) {
         PublishIdeaToHubStep.run(ideaId)
@@ -65,7 +65,7 @@ suspend fun ApplicationCall.handleMakeIdeaPrivate() {
 
     handlePipeline(
         onSuccess = { (idea, needs) ->
-            respondHtml(ideaVisibilityControlFragment(idea, user, needs))
+            respondHtml(designSharingFragment(idea, user, needs))
         }
     ) {
         MakeIdeaPrivateStep.run(ideaId)

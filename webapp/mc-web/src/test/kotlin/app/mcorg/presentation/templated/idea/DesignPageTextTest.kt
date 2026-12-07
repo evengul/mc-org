@@ -1,0 +1,58 @@
+package app.mcorg.presentation.templated.idea
+
+import app.mcorg.domain.idea.SharingNeed
+import app.mcorg.domain.model.minecraft.MinecraftVersion
+import app.mcorg.domain.model.minecraft.MinecraftVersionRange
+import org.junit.jupiter.api.Test
+import kotlin.test.assertEquals
+
+class DesignPageTextTest {
+
+    private fun v(s: String) = MinecraftVersion.fromString(s)
+
+    @Test
+    fun `works in reads the range the way a player says it`() {
+        assertEquals("1.21 and later", worksInText(MinecraftVersionRange.LowerBounded(v("1.21"))))
+        assertEquals("1.21.9 and later", worksInText(MinecraftVersionRange.LowerBounded(v("1.21.9"))))
+        assertEquals("1.20 and earlier", worksInText(MinecraftVersionRange.UpperBounded(v("1.20"))))
+        assertEquals("1.20 to 1.21.4", worksInText(MinecraftVersionRange.Bounded(v("1.20"), v("1.21.4"))))
+        assertEquals("1.21.4", worksInText(MinecraftVersionRange.Bounded(v("1.21.4"), v("1.21.4"))))
+        assertEquals("All versions", worksInText(MinecraftVersionRange.Unbounded))
+    }
+
+    @Test
+    fun `the import hint names the versions the world list is filtered on`() {
+        assertEquals("Worlds you run, on 1.21 or later.", importHintText(MinecraftVersionRange.LowerBounded(v("1.21"))))
+        assertEquals("Worlds you run.", importHintText(MinecraftVersionRange.Unbounded))
+    }
+
+    @Test
+    fun `the delete sentence counts what goes and leaves out zeros`() {
+        assertEquals(
+            "Its 46 materials and 1 output go with it. The 1 project imported from it stays in its world.",
+            designDeletionSentence(materials = 46, outputs = 1, importedProjects = 1),
+        )
+        assertEquals("Its 51 materials and 13 outputs go with it.", designDeletionSentence(51, 13, 0))
+        assertEquals("Its 1 material goes with it.", designDeletionSentence(1, 0, 0))
+        assertEquals("Its 2 outputs go with it.", designDeletionSentence(0, 2, 0))
+        assertEquals(
+            "Nothing else goes with it. The 3 projects imported from it stay in their worlds.",
+            designDeletionSentence(0, 0, 3),
+        )
+    }
+
+    @Test
+    fun `a range not chosen yet reads as all versions`() {
+        assertEquals("All versions", worksInText(null))
+        assertEquals("Worlds you run.", importHintText(null))
+    }
+
+    @Test
+    fun `what sharing still needs is one sentence`() {
+        assertEquals("Before it can be shared, it needs a version range.", sharingNeedsSentence(listOf(SharingNeed.VERSION_RANGE)))
+        assertEquals(
+            "Before it can be shared, it needs a material list, a version range and who made it.",
+            sharingNeedsSentence(SharingNeed.entries),
+        )
+    }
+}

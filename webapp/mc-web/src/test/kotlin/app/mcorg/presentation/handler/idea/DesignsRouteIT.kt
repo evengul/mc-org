@@ -81,7 +81,7 @@ class DesignsRouteIT : WithUser() {
         assertEquals(HttpStatusCode.OK, response.status)
         val body = response.bodyAsText()
         assertContains(body, "Route Test Farm")
-        assertContains(body, "/designs/$designId/import/select")
+        assertContains(body, "hx-post=\"/designs/$designId/comments\"")
         assertNoOldAddress(body)
     }
 

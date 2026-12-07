@@ -16,7 +16,6 @@ import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.delete
 import io.ktor.client.request.get
 import io.ktor.client.request.header
-import io.ktor.client.request.put
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.testing.ApplicationTestBuilder
@@ -191,26 +190,6 @@ class IdeaPageControlsIT : WithUser() {
             response.bodyAsText().contains("id=\"idea-comment-input-section\""),
             "the comment form belongs to whoever lost their comment, not to the moderator",
         )
-    }
-
-    // --- Favourite ----------------------------------------------------------------------------
-
-    @Test
-    fun `Favourite answers with the button, so it can be clicked again`() = testApplication {
-        val ideaId = createIdea(createExtraUser())
-        val client = app()
-
-        val first = client.put("/designs/$ideaId/favourite") { addAuthCookie(this); htmx() }.bodyAsText()
-
-        assertEquals(1, Regex("<button").findAll(first).count(), "should answer with one button; was: $first")
-        assertContains(first, "id=\"idea-favorite-button\"")
-        assertContains(first, "hx-put=\"/designs/$ideaId/favourite\"")
-        assertContains(first, "Favourite (1)")
-        assertFalse(first.contains("Favorite"), "one spelling: Favourite")
-
-        val second = client.put("/designs/$ideaId/favourite") { addAuthCookie(this); htmx() }.bodyAsText()
-
-        assertContains(second, "Favourite (0)")
     }
 
     // --- Credit names on the draft form (MCO-453) --------------------------------------------

@@ -1,0 +1,331 @@
+package app.mcorg.presentation.handler.idea
+
+import app.mcorg.config.CacheManager
+import app.mcorg.domain.model.idea.IdeaCategory
+import app.mcorg.domain.model.idea.IdeaDifficulty
+import app.mcorg.domain.model.minecraft.MinecraftVersion
+import app.mcorg.domain.model.user.TokenProfile
+import app.mcorg.pipeline.DatabaseSteps
+import app.mcorg.pipeline.Result
+import app.mcorg.pipeline.SafeSQL
+import app.mcorg.pipeline.world.CreateWorldInput
+import app.mcorg.pipeline.world.CreateWorldStep
+import app.mcorg.presentation.plugins.configureStatusStaticRouter
+import app.mcorg.presentation.router.configureAppRouter
+import app.mcorg.test.WithUser
+import app.mcorg.test.postgres.DatabaseTestExtension
+import io.ktor.client.HttpClient
+import io.ktor.client.request.HttpRequestBuilder
+import io.ktor.client.request.get
+import io.ktor.client.request.header
+import io.ktor.client.request.patch
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.HttpStatusCode
+import io.ktor.server.testing.ApplicationTestBuilder
+import io.ktor.server.testing.testApplication
+import kotlinx.coroutines.runBlocking
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Tag
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestInstance
+import org.junit.jupiter.api.extension.ExtendWith
+import kotlin.test.assertContains
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+/**
+ * MCO-644 — a design's page, as its owner, another player and a superadmin see it. Runs through
+ * the real router, so the plugins on `IdeaHandler` are the ones under test.
+ */
+@Tag("database")
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
+@ExtendWith(DatabaseTestExtension::class)
+class DesignPageIT : WithUser() {
+
+    @BeforeEach
+    fun cleanIdeas() {
+        runBlocking {
+            DatabaseSteps.update<Unit>(
+                sql = SafeSQL.delete("DELETE FROM ideas"),
+                parameterSetter = { _, _ -> }
+            ).process(Unit)
+        }
+        CacheManager.ideaExists.invalidateAll()
+        CacheManager.ideaCommentExists.invalidateAll()
+    }
+
+    // --- Who sees what ------------------------------------------------------------------------
+
+    @Test
+    fun `the owner sees Edit, the visibility row, sharing and Delete design`() = testApplication {
+        val ideaId = createIdea(user, visibility = "PRIVATE")
+
+        val body = app().get("/designs/$ideaId") { addAuthCookie(this) }.bodyAsText()
+
+        assertContains(body, "id=\"design-edit\"")
+        assertContains(body, "<dt>Visibility</dt>")
+        assertContains(body, "id=\"design-sharing\"")
+        assertContains(body, "Only you can see it and import it.")
+        assertContains(body, "hx-delete=\"/designs/$ideaId\"")
+        assertContains(body, ">Delete design<")
+    }
+
+    @Test
+    fun `another player sees the design without owner controls`() = testApplication {
+        val ideaId = createIdea(createExtraUser(), visibility = "PUBLIC")
+
+        val body = app().get("/designs/$ideaId") { addAuthCookie(this) }.bodyAsText()
+
+        assertFalse(body.contains("id=\"design-edit\""), "Edit is the owner's")
+        assertFalse(body.contains("<dt>Visibility</dt>"), "visibility is the owner's business")
+        assertFalse(body.contains("id=\"design-sharing\""), "sharing is the owner's")
+        assertFalse(body.contains("hx-delete=\"/designs/$ideaId\""), "Delete is the owner's")
+        assertContains(body, "<dt>Category</dt>")
+        assertContains(body, "<dt>Works in</dt>")
+        assertContains(body, "id=\"design-import\"")
+    }
+
+    @Test
+    fun `a superadmin sees Edit and sharing but not Delete on someone else's design`() = testApplication {
+        val ideaId = createIdea(createExtraUser(), visibility = "PUBLIC")
+        val admin = createExtraUser("superadmin")
+
+        val body = app().get("/designs/$ideaId") { addAuthCookie(this, admin) }.bodyAsText()
+
+        assertContains(body, "id=\"design-edit\"")
+        assertContains(body, "id=\"design-sharing\"")
+        assertFalse(body.contains("hx-delete=\"/designs/$ideaId\""), "the server refuses anyone but the owner")
+    }
+
+    @Test
+    fun `the page has no rating distribution and no favourite button`() = testApplication {
+        val ideaId = createIdea(user)
+
+        val body = app().get("/designs/$ideaId") { addAuthCookie(this) }.bodyAsText()
+
+        assertFalse(body.contains("Rating distribution"))
+        assertFalse(body.contains("Favourite"))
+        assertFalse(body.contains("Design details"))
+    }
+
+    // --- Import ---------------------------------------------------------------------------------
+
+    @Test
+    fun `the import panel is a labelled world select that opens the import review`() = testApplication {
+        val worldId = createWorld("Design page fits", "1.21.4")
+        val ideaId = createIdea(user, range = """{"type": "app.mcorg.domain.model.minecraft.MinecraftVersionRange.LowerBounded", "from": {"type": "app.mcorg.domain.model.minecraft.MinecraftVersion.Release", "major": 1, "minor": 21, "patch": 0}}""")
+
+        val body = app().get("/designs/$ideaId") { addAuthCookie(this) }.bodyAsText()
+
+        assertContains(body, "action=\"/designs/$ideaId/import/review\"")
+        assertContains(body, "for=\"design-import-world\"")
+        assertContains(body, "name=\"worldId\"")
+        assertContains(body, "<option value=\"$worldId\"")
+        assertContains(body, ">Review import<")
+        assertContains(body, "Worlds you run, on 1.21 or later.")
+    }
+
+    @Test
+    fun `a world on a version the design does not work in is not offered`() = testApplication {
+        val tooOld = createWorld("Design page too old", "1.20.1")
+        val ideaId = createIdea(user, range = """{"type": "app.mcorg.domain.model.minecraft.MinecraftVersionRange.LowerBounded", "from": {"type": "app.mcorg.domain.model.minecraft.MinecraftVersion.Release", "major": 1, "minor": 21, "patch": 0}}""")
+
+        val body = app().get("/designs/$ideaId") { addAuthCookie(this) }.bodyAsText()
+
+        assertFalse(body.contains("<option value=\"$tooOld\""), "a 1.20.1 world cannot take a 1.21+ design")
+    }
+
+    // --- Makes and materials --------------------------------------------------------------------
+
+    @Test
+    fun `a design that makes nothing has no Makes section`() = testApplication {
+        val ideaId = createIdea(user)
+
+        val body = app().get("/designs/$ideaId") { addAuthCookie(this) }.bodyAsText()
+
+        assertFalse(body.contains("id=\"design-makes\""))
+    }
+
+    @Test
+    fun `a design with rates lists them per hour`() = testApplication {
+        val ideaId = createIdea(user)
+        addMode(ideaId, "Default", mapOf("minecraft:gravel" to 82901, "minecraft:blackstone" to 82712))
+
+        val body = app().get("/designs/$ideaId") { addAuthCookie(this) }.bodyAsText()
+
+        assertContains(body, "id=\"design-makes\"")
+        assertContains(body, "82,901 / hour")
+        assertFalse(body.contains(">Mode<"), "one mode is not a choice, so no Mode column")
+    }
+
+    @Test
+    fun `a design with several modes gets a Mode column and the one-at-a-time hint`() = testApplication {
+        val ideaId = createIdea(user)
+        addMode(ideaId, "Cherry", mapOf("minecraft:cherry_log" to 71700), position = 0)
+        addMode(ideaId, "Birch", mapOf("minecraft:birch_log" to 57700), position = 1)
+
+        val body = app().get("/designs/$ideaId") { addAuthCookie(this) }.bodyAsText()
+
+        assertContains(body, ">Mode<")
+        assertContains(body, "2 modes")
+        assertContains(body, "One mode runs at a time. Once built, the farm can supply any of them.")
+    }
+
+    @Test
+    fun `materials sit in a closed disclosure with a summary`() = testApplication {
+        val ideaId = createIdea(user)
+        addMaterial(ideaId, "minecraft:hopper", 448)
+        addMaterial(ideaId, "minecraft:white_concrete", 512)
+
+        val body = app().get("/designs/$ideaId") { addAuthCookie(this) }.bodyAsText()
+
+        val details = Regex("<details[^>]*id=\"design-materials\"[^>]*>").find(body)?.value
+        assertTrue(details != null, "materials should be a <details>")
+        assertFalse(details.contains(" open"), "materials start closed")
+        assertContains(body, "2 materials · 960 items")
+    }
+
+    // --- Delete ---------------------------------------------------------------------------------
+
+    @Test
+    fun `Delete design says what goes and that imported projects stay`() = testApplication {
+        val ideaId = createIdea(user)
+        addMaterial(ideaId, "minecraft:hopper", 448)
+        addMode(ideaId, "Default", mapOf("minecraft:gravel" to 100))
+        createProject(createWorld("Design page import target", "1.21.4"), ideaId)
+
+        val body = app().get("/designs/$ideaId") { addAuthCookie(this) }.bodyAsText()
+
+        assertContains(body, "Its 1 material and 1 output go with it. The 1 project imported from it stays in its world.")
+    }
+
+    // --- Make it private again ------------------------------------------------------------------
+
+    @Test
+    fun `the owner of a shared design can make it private again`() = testApplication {
+        val ideaId = createIdea(user, visibility = "PUBLIC")
+        val client = app()
+
+        val page = client.get("/designs/$ideaId") { addAuthCookie(this) }.bodyAsText()
+        assertContains(page, "hx-patch=\"/designs/$ideaId/private\"")
+
+        val response = client.patch("/designs/$ideaId/private") { addAuthCookie(this); htmx() }
+
+        assertEquals(HttpStatusCode.OK, response.status)
+        assertEquals("PRIVATE", visibilityOf(ideaId))
+        assertContains(response.bodyAsText(), "id=\"design-sharing\"")
+    }
+
+    @Test
+    fun `another player cannot make someone else's design private`() = testApplication {
+        val ideaId = createIdea(createExtraUser(), visibility = "PUBLIC")
+
+        val response = app().patch("/designs/$ideaId/private") { addAuthCookie(this); htmx() }
+
+        assertEquals(HttpStatusCode.Forbidden, response.status)
+        assertEquals("PUBLIC", visibilityOf(ideaId))
+    }
+
+    // --- Helpers ------------------------------------------------------------------------------
+
+    private fun ApplicationTestBuilder.app(): HttpClient = run {
+        application {
+            configureStatusStaticRouter()
+            configureAppRouter()
+        }
+        createClient { followRedirects = false }
+    }
+
+    private fun HttpRequestBuilder.htmx() = header("HX-Request", "true")
+
+    private fun createWorld(name: String, version: String): Int = runBlocking {
+        val result = CreateWorldStep(user).process(
+            CreateWorldInput(name = name, description = "test", version = MinecraftVersion.fromString(version))
+        )
+        (result as Result.Success).value
+    }
+
+    private fun createProject(worldId: Int, ideaId: Int): Int = runBlocking {
+        val result = DatabaseSteps.update<Unit>(
+            sql = SafeSQL.insert(
+                "INSERT INTO projects (name, world_id, description, location_x, location_y, location_z, location_dimension, project_idea_id) " +
+                    "VALUES ('Imported', ?, '', 0, 0, 0, 'OVERWORLD', ?) RETURNING id"
+            ),
+            parameterSetter = { stmt, _ ->
+                stmt.setInt(1, worldId)
+                stmt.setInt(2, ideaId)
+            }
+        ).process(Unit)
+        (result as Result.Success).value
+    }
+
+    private fun addMaterial(ideaId: Int, itemId: String, quantity: Int) = runBlocking {
+        DatabaseSteps.update<Unit>(
+            sql = SafeSQL.insert("INSERT INTO idea_item_requirements (idea_id, item_id, quantity) VALUES (?, ?, ?)"),
+            parameterSetter = { stmt, _ ->
+                stmt.setInt(1, ideaId)
+                stmt.setString(2, itemId)
+                stmt.setInt(3, quantity)
+            }
+        ).process(Unit)
+    }
+
+    private fun addMode(ideaId: Int, name: String, rates: Map<String, Int>, position: Int = 0) = runBlocking {
+        val modeId = (DatabaseSteps.update<Unit>(
+            sql = SafeSQL.insert("INSERT INTO idea_production_modes (idea_id, name, position) VALUES (?, ?, ?) RETURNING id"),
+            parameterSetter = { stmt, _ ->
+                stmt.setInt(1, ideaId)
+                stmt.setString(2, name)
+                stmt.setInt(3, position)
+            }
+        ).process(Unit) as Result.Success).value
+        rates.forEach { (itemId, rate) ->
+            DatabaseSteps.update<Unit>(
+                sql = SafeSQL.insert("INSERT INTO idea_production_rates (mode_id, item_id, rate_per_hour) VALUES (?, ?, ?)"),
+                parameterSetter = { stmt, _ ->
+                    stmt.setInt(1, modeId)
+                    stmt.setString(2, itemId)
+                    stmt.setInt(3, rate)
+                }
+            ).process(Unit)
+        }
+    }
+
+    private fun visibilityOf(ideaId: Int): String = runBlocking {
+        (DatabaseSteps.query<Int, String>(
+            sql = SafeSQL.select("SELECT visibility FROM ideas WHERE id = ?"),
+            parameterSetter = { stmt, id -> stmt.setInt(1, id) },
+            resultMapper = { rs -> rs.next(); rs.getString(1) },
+        ).process(ideaId) as Result.Success).value
+    }
+
+    private fun createIdea(
+        owner: TokenProfile,
+        visibility: String = "PUBLIC",
+        range: String = """{"type": "app.mcorg.domain.model.minecraft.MinecraftVersionRange.Unbounded"}""",
+    ): Int = runBlocking {
+        val result = DatabaseSteps.update<Unit>(
+            sql = SafeSQL.insert(
+                """
+                INSERT INTO ideas (
+                    name, description, category, author, difficulty,
+                    minecraft_version_range, category_data, created_by,
+                    rating_average, rating_count, visibility
+                ) VALUES (?, 'A design', ?, ?::jsonb, ?, ?::jsonb, '{}', ?, 0.0, 0, ?)
+                RETURNING id
+                """.trimIndent()
+            ),
+            parameterSetter = { stmt, _ ->
+                stmt.setString(1, "Design for ${owner.id}")
+                stmt.setString(2, IdeaCategory.FARM.name)
+                stmt.setString(3, """{"name": "Mossbottom", "type": "app.mcorg.domain.model.idea.Author.SingleAuthor"}""")
+                stmt.setString(4, IdeaDifficulty.MID_GAME.name)
+                stmt.setString(5, range)
+                stmt.setInt(6, owner.id)
+                stmt.setString(7, visibility)
+            }
+        ).process(Unit)
+        (result as Result.Success).value
+    }
+}

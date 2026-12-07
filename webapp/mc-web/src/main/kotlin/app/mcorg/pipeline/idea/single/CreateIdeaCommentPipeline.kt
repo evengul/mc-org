@@ -11,7 +11,6 @@ import app.mcorg.pipeline.failure.AppFailure
 import app.mcorg.presentation.handler.handlePipeline
 import app.mcorg.presentation.templated.idea.ideaAlreadyCommentedOob
 import app.mcorg.presentation.templated.idea.ideaCommentItem
-import app.mcorg.presentation.templated.idea.ideaRatingDistributionOob
 import app.mcorg.presentation.utils.getIdeaId
 import app.mcorg.presentation.utils.getUser
 import app.mcorg.presentation.utils.respondHtml
@@ -33,11 +32,10 @@ suspend fun ApplicationCall.handleCreateIdeaComment() {
     val parameters = this.receiveParameters()
 
     handlePipeline(
-        onSuccess = { (comment, distribution) ->
+        onSuccess = { comment ->
             respondHtml(
                 // Always the caller's own comment, so they can always delete it.
                 createHTML().li { ideaCommentItem(comment, canDelete = true) } +
-                ideaRatingDistributionOob(distribution.total, distribution.average, distribution.countPerStar) +
                 ideaAlreadyCommentedOob()
             )
         }
@@ -46,8 +44,7 @@ suspend fun ApplicationCall.handleCreateIdeaComment() {
         val validated = ValidateNoExistingCommentStep(ideaId, userId).run(input)
         val comment = CreateCommentStep(ideaId, userId).run(validated)
         CacheManager.onIdeaCommentCreated(ideaId, comment.id)
-        val distribution = FetchRatingDistributionStep(ideaId).run(Unit)
-        comment to distribution
+        comment
     }
 }
 

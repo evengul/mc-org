@@ -1,7 +1,11 @@
 package app.mcorg.pipeline.idea.single
 
 import app.mcorg.domain.model.idea.Comment
+import app.mcorg.domain.model.idea.Idea
 import app.mcorg.domain.model.idea.IdeaProductionMode
+import app.mcorg.domain.model.minecraft.MinecraftVersionRange
+import app.mcorg.pipeline.idea.commonsteps.GetItemFactsStep
+import app.mcorg.pipeline.idea.commonsteps.ItemFacts
 import app.mcorg.pipeline.Step
 import app.mcorg.pipeline.idea.commonsteps.GetIdeaProductionModesStep
 import app.mcorg.pipeline.Result
@@ -34,21 +38,42 @@ suspend fun ApplicationCall.handleGetIdea(
     val user = this.getUser()
 
     handlePipeline(
-        onSuccess = { (idea, comments, materials, productionModes) ->
-            respondHtml(ideaPage(user, idea, comments, materials, productionModes))
-        }
+        onSuccess = { page -> respondHtml(ideaPage(user, page)) }
     ) {
         // What a design makes is read like the rest of the page, failure included. Most designs
         // make nothing, so a swallowed failure would render as an empty section that reads as
         // "your rates were never saved" (MCO-420).
-        parallel(
+        val (idea, comments, materials, productionModes) = parallel(
             { GetIdeaStep.run(ideaId) },
             { GetIdeaCommentsStep.run(GetCommentsInput(ideaId, user.id)) },
             { GetIdeaMaterialsStep.run(ideaId) },
             { loadProductionModes(ideaId).run(Unit) },
         )
+        val itemIds = materials.map { it.itemId }.toSet() +
+            productionModes.flatMap { it.rates.keys + it.requirements.keys }
+        val items = GetItemFactsStep.run(itemIds)
+
+        // What only a signed-in reader, or only the owner, sees. Kept after the shared reads so a
+        // signed-out page (MCO-691) can drop these two steps and keep the rest.
+        // A range not chosen yet (MCO-640) claims no limit, as the import review reads it.
+        val range = idea.worksInVersionRange ?: MinecraftVersionRange.Unbounded
+        val importWorlds = GetImportWorldsStep.run(user.id).filter { range.contains(it.version) }
+        val importedProjects = if (idea.createdBy == user.id) CountImportedProjectsStep.run(ideaId) else 0
+
+        DesignPageData(idea, comments, materials, productionModes, items, importWorlds, importedProjects)
     }
 }
+
+/** Everything a design's page draws. [importedProjects] is only counted for the owner. */
+data class DesignPageData(
+    val idea: Idea,
+    val comments: List<Comment>,
+    val materials: List<IdeaMaterial>,
+    val productionModes: List<IdeaProductionMode>,
+    val items: Map<String, ItemFacts>,
+    val importWorlds: List<ImportWorld>,
+    val importedProjects: Int,
+)
 
 /** One line of an idea's material list. [name] is null when the item is not in the ingested catalog. */
 data class IdeaMaterial(

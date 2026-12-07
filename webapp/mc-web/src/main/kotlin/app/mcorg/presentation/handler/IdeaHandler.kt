@@ -13,11 +13,9 @@ import app.mcorg.pipeline.idea.handleGetIdeas
 import app.mcorg.pipeline.idea.single.handleCreateIdeaComment
 import app.mcorg.pipeline.idea.single.handleDeleteIdea
 import app.mcorg.pipeline.idea.single.handleDeleteIdeaComment
-import app.mcorg.pipeline.idea.single.handleFavouriteIdea
 import app.mcorg.pipeline.idea.single.handleGetIdea
 import app.mcorg.pipeline.idea.single.handleMakeIdeaPrivate
 import app.mcorg.pipeline.idea.single.handlePublishIdeaToHub
-import app.mcorg.pipeline.project.handleGetSelectWorldForIdeaImportFragment
 import app.mcorg.pipeline.project.handleImportIdea
 import app.mcorg.pipeline.project.handleReviewIdeaImport
 import app.mcorg.presentation.plugins.IdeaCommentAuthorPlugin
@@ -87,18 +85,12 @@ class IdeaHandler {
                     call.handleGetIdea()
                 }
                 route("/import") {
-                    get("/select") {
-                        call.handleGetSelectWorldForIdeaImportFragment()
-                    }
                     get("/review") {
                         call.handleReviewIdeaImport()
                     }
                     post {
                         call.handleImportIdea()
                     }
-                }
-                put("/favourite") {
-                    call.handleFavouriteIdea()
                 }
                 // Edited in place (MCO-640): the design stays visible throughout.
                 route("/edit") {
