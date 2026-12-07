@@ -5,8 +5,10 @@
 # Secrets (flyctl secrets set -a mcorg-log-shipper ...):
 #   ORG           the Fly org slug, mc-org
 #   ACCESS_TOKEN  a read-only org token: flyctl tokens create readonly -o mc-org -x 8760h
-#                 (the whole "FlyV1 ..." string; the current one expires 2027-12-07)
-#   AXIOM_TOKEN   an Axiom API token with ingest on the `mcorg` dataset only (expires 2027-12-07)
+#                 (the whole "FlyV1 ..." string, prefix included)
+#   AXIOM_TOKEN   an Axiom API token with ingest on the `mcorg` dataset only
+# Both are created with an expiry. When one lapses the shipper stops delivering, and MCO-344's
+# missing-ingest-line monitor is what notices.
 #
 # No [http_service]: nothing connects to it, and without one the machine is never auto-stopped.
 # Deploy with --no-public-ips on first launch for the same reason.

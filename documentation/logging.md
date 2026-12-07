@@ -128,6 +128,13 @@ listed in that file. Two choices in it were measured, not assumed (2026-12-07):
 
 A line written by the app was queryable in Axiom about one second later.
 
+The shipper buffers in memory only. If Axiom stays unreachable past the sink's retries, or the
+shipper restarts mid-outage, those lines are lost to Axiom, though Fly still has the most recent
+ones. Accepted at this traffic level; a disk buffer would need a volume, which is not worth it yet.
+
+Both tokens it holds were created with a one-year expiry (2027-12-07, set on 2026-12-07). Rotate
+them before then: create the new token, `flyctl secrets set` it, and revoke the old one.
+
 When Axiom is unreachable or its MCP token has expired, `flyctl logs -a mcorg --no-tail` still
 reads the last lines from Fly directly.
 
