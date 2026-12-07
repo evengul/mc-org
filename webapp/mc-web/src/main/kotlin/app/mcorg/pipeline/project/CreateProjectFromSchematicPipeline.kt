@@ -21,7 +21,9 @@ import app.mcorg.presentation.utils.clientRedirect
 import app.mcorg.presentation.utils.getUser
 import app.mcorg.presentation.utils.getWorldId
 import app.mcorg.presentation.utils.getWorldName
+import app.mcorg.presentation.templated.dsl.pages.ImportOrigin
 import app.mcorg.presentation.templated.dsl.pages.importReviewPage
+import app.mcorg.pipeline.minecraft.stackSizesForWorld
 import app.mcorg.presentation.utils.respondHtml
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.Parameters
@@ -70,6 +72,8 @@ data class SchematicProject(
     val placedCounts: Map<String, Int> = emptyMap(),
     val regions: List<ResolvedRegion> = emptyList(),
     val containerCounts: Map<String, Int> = emptyMap(),
+    /** The uploaded files' names, for the review's meta line (MCO-646). Review-time only. */
+    val fileNames: List<String> = emptyList(),
 )
 
 /**
@@ -147,6 +151,8 @@ suspend fun ApplicationCall.handleReviewSchematic() {
                     regions = project.regions,
                     containerCounts = project.containerCounts,
                     warnings = computeImportWarnings(worldId, project.requirements),
+                    stackSizes = stackSizesForWorld(worldId),
+                    origin = ImportOrigin.Schematic(project.fileNames),
                 )
             )
         }
@@ -595,6 +601,7 @@ private data class MapSchematicToProjectStep(
                 materials.placedCounts,
                 materials.regions,
                 materials.containerCounts,
+                upload.files.mapNotNull { it.fileName?.takeIf(String::isNotBlank) },
             )
         )
     }

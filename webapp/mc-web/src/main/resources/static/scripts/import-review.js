@@ -14,6 +14,7 @@
     var FORM_ID = 'import-review-form';
     var FIELD_ID = 'import-review-materials-field';
     var VERSION = 'v1';
+    var COUNT_ID = 'import-review-count';
 
     var form = document.getElementById(FORM_ID);
     if (!form) {
@@ -37,8 +38,39 @@
         return rows.length === 0 ? payload : payload + ';' + rows.join(';');
     }
 
+    /** "2,951 of 3,081 items · 2 of 3 sections" (MCO-646): a sum, so a plain count. */
+    function recount() {
+        var line = document.getElementById(COUNT_ID);
+        if (!line) {
+            return;
+        }
+        var boxes = form.querySelectorAll('.import-review__include');
+        var kept = 0;
+        var total = 0;
+        for (var i = 0; i < boxes.length; i++) {
+            var amount = parseInt(boxes[i].getAttribute('data-amount'), 10) || 0;
+            total += amount;
+            if (boxes[i].checked) kept += amount;
+        }
+        var text = format(kept) + ' of ' + format(total) + (total === 1 ? ' item' : ' items');
+        var regions = form.querySelectorAll('.import-review__region-include');
+        if (regions.length > 1) {
+            var in_ = 0;
+            for (var j = 0; j < regions.length; j++) {
+                if (regions[j].checked || regions[j].indeterminate) in_++;
+            }
+            text += ' \u00b7 ' + in_ + ' of ' + regions.length + ' sections';
+        }
+        line.textContent = text;
+    }
+
+    function format(n) {
+        return n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    }
+
     /** Writes the encoded list into the hidden field and hands it back. */
     function sync() {
+        recount();
         var field = document.getElementById(FIELD_ID);
         if (!field) {
             return null;

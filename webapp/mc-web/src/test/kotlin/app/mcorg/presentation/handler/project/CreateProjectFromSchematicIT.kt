@@ -284,6 +284,23 @@ class CreateProjectFromSchematicIT : WithUser() {
     }
 
     @Test
+    fun `a review reached from a schematic goes back to the roadmap and names the file`() = testApplication {
+        setupRoutes()
+
+        val body = client.post("/worlds/$worldId/projects/from-schematic/review") {
+            addAuthCookie(this)
+            setBody(multipart(fileName = "loader.litematic", bytes = litematicBytes, name = "Shulker Loader"))
+        }.bodyAsText()
+
+        // MCO-646: Cancel goes back where you came from; the meta line names the file.
+        val cancel = Regex("""<a[^>]*href="([^"]+)"[^>]*>Cancel</a>""").find(body)?.groupValues?.get(1)
+        assertEquals("/worlds/$worldId/roadmap", cancel)
+        assertTrue(body.contains("loader.litematic"), "the meta line names the uploaded file")
+        assertFalse(body.contains("Supplies once"), "a schematic says nothing about what it makes")
+        assertFalse(body.contains("alreadyBuilt"), "and offers no already-built box")
+    }
+
+    @Test
     fun `a stocked schematic marks what it is loaded with, all the way from the file`() = testApplication {
         // MCO-322, end to end on a real file. `litematica-test.litematic` is a compact shulker
         // loader whose containers hold 3,165 redstone and 125 shulker boxes — 96% of its list.
@@ -364,7 +381,10 @@ class CreateProjectFromSchematicIT : WithUser() {
 
         assertEquals(HttpStatusCode.OK, response.status, response.bodyAsText())
         val body = response.bodyAsText()
-        assertTrue(body.contains("These 2 files are being imported as one project"), "the lead names both files")
+        assertTrue(
+            body.contains("Sorter.litematic, Sorter (nether).litematic"),
+            "the meta line names both files (MCO-646)",
+        )
         assertTrue(body.contains("Sorter (nether)"), "the second file is a section of its own")
         assertEquals(before, countProjects(worldId), "review must not create anything")
     }

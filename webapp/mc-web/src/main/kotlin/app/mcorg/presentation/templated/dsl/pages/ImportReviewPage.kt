@@ -1,6 +1,14 @@
 package app.mcorg.presentation.templated.dsl.pages
 
 import app.mcorg.presentation.templated.dsl.pageHeading
+import app.mcorg.presentation.hxPost
+import app.mcorg.presentation.hxSwap
+import app.mcorg.presentation.hxTarget
+import app.mcorg.pipeline.minecraft.StackSizes
+import app.mcorg.presentation.templated.dsl.fieldError
+import app.mcorg.presentation.templated.dsl.formatPlainCount
+import app.mcorg.presentation.templated.dsl.itemKind
+import app.mcorg.presentation.templated.dsl.quantity
 import app.mcorg.presentation.templated.dsl.itemName
 import app.mcorg.presentation.templated.dsl.sectionHeading
 import app.mcorg.presentation.templated.dsl.primaryButton
@@ -88,12 +96,34 @@ import kotlinx.html.tr
  * keeps a single import exactly what it was.
  */
 /**
- * The route a review was reached by (MCO-720), which is what its breadcrumb says. A design import,
- * single or a step of the farm-suggestion wizard, reads `Designs › {design} › Review import`; a
- * schematic upload reads `Worlds › {world} › Review import`.
+ * The door a review was reached by (MCO-720, MCO-646). Everything on the page that says where you
+ * are or takes you back follows it: the breadcrumb, the phone header's ←, the meta line under the
+ * h1, Cancel and the empty copy. A design import, single or a step of the farm-suggestion wizard,
+ * reads `Designs › {design} › Review import` and goes back to the design; a schematic upload reads
+ * `Worlds › {world} › Review import` and goes back to the roadmap.
  */
 sealed interface ImportOrigin {
     data class Design(val ideaId: Int, val name: String) : ImportOrigin
+
+    /** [fileNames] are the uploaded files, as the user named them: the meta line's "what". */
+    data class Schematic(val fileNames: List<String>) : ImportOrigin
+}
+
+/** Where ← and Cancel go: the design for the design door, the roadmap for the schematic door. */
+internal fun ImportOrigin.backHref(worldId: Int): String = when (this) {
+    is ImportOrigin.Design -> Link.Ideas.single(ideaId)
+    is ImportOrigin.Schematic -> Link.Worlds.world(worldId).roadmap().to
+}
+
+private fun ImportOrigin.backLabel(): String = when (this) {
+    is ImportOrigin.Design -> "Design"
+    is ImportOrigin.Schematic -> "Roadmap"
+}
+
+/** The empty list's copy names the thing you came from. */
+internal fun ImportOrigin.emptyCopy(): String = when (this) {
+    is ImportOrigin.Design -> "This design has no materials."
+    is ImportOrigin.Schematic -> "This schematic contains no recognisable materials."
 }
 
 fun importReviewPage(
@@ -121,8 +151,15 @@ fun importReviewPage(
     reviewHref: (String) -> String = { "" },
     /** The ways the built farm can be run, when there are several (MCO-413). */
     runtimeModes: List<ImportedRuntimeMode> = emptyList(),
-    /** Where the review was reached from: a design (its breadcrumb) or, null, a schematic upload. */
-    origin: ImportOrigin? = null,
+    /**
+     * What the design makes when it has a single way to run (MCO-646). Ignored when [runtimeModes]
+     * is not empty: each mode then carries its own rates.
+     */
+    production: Map<Item, Int> = emptyMap(),
+    /** Stack sizes for this world's version, so rows read in shulker boxes and stacks (MCO-707). */
+    stackSizes: StackSizes = StackSizes.UNKNOWN,
+    /** The door the review was reached by. */
+    origin: ImportOrigin,
 ): String = pageShell(
     pageTitle = "Review import",
     user = user,
@@ -131,14 +168,13 @@ fun importReviewPage(
         worldName = worldName,
         worldId = worldId,
         user = user,
-        back = HeaderBack(Link.Worlds.world(worldId).roadmap().to, "Roadmap"),
+        back = HeaderBack(origin.backHref(worldId), origin.backLabel()),
         breadcrumbBlock = {
-            if (origin is ImportOrigin.Design) {
-                link("Designs", "/designs")
+            when (origin) {
+                is ImportOrigin.Design -> link("Designs", "/designs")
                     .link(origin.name, Link.Ideas.single(origin.ideaId))
                     .current("Review import")
-            } else {
-                link("Worlds", "/worlds")
+                is ImportOrigin.Schematic -> link("Worlds", "/worlds")
                     .link(worldName, Link.Worlds.world(worldId).roadmap().to)
                     .current("Review import")
             }
@@ -148,16 +184,19 @@ fun importReviewPage(
         container {
             div("import-review__title") {
                 wizardProgress(wizard)
-                pageHeading(title = "Review import", meta = "$projectName · into $worldName")
-                p("import-review__lead") {
-                    +"Each material below becomes a resource to gather in the project. Uncheck what you are not building. You can add it back later from the project."
-                }
+                pageHeading(title = "Review import", metaContent = { importMeta(origin, worldName) })
             }
 
             form(classes = "import-review__form") {
                 id = "import-review-form"
                 method = kotlinx.html.FormMethod.post
                 this.action = action
+                // Posted with htmx so a validation error lands beside its field (MCO-646) rather
+                // than replacing the review with a status page; success answers with HX-Redirect.
+                // method/action stay, so the form still submits with scripting off.
+                hxPost(action)
+                hxTarget("this")
+                hxSwap("none")
 
                 hiddenFields.forEach { (field, fieldValue) ->
                     hiddenInput {
@@ -179,6 +218,7 @@ fun importReviewPage(
                         maxLength = "100"
                         required = true
                     }
+                    fieldError("name")
                 }
 
                 buildTimeChoice(buildTimeModes, chosenBuildTimeMode, reviewHref)
@@ -187,9 +227,14 @@ fun importReviewPage(
 
                 alreadyBuiltControl(offerAlreadyBuilt)
 
-                materialsSection(requirements, emptySet(), placedCounts, regions, containerCounts, warnings)
+                if (offerAlreadyBuilt) {
+                    val rows = supplyRows(production, runtimeModes)
+                    if (rows.isEmpty()) makesNothingNotice() else suppliesTable(rows, runtimeModes.size)
+                }
 
-                runtimeModeList(runtimeModes)
+                materialsSection(requirements, emptySet(), placedCounts, regions, containerCounts, warnings, stackSizes, origin)
+
+                if (offerAlreadyBuilt) builtMaterialsLine(requirements)
 
                 div("import-review__actions") {
                     primaryButton {
@@ -219,7 +264,7 @@ fun importReviewPage(
                         }
                     } else {
                         linkButton(ButtonVariant.GHOST) {
-                            href = Link.Worlds.world(worldId).roadmap().to
+                            href = origin.backHref(worldId)
                             +"Cancel"
                         }
                     }
@@ -285,8 +330,7 @@ private fun FlowContent.alreadyBuiltControl(offer: Boolean) {
             span("import-review__already-built-text") {
                 span("import-review__already-built-title") { +"This is already built in my world" }
                 span("import-review__already-built-hint") {
-                    +"Records it as a finished project that produces from now on, with nothing to gather. "
-                    +"Use this for a farm that was standing before you found the design."
+                    +"Records it as a finished project that produces from now on, with nothing to gather."
                 }
             }
         }
@@ -294,6 +338,126 @@ private fun FlowContent.alreadyBuiltControl(offer: Boolean) {
 }
 
 private const val ALREADY_BUILT_ID = "import-review-already-built"
+
+/**
+ * What is being imported, and into where (MCO-646). The design door names the design and links
+ * to it: the project name field below is editable and may already say something else. The
+ * schematic door names the files, in monospace, since they are file names.
+ */
+private fun FlowContent.importMeta(origin: ImportOrigin, worldName: String) {
+    // One inline run, so a long design name wraps as text rather than leaving the "·" stranded
+    // at the end of a flex row.
+    span("import-review__meta") {
+        when (origin) {
+            is ImportOrigin.Design -> a {
+                href = Link.Ideas.single(origin.ideaId)
+                +origin.name
+            }
+            is ImportOrigin.Schematic -> span("import-review__meta-files") {
+                +origin.fileNames.ifEmpty { listOf("Schematic") }.joinToString(", ")
+            }
+        }
+        +" · into $worldName"
+    }
+}
+
+/** One row of what the farm supplies: an item, the modes that make it, at the best of their rates. */
+internal data class SupplyRow(val item: Item, val modes: List<String>, val ratePerHour: Int)
+
+/**
+ * The rows of "Supplies once …" (MCO-646): the design page's Makes table, with one change. An item
+ * several modes make is one row naming them all ("Oak Log · Oak, Azalea"), at the higher rate:
+ * once the farm is Done every mode supplies (MCO-588), so the item is available at the best rate
+ * any mode offers, and two rows for one item would read as two supplies.
+ *
+ * Modes win over [production] when there are any; they carry the rates, and the import writes them
+ * instead of a flat production list.
+ */
+internal fun supplyRows(production: Map<Item, Int>, modes: List<ImportedRuntimeMode>): List<SupplyRow> {
+    val rows = if (modes.isEmpty()) {
+        production.map { (item, rate) -> SupplyRow(item, emptyList(), rate) }
+    } else {
+        modes.sortedBy { it.position }
+            .flatMap { mode -> mode.production.map { (item, rate) -> Triple(item, mode.name, rate) } }
+            .groupBy { it.first.id }
+            .map { (_, makers) ->
+                SupplyRow(makers.first().first, makers.map { it.second }.distinct(), makers.maxOf { it.third })
+            }
+    }
+    return rows.sortedWith(compareByDescending<SupplyRow> { it.ratePerHour }.thenBy { it.item.name })
+}
+
+/**
+ * What the design supplies once it is a project (MCO-646), as the design page's Makes and a built
+ * farm's MAKES draw it: item, mode, rate. The heading says when: "once Done" for a planned import,
+ * "once recorded" when the already-built box is ticked, which CSS swaps with no script.
+ */
+private fun FlowContent.suppliesTable(rows: List<SupplyRow>, modeCount: Int) {
+    val named = modeCount > 1
+    div("import-review__supplies") {
+        div("import-review__supplies-head") {
+            sectionHeading(note = if (named) "$modeCount modes" else rows.size.toString()) {
+                span("import-review__supplies--planned") { +"Supplies once Done" }
+                span("import-review__supplies--built") { +"Supplies once recorded" }
+            }
+        }
+        // The design page's Makes table (MCO-644), which stays a table at 375 rather than
+        // stacking into cards as a data-table does: three short columns fit a phone.
+        table("design-table") {
+            thead {
+                tr {
+                    th { +"Item" }
+                    if (named) th { +"Mode" }
+                    th(classes = "design-table__num") { +"Rate" }
+                }
+            }
+            tbody {
+                rows.forEach { row ->
+                    tr {
+                        td { itemName(row.item.id, row.item.name) }
+                        if (named) td("design-table__mode") { +row.modes.joinToString(", ") }
+                        td("design-table__num") {
+                            if (row.ratePerHour > 0) {
+                                +ratePerHourText(row.ratePerHour)
+                            } else {
+                                span("design-table__muted") { +"rate unknown" }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if (named) {
+            p("import-review__supplies-hint") { +"Once the project is Done, the farm supplies what every mode makes." }
+        }
+    }
+}
+
+/**
+ * A design that lists nothing it makes, recorded as built (MCO-646, frame I3): the import marks it
+ * `makes_nothing` (MCO-727), so it lands in the roadmap's Done panel without being asked again.
+ * Shown only while the already-built box is ticked; a planned import is not Done yet, so there is
+ * nothing to say.
+ */
+private fun FlowContent.makesNothingNotice() {
+    p("import-review__makes-nothing") {
+        +"The design lists nothing it makes, so it goes to Done as making nothing. Add what it makes from the project if it does."
+    }
+}
+
+/**
+ * The materials, folded to one line once the already-built box is ticked: "Materials 63 · Nothing to
+ * gather: it's built". CSS shows this and hides the list; the server ignores the list in that case.
+ */
+private fun FlowContent.builtMaterialsLine(requirements: Map<Item, Int>) {
+    div("import-review__built-materials") {
+        // One line, as the board draws it: "Materials 63 · Nothing to gather: it's built".
+        div("import-review__supplies-head") {
+            sectionHeading("Materials", note = requirements.size.toString())
+            span("import-review__built-materials-line") { +"· Nothing to gather: it's built" }
+        }
+    }
+}
 
 /**
  * One group of rows. [name] is null for a schematic that has nothing worth grouping by, which
@@ -308,6 +472,8 @@ private fun FlowContent.materialsSection(
     regions: List<ResolvedRegion>,
     containerCounts: Map<String, Int>,
     warnings: ImportWarnings,
+    stackSizes: StackSizes,
+    origin: ImportOrigin,
 ) {
     div("import-review__materials") {
         val groups = groupsFor(requirements, regions)
@@ -319,45 +485,27 @@ private fun FlowContent.materialsSection(
 
         materialsField(allRows, excluded)
         warningStrip(warnings)
-        materialsSummary(groups, allRows)
-        sectionsLead(groups, regions.mapNotNull { it.sourceFile }.distinct().size)
+        materialsSummary(groups, allRows, excluded)
         stockedLead(allRows, containerCounts)
-        groups.forEachIndexed { index, group ->
-            if (group.name == null) {
-                materialsTable(index, group.rows, excluded, placedCounts, containerCounts, warnings)
-            } else {
-                regionGroup(index, group, excluded, placedCounts, containerCounts, warnings)
+        // Sections stack rule to rule, so they share one box; a lone group is just its table.
+        if (groups.any { it.name != null }) {
+            div("import-review__regions") {
+                groups.forEachIndexed { index, group ->
+                    regionGroup(index, group, excluded, placedCounts, containerCounts, warnings, stackSizes)
+                }
+            }
+        } else {
+            groups.forEachIndexed { index, group ->
+                materialsTable(index, group.rows, excluded, placedCounts, containerCounts, warnings, stackSizes)
             }
         }
 
         // The server refuses an empty list too, but a form with no rows at all should not have
         // reached this page in the first place.
         if (allRows.isEmpty()) {
-            p("form-error") { +"This schematic contains no recognisable materials." }
+            p("form-error") { +origin.emptyCopy() }
         }
-    }
-}
-
-/**
- * Says what the sections are before the user meets them.
- *
- * Subregions are a Litematica concept, not a Seam one, and a stack of collapsed bars explains
- * neither what they are nor that they open. One line costs nothing and removes both questions;
- * without it the sections read as an unexplained grouping the screen invented.
- */
-private fun FlowContent.sectionsLead(groups: List<MaterialGroup>, fileCount: Int) {
-    if (groups.size < 2) return
-
-    p("import-review__sections-lead") {
-        // Naming the files matters when there are several: it is the confirmation that both
-        // halves of a build that spans dimensions actually arrived (MCO-414). "3 sections" alone
-        // would look identical whether the nether file was read or silently dropped.
-        if (fileCount > 1) {
-            +"These $fileCount files are being imported as one project, in ${groups.size} sections. "
-        } else {
-            +"This schematic is built from ${groups.size} sections. "
-        }
-        +"Untick one to leave it out of the import, or open it to choose materials one at a time."
+        fieldError(ReviewedMaterialsCodec.FIELD)
     }
 }
 
@@ -398,10 +546,9 @@ private fun FlowContent.stockedLead(allRows: List<Pair<Item, Int>>, containerCou
     if (percent < 20) return
 
     p("import-review__stocked-lead") {
-        // "units", not "items" — [materialsSummary] renders "13 items" a line above this,
-        // meaning distinct materials. Using the same word for a quantity sum would put two
-        // different counts of "items" an inch apart on the same screen.
-        +"$percent% of this list (${"%,d".format(Locale.ROOT, stocked)} units) is what the build is stocked "
+        // "items", as the count line a few lines above says: both are sums of quantities, so the
+        // same word means the same thing on both (MCO-646 made that line a quantity sum).
+        +"$percent% of this list (${"%,d".format(Locale.ROOT, stocked)} items) is what the build is stocked "
         +"with (filter items, fuel, whatever it consumes) and not blocks it places. That is "
         +"normal for a farm or a sorter, but the amount is the original builder's, so it is worth "
         +"a look before you gather it."
@@ -516,14 +663,13 @@ private fun FlowContent.warningStrip(warnings: ImportWarnings) {
         div("callout__body") {
             if (blocked.isNotEmpty()) {
                 p("import-review__warning") {
-                    span("import-review__warning-heading") { +"${ImportWarningKind.UNOBTAINABLE.heading}: " }
-                    +namesOf(blocked)
-                    +". ${ImportWarningKind.UNOBTAINABLE.explanation}"
+                    span("callout__lead") { +"${ImportWarningKind.UNOBTAINABLE.heading}: " }
+                    +unobtainableLine(blocked)
                 }
             }
             capped.forEach { warning ->
                 p("import-review__warning") {
-                    span("import-review__warning-heading") { +"${ImportWarningKind.LIMITED_SUPPLY.heading}: " }
+                    span("callout__lead") { +"${ImportWarningKind.LIMITED_SUPPLY.heading}: " }
                     // Kept included on purpose — these rows are functional, not decorative, so
                     // the useful thing to say is what kind of problem this is, not "uncheck it".
                     +"${warning.item.name} (${warning.amount}): ${warning.message}"
@@ -533,18 +679,6 @@ private fun FlowContent.warningStrip(warnings: ImportWarnings) {
     }
 }
 
-/**
- * What the idea claims to produce that this world cannot record (MCO-456).
- *
- * Productions are not reviewable — they are the author's statement about their farm, not work
- * this world is agreeing to do (MCO-306) — so this is a notice and not a control. It exists
- * because the alternative is silence: the import succeeds, the farm supplies less than the idea
- * page said it would, and nothing anywhere connects the two.
- *
- * Info rather than warning. Nothing is wrong with the import and nothing is lost that this
- * version could have used; a full-weight warning here would outrank the creative-only strip,
- * which is about materials the user is about to go and gather.
- */
 /**
  * Which way this design is being built (MCO-463), when its author recorded more than one.
  *
@@ -601,43 +735,24 @@ private fun FlowContent.buildTimeChoice(
 }
 
 /**
- * The ways the built farm can be run (MCO-413), each with what it makes.
+ * What the idea claims to produce that this world cannot record (MCO-456).
  *
- * Information, not a question: every mode supplies once the farm is Done (MCO-588), so there is
- * nothing to choose here and it never blocks the import. It sits after the materials because runtime
- * modes change what the farm makes, not what it costs.
+ * Productions are not reviewable — they are the author's statement about their farm, not work
+ * this world is agreeing to do (MCO-306) — so this is a notice and not a control. It exists
+ * because the alternative is silence: the import succeeds, the farm supplies less than the idea
+ * page said it would, and nothing anywhere connects the two.
  *
- * Renders nothing below two modes, which is every design with one way to run it.
+ * Info rather than warning. Nothing is wrong with the import and nothing is lost that this
+ * version could have used; a full-weight warning here would outrank the creative-only strip,
+ * which is about materials the user is about to go and gather.
  */
-private fun FlowContent.runtimeModeList(modes: List<ImportedRuntimeMode>) {
-    if (modes.size < 2) return
-    div("import-review__runtime-modes") {
-        sectionHeading("Runtime modes · ${modes.size}")
-        p("import-review__runtime-lead") {
-            +"Once the project is Done, the farm supplies what every mode makes."
-        }
-        div("mode-ledger__rows") {
-            modes.forEach { mode ->
-                div("mode-ledger__row") {
-                    span("mode-ledger__text") {
-                        span("mode-ledger__name") { +mode.name }
-                        span("mode-ledger__makes") {
-                            +makesLine(mode.production.map { (item, rate) -> item.name to rate })
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
 private fun FlowContent.productionNotice(unrecordable: List<String>) {
     if (unrecordable.isEmpty()) return
 
     div("callout callout--info import-review__warnings") {
         div("callout__body") {
             p("import-review__warning") {
-                span("import-review__warning-heading") { +"Not recorded as production: " }
+                span("callout__lead") { +"Not recorded as production: " }
                 +itemNamesFromIds(unrecordable)
                 +". This design says it produces these, but this world's Minecraft version has no "
                 +"such item. The project is created without them."
@@ -663,27 +778,65 @@ private fun itemNamesFromIds(ids: List<String>): String {
     return if (rest > 0) "$shown and $rest more" else shown
 }
 
-/** Up to four names, then a count — a strip that lists thirty items is a wall, not a warning. */
-private fun namesOf(flagged: List<ImportWarning>): String {
-    val shown = flagged.take(4).joinToString(", ") { "${it.item.name} (${it.amount})" }
+/**
+ * "Bubble Column, 126. Nothing in this Minecraft version produces it, so the plan shows it as
+ * blocked." (MCO-646). Up to four names, then a count: a strip that lists thirty items is a wall,
+ * not a warning. Names are "Item, amount", separated by semicolons once there are several, so a
+ * count never reads as the next name.
+ */
+internal fun unobtainableLine(flagged: List<ImportWarning>): String {
+    val shown = flagged.take(4).joinToString("; ") { "${itemKind(it.item.name).first}, ${formatPlainCount(it.amount.toLong())}" }
     val rest = flagged.size - 4
-    return if (rest > 0) "$shown and $rest more" else shown
+    val names = if (rest > 0) "$shown and $rest more" else shown
+    val one = flagged.size == 1
+    return "$names. Nothing in this Minecraft version produces ${if (one) "it" else "them"}, " +
+        "so the plan shows ${if (one) "it" else "them"} as blocked."
 }
 
 /**
- * The count above the list. With sections it reports **distinct materials**, not rows: an item
- * used in two sections is two rows but one thing to gather, and "580 items" for a 555-material
- * build would be a quiet lie.
+ * The head of the list (MCO-646, frame I2): the heading, the one sentence that says materials
+ * become resources, and a count of what is still in.
+ *
+ * The sentence lives here, over the table, rather than under the h1: it is about the rows, and it
+ * is the one place the page says they become resources to gather. "The project's checklist" is
+ * where a struck row can be added back (MCO-740).
+ *
+ * The count line is a sum, so a plain count (MCO-707 rule 3): "2,951 of 3,081 items · 2 of 3
+ * sections". It counts items, not materials, because the struck rows' quantities are what leaves
+ * the gathering. `import-review.js` recounts it as boxes move; the server renders the state it was
+ * given, so it reads right with scripting off.
  */
-private fun FlowContent.materialsSummary(groups: List<MaterialGroup>, allRows: List<Pair<Item, Int>>) {
-    val distinct = allRows.distinctBy { it.first.id }.size
-    div("import-review__summary") {
-        sectionHeading("Materials")
-        span("import-review__count") {
-            +"$distinct ${if (distinct == 1) "item" else "items"}"
-            if (groups.size > 1) +" in ${groups.size} sections"
-        }
+private fun FlowContent.materialsSummary(
+    groups: List<MaterialGroup>,
+    allRows: List<Pair<Item, Int>>,
+    excluded: Set<String>,
+) {
+    sectionHeading("Materials")
+    p("import-review__lead") {
+        +"Each material becomes a resource to gather in the project. Untick what you won't build; you can add it back from the project's checklist."
     }
+    if (allRows.isEmpty()) return
+    val total = allRows.sumOf { it.second.toLong() }
+    val kept = allRows.filter { it.first.id !in excluded }.sumOf { it.second.toLong() }
+    // A section is in while any of its rows is, as the script counts a partly ticked one.
+    val sections = if (groups.size > 1) {
+        groups.count { group -> group.rows.any { it.first.id !in excluded } } to groups.size
+    } else {
+        null
+    }
+    p("import-review__count") {
+        id = COUNT_ID
+        +countLine(kept, total, sections)
+    }
+}
+
+private const val COUNT_ID = "import-review-count"
+
+/** "2,951 of 3,081 items · 2 of 3 sections"; no sections part for an ungrouped list. */
+internal fun countLine(kept: Long, total: Long, sections: Pair<Int, Int>?): String = buildString {
+    append(formatPlainCount(kept)).append(" of ").append(formatPlainCount(total))
+    append(if (total == 1L) " item" else " items")
+    if (sections != null) append(" · ").append(sections.first).append(" of ").append(sections.second).append(" sections")
 }
 
 /**
@@ -691,18 +844,18 @@ private fun FlowContent.materialsSummary(groups: List<MaterialGroup>, allRows: L
  *
  * Collapsed is the point: 555 rows in one flat table is a screen people skip, and the thing
  * that makes it skippable is that nothing tells you where one part of the build ends and the
- * next begins. The section header carries enough — name, material count, block total — to
+ * next begins. The section header carries enough — name, material count, item total — to
  * decide "not building that" without expanding it.
  *
  * The checkbox in the header includes or excludes everything inside. It is deliberately
  * nameless like every other box on this screen: `import-review.js` folds it into the single
  * materials field, and it submits nothing of its own.
  *
- * The disclosure is a **worded** control rather than a bare chevron. A small glyph reads as
- * decoration next to a checkbox that is plainly interactive, so the section looks like
- * something you tick rather than something you open — and the material list inside stays
- * hidden from anyone who does not already know it is there. Both labels are rendered and CSS
- * shows one, so the control announces itself rather than relying on generated content.
+ * Since MCO-646 the section is a disclosure set off by rules with a chevron, as the design
+ * page's Materials is (MCO-743 board I2). It used to be a box with a worded "Show materials"
+ * toggle, argued for when the section was a bordered card whose chevron read as decoration; a
+ * full-width row with a rule above it reads as a row that opens. A section left out is struck
+ * through and says "left out" after its counts, which CSS keys off the header box alone.
  */
 private fun FlowContent.regionGroup(
     index: Int,
@@ -711,8 +864,9 @@ private fun FlowContent.regionGroup(
     placedCounts: Map<String, Int>,
     containerCounts: Map<String, Int>,
     warnings: ImportWarnings,
+    stackSizes: StackSizes,
 ) {
-    val blocks = group.rows.sumOf { it.second.toLong() }
+    val items = group.rows.sumOf { it.second.toLong() }
     details("import-review__region") {
         summary("import-review__region-summary") {
             input(type = InputType.checkBox, classes = "import-review__region-include") {
@@ -720,17 +874,16 @@ private fun FlowContent.regionGroup(
                 checked = true
                 attributes["aria-label"] = "Include everything in ${group.name}"
             }
-            span("import-review__region-name") { +(group.name ?: "") }
-            span("import-review__region-meta") {
-                +"${group.rows.size} ${if (group.rows.size == 1) "material" else "materials"}"
-                +" · ${"%,d".format(Locale.ROOT, blocks)} blocks"
-            }
-            span(buttonClasses(ButtonVariant.GHOST, small = true, classes = "import-review__region-toggle")) {
-                span("import-review__region-toggle--closed") { +"Show materials ▾" }
-                span("import-review__region-toggle--open") { +"Hide materials ▴" }
+            span("import-review__region-text") {
+                span("import-review__region-name") { +(group.name ?: "") }
+                span("import-review__region-meta") {
+                    +"${group.rows.size} ${if (group.rows.size == 1) "material" else "materials"}"
+                    +" · ${formatPlainCount(items)} ${if (items == 1L) "item" else "items"}"
+                    span("import-review__region-left-out") { +" · left out" }
+                }
             }
         }
-        materialsTable(index, group.rows, excluded, placedCounts, containerCounts, warnings)
+        materialsTable(index, group.rows, excluded, placedCounts, containerCounts, warnings, stackSizes)
     }
 }
 
@@ -781,15 +934,18 @@ private fun FlowContent.materialsTable(
     placedCounts: Map<String, Int>,
     containerCounts: Map<String, Int>,
     warnings: ImportWarnings,
+    stackSizes: StackSizes,
 ) {
     div("import-review__table-wrap") {
-        table(classes = "data-table import-review__table") {
+        // The design page's table (MCO-644), which stays three columns at 375 rather than
+        // stacking each row into a card as a data-table does (MCO-646, board I2).
+        table(classes = "design-table import-review__table") {
             id = "import-review-table-$groupIndex"
             thead {
                 tr {
-                    th { +"Include" }
+                    th(classes = "import-review__include-cell") { +"Include" }
                     th { +"Item" }
-                    th { +"Quantity" }
+                    th(classes = "design-table__num") { +"Quantity" }
                 }
             }
             tbody {
@@ -798,8 +954,7 @@ private fun FlowContent.materialsTable(
                     // and a duplicate DOM id would point every label at the first one's box.
                     val rowId = "$groupIndex-" + item.id.replace(Regex("[^a-zA-Z0-9]"), "-")
                     tr("import-review__row") {
-                        td {
-                            attributes["data-label"] = "Include"
+                        td("import-review__include-cell") {
                             // Deliberately nameless: the box submits nothing of its own. It
                             // describes one row of the single materials field, which
                             // `import-review.js` rebuilds from these boxes (MCO-315). Two
@@ -813,7 +968,6 @@ private fun FlowContent.materialsTable(
                             }
                         }
                         td {
-                            attributes["data-label"] = "Item"
                             label("import-review__item-name") {
                                 htmlFor = "include-$rowId"
                                 itemName(item.id, item.name)
@@ -838,9 +992,10 @@ private fun FlowContent.materialsTable(
                             }
                             containerMarker(item, amount, containerCounts[item.id])
                         }
-                        td {
-                            attributes["data-label"] = "Quantity"
-                            +amount.toString()
+                        td("design-table__num") {
+                            // Rounded up to what you fill (MCO-707). The exact count stays in the
+                            // checkbox's data-amount, which is what the import carries.
+                            quantity(stackSizes.quantityOf(item.id, amount.toLong()).rounded())
                         }
                     }
                 }

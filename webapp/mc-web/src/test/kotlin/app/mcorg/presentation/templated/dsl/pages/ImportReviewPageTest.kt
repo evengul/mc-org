@@ -1,7 +1,12 @@
 package app.mcorg.presentation.templated.dsl.pages
 
 import app.mcorg.domain.model.minecraft.Item
+import app.mcorg.pipeline.minecraft.StackSizes
+import app.mcorg.pipeline.project.ImportWarning
+import app.mcorg.pipeline.project.ImportWarningKind
 import app.mcorg.pipeline.project.ImportWarnings
+import app.mcorg.pipeline.project.ImportWizardStep
+import app.mcorg.pipeline.project.ImportedRuntimeMode
 import app.mcorg.pipeline.project.ResolvedRegion
 import app.mcorg.pipeline.project.classifyImportWarnings
 import app.mcorg.test.fixtures.TestDataFactory
@@ -31,7 +36,12 @@ class ImportReviewPageTest {
         placedCounts: Map<String, Int> = emptyMap(),
         containerCounts: Map<String, Int> = emptyMap(),
         warnings: ImportWarnings = ImportWarnings(),
-        origin: ImportOrigin? = null,
+        origin: ImportOrigin = ImportOrigin.Schematic(listOf("build.litematic")),
+        offerAlreadyBuilt: Boolean = false,
+        production: Map<Item, Int> = emptyMap(),
+        runtimeModes: List<ImportedRuntimeMode> = emptyList(),
+        stackSizes: StackSizes = StackSizes.UNKNOWN,
+        wizard: ImportWizardStep? = null,
     ) = importReviewPage(
         user = user,
         worldId = 1,
@@ -43,6 +53,11 @@ class ImportReviewPageTest {
         containerCounts = containerCounts,
         warnings = warnings,
         origin = origin,
+        offerAlreadyBuilt = offerAlreadyBuilt,
+        production = production,
+        runtimeModes = runtimeModes,
+        stackSizes = stackSizes,
+        wizard = wizard,
     )
 
     private fun breadcrumb(html: String): String =
@@ -140,48 +155,14 @@ class ImportReviewPageTest {
     }
 
     @Test
-    fun `the count reports distinct materials, not rows`() {
+    fun `the count line sums items and counts sections`() {
         val html = render(
             requirements = mapOf(item("glass") to 4000, item("oak_planks") to 700, item("hopper") to 40),
             regions = listOf(frame, shell),
         )
 
-        assertContains(html, "3 items in 2 sections")
-    }
-
-    @Test
-    fun `each section carries a worded expand control, not just a chevron`() {
-        val html = render(
-            requirements = mapOf(item("glass") to 4000, item("oak_planks") to 700),
-            regions = listOf(frame, shell),
-        )
-
-        assertContains(html, "Show materials")
-        assertContains(html, "Hide materials")
-        assertEquals(
-            2,
-            Regex("import-review__region-toggle--closed").findAll(html).count(),
-            "one expand control per section",
-        )
-    }
-
-    @Test
-    fun `grouped lists say what the sections are`() {
-        // Subregions are a Litematica concept, not a Seam one — a stack of collapsed bars
-        // explains neither what they are nor that they open.
-        val html = render(
-            requirements = mapOf(item("glass") to 4000, item("oak_planks") to 700),
-            regions = listOf(frame, shell),
-        )
-
-        assertContains(html, "built from 2 sections")
-    }
-
-    @Test
-    fun `an ungrouped list gets no sections explainer`() {
-        val html = render(requirements = mapOf(item("oak_planks") to 500))
-
-        assertFalse(html.contains("import-review__sections-lead"))
+        // 4,200 of the shell + 540 of the frame: a sum, so a plain count (MCO-707 rule 3).
+        assertContains(html, "4,740 of 4,740 items · 2 of 2 sections")
     }
 
     @Test
@@ -195,7 +176,7 @@ class ImportReviewPageTest {
 
         assertFalse(html.contains("import-review__region"), "no section wrapper")
         assertFalse(html.contains("WiskeProSorter"), "and no header repeating the schematic name")
-        assertContains(html, "1 item")
+        assertContains(html, "500 of 500 items<")
     }
 
     @Test
@@ -203,7 +184,7 @@ class ImportReviewPageTest {
         val html = render(requirements = mapOf(item("oak_planks") to 500, item("hopper") to 40))
 
         assertFalse(html.contains("import-review__region"))
-        assertContains(html, "2 items")
+        assertContains(html, "540 of 540 items<")
         assertContains(html, """value="v1;2;""")
     }
 
@@ -306,32 +287,6 @@ class ImportReviewPageTest {
         assertContains(html, "Nether")
     }
 
-    @Test
-    fun `the lead says how many files were imported`() {
-        // "3 sections" alone reads the same whether the nether file arrived or was silently
-        // dropped; naming the file count is the confirmation that both halves are here.
-        val html = render(
-            requirements = mapOf(item("oak_planks") to 700),
-            regions = listOf(
-                ResolvedRegion("Sorter", listOf(item("oak_planks") to 500), sourceFile = "Overworld"),
-                ResolvedRegion("Sorter", listOf(item("oak_planks") to 200), sourceFile = "Nether"),
-            ),
-        )
-
-        assertContains(html, "These 2 files are being imported as one project")
-    }
-
-    @Test
-    fun `a single-file import still says schematic, not files`() {
-        val html = render(
-            requirements = mapOf(item("glass") to 4000, item("oak_planks") to 700, item("hopper") to 40),
-            regions = listOf(frame, shell),
-        )
-
-        assertContains(html, "This schematic is built from 2 sections")
-        assertFalse(html.contains("are being imported as one project"))
-    }
-
     // --- stock vs structure (MCO-322) ---
 
     @Test
@@ -377,8 +332,8 @@ class ImportReviewPageTest {
         assertContains(html, "96% of this list")
         assertContains(
             html,
-            "3,165 units",
-            message = "units, not items — the summary above already uses 'items' for distinct materials",
+            "3,165 items",
+            message = "items, as the count line above means it: a sum of quantities (MCO-646)",
         )
         assertContains(html, "and not blocks it places")
     }
@@ -413,5 +368,202 @@ class ImportReviewPageTest {
         val html = render(requirements = mapOf(item("oak_planks") to 100))
 
         assertContains(html, """href="/worlds/1/roadmap">Cancel""")
+    }
+
+    // --- Which door you came in by (MCO-646) ---
+
+    private val designDoor = ImportOrigin.Design(42, "Iron farm")
+
+    private fun cancelHref(html: String): String? =
+        Regex("""<a[^>]*href="([^"]+)"[^>]*>Cancel</a>""").find(html)?.groupValues?.get(1)
+
+    @Test
+    fun `the design door's Cancel and back arrow go to the design`() {
+        val html = render(requirements = mapOf(item("glass") to 1), origin = designDoor)
+        assertEquals("/designs/42", cancelHref(html))
+        assertContains(html, "href=\"/designs/42\"")
+        assertFalse(html.contains("/worlds/1/roadmap\" class=\"btn"), "nothing on the design door goes to the roadmap")
+    }
+
+    @Test
+    fun `the schematic door's Cancel goes to the roadmap`() {
+        assertEquals("/worlds/1/roadmap", cancelHref(render(requirements = mapOf(item("glass") to 1))))
+    }
+
+    @Test
+    fun `the meta line names the design on one door and the files on the other`() {
+        assertContains(render(requirements = mapOf(item("glass") to 1), origin = designDoor), ">Iron farm</a>")
+        val schematic = render(
+            requirements = mapOf(item("glass") to 1),
+            origin = ImportOrigin.Schematic(listOf("witch-hut.litematic", "storage.litematic")),
+        )
+        assertContains(schematic, "witch-hut.litematic, storage.litematic")
+        assertContains(schematic, "into World")
+    }
+
+    @Test
+    fun `the empty copy names the door`() {
+        assertContains(render(requirements = emptyMap(), origin = designDoor), "This design has no materials.")
+        val schematic = render(requirements = emptyMap())
+        assertContains(schematic, "This schematic contains no recognisable materials.")
+        assertFalse(schematic.contains("This design has no materials."))
+    }
+
+    @Test
+    fun `the lead sits over the materials, not under the h1`() {
+        val html = render(requirements = mapOf(item("glass") to 1))
+        val lead = html.indexOf("Each material becomes a resource to gather in the project.")
+        assertTrue(lead > html.indexOf("import-review__materials"), "inside the materials section")
+        assertContains(html, "you can add it back from the project's checklist")
+    }
+
+    @Test
+    fun `a wizard step keeps Skip and Done, and has no Cancel`() {
+        val html = render(
+            requirements = mapOf(item("glass") to 1),
+            origin = designDoor,
+            wizard = ImportWizardStep(position = 1, total = 3, nextHref = "/next", returnHref = "/plan"),
+        )
+        assertContains(html, "Skip this one")
+        assertContains(html, "Done, back to plan")
+        assertEquals(null, cancelHref(html))
+    }
+
+    @Test
+    fun `the review posts with htmx so a validation error stays on the page`() {
+        val html = render(requirements = mapOf(item("glass") to 1))
+        val form = Regex("""<form[^>]*id="import-review-form"[^>]*>""").find(html)?.value ?: error("no form")
+        assertContains(form, "hx-post=\"/worlds/1/projects/from-schematic\"")
+        assertContains(form, "action=\"/worlds/1/projects/from-schematic\"", message = "and still submits without scripting")
+        assertContains(html, "data-error-for=\"materials\"")
+        assertContains(html, "data-error-for=\"name\"")
+    }
+
+    // --- What it supplies (MCO-646) ---
+
+    private val oakLog = Item("minecraft:oak_log", "Oak Log")
+    private val cherryLog = Item("minecraft:cherry_log", "Cherry Log")
+
+    @Test
+    fun `an item two modes make is one row naming both, at the higher rate`() {
+        val rows = supplyRows(
+            emptyMap(),
+            listOf(
+                ImportedRuntimeMode("Azalea", 1, mapOf(oakLog to 30_000)),
+                ImportedRuntimeMode("Oak", 0, mapOf(oakLog to 48_000)),
+                ImportedRuntimeMode("Cherry", 2, mapOf(cherryLog to 71_700)),
+            ),
+        )
+        assertEquals(
+            listOf(SupplyRow(cherryLog, listOf("Cherry"), 71_700), SupplyRow(oakLog, listOf("Oak", "Azalea"), 48_000)),
+            rows,
+        )
+    }
+
+    @Test
+    fun `a design with one way to run it supplies from its production`() {
+        assertEquals(listOf(SupplyRow(oakLog, emptyList(), 620)), supplyRows(mapOf(oakLog to 620), emptyList()))
+    }
+
+    @Test
+    fun `the supplies table has a Mode column only with several modes`() {
+        val modes = listOf(
+            ImportedRuntimeMode("Oak", 0, mapOf(oakLog to 48_000)),
+            ImportedRuntimeMode("Azalea", 1, mapOf(oakLog to 30_000)),
+        )
+        val html = render(requirements = mapOf(item("glass") to 1), origin = designDoor, offerAlreadyBuilt = true, runtimeModes = modes)
+        assertContains(html, "Supplies once Done")
+        assertContains(html, "Supplies once recorded")
+        assertContains(html, ">Mode<")
+        assertContains(html, "Oak, Azalea")
+        assertContains(html, "48,000 / hour")
+        assertContains(html, "Once the project is Done, the farm supplies what every mode makes.")
+
+        val single = render(requirements = mapOf(item("glass") to 1), origin = designDoor, offerAlreadyBuilt = true, production = mapOf(oakLog to 620))
+        assertFalse(single.contains(">Mode<"))
+        assertFalse(single.contains("import-review__makes-nothing"))
+    }
+
+    @Test
+    fun `a design that makes nothing says what recording it as built does`() {
+        val html = render(requirements = mapOf(item("glass") to 1), origin = designDoor, offerAlreadyBuilt = true)
+        assertContains(html, "The design lists nothing it makes, so it goes to Done as making nothing.")
+        assertFalse(html.contains("Supplies once"))
+    }
+
+    @Test
+    fun `ticking already built folds the materials to one line`() {
+        val html = render(
+            requirements = mapOf(item("glass") to 1, item("oak_planks") to 2),
+            origin = designDoor,
+            offerAlreadyBuilt = true,
+        )
+        assertContains(html, "Nothing to gather: it's built")
+        assertContains(html, "Records it as a finished project that produces from now on, with nothing to gather.")
+        assertFalse(html.contains("Use this for a farm"), "the hint is one sentence")
+    }
+
+    // --- Quantities (MCO-707 via MCO-646) ---
+
+    @Test
+    fun `rows round up to shulker boxes and stacks, and carry the exact count`() {
+        val stoneBricks = Item("minecraft:stone_bricks", "Stone Bricks")
+        val slab = Item("minecraft:stone_brick_slab", "Stone Brick Slab")
+        val bucket = Item("minecraft:water_bucket", "Water Bucket")
+        val html = render(
+            requirements = mapOf(stoneBricks to 1691, slab to 373, bucket to 1),
+            placedCounts = mapOf("minecraft:water_bucket" to 228),
+            stackSizes = StackSizes(mapOf(stoneBricks.id to 64, slab.id to 64, bucket.id to 1)),
+        )
+        assertContains(html, """<span class="quantity__n">1</span><span class="quantity__unit">sb</span>""")
+        assertContains(html, """<span class="quantity__n">6</span><span class="quantity__unit">st</span>""")
+        assertContains(html, "placed 228×")
+        // The payload is the exact count: a rounded figure there would change what is imported.
+        assertContains(html, "data-amount=\"1691\"")
+        assertContains(html, "minecraft:stone_bricks=1691")
+    }
+
+    // --- Warnings (MCO-646) ---
+
+    @Test
+    fun `the creative-only strip names each row as name, amount, without an em dash`() {
+        val bubble = Item("minecraft:bubble_column", "Bubble Column")
+        val html = render(
+            requirements = mapOf(bubble to 126),
+            warnings = ImportWarnings(listOf(ImportWarning(bubble, 126, ImportWarningKind.UNOBTAINABLE))),
+        )
+        assertContains(html, "Not obtainable in survival: ")
+        assertContains(html, "Bubble Column, 126. Nothing in this Minecraft version produces it, so the plan shows it as blocked.")
+        assertContains(html, "class=\"callout__lead\"")
+    }
+
+    @Test
+    fun `several creative-only rows read as them`() {
+        val a = Item("minecraft:bubble_column", "Bubble Column")
+        val b = Item("minecraft:barrier", "Barrier")
+        assertEquals(
+            "Bubble Column, 126; Barrier, 4. Nothing in this Minecraft version produces them, so the plan shows them as blocked.",
+            unobtainableLine(listOf(
+                ImportWarning(a, 126, ImportWarningKind.UNOBTAINABLE),
+                ImportWarning(b, 4, ImportWarningKind.UNOBTAINABLE),
+            )),
+        )
+    }
+
+    @Test
+    fun `the count line is singular for one item, and counts a section in while any row is`() {
+        assertEquals("1 of 1 item", countLine(1, 1, null))
+        assertEquals("1,716 of 2,336 items · 1 of 2 sections", countLine(1716, 2336, 1 to 2))
+    }
+
+    @Test
+    fun `a section can say it is left out`() {
+        val html = render(
+            requirements = mapOf(item("glass") to 4000, item("oak_planks") to 700, item("hopper") to 40),
+            regions = listOf(frame, shell),
+        )
+        // Shown by CSS once the section's box is unticked; the counts read items, not blocks.
+        assertContains(html, " · left out")
+        assertContains(html, "2 materials · 4,200 items")
     }
 }
