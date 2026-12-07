@@ -6,6 +6,7 @@ import app.mcorg.presentation.hxSwap
 import app.mcorg.presentation.hxTarget
 import app.mcorg.presentation.templated.dsl.Link
 import app.mcorg.presentation.templated.dsl.dangerButton
+import app.mcorg.presentation.templated.dsl.emptyNote
 import app.mcorg.presentation.templated.dsl.ghostButton
 import app.mcorg.presentation.templated.dsl.section
 import app.mcorg.presentation.templated.utils.formatAsDate
@@ -17,7 +18,6 @@ import kotlinx.html.FlowContent
 import kotlinx.html.a
 import kotlinx.html.div
 import kotlinx.html.id
-import kotlinx.html.p
 import kotlinx.html.stream.createHTML
 import kotlinx.html.table
 import kotlinx.html.tbody
@@ -57,7 +57,7 @@ fun fileReportsFragment(reports: List<OpenFileReport>): String = createHTML().di
 
 private fun FlowContent.fileReportsBody(reports: List<OpenFileReport>) {
     if (reports.isEmpty()) {
-        p("section__subtitle") { +"No open reports." }
+        emptyNote("No open reports.")
         return
     }
     table(classes = "data-table") {

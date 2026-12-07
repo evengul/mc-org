@@ -10,6 +10,7 @@ import app.mcorg.presentation.templated.files.ReportFileOutcome
 import app.mcorg.presentation.templated.files.reportFilePage
 import app.mcorg.presentation.utils.currentUserOrNull
 import app.mcorg.presentation.utils.respondHtml
+import app.mcorg.presentation.utils.signInRedirectUrl
 import app.mcorg.storage.FILE_REPORT_CONTACT_MAX
 import app.mcorg.storage.FileReportReason
 import app.mcorg.storage.ReportFileInput
@@ -46,6 +47,9 @@ fun Route.reportFileRoutes() {
     }
 }
 
+/** A visitor who signs in from this page comes back to the same form. */
+private fun signInBack(fileId: UUID): String = signInRedirectUrl("$REPORT_FILE_PATH?file=$fileId")
+
 private fun String?.toFileId(): UUID? = this?.let { runCatching { UUID.fromString(it) }.getOrNull() }
 
 suspend fun ApplicationCall.handleGetReportFile() {
@@ -56,7 +60,7 @@ suspend fun ApplicationCall.handleGetReportFile() {
         respond(HttpStatusCode.NotFound)
         return
     }
-    respondHtml(reportFilePage(user, fileId, ReportFileOutcome.Form()))
+    respondHtml(reportFilePage(user, fileId, ReportFileOutcome.Form(), signInBack(fileId)))
 }
 
 suspend fun ApplicationCall.handleReportFile() {
@@ -72,7 +76,7 @@ suspend fun ApplicationCall.handleReportFile() {
     val contact = params["contact"]?.trim().orEmpty()
 
     fun refuse(message: String, status: HttpStatusCode) = reportFilePage(
-        user, fileId, ReportFileOutcome.Form(error = message, reason = reason, contact = contact),
+        user, fileId, ReportFileOutcome.Form(error = message, reason = reason, contact = contact), signInBack(fileId),
     ) to status
 
     val refusal = when {
@@ -95,12 +99,12 @@ suspend fun ApplicationCall.handleReportFile() {
         reporterUserId = user?.id,
     )
     when (val result = ReportFileStep.process(input)) {
-        is Result.Success -> respondHtml(reportFilePage(user, fileId, ReportFileOutcome.Reported))
+        is Result.Success -> respondHtml(reportFilePage(user, fileId, ReportFileOutcome.Reported, signInBack(fileId)))
         is Result.Failure -> when (result.error) {
             // Gone rather than NotFound: StatusPages replaces every 404 body with its own page, and
             // this one should say the file is no longer offered.
             AppFailure.DatabaseError.NotFound ->
-                respondHtml(reportFilePage(user, fileId, ReportFileOutcome.NoLongerOffered), HttpStatusCode.Gone)
+                respondHtml(reportFilePage(user, fileId, ReportFileOutcome.NoLongerOffered, signInBack(fileId)), HttpStatusCode.Gone)
             else -> {
                 val (page, status) = refuse("Something went wrong saving the report. Please try again.", HttpStatusCode.InternalServerError)
                 respondHtml(page, status)

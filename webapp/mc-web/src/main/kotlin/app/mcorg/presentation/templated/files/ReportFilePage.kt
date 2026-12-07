@@ -24,6 +24,7 @@ import kotlinx.html.label
 import kotlinx.html.legend
 import kotlinx.html.main
 import kotlinx.html.p
+import kotlinx.html.span
 import java.util.UUID
 
 const val REPORT_FILE_PATH = "/files/report"
@@ -51,11 +52,11 @@ sealed interface ReportFileOutcome {
  * The report form, readable and submittable signed out (a shared design is). A plain form rather
  * than htmx: it is a page of its own, reached from a link, and must work for anyone.
  */
-fun reportFilePage(user: TokenProfile?, fileId: UUID, outcome: ReportFileOutcome): String = pageShell(
+fun reportFilePage(user: TokenProfile?, fileId: UUID, outcome: ReportFileOutcome, signInHref: String): String = pageShell(
     pageTitle = "Report a file",
     user = user,
 ) {
-    appHeader(user = user, breadcrumbBlock = { current("Report a file") })
+    appHeader(user = user, signInHref = signInHref, breadcrumbBlock = { current("Report a file") })
     main {
         container {
             pageHeading(
@@ -65,9 +66,13 @@ fun reportFilePage(user: TokenProfile?, fileId: UUID, outcome: ReportFileOutcome
             section(card = true) {
                 when (outcome) {
                     is ReportFileOutcome.Form -> reportForm(fileId, outcome)
-                    ReportFileOutcome.Reported -> p("section__subtitle") {
+                    ReportFileOutcome.Reported -> div("callout callout--success") {
                         id = "report-file-done"
-                        +"Thank you. The file is hidden now, and will stay hidden until the report has been looked at."
+                        attributes["role"] = "note"
+                        div("callout__body") {
+                            span("callout__lead") { +"The file is hidden." }
+                            +" It stays hidden until the report has been looked at. Thank you."
+                        }
                     }
                     ReportFileOutcome.NoLongerOffered -> p("section__subtitle") {
                         id = "report-file-gone"
