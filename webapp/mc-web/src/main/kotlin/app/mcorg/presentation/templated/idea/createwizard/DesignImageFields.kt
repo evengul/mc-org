@@ -12,7 +12,6 @@ import app.mcorg.presentation.templated.dsl.buttonClasses
 import app.mcorg.presentation.templated.dsl.fieldError
 import app.mcorg.presentation.templated.dsl.ghostButton
 import app.mcorg.presentation.templated.dsl.secondaryButton
-import app.mcorg.storage.FileStorage
 import kotlinx.html.ButtonType
 import kotlinx.html.FlowContent
 import kotlinx.html.InputType
@@ -42,7 +41,7 @@ const val SAVE_THEN_IMAGES = "images"
  * it, so a new design says images come after its first Save.
  *
  * Signed URLs: the caller has already passed the edit route's owner check, so the viewer is the
- * design's editor.
+ * design's editor. A reported image is not shown even to them (MCO-780).
  *
  * The inputs sit inside the design's `<form>` and post multipart straight from themselves, never
  * from a nested form, which would close the outer one early (see `draftItemRequirementFields`).
@@ -88,11 +87,16 @@ private fun FlowContent.headpieceField(ideaId: Int, headpiece: DesignImage?) {
         if (headpiece == null) {
             uploadButton(ideaId, "Add an image")
         } else {
-            img(classes = "design-images__headpiece") {
-                src = FileStorage.signedUrl(headpiece.pageFileId)
-                alt = "The design's image"
-                attributes["width"] = headpiece.pageWidth.toString()
-                attributes["height"] = headpiece.pageHeight.toString()
+            val url = headpiece.pageUrl()
+            if (url == null) {
+                hiddenNote()
+            } else {
+                img(classes = "design-images__headpiece") {
+                    src = url
+                    alt = "The design's image"
+                    attributes["width"] = headpiece.pageWidth.toString()
+                    attributes["height"] = headpiece.pageHeight.toString()
+                }
             }
             div("design-images__actions") {
                 uploadButton(ideaId, "Replace", replacing = headpiece.id)
@@ -112,11 +116,16 @@ private fun FlowContent.galleryField(ideaId: Int, gallery: List<DesignImage>, at
             ul("design-images__gallery") {
                 gallery.forEachIndexed { i, image ->
                     li("design-images__item") {
-                        img(classes = "design-images__thumb") {
-                            src = FileStorage.signedUrl(image.cardFileId)
-                            alt = "Image ${i + 2}"
-                            attributes["width"] = "88"
-                            attributes["height"] = "88"
+                        val url = image.cardUrl()
+                        if (url == null) {
+                            span("design-images__thumb design-images__thumb--hidden") { +"Hidden" }
+                        } else {
+                            img(classes = "design-images__thumb") {
+                                src = url
+                                alt = "Image ${i + 2}"
+                                attributes["width"] = "88"
+                                attributes["height"] = "88"
+                            }
                         }
                         div("design-images__actions") {
                             // Positions in the whole order: the headpiece is 0, this image is i + 1.
@@ -134,6 +143,14 @@ private fun FlowContent.galleryField(ideaId: Int, gallery: List<DesignImage>, at
             +"A nether side, the inside, a redstone layer. Up to $MAX_DESIGN_IMAGES images in all."
         }
     }
+}
+
+/**
+ * In place of an image someone reported (MCO-780). The owner can still remove or replace it; only
+ * the operator can bring it back.
+ */
+private fun FlowContent.hiddenNote() {
+    p("design-images__hidden") { +"Someone reported this image, so it is hidden until it is reviewed. You can replace or remove it." }
 }
 
 /**

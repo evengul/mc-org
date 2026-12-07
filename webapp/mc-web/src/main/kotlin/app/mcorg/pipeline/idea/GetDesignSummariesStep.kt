@@ -12,7 +12,8 @@ import app.mcorg.pipeline.failure.AppFailure
 import kotlinx.serialization.json.Json
 import java.time.ZoneId
 import java.time.ZonedDateTime
-import java.util.UUID
+import app.mcorg.pipeline.idea.images.DesignImage
+import app.mcorg.pipeline.idea.images.GetDesignsImagesStep
 
 /**
  * A design as a row on the designs page says it (MCO-643): who made it, what it makes and how big
@@ -42,8 +43,8 @@ data class DesignSummary(
     /** The base material list's rows. A design with only build-time variants has no base list, and 0. */
     val materialCount: Int,
     val itemCount: Long,
-    /** The headpiece's card size (MCO-645), or null for a design with no image. */
-    val headpieceCardFileId: UUID? = null,
+    /** The first image (MCO-645), or null for a design with none. Its card size is what a row shows. */
+    val headpiece: DesignImage? = null,
 )
 
 /** One item one mode makes. [name] is the catalog's, suffix and all; [ratePerHour] is null when unmeasured. */
@@ -90,9 +91,7 @@ object GetDesignSummariesStep : Step<DesignLibraryInput, AppFailure.DatabaseErro
                        ORDER BY w.name
                    ) AS shared_with,
                    (SELECT COUNT(*) FROM idea_production_modes m WHERE m.idea_id = i.id) AS mode_count,
-                   req.material_count, req.item_count,
-                   (SELECT im.card_file_id FROM idea_image im WHERE im.idea_id = i.id
-                    ORDER BY im.position LIMIT 1) AS headpiece_card_file_id
+                   req.material_count, req.item_count
             FROM ideas i
             -- The base list only: build-time variants own whole lists of their own (V2_61_0), and
             -- summing them would describe none of the variants.
@@ -139,7 +138,6 @@ object GetDesignSummariesStep : Step<DesignLibraryInput, AppFailure.DatabaseErro
                             outputs = emptyList(),
                             materialCount = rs.getInt("material_count"),
                             itemCount = rs.getLong("item_count"),
-                            headpieceCardFileId = rs.getObject("headpiece_card_file_id", UUID::class.java),
                         )
                     )
                 }
@@ -195,8 +193,10 @@ object GetDesignSummariesStep : Step<DesignLibraryInput, AppFailure.DatabaseErro
             is Result.Failure -> return r
         }
         if (found.isEmpty()) return Result.success(found)
+        // Display only: a failed image read draws the rows without images rather than failing the page.
+        val images = GetDesignsImagesStep.process(found.map { it.id }).getOrNull().orEmpty()
         return outputs.process(found.map { it.id }).map { byIdea ->
-            found.map { it.copy(outputs = byIdea[it.id].orEmpty()) }
+            found.map { it.copy(outputs = byIdea[it.id].orEmpty(), headpiece = images[it.id]?.firstOrNull()) }
         }
     }
 

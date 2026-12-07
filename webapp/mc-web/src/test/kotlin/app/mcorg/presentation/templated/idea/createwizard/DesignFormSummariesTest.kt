@@ -9,6 +9,10 @@ import app.mcorg.pipeline.idea.form.DesignFormData
 import app.mcorg.pipeline.idea.form.DesignFormProductionMode
 import app.mcorg.pipeline.idea.images.DesignImage
 import org.junit.jupiter.api.Test
+import app.mcorg.storage.FileKind
+import app.mcorg.storage.FileStatus
+import app.mcorg.storage.StoredFile
+import java.time.Instant
 import java.util.UUID
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -32,7 +36,7 @@ class DesignFormSummariesTest {
     @Test
     fun `About it lists what it holds, or what it asks for`() {
         assertEquals("Image, description, difficulty, links", aboutItSummary(DesignForm(null, DesignFormData())))
-        val image = DesignImage(1, 0, UUID.randomUUID(), 10, 10, UUID.randomUUID())
+        val image = DesignImage(1, 0, file(), 10, 10, file())
         val filled = DesignForm(
             ideaId = 1,
             data = DesignFormData(
@@ -72,4 +76,6 @@ class DesignFormSummariesTest {
         assertEquals("draft-name", designFormAnchor("name"))
         assertEquals(DESIGN_FORM_ID, designFormAnchor("productionRate[0][minecraft:ice]"))
     }
+
+    private fun file() = StoredFile(UUID.randomUUID(), 1, FileKind.IMAGE, "image/jpeg", 10, "0".repeat(64), Instant.EPOCH, FileStatus.OFFERED)
 }

@@ -294,6 +294,40 @@ class DesignImagesIT : WithUser() {
         }
     }
 
+    @Test
+    fun `a reported image is shown to nobody, its card thumbnail included, and its owner is told why`() = testApplication {
+        val design = createDesign(IdeaVisibility.PUBLIC)
+        addImage(design)
+        addImage(design)
+        val (reported, other) = images(design)
+        // A report names the page size, the file the report link sits beside (MCO-780).
+        hide(reported.pageFileId)
+        val client = app()
+
+        listOf<HttpRequestBuilder.() -> Unit>({ addAuthCookie(this) }, { addAuthCookie(this, stranger) }, {}).forEach { auth ->
+            val page = client.get("/designs/$design") { auth() }.bodyAsText()
+            val list = client.get("/designs?query=$tag") { auth() }.bodyAsText()
+            listOf(reported.pageFileId, reported.cardFileId).map { StoredFile.keyFor(it) }.forEach { key ->
+                assertFalse(key in page, "the reported image is on the page")
+                assertFalse(key in list, "the reported image's thumbnail is on the card")
+            }
+            // The rest of the gallery stays, each beside its report link.
+            assertContains(page, StoredFile.keyFor(other.pageFileId))
+            assertContains(page, "/files/report?file=${other.pageFileId}")
+        }
+
+        val form = client.get("/designs/$design/edit") { addAuthCookie(this) }.bodyAsText()
+        assertContains(form, "hidden until it is reviewed")
+        assertFalse(StoredFile.keyFor(reported.pageFileId) in form)
+    }
+
+    private fun hide(file: UUID) = runBlocking {
+        DatabaseSteps.update<UUID>(
+            SafeSQL.update("UPDATE stored_file SET status = 'HIDDEN' WHERE id = ?"),
+            parameterSetter = { statement, id -> statement.setObject(1, id) },
+        ).process(file)
+    }
+
     // --- Helpers --------------------------------------------------------------------------------
 
     private fun ApplicationTestBuilder.app() = run {

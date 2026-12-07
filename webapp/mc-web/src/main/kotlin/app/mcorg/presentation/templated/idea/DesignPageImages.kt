@@ -1,7 +1,7 @@
 package app.mcorg.presentation.templated.idea
 
 import app.mcorg.pipeline.idea.images.DesignImage
-import app.mcorg.storage.FileStorage
+import app.mcorg.presentation.templated.files.reportFileLink
 import kotlinx.html.FlowContent
 import kotlinx.html.div
 import kotlinx.html.h2
@@ -21,33 +21,41 @@ import kotlinx.html.ul
 
 /** The headpiece, under the heading: top of the main column on desktop, before the facts on a phone (board A3). */
 fun FlowContent.designHeadpiece(images: List<DesignImage>) {
+    // A reported headpiece is not swapped for the next image: the owner chose which picture leads.
     val headpiece = images.firstOrNull() ?: return
+    val url = headpiece.pageUrl() ?: return
     div("design-page__block design-page__block--headpiece") {
-        designImage(headpiece, alt = "The design")
+        designImage(headpiece, url, alt = "The design")
     }
 }
 
 /** The rest, in the owner's order, after the materials. A section set off by a rule, not a box. */
 fun FlowContent.designGallery(images: List<DesignImage>) {
-    val gallery = images.drop(1)
+    val gallery = images.drop(1).mapNotNull { image -> image.pageUrl()?.let { image to it } }
     if (gallery.isEmpty()) return
     section("design-page__block design-page__block--gallery design-gallery") {
         h2("design-gallery__title") { +"More images" }
         ul("design-gallery__list") {
-            gallery.forEachIndexed { i, image ->
-                li { designImage(image, alt = "Image ${i + 2} of the design", lazy = true) }
+            gallery.forEachIndexed { i, (image, url) ->
+                li { designImage(image, url, alt = "Image ${i + 2} of the design", lazy = true) }
             }
         }
     }
 }
 
-private fun FlowContent.designImage(image: DesignImage, alt: String, lazy: Boolean = false) {
-    img(classes = "design-image") {
-        src = FileStorage.signedUrl(image.pageFileId)
-        this.alt = alt
-        // The stored size, so the page reserves the space before the bytes arrive.
-        attributes["width"] = image.pageWidth.toString()
-        attributes["height"] = image.pageHeight.toString()
-        if (lazy) attributes["loading"] = "lazy"
+/** An offered image, and the report link every offered file sits beside (MCO-780). */
+private fun FlowContent.designImage(image: DesignImage, url: String, alt: String, lazy: Boolean = false) {
+    div("design-image__frame") {
+        img(classes = "design-image") {
+            src = url
+            this.alt = alt
+            // The stored size, so the page reserves the space before the bytes arrive.
+            attributes["width"] = image.pageWidth.toString()
+            attributes["height"] = image.pageHeight.toString()
+            if (lazy) attributes["loading"] = "lazy"
+        }
+        // The page size is the file reported; the card's thumbnail of it goes down with it
+        // (DesignImage.offered).
+        reportFileLink(image.page)
     }
 }

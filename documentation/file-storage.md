@@ -118,6 +118,10 @@ A design carries a headpiece, the image the Designs card shows, and a gallery af
 - **Off the call thread, one at a time.** Scaling runs on `ImageScalingDispatcher`
   (`Dispatchers.Default`, parallelism 1), and the header's pixel count is checked before any pixel
   is decoded, so a small file claiming 20,000 × 20,000 is refused without 1.6 GB of raster.
+- **Reported images (MCO-780).** An image is shown only while both its files are `OFFERED`, and
+  every URL comes from `FileStorage.signedUrl(StoredFile)`. The report link sits beside the page
+  size, so a report on it takes the card's thumbnail down too. Its owner sees a sentence in the
+  image's place, and can still replace or remove it.
 - **Removing an image deletes both files**, after the row. So does deleting the design: the file
   ids are read first, since the delete cascades to the rows.
 - **Images change at once**, through `/designs/{id}/images`, not with the form's Save; a design

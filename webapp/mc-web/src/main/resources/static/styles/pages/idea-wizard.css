@@ -920,3 +920,21 @@
 .item-add-line[hidden] {
     display: none;
 }
+
+/* A reported image in the form (MCO-780): said in words, in the space the image would take. */
+.design-images__hidden {
+    margin: 0;
+    padding: var(--space-3) 0;
+    font-size: var(--text-sm);
+    color: var(--text-muted);
+}
+
+.design-images__thumb--hidden {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px dashed var(--border-strong);
+    font-family: var(--font-ui);
+    font-size: var(--text-xs);
+    color: var(--text-muted);
+}

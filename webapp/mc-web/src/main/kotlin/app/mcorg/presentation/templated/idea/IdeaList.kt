@@ -19,7 +19,6 @@ import app.mcorg.presentation.templated.dsl.itemName
 import app.mcorg.presentation.templated.dsl.linkButton
 import app.mcorg.presentation.templated.dsl.pages.ratePerHourText
 import app.mcorg.presentation.templated.utils.label
-import app.mcorg.storage.FileStorage
 import io.ktor.http.encodeURLParameter
 import kotlinx.html.*
 
@@ -120,16 +119,17 @@ internal fun searchSummary(view: DesignLibraryView.Search, query: String): Strin
  * since it is what the reader asked about.
  */
 private fun FlowContent.designRow(design: DesignSummary, madeItem: DesignOutput?) {
-    val image = design.headpieceCardFileId
+    // Null without an image, and for one that was reported (MCO-780): the plain row either way.
+    val image = design.headpiece?.cardUrl()
     // With a headpiece the row is the board's image row (MCO-743 board 4): the thumbnail beside
     // the text. Without one it is the plain row, so the shelf keeps its rhythm either way.
     a(href = Link.Ideas.single(design.id), classes = if (image == null) "design-row" else "design-row design-row--image") {
         if (image == null) {
             designRowText(design, madeItem)
         } else {
-            // Signed only here, after GetDesignSummariesStep kept to what this viewer may see.
+            // Signed only for this row, after GetDesignSummariesStep kept to what this viewer may see.
             img(classes = "design-row__thumb") {
-                src = FileStorage.signedUrl(image)
+                src = image
                 alt = ""
                 attributes["width"] = "88"
                 attributes["height"] = "88"

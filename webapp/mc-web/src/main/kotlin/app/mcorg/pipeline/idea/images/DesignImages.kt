@@ -8,13 +8,15 @@ import app.mcorg.pipeline.TransactionConnection
 import app.mcorg.pipeline.failure.AppFailure
 import app.mcorg.storage.DeleteStoredFileStep
 import app.mcorg.storage.FileKind
+import app.mcorg.storage.FileStatus
 import app.mcorg.storage.FileStorage
 import app.mcorg.storage.FileStore
 import app.mcorg.storage.StoreFileStep
+import app.mcorg.storage.StoredFile
+import app.mcorg.storage.toStoredFile
 import app.mcorg.storage.refusalFor
 import kotlinx.coroutines.withContext
 import org.slf4j.LoggerFactory
-import java.sql.ResultSet
 import java.util.UUID
 
 private val logger = LoggerFactory.getLogger("DesignImages")
@@ -28,40 +30,98 @@ const val DESIGN_IMAGE_FIELD = "image"
 /**
  * One of a design's images (MCO-645). The design's images in [position] order are its headpiece
  * (the first) and then its gallery.
+ *
+ * Both sizes are full [StoredFile]s, status included (MCO-780), and the URLs are only ever built
+ * through [FileStorage.signedUrl] from them. An image is shown only while **both** its files are
+ * offered: a report names one file, the page size beside the image, and must take the card's
+ * thumbnail of the same picture down with it.
  */
 data class DesignImage(
     val id: Int,
     val position: Int,
-    val pageFileId: UUID,
+    val page: StoredFile,
     val pageWidth: Int,
     val pageHeight: Int,
-    val cardFileId: UUID,
-)
+    val card: StoredFile,
+) {
+    val pageFileId: UUID get() = page.id
+    val cardFileId: UUID get() = card.id
 
-/** A design's images, headpiece first. */
-object GetDesignImagesStep : Step<Int, AppFailure.DatabaseError, List<DesignImage>> {
-    private val select = DatabaseSteps.query<Int, List<DesignImage>>(
-        SafeSQL.select(
-            """
-            SELECT id, position, page_file_id, page_width, page_height, card_file_id
-            FROM idea_image WHERE idea_id = ? ORDER BY position
-            """
-        ),
-        parameterSetter = { statement, ideaId -> statement.setInt(1, ideaId) },
-        resultMapper = { rs -> buildList { while (rs.next()) add(rs.toDesignImage()) } },
-    )
+    /** Neither size has been reported or removed. */
+    val offered: Boolean get() = page.status == FileStatus.OFFERED && card.status == FileStatus.OFFERED
 
-    override suspend fun process(input: Int): Result<AppFailure.DatabaseError, List<DesignImage>> = select.process(input)
+    /** The page size's URL, or null when the image is not offered. Call only after the route's visibility check. */
+    fun pageUrl(): String? = if (offered) FileStorage.signedUrl(page) else null
+
+    /** The card size's URL, or null when the image is not offered. Call only after the route's visibility check. */
+    fun cardUrl(): String? = if (offered) FileStorage.signedUrl(card) else null
 }
 
-private fun ResultSet.toDesignImage() = DesignImage(
-    id = getInt("id"),
-    position = getInt("position"),
-    pageFileId = getObject("page_file_id", UUID::class.java),
-    pageWidth = getInt("page_width"),
-    pageHeight = getInt("page_height"),
-    cardFileId = getObject("card_file_id", UUID::class.java),
-)
+/** A design's images, headpiece first. Hidden ones included: the editor has to see them to remove them. */
+object GetDesignImagesStep : Step<Int, AppFailure.DatabaseError, List<DesignImage>> {
+    override suspend fun process(input: Int): Result<AppFailure.DatabaseError, List<DesignImage>> =
+        GetDesignsImagesStep.process(listOf(input)).map { it[input].orEmpty() }
+}
+
+/** The images of each design in [input], headpiece first; a design with none is absent. */
+object GetDesignsImagesStep : Step<List<Int>, AppFailure.DatabaseError, Map<Int, List<DesignImage>>> {
+    private data class Row(val ideaId: Int, val id: Int, val position: Int, val page: UUID, val width: Int, val height: Int, val card: UUID)
+
+    private val rows = DatabaseSteps.query<List<Int>, List<Row>>(
+        SafeSQL.select(
+            """
+            SELECT idea_id, id, position, page_file_id, page_width, page_height, card_file_id
+            FROM idea_image WHERE idea_id = ANY(?) ORDER BY idea_id, position
+            """
+        ),
+        parameterSetter = { statement, ids -> statement.setArray(1, statement.connection.createArrayOf("integer", ids.toTypedArray())) },
+        resultMapper = { rs ->
+            buildList {
+                while (rs.next()) add(
+                    Row(
+                        ideaId = rs.getInt("idea_id"),
+                        id = rs.getInt("id"),
+                        position = rs.getInt("position"),
+                        page = rs.getObject("page_file_id", UUID::class.java),
+                        width = rs.getInt("page_width"),
+                        height = rs.getInt("page_height"),
+                        card = rs.getObject("card_file_id", UUID::class.java),
+                    )
+                )
+            }
+        },
+    )
+
+    // Every column StoredFile has, mapped by storage's own mapper (MCO-780: status is never optional).
+    private val files = DatabaseSteps.query<List<UUID>, Map<UUID, StoredFile>>(
+        SafeSQL.select(
+            """
+            SELECT id, owner_id, kind, content_type, size_bytes, sha256, created_at, status
+            FROM stored_file WHERE id = ANY(?)
+            """
+        ),
+        parameterSetter = { statement, ids -> statement.setArray(1, statement.connection.createArrayOf("uuid", ids.toTypedArray())) },
+        resultMapper = { rs -> buildMap { while (rs.next()) rs.toStoredFile().let { put(it.id, it) } } },
+    )
+
+    override suspend fun process(input: List<Int>): Result<AppFailure.DatabaseError, Map<Int, List<DesignImage>>> {
+        if (input.isEmpty()) return Result.success(emptyMap())
+        val found = when (val r = rows.process(input)) {
+            is Result.Failure -> return r
+            is Result.Success -> r.value
+        }
+        if (found.isEmpty()) return Result.success(emptyMap())
+        return files.process(found.flatMap { listOf(it.page, it.card) }).map { byId ->
+            // RESTRICT on both references means every file is there; a row missing one is skipped
+            // rather than drawn with half an image.
+            found.mapNotNull { row ->
+                val page = byId[row.page] ?: return@mapNotNull null
+                val card = byId[row.card] ?: return@mapNotNull null
+                row.ideaId to DesignImage(row.id, row.position, page, row.width, row.height, card)
+            }.groupBy({ it.first }, { it.second })
+        }
+    }
+}
 
 /**
  * Adds an upload to the end of design [ideaId]'s images: checked, scaled to its two sizes off the
