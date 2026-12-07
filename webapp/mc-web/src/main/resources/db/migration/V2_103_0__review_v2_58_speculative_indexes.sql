@@ -37,8 +37,9 @@ DROP INDEX IF EXISTS idx_resource_gathering_item_id;
 -- Measured locally with all 32 versions ingested (29,176 rows), deleting 26.3.0's whole catalog
 -- (1,834 items, the worst case) inside a rolled-back transaction: this FK's trigger takes 14 ms
 -- with the index and 360-420 ms without it. Normal retirement is zero to a few items, so the
--- day-to-day difference is about 0.2 ms per retired item. The index is 736 kB and only grows
--- when a new version is ingested, since the tag insert is ON CONFLICT DO NOTHING. Both the
--- benefit and the cost are small. It is kept because it is a foreign key's referencing side.
+-- day-to-day difference is about 0.2 ms per retired item. The index is 736 kB and grows only
+-- when an ingest adds tag memberships (a new version, or a re-ingest whose JAR changed); the tag
+-- insert is ON CONFLICT DO NOTHING, so an unchanged re-ingest writes nothing. Both the benefit
+-- and the cost are small. It is kept because it is a foreign key's referencing side.
 COMMENT ON INDEX idx_minecraft_tag_item_item IS
     'Serves the RI lookup of FK (version, item) -> minecraft_items ON DELETE CASCADE, which the ingest''s item retirement fires (MCO-435). No item-first query reads it.';
