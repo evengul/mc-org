@@ -4,12 +4,15 @@ import app.mcorg.pipeline.DatabaseSteps
 import app.mcorg.pipeline.Result
 import app.mcorg.pipeline.SafeSQL
 import app.mcorg.pipeline.idea.commonsteps.GetItemDisplayNamesStep
-import app.mcorg.pipeline.idea.draft.CreateDraftStep
-import app.mcorg.pipeline.idea.draft.UpdateDraftInput
-import app.mcorg.pipeline.idea.draft.UpdateDraftStep
-import app.mcorg.pipeline.idea.draft.handleGetDraftWizard
-import app.mcorg.pipeline.idea.draft.handlePublishDraft
+import app.mcorg.domain.model.idea.IdeaCategory
+import app.mcorg.pipeline.idea.CreateIdeaStep
+import app.mcorg.pipeline.idea.form.DesignFormData
+import app.mcorg.pipeline.idea.form.handleCreateDesign
+import app.mcorg.pipeline.idea.form.handleGetEditDesignForm
 import app.mcorg.presentation.plugins.AuthPlugin
+import app.mcorg.presentation.plugins.IdeaEditorPlugin
+import app.mcorg.presentation.plugins.IdeaParamPlugin
+import kotlinx.serialization.json.Json
 import app.mcorg.test.WithUser
 import app.mcorg.test.postgres.DatabaseTestExtension
 import io.ktor.client.request.forms.submitForm
@@ -34,16 +37,16 @@ import kotlin.test.assertTrue
 import kotlin.test.fail
 
 /**
- * MCO-445 — a saved draft's item rows read as item names, not as raw ids.
+ * MCO-445 — a design form's item rows read as item names, not as raw ids.
  *
- * The draft JSON stores only ids, so every row that comes back from the server — on opening the
- * draft, and on the in-place re-render after a failed submit — needs a catalog lookup to say
- * "Redstone Dust" rather than `minecraft:redstone`.
+ * The form model holds only ids, so every row that comes back from the server — on opening a
+ * design to edit it, and on the in-place re-render after a failed save — needs a catalog lookup to
+ * say "Redstone Dust" rather than `minecraft:redstone`.
  */
 @Tag("database")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @ExtendWith(DatabaseTestExtension::class)
-class DraftItemNamesIT : WithUser() {
+class DesignItemNamesIT : WithUser() {
 
     @BeforeAll
     fun seedCatalog() {
@@ -52,47 +55,64 @@ class DraftItemNamesIT : WithUser() {
         seedItem("1.21.4", "minecraft:cobblestone", "Cobblestone (Block)")
     }
 
-    /** A material, a production rate and a build-time variant's material, plus one id the catalog lacks. */
-    private val draftData = """
+    /** A material and a production rate, plus one id the catalog lacks. */
+    private val formData = """
         {
           "itemRequirements": {"minecraft:redstone": 64, "minecraft:retired_thing": 3},
-          "productionModes": [
-            {"name": "", "rates": {"minecraft:ice": 2400}},
-            {"name": "4 modules", "kind": "BUILD_TIME", "rates": {}, "requirements": {"minecraft:cobblestone": 1600}}
-          ]
+          "productionModes": [{"name": "", "rates": {"minecraft:ice": 2400}}]
         }
     """.trimIndent()
 
+    /**
+     * A build-time variant's own material list. Stored apart from [formData]: a variant's list
+     * replaces the base list (MCO-463), so one design cannot hold both.
+     */
+    private val buildTimeData = """
+        {"productionModes": [{"name": "4 modules", "kind": "BUILD_TIME", "rates": {}, "requirements": {"minecraft:cobblestone": 1600}}]}
+    """.trimIndent()
+
     @Test
-    fun `opening a saved draft shows item names in every list`() = testApplication {
+    fun `editing a saved design shows item names in every list`() = testApplication {
         val user = createExtraUser("idea_creator")
-        val draftId = seedDraft(user.id)
+        val ideaId = seedDesign(user.id)
 
         routing {
             install(AuthPlugin)
-            route("/designs/drafts/{draftId}") { get("/edit") { call.handleGetDraftWizard() } }
+            route("/designs/{ideaId}") {
+                install(IdeaParamPlugin)
+                route("/edit") {
+                    install(IdeaEditorPlugin)
+                    get { call.handleGetEditDesignForm() }
+                }
+            }
         }
 
-        val body = client.get("/designs/drafts/$draftId/edit") { addAuthCookie(this, user) }
+        val body = client.get("/designs/$ideaId/edit") { addAuthCookie(this, user) }
             .also { assertEquals(HttpStatusCode.OK, it.status) }
             .bodyAsText()
+        assertRowsNamed(body, buildTime = false)
 
-        assertRowsNamed(body)
+        val variant = seedDesign(user.id, buildTimeData)
+        val variantBody = client.get("/designs/$variant/edit") { addAuthCookie(this, user) }
+            .also { assertEquals(HttpStatusCode.OK, it.status) }
+            .bodyAsText()
+        val rows = rowTexts(variantBody)
+        assertTrue(rows.any { it.startsWith("Cobblestone × 1600") }, "build-time row by name: $rows")
+        assertTrue(variantBody.contains("name=\"modeRequirements[0][minecraft:cobblestone]\""), "still keyed by id")
     }
 
     @Test
     fun `a failed submit re-renders the rows with names too`() = testApplication {
         val user = createExtraUser("idea_creator")
-        val draftId = seedDraft(user.id)
 
         routing {
             install(AuthPlugin)
-            route("/designs/drafts/{draftId}") { post("/publish") { call.handlePublishDraft() } }
+            route("/designs/create") { post { call.handleCreateDesign() } }
         }
 
-        // Missing the required fields, so the form comes back in place — carrying what was posted.
+        // Missing a name and a category, so the form comes back in place — carrying what was posted.
         val body = client.submitForm(
-            url = "/designs/drafts/$draftId/publish",
+            url = "/designs/create",
             formParameters = Parameters.build {
                 append("itemRequirements[minecraft:redstone]", "64")
                 append("itemRequirements[minecraft:retired_thing]", "3")
@@ -120,15 +140,15 @@ class DraftItemNamesIT : WithUser() {
     }
 
     @Test
-    fun `an empty draft needs no lookup`() = runBlocking {
+    fun `an empty form needs no lookup`() = runBlocking {
         assertEquals(emptyMap(), (GetItemDisplayNamesStep.process(emptySet()) as Result.Success).value)
     }
 
-    private fun assertRowsNamed(body: String) {
+    private fun assertRowsNamed(body: String, buildTime: Boolean = true) {
         val rows = rowTexts(body)
         assertTrue(rows.any { it.startsWith("Redstone Dust × 64") }, "material row by name: $rows")
         assertTrue(rows.any { it.startsWith("Ice × 2400/h") }, "production row by name: $rows")
-        assertTrue(rows.any { it.startsWith("Cobblestone × 1600") }, "build-time row by name: $rows")
+        if (buildTime) assertTrue(rows.any { it.startsWith("Cobblestone × 1600") }, "build-time row by name: $rows")
         // Not in the catalog any more: still a row, readable, rather than a blank.
         assertTrue(rows.any { it.startsWith("Retired Thing × 3") }, "unknown id falls back: $rows")
 
@@ -138,10 +158,10 @@ class DraftItemNamesIT : WithUser() {
         }
 
         // Display only: what the form submits is still keyed by id.
-        listOf(
+        listOfNotNull(
             "name=\"itemRequirements[minecraft:redstone]\"",
             "name=\"productionRate[0][minecraft:ice]\"",
-            "name=\"modeRequirements[1][minecraft:cobblestone]\"",
+            "name=\"modeRequirements[1][minecraft:cobblestone]\"".takeIf { buildTime },
         ).forEach { assertTrue(body.contains(it), "missing $it") }
     }
 
@@ -151,11 +171,13 @@ class DraftItemNamesIT : WithUser() {
             .map { it.groupValues[1].replace(Regex("<[^>]+>"), "").replace("&times;", "×").trim() }
             .toList()
 
-    private fun seedDraft(userId: Int): Int = runBlocking {
-        val draftId = (CreateDraftStep(userId).process(Unit) as Result.Success).value
-        UpdateDraftStep().process(UpdateDraftInput(draftId, userId, draftData, "REVIEW"))
-            .also { if (it is Result.Failure) fail("could not seed the draft: ${it.error}") }
-        draftId
+    private fun seedDesign(userId: Int, json: String = formData): Int = runBlocking {
+        val data = Json { ignoreUnknownKeys = true }.decodeFromString(DesignFormData.serializer(), json)
+            .copy(name = "Item names farm", category = IdeaCategory.FARM)
+        when (val created = CreateIdeaStep(userId).process(data.toCreateInput())) {
+            is Result.Failure -> fail("could not seed the design: ${created.error}")
+            is Result.Success -> created.value
+        }
     }
 
     private fun seedItem(version: String, itemId: String, name: String) = runBlocking {

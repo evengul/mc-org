@@ -7,13 +7,14 @@ import app.mcorg.presentation.templated.dsl.ghostButton
 import app.mcorg.presentation.templated.dsl.dangerButton
 import app.mcorg.presentation.templated.dsl.ButtonVariant
 import app.mcorg.presentation.templated.dsl.buttonClasses
+import app.mcorg.presentation.templated.dsl.linkButton
+import app.mcorg.domain.idea.SharingNeed
+import app.mcorg.domain.idea.sharingNeeds
 import app.mcorg.domain.model.idea.Comment
 import app.mcorg.domain.model.idea.Idea
-import app.mcorg.domain.model.idea.IdeaVisibility
 import app.mcorg.domain.model.idea.IdeaProductionMode
 import app.mcorg.domain.model.user.TokenProfile
 import app.mcorg.pipeline.idea.single.IdeaMaterial
-import app.mcorg.presentation.hxConfirm
 import app.mcorg.presentation.hxDeleteWithConfirm
 import app.mcorg.presentation.hxOnSuccess
 import app.mcorg.presentation.hxGet
@@ -52,7 +53,7 @@ fun ideaPage(
     main {
         container {
             div("idea-detail") {
-                ideaDetailHeader(user, idea)
+                ideaDetailHeader(user, idea, sharingNeedsOf(idea, materials, productionModes))
                 ideaDetailFields(idea)
                 ideaProductionModes(productionModes)
                 ideaMaterialList(materials, productionModes)
@@ -63,33 +64,41 @@ fun ideaPage(
     }
 }
 
-private fun FlowContent.ideaDetailHeader(user: TokenProfile, idea: Idea) {
+/**
+ * What this design still needs before it can be shared, from what the page has already read.
+ * Materials count from the base list or a build-time variant's own (MCO-463).
+ */
+private fun sharingNeedsOf(
+    idea: Idea,
+    materials: List<IdeaMaterial>,
+    productionModes: List<IdeaProductionMode>,
+): List<SharingNeed> = sharingNeeds(
+    hasMaterials = materials.isNotEmpty() || productionModes.any { it.isBuildTime && it.requirements.isNotEmpty() },
+    hasVersionRange = idea.worksInVersionRange != null,
+    hasCredit = idea.author != null,
+)
+
+private fun FlowContent.ideaDetailHeader(user: TokenProfile, idea: Idea, needs: List<SharingNeed>) {
     section("idea-detail__header") {
         val canManage = user.id == idea.createdBy || user.isSuperAdmin
         pageHeading(
             idea.name,
             // An unrated design has no stars, and so no separator for them.
             listOf(
-                idea.author.creditAtLineStart(),
+                // A credit nobody has given yet is left out, not guessed (MCO-640).
+                idea.author?.creditAtLineStart().orEmpty(),
                 idea.createdAt.formatAsRelative(),
                 "★".repeat(min(idea.rating.average.toInt().coerceAtLeast(0), 5)),
             ).filter { it.isNotEmpty() }.joinToString(" · "),
             actions = if (!canManage) null else {
                 {
-                ghostButton(small = true) {
-                    hxPost(Link.Ideas.single(idea.id) + "/revert")
-                    hxSwap("none")
-                    // The verb is MCO-640's to choose (Idea System Overhaul); "Delete" is what
-                    // this dialog said before the confirm button took its label from the caller.
-                    hxConfirm(
-                        title = "Edit this design",
-                        confirmLabel = "Delete",
-                        description = "Do you want to edit this design? It will be reverted to a draft and hidden until you save it again.",
-                    )
+                // A plain link, with no confirm: editing changes nothing until Save, and the design
+                // stays visible to everyone throughout (MCO-640).
+                linkButton(ButtonVariant.GHOST, href = Link.Ideas.single(idea.id) + "/edit", small = true) {
                     +"Edit"
                 }
-                // Only the creator may delete (IdeaOwnerPlugin); a superadmin may Edit, which
-                // reverts to a draft, but not delete.
+                // Only the creator may delete (IdeaOwnerPlugin); a superadmin may edit
+                // (IdeaEditorPlugin), but not delete.
                 if (user.id == idea.createdBy) {
                     dangerButton(small = true) {
                         hxDeleteWithConfirm(
@@ -108,13 +117,13 @@ private fun FlowContent.ideaDetailHeader(user: TokenProfile, idea: Idea) {
             },
         )
 
+        // No Private badge here: whether the design is shared is the visibility control's to say,
+        // and Share / Make private swap only that control — a badge beside it went stale (MCO-640).
         div("idea-detail__badges") {
-            if (idea.visibility == IdeaVisibility.PRIVATE) {
-                span("badge badge--status") { +"Private" }
-            }
             span("badge") { +idea.category.label() }
-            span("badge") { +idea.difficulty.toPrettyEnumName() }
-            span("badge") { +idea.worksInVersionRange.toString() }
+            // Unanswered is no badge, rather than a default nobody chose (MCO-447, MCO-640).
+            idea.difficulty?.let { span("badge") { +it.toPrettyEnumName() } }
+            idea.worksInVersionRange?.let { span("badge") { +it.toString() } }
             idea.labels.forEach { label ->
                 span("badge") { +label }
             }
@@ -123,7 +132,7 @@ private fun FlowContent.ideaDetailHeader(user: TokenProfile, idea: Idea) {
         p("idea-detail__description") { +idea.description }
 
         div("idea-detail__actions") {
-            ideaVisibilityControl(idea, user)
+            ideaVisibilityControl(idea, user, needs)
             ideaFavouriteButton(idea.id, idea.favouritesCount)
             primaryButton {
                 hxGet(Link.Ideas.single(idea.id) + "/import/select")

@@ -5,13 +5,10 @@ import app.mcorg.pipeline.idea.createfragments.handleGetItemRequirementFields
 import app.mcorg.pipeline.idea.createfragments.handleGetCreditNameField
 import app.mcorg.pipeline.idea.createfragments.handleGetVersionFields
 import app.mcorg.pipeline.idea.createfragments.handleParseLitematica
-import app.mcorg.pipeline.idea.draft.handleCreateDraft
-import app.mcorg.pipeline.idea.draft.handleDeleteDraft
-import app.mcorg.pipeline.idea.draft.handleGetDraftList
-import app.mcorg.pipeline.idea.draft.handleGetDraftWizard
-import app.mcorg.pipeline.idea.draft.handlePublishDraft
-import app.mcorg.pipeline.idea.draft.handleSaveDraftForm
-import app.mcorg.pipeline.idea.draft.handleRevertIdeaToDraft
+import app.mcorg.pipeline.idea.form.handleCreateDesign
+import app.mcorg.pipeline.idea.form.handleGetEditDesignForm
+import app.mcorg.pipeline.idea.form.handleGetNewDesignForm
+import app.mcorg.pipeline.idea.form.handleUpdateDesign
 import app.mcorg.pipeline.idea.handleClearCategoryFilters
 import app.mcorg.pipeline.idea.handleGetCategoryFilters
 import app.mcorg.pipeline.idea.handleGetIdeas
@@ -21,12 +18,14 @@ import app.mcorg.pipeline.idea.single.handleDeleteIdea
 import app.mcorg.pipeline.idea.single.handleDeleteIdeaComment
 import app.mcorg.pipeline.idea.single.handleFavouriteIdea
 import app.mcorg.pipeline.idea.single.handleGetIdea
+import app.mcorg.pipeline.idea.single.handleMakeIdeaPrivate
 import app.mcorg.pipeline.idea.single.handlePublishIdeaToHub
 import app.mcorg.pipeline.project.handleGetSelectWorldForIdeaImportFragment
 import app.mcorg.pipeline.project.handleImportIdea
 import app.mcorg.pipeline.project.handleReviewIdeaImport
 import app.mcorg.presentation.plugins.IdeaCommentAuthorPlugin
 import app.mcorg.presentation.plugins.IdeaCommentParamPlugin
+import app.mcorg.presentation.plugins.IdeaEditorPlugin
 import app.mcorg.presentation.plugins.IdeaOwnerPlugin
 import app.mcorg.presentation.plugins.IdeaParamPlugin
 import app.mcorg.presentation.plugins.IdeaPublisherPlugin
@@ -64,15 +63,15 @@ class IdeaHandler {
                 }
             }
 
-            // Draft-based creation flow (replaces session-based wizard).
-            // Open to every signed-in user (MCO-291): a draft is personal, and gating creation is
-            // what kept the idea bank empty. Publishing to the hub is the privileged step instead.
+            // Open to every signed-in user (MCO-291): a new design is private, and gating creation is
+            // what kept the idea bank empty. Sharing with the community is the privileged step.
+            // There are no drafts (MCO-640): GET is always a blank form, and POST saves a design.
             route("/create") {
                 get {
-                    call.handleGetDraftList()
+                    call.handleGetNewDesignForm()
                 }
                 post {
-                    call.handleCreateDraft()
+                    call.handleCreateDesign()
                 }
                 // Fragment endpoints the create form swaps in as you change category, add a credit name
                 // or version range. Not legacy — the single-page form drives all of these.
@@ -92,25 +91,6 @@ class IdeaHandler {
                     limitSchematicUploads()
                     post {
                         call.handleParseLitematica()
-                    }
-                }
-            }
-
-            // Draft routes. Every handler here scopes its query by the calling user's id, so a
-            // draft is only ever reachable by its owner.
-            route("/drafts") {
-                route("/{draftId}") {
-                    get("/edit") {
-                        call.handleGetDraftWizard()
-                    }
-                    post("/save") {
-                        call.handleSaveDraftForm()
-                    }
-                    post("/publish") {
-                        call.handlePublishDraft()
-                    }
-                    delete {
-                        call.handleDeleteDraft()
                     }
                 }
             }
@@ -136,10 +116,30 @@ class IdeaHandler {
                 put("/favourite") {
                     call.handleFavouriteIdea()
                 }
+                // Edited in place (MCO-640): the design stays visible throughout.
+                route("/edit") {
+                    install(IdeaEditorPlugin)
+                    get {
+                        call.handleGetEditDesignForm()
+                    }
+                    post {
+                        call.handleUpdateDesign()
+                    }
+                }
                 route("/public") {
+                    install(IdeaEditorPlugin)
                     install(IdeaPublisherPlugin)
                     patch {
                         call.handlePublishIdeaToHub()
+                    }
+                }
+                // Back to private. No publishing role needed: taking your own design off the hub
+                // is never the privileged step, and it is how a shared design gets out of what
+                // sharing needs.
+                route("/private") {
+                    install(IdeaEditorPlugin)
+                    patch {
+                        call.handleMakeIdeaPrivate()
                     }
                 }
                 patch("/archive") {
@@ -151,14 +151,6 @@ class IdeaHandler {
                     install(IdeaOwnerPlugin)
                     handle {
                         call.handleDeleteIdea()
-                    }
-                }
-
-                // Ownership is enforced inside the handler; no role needed to pull your own idea
-                // back to a draft.
-                route("/revert") {
-                    post {
-                        call.handleRevertIdeaToDraft()
                     }
                 }
 

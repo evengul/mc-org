@@ -1,8 +1,7 @@
 package app.mcorg.presentation.templated.idea.createwizard
 
 import app.mcorg.domain.model.idea.Author
-import app.mcorg.domain.model.idea.IdeaDraft
-import app.mcorg.pipeline.idea.draft.DraftData
+import app.mcorg.pipeline.idea.form.DesignFormData
 import app.mcorg.pipeline.idea.validators.CreditAnswer
 import app.mcorg.presentation.hxGet
 import app.mcorg.presentation.hxSwap
@@ -23,12 +22,9 @@ import kotlinx.html.legend
 import kotlinx.html.p
 import kotlinx.html.span
 import kotlinx.html.stream.createHTML
-import kotlinx.serialization.json.Json
 
-private val json = Json { ignoreUnknownKeys = true; isLenient = true }
 
-fun FlowContent.draftAuthorFields(draft: IdeaDraft, selfName: String) {
-    val data = runCatching { json.decodeFromString(DraftData.serializer(), draft.data) }.getOrDefault(DraftData())
+fun FlowContent.draftAuthorFields(data: DesignFormData, selfName: String) {
     creditFields(data.author, selfName)
 }
 

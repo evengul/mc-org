@@ -1,13 +1,14 @@
 package app.mcorg.presentation.templated.idea
 
 import app.mcorg.domain.model.idea.Author
-import app.mcorg.domain.model.idea.IdeaDraft
 import app.mcorg.pipeline.Result
 import app.mcorg.pipeline.failure.ValidationFailure
-import app.mcorg.pipeline.idea.draft.buildStageJson
+import app.mcorg.pipeline.idea.form.DesignFormData
+import app.mcorg.pipeline.idea.form.parseDesignForm
+import app.mcorg.domain.model.minecraft.MinecraftVersion
+import app.mcorg.domain.model.minecraft.MinecraftVersionRange
 import app.mcorg.pipeline.idea.validators.ValidateIdeaAuthorStep
 import app.mcorg.pipeline.idea.validators.parseCredit
-import app.mcorg.presentation.templated.idea.createwizard.DraftWizardStage
 import app.mcorg.presentation.templated.idea.createwizard.creditFields
 import app.mcorg.presentation.templated.idea.createwizard.versionsAndCreditSummary
 import io.ktor.http.Parameters
@@ -16,7 +17,6 @@ import kotlinx.html.div
 import kotlinx.html.stream.createHTML
 import kotlinx.serialization.json.Json
 import org.junit.jupiter.api.Test
-import java.time.ZonedDateTime
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -110,16 +110,16 @@ class AuthorCreditTest {
         assertNull(parseCredit(params("creditNames" to ""), "Pebblewick"))
         assertNull(parseCredit(params("credit" to "other", "creditNames" to "  "), "Pebblewick"))
 
-        assertEquals("{}", buildStageJson(DraftWizardStage.AUTHOR_INFO, params("name" to "x"), "Pebblewick"))
+        assertNull(parseDesignForm(params("name" to "x"), "Pebblewick").author)
     }
 
     @Test
-    fun `saving as a design needs an answer`() = runBlocking {
+    fun `saving needs no answer, but refuses half of one (MCO-640)`() = runBlocking {
         val none = ValidateIdeaAuthorStep("Pebblewick").process(Parameters.Empty)
         val noName = ValidateIdeaAuthorStep("Pebblewick").process(params("credit" to "other"))
         val unknown = ValidateIdeaAuthorStep("Pebblewick").process(params("credit" to "unknown"))
 
-        assertEquals("credit", ((none as Result.Failure).error as ValidationFailure.CustomValidation).parameterName)
+        assertNull((none as Result.Success).value, "a private design may be saved without credit")
         assertEquals("creditNames", ((noName as Result.Failure).error as ValidationFailure.CustomValidation).parameterName)
         assertEquals(Author.Unknown, (unknown as Result.Success).value)
     }
@@ -161,16 +161,19 @@ class AuthorCreditTest {
 
     @Test
     fun `the section summary says author unknown, and leaves out a credit nobody gave`() {
-        val unknown = draft("""{"author": {"type": "app.mcorg.domain.model.idea.Author.Unknown"},
-            "versionRange": {"type": "app.mcorg.domain.model.minecraft.MinecraftVersionRange.LowerBounded",
-              "from": {"type": "app.mcorg.domain.model.minecraft.MinecraftVersion.Release", "major": 1, "minor": 21, "patch": 0}}}""")
+        val unknown = DesignFormData(
+            author = Author.Unknown,
+            versionRange = MinecraftVersionRange.LowerBounded(MinecraftVersion.Release(1, 21, 0)),
+        )
 
         assertEquals("1.21 and later · author unknown", versionsAndCreditSummary(unknown))
-        assertEquals("All versions", versionsAndCreditSummary(draft("{}")))
         assertEquals(
             "All versions · by Mossbottom",
-            versionsAndCreditSummary(draft("""{"author": {"type": "app.mcorg.domain.model.idea.Author.SingleAuthor", "name": "Mossbottom"}}"""))
+            versionsAndCreditSummary(DesignFormData(author = Author.SingleAuthor("Mossbottom"), versionRange = MinecraftVersionRange.Unbounded))
         )
+        // A range nobody chose is left out too, rather than read as "All versions" (MCO-640).
+        assertEquals("by Mossbottom", versionsAndCreditSummary(DesignFormData(author = Author.SingleAuthor("Mossbottom"))))
+        assertEquals("Which versions it works in, and who made it", versionsAndCreditSummary(DesignFormData()))
     }
 
     private fun team(vararg names: String) =
@@ -184,9 +187,4 @@ class AuthorCreditTest {
             ?.let { Regex("""value="([^"]+)"""").find(it)?.groupValues?.get(1) }
 
     private fun params(vararg pairs: Pair<String, String>) = Parameters.build { pairs.forEach { (k, v) -> append(k, v) } }
-
-    private fun draft(data: String) = IdeaDraft(
-        id = 1, userId = 1, data = data, currentStage = "REVIEW", sourceIdeaId = null,
-        createdAt = ZonedDateTime.now(), updatedAt = ZonedDateTime.now(),
-    )
 }

@@ -107,8 +107,10 @@ object GetIdeaProducersStep : Step<IdeaProducerInput, AppFailure, List<IdeaProdu
         }
     }
 
-    private fun importableInto(rangeJson: String, version: MinecraftVersion): Boolean =
-        runCatching { Json.decodeFromString(MinecraftVersionRange.serializer(), rangeJson) }
+    /** A range its author has not chosen yet (MCO-640) claims no limit, so it fits any world. */
+    private fun importableInto(rangeJson: String?, version: MinecraftVersion): Boolean =
+        if (rangeJson == null) true
+        else runCatching { Json.decodeFromString(MinecraftVersionRange.serializer(), rangeJson) }
             .getOrNull()
             ?.contains(version)
             ?: false
@@ -116,8 +118,8 @@ object GetIdeaProducersStep : Step<IdeaProducerInput, AppFailure, List<IdeaProdu
     private data class Row(
         val ideaId: Int,
         val ideaName: String,
-        /** Raw JSON: decoded once per idea in [importableInto], not once per row. */
-        val versionRange: String,
+        /** Raw JSON: decoded once per idea in [importableInto], not once per row. Null when not chosen. */
+        val versionRange: String?,
         val itemId: String,
         val ratePerHour: Int?,
     )

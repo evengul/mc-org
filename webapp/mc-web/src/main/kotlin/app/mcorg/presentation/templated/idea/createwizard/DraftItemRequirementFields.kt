@@ -4,11 +4,10 @@ import app.mcorg.presentation.templated.dsl.buttonClasses
 import app.mcorg.presentation.templated.dsl.ButtonVariant
 import app.mcorg.presentation.templated.dsl.secondaryButton
 import app.mcorg.presentation.templated.dsl.ghostButton
-import app.mcorg.domain.model.idea.IdeaDraft
 import app.mcorg.presentation.templated.dsl.fieldError
 import app.mcorg.presentation.templated.idea.itemDisplayName
 import app.mcorg.domain.model.minecraft.MinecraftVersionRange
-import app.mcorg.pipeline.idea.draft.DraftData
+import app.mcorg.pipeline.idea.form.DesignFormData
 import app.mcorg.presentation.hxPost
 import app.mcorg.presentation.hxSwap
 import app.mcorg.presentation.hxTarget
@@ -26,17 +25,14 @@ import kotlinx.html.label
 import kotlinx.html.li
 import kotlinx.html.p
 import kotlinx.html.ul
-import kotlinx.serialization.json.Json
 
-private val json = Json { ignoreUnknownKeys = true; isLenient = true }
 
 /**
  * [itemNames] is the catalog's name for each id the draft holds (MCO-445). The draft stores ids
  * only, so without it a row that came back from a save reads `minecraft:redstone` while the same
  * row freshly added reads "Redstone Dust".
  */
-fun FlowContent.draftItemRequirementFields(draft: IdeaDraft, itemNames: Map<String, String>) {
-    val data = runCatching { json.decodeFromString(DraftData.serializer(), draft.data) }.getOrDefault(DraftData())
+fun FlowContent.draftItemRequirementFields(data: DesignFormData, itemNames: Map<String, String>) {
     val versionRange = data.versionRange ?: MinecraftVersionRange.Unbounded
 
     // --- Manual item search ---

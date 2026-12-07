@@ -1,4 +1,4 @@
-package app.mcorg.pipeline.idea.draft
+package app.mcorg.pipeline.idea.form
 
 import app.mcorg.domain.model.idea.Author
 import app.mcorg.domain.model.idea.schema.CategoryValue
@@ -15,27 +15,34 @@ import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 
-data class UpdateExistingIdeaInput(val ideaId: Int, val createInput: CreateIdeaInput)
+data class UpdateDesignInput(val ideaId: Int, val createInput: CreateIdeaInput)
 
-class UpdateExistingIdeaStep : Step<UpdateExistingIdeaInput, AppFailure.DatabaseError, Int> {
-    override suspend fun process(input: UpdateExistingIdeaInput): Result<AppFailure.DatabaseError, Int> {
+/**
+ * Saves a design in place (MCO-640): its row, its material list and its production modes, in one
+ * transaction. The design stays visible to everyone who could see it throughout — there is no
+ * longer a revert-to-draft that hid it until the next save.
+ *
+ * The form posts every field, so the lists are replaced rather than merged.
+ */
+object UpdateDesignStep : Step<UpdateDesignInput, AppFailure.DatabaseError, Int> {
+    override suspend fun process(input: UpdateDesignInput): Result<AppFailure.DatabaseError, Int> {
         return DatabaseSteps.transaction(
             step = { connection ->
-                object : Step<UpdateExistingIdeaInput, AppFailure.DatabaseError, Int> {
-                    override suspend fun process(input: UpdateExistingIdeaInput): Result<AppFailure.DatabaseError, Int> {
-                        val authorJson = Json.encodeToString(Author.serializer(), input.createInput.author)
-                        val versionRangeJson = Json.encodeToString(MinecraftVersionRange.serializer(), input.createInput.versionRange)
+                object : Step<UpdateDesignInput, AppFailure.DatabaseError, Int> {
+                    override suspend fun process(input: UpdateDesignInput): Result<AppFailure.DatabaseError, Int> {
+                        val authorJson = input.createInput.author?.let { Json.encodeToString(Author.serializer(), it) }
+                        val versionRangeJson = input.createInput.versionRange?.let { Json.encodeToString(MinecraftVersionRange.serializer(), it) }
                         val categoryDataJson = Json.encodeToString(
                             MapSerializer(String.serializer(), CategoryValue.serializer()),
                             input.createInput.categoryData
                         )
 
-                        val updateResult = DatabaseSteps.update<UpdateExistingIdeaInput>(
+                        val updateResult = DatabaseSteps.update<UpdateDesignInput>(
                             sql = SafeSQL.update("""
                                 UPDATE ideas SET
                                     name = ?, description = ?, category = ?, author = ?::jsonb,
                                     difficulty = ?, minecraft_version_range = ?::jsonb, category_data = ?::jsonb,
-                                    is_active = TRUE, updated_at = NOW()
+                                    updated_at = NOW()
                                 WHERE id = ?
                             """.trimIndent()),
                             parameterSetter = { stmt, _ ->
@@ -43,7 +50,7 @@ class UpdateExistingIdeaStep : Step<UpdateExistingIdeaInput, AppFailure.Database
                                 stmt.setString(2, input.createInput.description)
                                 stmt.setString(3, input.createInput.category.name)
                                 stmt.setString(4, authorJson)
-                                stmt.setString(5, input.createInput.difficulty.name)
+                                stmt.setString(5, input.createInput.difficulty?.name)
                                 stmt.setString(6, versionRangeJson)
                                 stmt.setString(7, categoryDataJson)
                                 stmt.setInt(8, input.ideaId)

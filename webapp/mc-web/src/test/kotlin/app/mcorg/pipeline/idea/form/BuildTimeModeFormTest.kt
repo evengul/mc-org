@@ -1,16 +1,14 @@
-package app.mcorg.pipeline.idea.draft
+package app.mcorg.pipeline.idea.form
 
 import app.mcorg.domain.model.idea.IdeaModeKind
-import app.mcorg.presentation.templated.idea.createwizard.DraftWizardStage
 import io.ktor.http.Parameters
 import io.ktor.http.parametersOf
-import kotlinx.serialization.json.Json
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * MCO-463 — what the create form submits for a build-time variant, and what the draft keeps.
+ * MCO-463 — what the create form submits for a build-time variant, and what the design keeps.
  *
  * The four-variant cobblestone farm from MCO-439 finding 1 is the case throughout: *single module /
  * 4 modules* × *with / without storage*, each with its own `.litematic` and so its own material
@@ -19,12 +17,9 @@ import kotlin.test.assertTrue
  */
 class BuildTimeModeFormTest {
 
-    private val json = Json { ignoreUnknownKeys = true; isLenient = true }
-
-    private fun productions(vararg pairs: Pair<String, String>): List<DraftProductionMode> {
+    private fun productions(vararg pairs: Pair<String, String>): List<DesignFormProductionMode> {
         val params: Parameters = parametersOf(*pairs.map { (k, v) -> k to listOf(v) }.toTypedArray())
-        val stageJson = buildStageJson(DraftWizardStage.PRODUCTIONS, params)
-        return json.decodeFromString(DraftData.serializer(), stageJson).productionModes.orEmpty()
+        return parseDesignForm(params).productionModes.orEmpty()
     }
 
     @Test

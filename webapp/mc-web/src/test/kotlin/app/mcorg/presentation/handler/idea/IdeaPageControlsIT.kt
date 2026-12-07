@@ -117,7 +117,7 @@ class IdeaPageControlsIT : WithUser() {
     @Test
     fun `a superadmin sees Edit but not Delete on someone else's design`() = testApplication {
         // The server refuses the delete for anyone but the owner, so the button is the owner's
-        // alone. Edit (revert to a draft) does admit superadmins.
+        // alone. Edit does admit superadmins (IdeaEditorPlugin).
         val owner = createExtraUser()
         val ideaId = createIdea(owner)
         val admin = createExtraUser("superadmin")
@@ -125,7 +125,7 @@ class IdeaPageControlsIT : WithUser() {
         val body = app().get("/designs/$ideaId") { addAuthCookie(this, admin) }.bodyAsText()
 
         assertFalse(body.contains("hx-delete=\"/designs/$ideaId\""), "the delete button should be the owner's alone")
-        assertContains(body, "hx-post=\"/designs/$ideaId/revert\"")
+        assertContains(body, "href=\"/designs/$ideaId/edit\"")
     }
 
     @Test

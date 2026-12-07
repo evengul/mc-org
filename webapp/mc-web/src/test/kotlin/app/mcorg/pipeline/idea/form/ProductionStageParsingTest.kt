@@ -1,15 +1,13 @@
-package app.mcorg.pipeline.idea.draft
+package app.mcorg.pipeline.idea.form
 
-import app.mcorg.presentation.templated.idea.createwizard.DraftWizardStage
 import io.ktor.http.Parameters
 import io.ktor.http.parametersOf
-import kotlinx.serialization.json.Json
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * MCO-412 — turning the productions form into draft JSON.
+ * MCO-412 — turning the productions form into the design form's model.
  *
  * The form names its fields `productionMode[i][name]` and `productionRate[i][<item id>]`, and the
  * index only groups them: it is positional, re-assigned on every save, and referenced by nothing.
@@ -18,12 +16,9 @@ import kotlin.test.assertTrue
  */
 class ProductionStageParsingTest {
 
-    private val json = Json { ignoreUnknownKeys = true; isLenient = true }
-
-    private fun parse(vararg pairs: Pair<String, String>): List<DraftProductionMode> {
+    private fun parse(vararg pairs: Pair<String, String>): List<DesignFormProductionMode> {
         val params: Parameters = parametersOf(*pairs.map { (k, v) -> k to listOf(v) }.toTypedArray())
-        val stageJson = buildStageJson(DraftWizardStage.PRODUCTIONS, params)
-        return json.decodeFromString(DraftData.serializer(), stageJson).productionModes.orEmpty()
+        return parseDesignForm(params).productionModes.orEmpty()
     }
 
     @Test
@@ -140,35 +135,18 @@ class ProductionStageParsingTest {
     }
 
     @Test
-    fun `removing every row emits an empty array, not an absent key (MCO-418)`() {
-        // UpdateDraftStep merges with `data || ?::jsonb`, so an absent key means "keep what was
-        // there". Omitting it made clearing the last production row unsaveable: the rows came back
-        // on reload and published anyway. An author correcting a rate they got wrong has to be able
-        // to remove it.
-        val stageJson = buildStageJson(
-            DraftWizardStage.PRODUCTIONS,
-            parametersOf("productionMode[0][name]" to listOf("")),
-        )
+    fun `removing every row leaves an empty list, not an absent one (MCO-418)`() {
+        // Saving replaces the design's modes wholesale, so an empty list is how an author removes
+        // the last rate they got wrong. Null would read as "nothing was said about production".
+        val data = parseDesignForm(parametersOf("productionMode[0][name]" to listOf("")))
 
-        assertTrue(
-            stageJson.contains("\"productionModes\""),
-            "the key has to be present for the merge to overwrite: $stageJson",
-        )
-        assertEquals(
-            emptyList(),
-            json.decodeFromString(DraftData.serializer(), stageJson).productionModes,
-        )
+        assertEquals(emptyList(), data.productionModes)
     }
 
     @Test
     fun `a submission with no production fields at all still clears`() {
         // The productions section always posts at least its mode-name inputs, but a form that
         // somehow posts none must not be read as "leave the old rows alone" either.
-        val stageJson = buildStageJson(DraftWizardStage.PRODUCTIONS, Parameters.Empty)
-
-        assertEquals(
-            emptyList(),
-            json.decodeFromString(DraftData.serializer(), stageJson).productionModes,
-        )
+        assertEquals(emptyList(), parseDesignForm(Parameters.Empty).productionModes)
     }
 }

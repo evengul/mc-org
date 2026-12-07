@@ -46,7 +46,8 @@ fun FlowContent.ideaCard(idea: Idea) {
             span("badge") { +idea.category.label() }
         }
         p("idea-card__meta") {
-            +"${idea.author.creditAtLineStart()} · ${idea.createdAt.formatAsRelative()}"
+            // A credit nobody has given yet is left out, not guessed (MCO-640).
+            +listOfNotNull(idea.author?.creditAtLineStart(), idea.createdAt.formatAsRelative()).joinToString(" · ")
         }
         p("idea-card__description") {
             val maxLen = 150
@@ -58,8 +59,8 @@ fun FlowContent.ideaCard(idea: Idea) {
         }
         div("idea-card__footer") {
             div("idea-card__badges") {
-                span("badge") { +idea.difficulty.toPrettyEnumName() }
-                span("badge") { +idea.worksInVersionRange.toString() }
+                idea.difficulty?.let { span("badge") { +it.toPrettyEnumName() } }
+                idea.worksInVersionRange?.let { span("badge") { +it.toString() } }
             }
             div("idea-card__stats") {
                 span("idea-card__stat") { +"♥ ${idea.favouritesCount}" }

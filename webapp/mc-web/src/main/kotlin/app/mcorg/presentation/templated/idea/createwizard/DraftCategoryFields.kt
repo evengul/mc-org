@@ -2,10 +2,9 @@ package app.mcorg.presentation.templated.idea.createwizard
 
 import app.mcorg.domain.model.idea.IdeaCategory
 import app.mcorg.presentation.templated.dsl.fieldError
-import app.mcorg.domain.model.idea.IdeaDraft
 import app.mcorg.domain.model.idea.schema.IdeaCategorySchemas
 import app.mcorg.domain.model.minecraft.MinecraftVersionRange
-import app.mcorg.pipeline.idea.draft.DraftData
+import app.mcorg.pipeline.idea.form.DesignFormData
 import app.mcorg.presentation.hxGet
 import app.mcorg.presentation.hxSwap
 import app.mcorg.presentation.hxTarget
@@ -20,13 +19,10 @@ import kotlinx.html.input
 import kotlinx.html.label
 import kotlinx.html.p
 import kotlinx.html.span
-import kotlinx.serialization.json.Json
 
-private val json = Json { ignoreUnknownKeys = true; isLenient = true }
 
 /** The required "what kind of thing is this" picker. */
-fun FlowContent.draftCategorySelect(draft: IdeaDraft) {
-    val data = runCatching { json.decodeFromString(DraftData.serializer(), draft.data) }.getOrDefault(DraftData())
+fun FlowContent.draftCategorySelect(data: DesignFormData) {
     val selectedCategory = data.category
     val versionRange = data.versionRange ?: MinecraftVersionRange.Unbounded
 
@@ -78,8 +74,7 @@ fun FlowContent.draftCategorySelect(draft: IdeaDraft) {
  * The chosen category's own fields. Swapped in by the picker's `hx-get`, so the container id is
  * global and this can live in a different part of the page from the picker.
  */
-fun FlowContent.draftCategorySchemaFields(draft: IdeaDraft) {
-    val data = runCatching { json.decodeFromString(DraftData.serializer(), draft.data) }.getOrDefault(DraftData())
+fun FlowContent.draftCategorySchemaFields(data: DesignFormData) {
     val versionRange = data.versionRange ?: MinecraftVersionRange.Unbounded
     val schema = data.category?.let { IdeaCategorySchemas.getSchema(it) }
 

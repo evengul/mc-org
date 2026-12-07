@@ -2,8 +2,7 @@ package app.mcorg.presentation.templated.idea.createwizard
 
 import app.mcorg.domain.model.idea.IdeaDifficulty
 import app.mcorg.presentation.templated.dsl.fieldError
-import app.mcorg.domain.model.idea.IdeaDraft
-import app.mcorg.pipeline.idea.draft.DraftData
+import app.mcorg.pipeline.idea.form.DesignFormData
 import app.mcorg.presentation.templated.utils.toPrettyEnumName
 import kotlinx.html.FlowContent
 import kotlinx.html.InputType
@@ -17,9 +16,7 @@ import kotlinx.html.p
 import kotlinx.html.select
 import kotlinx.html.span
 import kotlinx.html.textArea
-import kotlinx.serialization.json.Json
 
-private val json = Json { ignoreUnknownKeys = true; isLenient = true }
 
 /**
  * Chip-sized labels. `toPrettyEnumName()` yields "Technical Understanding Recommended", which is
@@ -37,8 +34,7 @@ private fun IdeaDifficulty.shortLabel(): String = when (this) {
     IdeaDifficulty.TECHNICAL_UNDERSTANDING_REQUIRED -> "Technical (required)"
 }
 
-fun FlowContent.draftBasicInfoFields(draft: IdeaDraft) {
-    val data = runCatching { json.decodeFromString(DraftData.serializer(), draft.data) }.getOrDefault(DraftData())
+fun FlowContent.draftBasicInfoFields(data: DesignFormData) {
 
     div {
         label {
@@ -80,20 +76,27 @@ fun FlowContent.draftBasicInfoFields(draft: IdeaDraft) {
     div {
         label {
             +"Difficulty"
-            span("required-indicator") { +"*" }
         }
-        // Radios rather than a select: five options is few enough to show at once, it matches the
-        // category picker directly below, and it saves a click on a field that is always answered.
+        // Radios rather than a select: five options is few enough to show at once, and it matches
+        // the category picker directly below. Optional (MCO-447), so "Not set" is one of them — a
+        // radio group cannot be cleared once a choice is made.
         div("category-select") {
+            label("filter-radio-label") {
+                input(type = InputType.radio) {
+                    classes += "category-radio"
+                    name = "difficulty"
+                    value = ""
+                    checked = data.difficulty == null
+                }
+                +"Not set"
+            }
             IdeaDifficulty.entries.forEach { difficulty ->
                 label("filter-radio-label") {
                     input(type = InputType.radio) {
                         classes += "category-radio"
                         name = "difficulty"
                         value = difficulty.name
-                        checked = (data.difficulty == difficulty) ||
-                                (data.difficulty == null && difficulty == IdeaDifficulty.MID_GAME)
-                        required = true
+                        checked = data.difficulty == difficulty
                     }
                     +difficulty.shortLabel()
                 }
