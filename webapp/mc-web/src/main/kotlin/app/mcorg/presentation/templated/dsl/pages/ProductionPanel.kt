@@ -10,7 +10,6 @@ import app.mcorg.domain.model.project.ProjectProduction
 import app.mcorg.domain.model.project.ProjectProductionMode
 import app.mcorg.presentation.templated.dsl.BadgeVariant
 import app.mcorg.presentation.templated.dsl.badge
-import java.util.Locale
 import kotlinx.html.*
 import kotlinx.html.stream.createHTML
 
@@ -233,18 +232,6 @@ private fun FlowContent.productionList(base: String, productions: List<ProjectPr
             }
         }
     }
-}
-
-/**
- * What one mode makes, as (item name, rate per hour) pairs: "Oak Log · 48,000 / hour" for one
- * item, "Bone 700 · Blaze Rod 500 / hour" for several. Used by the import review's list of modes.
- */
-internal fun makesLine(items: List<Pair<String, Int>>): String = when (items.size) {
-    0 -> "Nothing recorded"
-    1 -> items.single().let { (name, rate) -> "$name · ${ratePerHourText(rate)}" }
-    else -> items.joinToString(" · ") { (name, rate) ->
-        "$name ${if (rate > 0) "%,d".format(Locale.ROOT, rate) else "?"}"
-    } + " / hour"
 }
 
 /** Full fragment for GET /productions/panel and the POST/DELETE re-renders. */

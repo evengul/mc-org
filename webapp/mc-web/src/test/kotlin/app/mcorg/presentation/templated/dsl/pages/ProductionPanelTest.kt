@@ -10,24 +10,6 @@ import kotlin.test.assertTrue
 class ProductionPanelTest {
 
     @Test
-    fun `one item reads its rate as N per hour`() {
-        assertEquals("Oak Log · 48,000 / hour", makesLine(listOf("Oak Log" to 48_000)))
-    }
-
-    @Test
-    fun `one unmeasured item reads rate unknown`() {
-        assertEquals("Oak Log · rate unknown", makesLine(listOf("Oak Log" to 0)))
-    }
-
-    @Test
-    fun `several items share one unit at the end`() {
-        assertEquals(
-            "Bone 700 · Blaze Rod 1,500 · Gunpowder ? / hour",
-            makesLine(listOf("Bone" to 700, "Blaze Rod" to 1_500, "Gunpowder" to 0)),
-        )
-    }
-
-    @Test
     fun `the panel's rate inputs are labelled per hour, never per hr`() {
         val html = productionsPanelFragment(
             worldId = 1,

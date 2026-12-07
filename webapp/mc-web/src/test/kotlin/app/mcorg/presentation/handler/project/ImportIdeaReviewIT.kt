@@ -24,6 +24,7 @@ import app.mcorg.test.RecordedEvents
 import app.mcorg.test.WithUser
 import app.mcorg.test.postgres.DatabaseTestExtension
 import io.ktor.client.request.get
+import io.ktor.client.request.header
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
@@ -459,28 +460,34 @@ class ImportIdeaReviewIT : WithUser() {
     }
 
     @Test
-    fun `the review lists the runtime modes as information, with nothing to choose`() = testApplication {
+    fun `the review lists what the modes supply as information, with nothing to choose`() = testApplication {
         setupRoutes()
 
         val body = client.get("/designs/$multiModeIdeaId/import/review?worldId=$worldId") {
             addAuthCookie(this)
         }.bodyAsText()
 
-        assertContains(body, "Runtime modes · 2")
+        assertContains(body, "Supplies once Done")
+        assertContains(body, "2 modes")
         assertContains(body, "Once the project is Done, the farm supplies what every mode makes.")
-        assertContains(body, "Bone · 700 / hour", message = "each mode says what it makes")
+        // Bone is made by both modes: one row naming both, at the higher rate (MCO-646).
+        assertContains(body, "Skeletons only, Everything on")
+        assertContains(body, "700 / hour")
+        assertFalse(body.contains("500 / hour"), "the lower of a shared item's rates is not a row of its own")
         assertFalse(body.contains("runtimeMode"), "no starting-mode field rides the form any more")
     }
 
     @Test
-    fun `a design with one way to run it says nothing about modes on review`() = testApplication {
+    fun `a design with one way to run it supplies without a mode column`() = testApplication {
         setupRoutes()
 
         val body = client.get("/designs/$ideaId/import/review?worldId=$worldId") {
             addAuthCookie(this)
         }.bodyAsText()
 
-        assertFalse(body.contains("Runtime modes"))
+        assertContains(body, "Supplies once Done")
+        assertFalse(body.contains(">Mode<"), "one way to run it has no Mode column")
+        assertFalse(body.contains("modes<"))
     }
 
     @Test
@@ -551,6 +558,93 @@ class ImportIdeaReviewIT : WithUser() {
         // with scripting off.
         assertContains(body, "Record as built")
         assertContains(body, "Create project")
+    }
+
+    @Test
+    fun `a review reached from a design goes back to the design`() = testApplication {
+        setupRoutes()
+
+        val body = client.get("/designs/$ideaId/import/review?worldId=$worldId") {
+            addAuthCookie(this)
+        }.bodyAsText()
+
+        // MCO-646: ← and Cancel go back where you came from, and the meta line links the design.
+        assertEquals("/designs/$ideaId", cancelHref(body))
+        val meta = body.substringAfter("import-review__meta\"").substringBefore("</span>")
+        assertContains(meta, "<a href=\"/designs/$ideaId\">Iron Farm Idea</a>")
+        assertFalse(cancelHref(body).contains("roadmap"))
+    }
+
+    @Test
+    fun `a design that lists nothing it makes, recorded as built, makes nothing`() = testApplication {
+        setupRoutes()
+        val client = createClient { followRedirects = false }
+
+        // MCO-646 frame I3: the roadmap's "it makes nothing" answer, given up front (MCO-727).
+        val response = client.post("/designs/$airyIdeaId/import") {
+            addAuthCookie(this)
+            contentType(ContentType.Application.FormUrlEncoded)
+            setBody("worldId=$worldId&name=Standing Ghast Roof&alreadyBuilt=on")
+        }
+
+        assertEquals(HttpStatusCode.SeeOther, response.status, response.bodyAsText())
+        val projectId = response.headers["Location"]!!.substringAfterLast("/").toInt()
+        assertTrue(readMakesNothing(projectId))
+    }
+
+    @Test
+    fun `a design that makes something, recorded as built, is not marked as making nothing`() = testApplication {
+        setupRoutes()
+        val client = createClient { followRedirects = false }
+
+        val response = client.post("/designs/$ideaId/import") {
+            addAuthCookie(this)
+            contentType(ContentType.Application.FormUrlEncoded)
+            setBody("worldId=$worldId&name=Standing Iron Farm Too&alreadyBuilt=on")
+        }
+
+        assertEquals(HttpStatusCode.SeeOther, response.status, response.bodyAsText())
+        val projectId = response.headers["Location"]!!.substringAfterLast("/").toInt()
+        assertFalse(readMakesNothing(projectId))
+    }
+
+    @Test
+    fun `a design that lists nothing it makes, imported as a plan, is not marked`() = testApplication {
+        setupRoutes()
+        val client = createClient { followRedirects = false }
+
+        // Not Done, so the question of what it makes has not come up yet.
+        val response = client.post("/designs/$airyIdeaId/import") {
+            addAuthCookie(this)
+            contentType(ContentType.Application.FormUrlEncoded)
+            setBody("worldId=$worldId&name=Planned Ghast Roof&" + materials("minecraft:oak_planks" to 64))
+        }
+
+        assertEquals(HttpStatusCode.SeeOther, response.status, response.bodyAsText())
+        val projectId = response.headers["Location"]!!.substringAfterLast("/").toInt()
+        assertFalse(readMakesNothing(projectId))
+    }
+
+    @Test
+    fun `a validation error from the review stays on the page`() = testApplication {
+        setupRoutes()
+        val before = countProjects()
+
+        // MCO-646: the review posts with htmx, so the message lands beside the list rather than
+        // replacing the review with a status page and losing every tick.
+        val response = client.post("/designs/$ideaId/import") {
+            addAuthCookie(this)
+            header("HX-Request", "true")
+            contentType(ContentType.Application.FormUrlEncoded)
+            setBody("worldId=$worldId&" + materials("!minecraft:iron_ingot" to 64))
+        }
+
+        assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
+        val body = response.bodyAsText()
+        assertContains(body, "[data-error-for='materials']")
+        assertContains(body, "Keep at least one material to import")
+        assertFalse(body.contains("<html"), "a fragment, not the status page")
+        assertEquals(before, countProjects())
     }
 
     @Test
@@ -1112,6 +1206,19 @@ class ImportIdeaReviewIT : WithUser() {
         ).process(projectId)
         (result as Result.Success).value
     }
+
+    private fun readMakesNothing(projectId: Int): Boolean = runBlocking {
+        val result = DatabaseSteps.query<Int, Boolean>(
+            sql = SafeSQL.select("SELECT makes_nothing FROM projects WHERE id = ?"),
+            parameterSetter = { stmt, id -> stmt.setInt(1, id) },
+            resultMapper = { rs -> rs.next(); rs.getBoolean("makes_nothing") }
+        ).process(projectId)
+        (result as Result.Success).value
+    }
+
+    private fun cancelHref(body: String): String =
+        Regex("""<a[^>]*href="([^"]+)"[^>]*>Cancel</a>""").find(body)?.groupValues?.get(1)
+            ?: error("no Cancel link on the page")
 
     private fun readLifecycle(projectId: Int): String = runBlocking {
         val result = DatabaseSteps.query<Int, String>(

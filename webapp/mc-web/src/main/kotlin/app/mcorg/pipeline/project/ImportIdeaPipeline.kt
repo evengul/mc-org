@@ -13,6 +13,7 @@ import app.mcorg.domain.model.idea.buildTimeModes
 import app.mcorg.domain.model.idea.runtimeModes
 import app.mcorg.pipeline.idea.commonsteps.GetIdeaProductionModesStep
 import app.mcorg.pipeline.Result
+import app.mcorg.pipeline.minecraft.stackSizesForWorld
 import app.mcorg.pipeline.Step
 import app.mcorg.pipeline.DatabaseSteps
 import app.mcorg.pipeline.SafeSQL
@@ -199,6 +200,8 @@ suspend fun ApplicationCall.handleReviewIdeaImport() {
                     chosenBuildTimeMode = idea.chosenBuildTimeMode,
                     reviewHref = { mode -> reviewHrefFor(ideaId, worldId, taskId, queue, mode) },
                     runtimeModes = idea.runtimeModes,
+                    production = idea.production,
+                    stackSizes = stackSizesForWorld(worldId),
                     origin = ImportOrigin.Design(ideaId, idea.name),
                     action = Link.Ideas.single(ideaId) + "/import",
                     hiddenFields = buildMap {
@@ -771,6 +774,27 @@ private data class CreateProjectFromIdeaStep(
 
                     if (production is Result.Failure) {
                         return Result.Failure(production.error)
+                    }
+
+                    // A design recorded as built that lists nothing it makes (MCO-646, frame I3) is
+                    // the roadmap's "it makes nothing" answer given up front (MCO-727), so it lands
+                    // in Done without the panel asking again. Checked against what was written,
+                    // the same test the roadmap's button makes: productions the world's version
+                    // could not record were dropped, and a design left with none makes nothing here.
+                    if (alreadyBuilt) {
+                        val marked = DatabaseSteps.update<Int>(
+                            sql = SafeSQL.update("""
+                                UPDATE projects
+                                SET makes_nothing = TRUE
+                                WHERE id = ?
+                                  AND NOT EXISTS (SELECT 1 FROM project_productions p WHERE p.project_id = projects.id)
+                            """.trimIndent()),
+                            parameterSetter = { statement, id -> statement.setInt(1, id) },
+                            transactionConnection = connection
+                        ).process(projectId)
+                        if (marked is Result.Failure) {
+                            return Result.Failure(marked.error)
+                        }
                     }
 
                     if (taskId != null) {
