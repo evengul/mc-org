@@ -74,8 +74,22 @@ class Quantity(val count: Long, val stackSize: Int?) {
     }
 }
 
-/** "172 sb", "21 st", "57", "1,234" — for an attribute, an aria-label, or a sentence. */
+/** "172 sb", "21 st", "57", "1,234" — for an attribute or a label. A sentence uses [toProse]. */
 fun QuantityPart.toText(): String = listOfNotNull(formatPlainCount(n), unit).joinToString(" ")
+
+/**
+ * The same figure for a sentence: "172 shulker boxes", "1 stack", "57". `sb` and `st` are
+ * figures' units, read beside a number in a row; in prose they are words a player has to decode.
+ */
+fun QuantityPart.toProse(): String {
+    val count = formatPlainCount(n)
+    val word = when (unit) {
+        Quantity.SB -> if (n == 1L) "shulker box" else "shulker boxes"
+        Quantity.ST -> if (n == 1L) "stack" else "stacks"
+        else -> return count
+    }
+    return "$count $word"
+}
 
 /** "29 sb 22 st 7". */
 fun List<QuantityPart>.toText(): String = joinToString(" ") { it.toText() }

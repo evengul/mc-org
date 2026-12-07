@@ -93,7 +93,9 @@
     max-width: 100%;
     gap: 6px;
     font-size: 11px;
-    padding: 3px 8px;
+    /* The room around one line came from the button's 28px min-height, which a wrapped recipe
+       outgrows: 5px is what that min-height leaves above and below a single line anyway. */
+    padding: 5px 8px;
     border-radius: var(--radius);
     height: auto;
     text-align: left;

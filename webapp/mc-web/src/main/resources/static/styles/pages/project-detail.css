@@ -408,9 +408,11 @@
     margin-right: var(--space-2);
 }
 
+/* The divider goes below, as a task row's does: a line above doubled the one the row or the
+   section header before it already draws. */
 .plan-panel__item--gathering {
-    border-top: 1px solid var(--border);
-    padding-top: var(--space-3);
+    border-bottom: 1px solid var(--border);
+    padding-block: var(--space-3);
 }
 
 .plan-panel__arrange-buttons {

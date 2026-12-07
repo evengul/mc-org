@@ -151,7 +151,7 @@ object NextUpPick {
         else -> "Its ingredients are accounted for."
     }
 
-    /** The sentence under a task: "The first open task. Gathering comes after it, starting with 11 sb of Sand." */
+    /** The sentence under a task: "The first open task. Gathering comes after it, starting with 11 shulker boxes of Sand." */
     fun reasonFor(card: NextUpCard.TaskCard, gatherAfterText: String?): String {
         val lead = if (card.isFirst) "The first open task." else "An open task."
         return if (gatherAfterText == null) lead else "$lead Gathering comes after it, starting with $gatherAfterText."

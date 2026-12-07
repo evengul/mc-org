@@ -7,7 +7,7 @@ import app.mcorg.presentation.templated.dsl.emptyState
 import app.mcorg.presentation.templated.dsl.modal
 import app.mcorg.presentation.templated.dsl.modalActions
 import app.mcorg.presentation.templated.dsl.primaryButton
-import app.mcorg.presentation.templated.dsl.toText
+import app.mcorg.presentation.templated.dsl.toProse
 import app.mcorg.presentation.templated.dsl.secondaryButton
 import app.mcorg.presentation.templated.dsl.ghostButton
 import app.mcorg.presentation.templated.dsl.linkButton
@@ -404,7 +404,7 @@ private fun FlowContent.nextUpWidget(
                         }
                         div("next-up__why") {
                             val after = card.gatherAfter?.let {
-                                "${stackSizes.quantityOf(it.item.id, it.quantity).rounded().toText()} of ${it.item.name}"
+                                "${stackSizes.quantityOf(it.item.id, it.quantity).rounded().toProse()} of ${it.item.name}"
                             }
                             +NextUpPick.reasonFor(card, after)
                         }
