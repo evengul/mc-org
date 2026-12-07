@@ -1,7 +1,6 @@
 package app.mcorg.presentation.plugins
 
 import app.mcorg.config.AppConfig
-import app.mcorg.config.CacheManager
 import app.mcorg.domain.Production
 import app.mcorg.domain.isDemoUserInProduction
 import app.mcorg.domain.model.user.Role
@@ -9,11 +8,14 @@ import app.mcorg.pipeline.Result
 import app.mcorg.pipeline.DatabaseSteps
 import app.mcorg.pipeline.SafeSQL
 import app.mcorg.pipeline.auth.commonsteps.ConvertTokenStep
+import app.mcorg.pipeline.auth.commonsteps.IsUserBannedStep
 import app.mcorg.pipeline.auth.commonsteps.GetTokenStep
 import app.mcorg.pipeline.failure.AppFailure
 import app.mcorg.pipeline.world.ValidateWorldMemberRole
 import app.mcorg.presentation.consts.AUTH_COOKIE
 import app.mcorg.presentation.consts.ISSUER
+import app.mcorg.presentation.handler.UNEXPECTED_ERROR_TITLE
+import app.mcorg.presentation.handler.unexpectedErrorMessage
 import app.mcorg.presentation.handler.respondRefusal
 import app.mcorg.presentation.templated.error.BANNED_MESSAGE
 import app.mcorg.presentation.templated.error.BANNED_TITLE
@@ -26,6 +28,7 @@ import app.mcorg.presentation.utils.getWorldId
 import app.mcorg.presentation.utils.respondHtml
 import io.ktor.http.*
 import io.ktor.server.application.*
+import io.ktor.server.plugins.callid.callId
 import io.ktor.server.request.*
 import io.ktor.server.response.*
 import org.slf4j.LoggerFactory
@@ -86,31 +89,26 @@ val WorldOwnerPlugin = createRouteScopedPlugin("WorldOwnerPlugin") {
     }
 }
 
+/**
+ * Refuses a globally banned user every route under it.
+ *
+ * Fails closed (MCO-275): when [IsUserBannedStep] cannot answer, the request is refused with a
+ * 503 and the generic error (with the call id), not let through and not shown the suspension
+ * page: the failure is ours, not a ban. The `/api/v1` gates answer the same failure with the same
+ * status. No log line here, because `DatabaseSteps` has already logged the failure at ERROR.
+ */
 val BannedPlugin = createRouteScopedPlugin("BannedPlugin") {
     onUnansweredCall {
         val userId = runCatching { it.getUser().id }.getOrNull() ?: return@onUnansweredCall
 
-        // Check cache first
-        val cached = CacheManager.bannedUsers.getIfPresent(userId)
-        if (cached != null) {
-            if (cached) {
-                it.respondBanned()
-            }
-            return@onUnansweredCall
-        }
-
-        // Cache miss - query DB
-        val result = DatabaseSteps.query<Int, Boolean>(
-            sql = SafeSQL.select("SELECT 1 FROM global_user_roles where user_id = ? AND role = 'banned'"),
-            parameterSetter = { statement, _ -> statement.setInt(1, userId) },
-            resultMapper = { rs -> rs.next() }
-        ).process(userId)
-
-        if (result is Result.Success) {
-            CacheManager.bannedUsers.put(userId, result.value)
-            if (result.value) {
-                it.respondBanned()
-            }
+        when (val banned = IsUserBannedStep.process(userId)) {
+            is Result.Success -> if (banned.value) it.respondBanned()
+            is Result.Failure -> it.respondRefusal(
+                HttpStatusCode.ServiceUnavailable,
+                UNEXPECTED_ERROR_TITLE,
+                unexpectedErrorMessage(it.callId),
+                alertId = "generic-error",
+            )
         }
     }
 }

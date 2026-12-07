@@ -16,6 +16,7 @@ import app.mcorg.pipeline.world.CreateWorldStep
 import app.mcorg.presentation.plugins.AuthPlugin
 import app.mcorg.test.WithUser
 import app.mcorg.test.postgres.DatabaseTestExtension
+import app.mcorg.test.postgres.withBrokenBanLookup
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.post
@@ -373,6 +374,20 @@ class ApiReadWriteIT : WithUser() {
             setBody("""{"resources":[]}""")
         }
         assertEquals(HttpStatusCode.Forbidden, write.status)
+    }
+
+    // MCO-275: the ban gate fails closed, like ApiDemoWriteBlockPlugin — 503, never 403 "banned".
+    @Test
+    fun `a ban lookup that fails refuses the call with 503, not as a ban`() = testApplication {
+        routing { install(AuthPlugin); apiV1Routes() }
+        val player = createExtraUser()
+        val token = issueToken(player)
+
+        val response = withBrokenBanLookup(player.id) { getJson("/api/v1/worlds", token) }
+        val body = response.bodyAsText()
+
+        assertEquals(HttpStatusCode.ServiceUnavailable, response.status, body)
+        assertTrue(body.contains("\"unavailable\""), body)
     }
 
     @Test

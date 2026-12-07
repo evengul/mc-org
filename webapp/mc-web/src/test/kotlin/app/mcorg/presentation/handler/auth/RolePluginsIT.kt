@@ -6,6 +6,7 @@ import app.mcorg.presentation.plugins.AuthPlugin
 import app.mcorg.presentation.plugins.BannedPlugin
 import app.mcorg.test.WithUser
 import app.mcorg.test.postgres.DatabaseTestExtension
+import app.mcorg.test.postgres.withBrokenBanLookup
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.request.header
@@ -67,6 +68,40 @@ class RolePluginsIT : WithUser() {
         assertTrue(body.contains("hx-swap-oob=\"afterbegin:#alert-container\""), "should be the out-of-band alert; was: $body")
         assertTrue(body.contains("Account suspended"), body)
         assertFalse(body.contains("<html", ignoreCase = true), "a fragment, not the page; was: $body")
+    }
+
+    // MCO-275: the ban check fails closed. A lookup that cannot answer must not let the request
+    // through, and must not tell the user they are suspended either — it is our error, not theirs.
+    @Test
+    fun `A ban lookup that fails refuses the request with 503, not as a ban`() = testApplication {
+        val client = setup()
+        val user = createExtraUser()
+        val response = withBrokenBanLookup(user.id) {
+            client.get("/worlds") { addAuthCookie(this, user) }
+        }
+        val body = response.bodyAsText()
+
+        assertEquals(HttpStatusCode.ServiceUnavailable, response.status)
+        assertFalse(body.contains("App content"), "the route must not run; was: $body")
+        assertFalse(body.contains("Account suspended"), "a lookup error is not a ban; was: $body")
+    }
+
+    @Test
+    fun `A ban lookup that fails under HTMX answers with the generic alert`() = testApplication {
+        val client = setup()
+        val user = createExtraUser()
+        val response = withBrokenBanLookup(user.id) {
+            client.get("/worlds") {
+                addAuthCookie(this, user)
+                header("HX-Request", "true")
+            }
+        }
+        val body = response.bodyAsText()
+
+        assertEquals(HttpStatusCode.ServiceUnavailable, response.status)
+        assertTrue(body.contains("hx-swap-oob=\"afterbegin:#alert-container\""), "should be the out-of-band alert; was: $body")
+        assertTrue(body.contains("generic-error"), body)
+        assertFalse(body.contains("Account suspended"), body)
     }
 
     @Test
