@@ -87,8 +87,8 @@ suspend fun PipelineScope<AppFailure>.loadSharingState(ideaId: Int): SharingStat
  * Sharing twice is a no-op, so a double click or a second tab is not an error.
  *
  * The insert re-checks that the creator is a member of the world. WorldParticipantPlugin is the
- * gate, but it admits a call whose membership read failed rather than refusing it, and a share
- * row is what opens a private design to a whole world: this one fails closed by itself.
+ * gate; this keeps the row's own invariant next to the row, since a share is what opens a private
+ * design to a whole world, and it holds for any future caller that skips the route.
  */
 internal val ShareWithWorldStep = DatabaseSteps.update<Pair<Int, Int>>(
     sql = SafeSQL.insert(
