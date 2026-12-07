@@ -43,6 +43,7 @@ fun ResultSet.toProject() = Project(
                 visibility = ideaVisibilityOf(getString("idea_visibility")),
                 createdBy = getInt("idea_created_by"),
                 isActive = getBoolean("idea_is_active"),
+                sharedWithWorld = getBoolean("idea_shared_with_world"),
             )
         } else null
     },

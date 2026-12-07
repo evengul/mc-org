@@ -222,6 +222,7 @@ suspend fun ApplicationCall.handleReviewIdeaImport() {
         // parameter here and a form field on the POST, not a path segment, so no world route
         // plugin sees it. It is the only gate on this route; the import ITs pin it.
         ValidateWorldMemberRole<Pair<Int, Int>>(user, Role.ADMIN, worldId).run(worldId to ideaId)
+        ValidateImportTargetStep(user.id).run(worldId to ideaId)
         ValidateVersionRangeStep.run(worldId to ideaId)
         val ideaData = GetIdeaForImportStep.run(ImportSelection(ideaId, chosenBuildTimeMode))
         ValidateItemIdsStep(items).run(ideaData)
@@ -281,6 +282,7 @@ suspend fun ApplicationCall.handleImportIdea() {
     ) {
         // In the pipeline for the same reason as the review above: the world is in the body.
         ValidateWorldMemberRole<Pair<Int, Int>>(user, Role.ADMIN, worldId).run(worldId to ideaId)
+        ValidateImportTargetStep(user.id).run(worldId to ideaId)
         ValidateVersionRangeStep.run(worldId to ideaId)
         // The variant the user was looking at when they submitted. Re-read rather than trusted
         // blind: GetIdeaForImportStep falls back to the author's first if the name no longer
@@ -891,3 +893,41 @@ private data class CreateProjectFromIdeaStep(
     }
 }
 
+/**
+ * Where a design may be imported (MCO-774): a public one anywhere, its creator's own anywhere, and
+ * one shared with a world only into that world. Input is `worldId to ideaId`.
+ *
+ * Reading a design is not enough to import it everywhere: a member of a world it is shared with who
+ * also runs another world would otherwise copy it out of the share. Here rather than in a route
+ * plugin for the reason the admin check beside it is (MCO-626): the target world is a query
+ * parameter or a form field, not a path segment.
+ *
+ * A superadmin passes IdeaVisibilityPlugin for every design but gets no import bypass here: what
+ * goes into a player's world is the creator's to share, not a moderator's.
+ */
+data class ValidateImportTargetStep(val userId: Int) : Step<Pair<Int, Int>, AppFailure, Pair<Int, Int>> {
+    override suspend fun process(input: Pair<Int, Int>): Result<AppFailure, Pair<Int, Int>> {
+        val permitted = DatabaseSteps.query<Pair<Int, Int>, Boolean>(
+            sql = SafeSQL.select(
+                """
+                SELECT EXISTS (
+                    SELECT 1 FROM ideas i
+                    WHERE i.id = ?
+                      AND (i.visibility = 'PUBLIC' OR i.created_by = ?
+                           OR EXISTS (SELECT 1 FROM idea_shares s WHERE s.idea_id = i.id AND s.world_id = ?))
+                )
+                """.trimIndent()
+            ),
+            parameterSetter = { statement, (worldId, ideaId) ->
+                statement.setInt(1, ideaId)
+                statement.setInt(2, userId)
+                statement.setInt(3, worldId)
+            },
+            resultMapper = { rs -> rs.next() && rs.getBoolean(1) },
+        ).process(input)
+        return when (permitted) {
+            is Result.Failure -> permitted
+            is Result.Success -> if (permitted.value) Result.success(input) else Result.failure(AppFailure.AuthError.NotAuthorized)
+        }
+    }
+}

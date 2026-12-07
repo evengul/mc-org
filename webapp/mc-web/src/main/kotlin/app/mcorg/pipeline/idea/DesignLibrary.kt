@@ -6,10 +6,16 @@ import app.mcorg.presentation.templated.dsl.itemKind
 import app.mcorg.presentation.templated.utils.label
 import io.ktor.http.Parameters
 
-/** The two shelves of the designs page (MCO-643). */
+/** The shelves of the designs page (MCO-643, MCO-774). */
 enum class Shelf(val param: String) {
     /** Every design the viewer made, private or shared. */
     YOURS("yours"),
+
+    /**
+     * Someone else's private designs, shared with a world the viewer is in (MCO-774). Shown only
+     * when it holds something: most players are in no world that shares one.
+     */
+    WORLDS("worlds"),
 
     /** Shared designs someone else made. A design of yours is on your shelf, not twice. */
     COMMUNITY("community");
@@ -66,6 +72,7 @@ sealed interface DesignLibraryView {
         override val total: Int,
         override val categories: List<CategoryCount>,
         val yours: List<DesignSummary>,
+        val worlds: List<DesignSummary>,
         val community: List<DesignSummary>,
     ) : DesignLibraryView
 
@@ -97,6 +104,11 @@ object DesignLibrary {
                 total = library.size,
                 categories = categories,
                 yours = inCategory.filter { viewerId != null && it.createdBy == viewerId },
+                // Not public and not the viewer's, yet in the library: the SQL let it in through a
+                // world share, which is the only other way in.
+                worlds = inCategory.filter {
+                    viewerId != null && it.createdBy != viewerId && it.visibility != IdeaVisibility.PUBLIC
+                },
                 community = inCategory.filter { it.createdBy != viewerId && it.visibility == IdeaVisibility.PUBLIC },
             )
         }

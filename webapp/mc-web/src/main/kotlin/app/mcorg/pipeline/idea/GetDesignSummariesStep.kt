@@ -27,6 +27,12 @@ data class DesignSummary(
     /** Null until the design says which versions it works in (MCO-640). */
     val versionRange: MinecraftVersionRange?,
     val visibility: IdeaVisibility,
+    /**
+     * The worlds it is shared with that the viewer may name (MCO-774): every one for its creator,
+     * otherwise those the viewer is a member of. Empty signed out. Labels only — whether the viewer
+     * may see the design at all is the SQL's `idea_shared_with`, not this list.
+     */
+    val sharedWith: List<String>,
     val createdBy: Int,
     val createdAt: ZonedDateTime,
     /** Every mode the design declares, including ones that make nothing on record. */
@@ -53,8 +59,9 @@ data class DesignLibraryInput(
 )
 
 /**
- * Every design [DesignLibraryInput.viewerId] may see, newest first: the shared ones and their own
- * private ones (MCO-291, the same rule as `GetIdeaProducersStep`), never one being edited.
+ * Every design [DesignLibraryInput.viewerId] may see, newest first: the shared ones, their own
+ * private ones (MCO-291, the same rule as `GetIdeaProducersStep`) and private ones shared with a
+ * world they are in (MCO-774), never one being edited.
  *
  * The whole visible library, not a page of it. The shelves, the category counts and search by
  * output all read the same set, and splitting them into SQL each would be three queries that have
@@ -68,6 +75,17 @@ object GetDesignSummariesStep : Step<DesignLibraryInput, AppFailure.DatabaseErro
             """
             SELECT i.id, i.name, i.category, i.author, i.minecraft_version_range, i.visibility,
                    i.created_by, i.created_at,
+                   ARRAY(
+                       SELECT w.name
+                       FROM idea_shares s
+                       JOIN world w ON w.id = s.world_id
+                       WHERE s.idea_id = i.id
+                         AND (i.created_by = ? OR EXISTS (
+                             SELECT 1 FROM world_members m
+                             WHERE m.world_id = s.world_id AND m.user_id = ? AND m.world_role <= 100
+                         ))
+                       ORDER BY w.name
+                   ) AS shared_with,
                    (SELECT COUNT(*) FROM idea_production_modes m WHERE m.idea_id = i.id) AS mode_count,
                    req.material_count, req.item_count
             FROM ideas i
@@ -79,17 +97,22 @@ object GetDesignSummariesStep : Step<DesignLibraryInput, AppFailure.DatabaseErro
                 WHERE r.idea_id = i.id AND r.mode_id IS NULL
             ) req ON TRUE
             WHERE i.is_active = TRUE
-              AND (i.visibility = ? OR i.created_by = ?)
+              AND (i.visibility = ? OR i.created_by = ? OR idea_shared_with(i.id, ?))
               AND (? = FALSE OR i.author ->> 'type' = ?)
             ORDER BY i.created_at DESC, i.id DESC
             """.trimIndent()
         ),
         parameterSetter = { ps, input ->
-            ps.setString(1, IdeaVisibility.PUBLIC.name)
-            // -1 matches no user: with no viewer, only what is shared.
-            ps.setInt(2, input.viewerId ?: -1)
-            ps.setBoolean(3, input.unknownAuthorOnly)
-            ps.setString(4, Author.Unknown.serializer().descriptor.serialName)
+            // -1 matches no user and is a member of no world: with no viewer, only what is shared
+            // with everyone.
+            val viewer = input.viewerId ?: -1
+            ps.setInt(1, viewer)
+            ps.setInt(2, viewer)
+            ps.setString(3, IdeaVisibility.PUBLIC.name)
+            ps.setInt(4, viewer)
+            ps.setInt(5, viewer)
+            ps.setBoolean(6, input.unknownAuthorOnly)
+            ps.setString(7, Author.Unknown.serializer().descriptor.serialName)
         },
         resultMapper = { rs ->
             buildList {
@@ -104,6 +127,7 @@ object GetDesignSummariesStep : Step<DesignLibraryInput, AppFailure.DatabaseErro
                                 ?.let { json.decodeFromString(MinecraftVersionRange.serializer(), it) },
                             visibility = IdeaVisibility.entries.firstOrNull { it.name == rs.getString("visibility") }
                                 ?: IdeaVisibility.PRIVATE,
+                            sharedWith = (rs.getArray("shared_with").array as Array<*>).map { it as String },
                             createdBy = rs.getInt("created_by"),
                             createdAt = rs.getTimestamp("created_at").toInstant().atZone(ZoneId.systemDefault()),
                             modeCount = rs.getInt("mode_count"),

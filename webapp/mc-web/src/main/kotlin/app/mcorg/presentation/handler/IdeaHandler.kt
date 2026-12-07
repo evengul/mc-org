@@ -17,6 +17,8 @@ import app.mcorg.pipeline.idea.single.handleDeleteIdeaComment
 import app.mcorg.pipeline.idea.single.handleGetIdea
 import app.mcorg.pipeline.idea.single.handleMakeIdeaPrivate
 import app.mcorg.pipeline.idea.single.handlePublishIdeaToHub
+import app.mcorg.pipeline.idea.single.handleShareWithWorld
+import app.mcorg.pipeline.idea.single.handleStopSharingWithWorld
 import app.mcorg.pipeline.project.handleImportIdea
 import app.mcorg.pipeline.project.handleReviewIdeaImport
 import app.mcorg.presentation.plugins.IdeaCommentAuthorPlugin
@@ -27,6 +29,8 @@ import app.mcorg.presentation.plugins.IdeaParamPlugin
 import app.mcorg.presentation.plugins.IdeaPublisherPlugin
 import app.mcorg.presentation.plugins.IdeaVisibilityPlugin
 import app.mcorg.presentation.plugins.SeamRateLimit
+import app.mcorg.presentation.plugins.WorldParamPlugin
+import app.mcorg.presentation.plugins.WorldParticipantPlugin
 import app.mcorg.presentation.plugins.limitSchematicUploads
 import app.mcorg.presentation.plugins.rateLimited
 import app.mcorg.presentation.plugins.readableSignedOut
@@ -130,6 +134,22 @@ class IdeaHandler {
                         install(IdeaEditorPlugin)
                         patch {
                             call.handleMakeIdeaPrivate()
+                        }
+                    }
+                    // A world share (MCO-774): the creator only, never a superadmin — handing a
+                    // design to a world is its owner's call. Sharing also needs the creator in that
+                    // world; withdrawing does not, so a world they have left can still lose it.
+                    route("/shares/{worldId}") {
+                        install(IdeaOwnerPlugin)
+                        install(WorldParamPlugin)
+                        method(HttpMethod.Put) {
+                            install(WorldParticipantPlugin)
+                            handle {
+                                call.handleShareWithWorld()
+                            }
+                        }
+                        delete {
+                            call.handleStopSharingWithWorld()
                         }
                     }
                     patch("/archive") {

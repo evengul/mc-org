@@ -47,4 +47,6 @@ data class ImportedIdea(
     val visibility: IdeaVisibility,
     val createdBy: Int,
     val isActive: Boolean,
+    /** Whether the design is shared with this project's world (MCO-774), which lets its members open it. */
+    val sharedWithWorld: Boolean,
 )

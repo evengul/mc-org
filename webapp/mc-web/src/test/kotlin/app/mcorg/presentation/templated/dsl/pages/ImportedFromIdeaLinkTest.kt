@@ -42,8 +42,9 @@ class ImportedFromIdeaLinkTest {
         updatedAt = ZonedDateTime.now(),
     )
 
-    private fun idea(visibility: IdeaVisibility, isActive: Boolean = true) = ImportedIdea(
+    private fun idea(visibility: IdeaVisibility, isActive: Boolean = true, sharedWithWorld: Boolean = false) = ImportedIdea(
         id = 7, name = "Trident Killer Golem Farm", visibility = visibility, createdBy = creatorId, isActive = isActive,
+        sharedWithWorld = sharedWithWorld,
     )
 
     private fun render(project: Project, viewer: TokenProfile) = projectDetailPage(
@@ -85,6 +86,15 @@ class ImportedFromIdeaLinkTest {
         assertFalse(html.contains("/designs/7"), "a link the idea route would answer with 404")
         assertFalse(html.contains("Trident Killer Golem Farm"), "the name of someone else's private idea")
         assertFalse(html.contains("project-detail__idea"))
+    }
+
+    /** MCO-774: the project's world is one the design is shared with, so every member may open it. */
+    @Test
+    fun `a private idea shared with the project's world is linked for another world member`() {
+        val html = render(project(idea(IdeaVisibility.PRIVATE, sharedWithWorld = true)), worldMate)
+
+        assertContains(html, "href=\"/designs/7\"")
+        assertContains(html, "Trident Killer Golem Farm")
     }
 
     /** Reverted to a draft for editing: IdeaParamPlugin answers 404 to everyone, its creator included. */

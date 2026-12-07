@@ -2,11 +2,9 @@ package app.mcorg.pipeline.idea.single
 
 import app.mcorg.domain.idea.SharingNeed
 import app.mcorg.domain.idea.sharingNeeds
-import app.mcorg.domain.model.idea.IdeaVisibility
 import app.mcorg.pipeline.DatabaseSteps
 import app.mcorg.pipeline.Result
 import app.mcorg.pipeline.SafeSQL
-import app.mcorg.pipeline.idea.commonsteps.GetIdeaStep
 import app.mcorg.presentation.handler.defaultHandleError
 import app.mcorg.presentation.handler.handlePipeline
 import app.mcorg.presentation.handler.respondInPlace
@@ -31,25 +29,22 @@ suspend fun ApplicationCall.handlePublishIdeaToHub() {
     val ideaId = getIdeaId()
     val user = getUser()
 
-    val idea = when (val result = GetIdeaStep.process(ideaId)) {
-        is Result.Failure -> { defaultHandleError(result.error); return }
-        is Result.Success -> result.value
-    }
     val needs = when (val result = GetIdeaSharingNeedsStep.process(ideaId)) {
         is Result.Failure -> { defaultHandleError(result.error); return }
         is Result.Success -> result.value
     }
     if (needs.isNotEmpty()) {
-        respondInPlace(designSharingFragment(idea, user, needs), target = "#$DESIGN_SHARING_ID")
+        handlePipeline(onSuccess = { state: SharingState ->
+            respondInPlace(designSharingFragment(state, user), target = "#$DESIGN_SHARING_ID")
+        }) {
+            loadSharingState(ideaId)
+        }
         return
     }
 
-    handlePipeline(
-        onSuccess = {
-            respondHtml(designSharingFragment(idea.copy(visibility = IdeaVisibility.PUBLIC), user, emptyList()))
-        }
-    ) {
+    handlePipeline(onSuccess = { state: SharingState -> respondHtml(designSharingFragment(state, user)) }) {
         PublishIdeaToHubStep.run(ideaId)
+        loadSharingState(ideaId)
     }
 }
 
@@ -58,18 +53,16 @@ suspend fun ApplicationCall.handlePublishIdeaToHub() {
  *
  * The route carries IdeaEditorPlugin only: no publishing role is needed to take your own design
  * back. It is also how the author of a shared design saves it without something sharing needs.
+ * Its world shares (MCO-774) are untouched: they were never lifted by going public, and they
+ * reach their worlds again now.
  */
 suspend fun ApplicationCall.handleMakeIdeaPrivate() {
     val ideaId = getIdeaId()
     val user = getUser()
 
-    handlePipeline(
-        onSuccess = { (idea, needs) ->
-            respondHtml(designSharingFragment(idea, user, needs))
-        }
-    ) {
+    handlePipeline(onSuccess = { state: SharingState -> respondHtml(designSharingFragment(state, user)) }) {
         MakeIdeaPrivateStep.run(ideaId)
-        GetIdeaStep.run(ideaId) to GetIdeaSharingNeedsStep.run(ideaId)
+        loadSharingState(ideaId)
     }
 }
 

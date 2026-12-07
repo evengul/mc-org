@@ -21,6 +21,8 @@ import kotlinx.serialization.json.Json
 data class IdeaProducerInput(
     val itemIds: Collection<String>,
     val viewerId: Int,
+    /** The world the plan belongs to: a design shared with it is suggested there (MCO-774). */
+    val worldId: Int,
     val worldVersion: MinecraftVersion,
 )
 
@@ -36,6 +38,11 @@ data class IdeaProducerInput(
  * [app.mcorg.pipeline.idea.GetDesignSummariesStep]'s rule for the hub (MCO-291) and must stay the same
  * rule: a suggestion the viewer cannot then open would be worse than no suggestion. `is_active`
  * goes with it — an idea being edited is not in the hub and should not be suggested either.
+ *
+ * A private design shared with a world (MCO-774) is suggested in *that* world only, not in every
+ * world of a viewer who can read it: the import takes a design that is not public only into a
+ * world it is shared with (`ValidateImportTargetStep`), and a suggestion should not lead to that
+ * refusal any more than to the version one below.
  *
  * ## Version
  *
@@ -66,7 +73,8 @@ object GetIdeaProducersStep : Step<IdeaProducerInput, AppFailure, List<IdeaProdu
             JOIN ideas i ON i.id = m.idea_id
             WHERE r.item_id = ANY(?)
               AND i.is_active = TRUE
-              AND (i.visibility = ? OR i.created_by = ?)
+              AND (i.visibility = ? OR i.created_by = ?
+                   OR EXISTS (SELECT 1 FROM idea_shares s WHERE s.idea_id = i.id AND s.world_id = ?))
             GROUP BY m.idea_id, i.name, i.minecraft_version_range, r.item_id
             """.trimIndent()
         ),
@@ -74,6 +82,7 @@ object GetIdeaProducersStep : Step<IdeaProducerInput, AppFailure, List<IdeaProdu
             ps.setArray(1, ps.connection.createArrayOf("text", input.itemIds.toTypedArray()))
             ps.setString(2, IdeaVisibility.PUBLIC.name)
             ps.setInt(3, input.viewerId)
+            ps.setInt(4, input.worldId)
         },
         resultMapper = { rs ->
             buildList {
