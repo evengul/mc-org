@@ -29,7 +29,6 @@ rest carry on **in the background** (MCO-658):
 |------|--------------|
 | Temurin JDK 25 into `/opt/jdk25` (the image ships 21; `pom.xml` needs 25) | `/opt/jdk25/bin/java` exists |
 | Maven 3.9.16 into `/opt/maven39` (`pom.xml` enforces 3.9+) | `mvn -v` on the script's `PATH` already says 3.9 or newer |
-| JWT signing keys (`create-keys.sh`) | `mc-web/src/main/resources/keys/` has them |
 | `local.env` from `local.env.example`, `DB_PASSWORD=supersecret` | `local.env` exists |
 | `dockerd`, then `mcorg-db` (`start-db.sh`) | Docker answers / the container runs |
 | *background:* `mvn install -DskipTests` (`seam_install`, MCO-285) | nothing under `*/src/main` or a pom changed since this checkout's last install |

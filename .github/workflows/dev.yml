@@ -78,9 +78,6 @@ jobs:
           restore-keys: |
             minecraft-server-data-${{ hashFiles('webapp/mc-data/src/test/kotlin/app/mcorg/data/minecraft/extract/ServerFileDownloader.kt') }}-
             minecraft-server-data-
-      - name: Generate JWT signing keys
-        working-directory: ./webapp/mc-web
-        run: bash create-keys.sh
       - name: Run unit tests
         run: mvn test -B ${{ steps.m2.outputs.cache-hit == 'true' && '-o' || '' }}
 
@@ -106,9 +103,6 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '25'
-      - name: Generate JWT signing keys
-        working-directory: ./webapp/mc-web
-        run: bash create-keys.sh
       - name: Run database tests
         run: mvn test -pl mc-web -am -Dsurefire.excludedGroups= -Dgroups=database -B ${{ steps.m2.outputs.cache-hit == 'true' && '-o' || '' }}
 
@@ -238,8 +232,7 @@ jobs:
             DB_PASSWORD=${{ steps.create-neon-branch.outputs.password }} \
             "DB_URL=jdbc:postgresql://${{ steps.create-neon-branch.outputs.db_host_pooled }}/mcorg?sslmode=require" \
             DB_USER=${{ env.DB_USERNAME }} \
-            RSA_PUBLIC_KEY="${{ secrets.RSA_PUBLIC_KEY }}" \
-            RSA_PRIVATE_KEY="${{ secrets.RSA_PRIVATE_KEY }}" \
+            JWT_SECRET="${{ secrets.PREVIEW_JWT_SECRET }}" \
             PREVIEW_PASSWORD="${{ secrets.PREVIEW_PASSWORD }}" \
             FILE_STORAGE_ENDPOINT="${{ secrets.PREVIEW_FILE_STORAGE_ENDPOINT }}" \
             FILE_STORAGE_BUCKET=seam-files-preview \

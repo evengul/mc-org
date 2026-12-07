@@ -52,11 +52,6 @@
           },
           {
             "type": "command",
-            "command": "bash -c 'r=\"$CLAUDE_PROJECT_DIR\"; [ -d \"$r/webapp\" ] || r=\"$r/mc-org\"; exec \"$r/.claude/hooks/worktree-create-keys.sh\"'",
-            "statusMessage": "Generating JWT signing keys..."
-          },
-          {
-            "type": "command",
             "command": "bash -c 't=\"$HOME/dev/claude-tools/playwright/worktree-playwright.sh\"; [ -f \"$t\" ] || exit 0; exec bash \"$t\"'",
             "statusMessage": "Installing the per-worktree playwright-cli shim...",
             "timeout": 60

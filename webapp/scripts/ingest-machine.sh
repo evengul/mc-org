@@ -20,7 +20,7 @@ set -euo pipefail
 # Prereqs: `fly auth login`, access to the `mcorg` app. Run from anywhere.
 #
 # Env/secrets: a machine created by `fly machine run` does NOT inherit fly.toml's
-# [env] block, but it DOES inherit app-level secrets (DB_PASSWORD, RSA keys,
+# [env] block, but it DOES inherit app-level secrets (DB_PASSWORD, JWT_SECRET,
 # Microsoft secret). So we pass the non-secret config explicitly below; the DB
 # password comes from the app secret automatically. Ingestion only actually
 # needs DB_* + a network path to Mojang — the other config is set for parity and

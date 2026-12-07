@@ -113,9 +113,8 @@ This mirrors CI (`.github/workflows/dev.yml`): the `unit-tests` job runs the def
 tier; the `integration-tests` job runs `-Dgroups=database`.
 
 Notes:
-- It auto-generates JWT signing keys (`mc-web/create-keys.sh`) on first run if missing. They are
-  one pair per *machine* (`~/.config/seam/keys`), copied into each checkout — see footnote ² in
-  [documentation/configuration.md](documentation/configuration.md).
+- Nothing needs generating first: local and test runs sign session cookies with a fixed dev
+  secret — see `JWT_SECRET` in [documentation/configuration.md](documentation/configuration.md).
 - `--integration` (failsafe) expects a running server; the `--database` tier is
   self-contained (Testcontainers spins up its own PostgreSQL).
 

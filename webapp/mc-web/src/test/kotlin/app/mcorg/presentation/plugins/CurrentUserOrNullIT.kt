@@ -4,7 +4,7 @@ import app.mcorg.presentation.consts.AUTH_COOKIE
 import app.mcorg.presentation.consts.ISSUER
 import app.mcorg.presentation.router.configureAppRouter
 import app.mcorg.presentation.security.JwtHelper
-import app.mcorg.presentation.security.getKeys
+import app.mcorg.presentation.security.algorithm
 import app.mcorg.test.WithUser
 import app.mcorg.test.postgres.DatabaseTestExtension
 import com.auth0.jwt.JWT
@@ -100,7 +100,6 @@ class CurrentUserOrNullIT : WithUser() {
     }
 
     private fun expiredToken(): String {
-        val (publicKey, privateKey) = JwtHelper.getKeys()
         return JWT.create()
             .withAudience(JwtHelper.AUDIENCE)
             .withIssuer(ISSUER)
@@ -110,7 +109,7 @@ class CurrentUserOrNullIT : WithUser() {
             .withClaim("display_name", user.displayName)
             .withClaim("roles", emptyList<String>())
             .withExpiresAt(Date(System.currentTimeMillis() - 3_600_000))
-            .sign(Algorithm.RSA256(publicKey, privateKey))
+            .sign(JwtHelper.algorithm())
     }
 
     private fun ApplicationTestBuilder.app(): HttpClient = run {

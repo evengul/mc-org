@@ -40,8 +40,8 @@ object AppConfig {
 
     var skipMicrosoftSignIn: Boolean = false
 
-    var rsaPrivateKey: String? = null
-    var rsaPublicKey: String? = null
+    // Signs and verifies session tokens (jwt.kt). See LOCAL_JWT_SECRET for the LOCAL default.
+    var jwtSecret: String = LOCAL_JWT_SECRET
 
     // Public host for the current environment. Drives the OAuth redirect_uri and auth-cookie domain.
     // Production defaults to "app.seam.gg"; override via APP_HOST. Required in TEST, unused in LOCAL.
@@ -119,8 +119,7 @@ object AppConfig {
         microsoftClientId = config.microsoftClientId
         microsoftClientSecret = config.microsoftClientSecret
         skipMicrosoftSignIn = config.skipMicrosoftSignIn
-        rsaPrivateKey = config.rsaPrivateKey
-        rsaPublicKey = config.rsaPublicKey
+        jwtSecret = config.jwtSecret
         appHost = config.appHost
         microsoftLoginBaseUrl = config.microsoftLoginBaseUrl
         xboxAuthBaseUrl = config.xboxAuthBaseUrl

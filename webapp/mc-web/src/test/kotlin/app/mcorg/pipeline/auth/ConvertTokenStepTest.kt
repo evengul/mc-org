@@ -1,9 +1,14 @@
 package app.mcorg.pipeline.auth
 
+import app.mcorg.config.AppConfig
 import app.mcorg.pipeline.auth.commonsteps.ConvertTokenStep
+import app.mcorg.pipeline.failure.AppFailure
+import java.security.KeyPairGenerator
+import java.security.interfaces.RSAPrivateKey
+import java.security.interfaces.RSAPublicKey
 import app.mcorg.presentation.consts.ISSUER
 import app.mcorg.presentation.security.JwtHelper
-import app.mcorg.presentation.security.getKeys
+import app.mcorg.presentation.security.algorithm
 import app.mcorg.pipeline.TestUtils
 import com.auth0.jwt.JWT
 import com.auth0.jwt.algorithms.Algorithm
@@ -34,10 +39,7 @@ class ConvertTokenStepTest {
         private const val TEST_DISPLAY_NAME = "Test User"
         private val TEST_ROLES = listOf("user", "member")
 
-        private fun createValidJwtToken(): String {
-            val (publicKey, privateKey) = JwtHelper.getKeys()
-            val algorithm = Algorithm.RSA256(publicKey, privateKey)
-
+        private fun createValidJwtToken(algorithm: Algorithm = JwtHelper.algorithm()): String {
             return JWT.create()
                 .withIssuer(ISSUER)
                 .withAudience(JwtHelper.AUDIENCE)
@@ -62,8 +64,7 @@ class ConvertTokenStepTest {
             audience: String = JwtHelper.AUDIENCE,
             expiration: Instant = Instant.now().plusSeconds(3600)
         ): String {
-            val (publicKey, privateKey) = JwtHelper.getKeys()
-            val algorithm = Algorithm.RSA256(publicKey, privateKey)
+            val algorithm = JwtHelper.algorithm()
 
             val builder = JWT.create()
                 .withIssuer(issuer)
@@ -222,6 +223,42 @@ class ConvertTokenStepTest {
         )
     }
 
+    // A verifier that let the token's header pick the algorithm would accept each of these.
+
+    @Test
+    fun `a token signed with RS256 is refused`() {
+        val pair = KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }.generateKeyPair()
+        val token = createValidJwtToken(Algorithm.RSA256(pair.public as RSAPublicKey, pair.private as RSAPrivateKey))
+
+        val error = TestUtils.executeAndAssertFailure(convertTokenStep, token)
+        assertEquals(AppFailure.AuthError.ConvertTokenError.invalidToken(), error)
+    }
+
+    @Test
+    fun `an unsigned alg none token is refused`() {
+        val token = createValidJwtToken(Algorithm.none())
+
+        val error = TestUtils.executeAndAssertFailure(convertTokenStep, token)
+        assertEquals(AppFailure.AuthError.ConvertTokenError.invalidToken(), error)
+    }
+
+    @Test
+    fun `an HS256 token signed with another secret is refused`() {
+        val token = createValidJwtToken(Algorithm.HMAC256("not-the-secret-not-the-secret-not-the-secret"))
+
+        val error = TestUtils.executeAndAssertFailure(convertTokenStep, token)
+        assertEquals(AppFailure.AuthError.ConvertTokenError.invalidToken(), error)
+    }
+
+    @Test
+    fun `a token signed with HS512 under the same secret is refused`() {
+        // Same key, different algorithm: only the pinned one is accepted.
+        val token = createValidJwtToken(Algorithm.HMAC512(AppConfig.jwtSecret))
+
+        val error = TestUtils.executeAndAssertFailure(convertTokenStep, token)
+        assertEquals(AppFailure.AuthError.ConvertTokenError.invalidToken(), error)
+    }
+
     // =====================================
     // User Data Extraction Tests
     // =====================================
@@ -311,8 +348,7 @@ class ConvertTokenStepTest {
 
     @Test
     fun `should decode token with active_world_id claim correctly`() {
-        val (publicKey, privateKey) = JwtHelper.getKeys()
-        val algorithm = Algorithm.RSA256(publicKey, privateKey)
+        val algorithm = JwtHelper.algorithm()
 
         val token = JWT.create()
             .withIssuer(ISSUER)
