@@ -20,7 +20,6 @@ data class ConvertTokenStep(val issuer: String = ISSUER) : Step<String, AppFailu
             return Result.failure(AppFailure.AuthError.ConvertTokenError.invalidToken())
         }
 
-
         val jwt = try {
             JWT.require(JwtHelper.algorithm())
                 .withIssuer(issuer)
@@ -50,7 +49,7 @@ data class ConvertTokenStep(val issuer: String = ISSUER) : Step<String, AppFailu
                     Result.failure(AppFailure.AuthError.ConvertTokenError.conversionError())
                 }
                 else -> {
-                    // Not a token java-jwt refused, so likely ours (keys, a claim we read wrongly).
+                    // Not a token java-jwt refused, so likely ours (the secret, a claim we read wrongly).
                     logger.error("Could not convert token: {}", e.describeWithoutMessages())
                     Result.failure(AppFailure.AuthError.ConvertTokenError.conversionError())
                 }

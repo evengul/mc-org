@@ -120,7 +120,7 @@ EnterWorktree name=mco-xxx-short-name
 The name is the issue number and two to four words from the title, lower
 case with hyphens. Choose it now, so the branch, the PR and the Neon branch
 carry the issue number from the start and nothing needs renaming. Wait for
-the hooks to finish (Maven repo, keys, Playwright shim, Neon branch,
+the hooks to finish (Maven repo, Playwright shim, Neon branch,
 migrations, demo user; about 90 s on a cold daemon) before running anything.
 If something is missing afterwards, the `worktree-infrastructure` skill has
 the fixes.
