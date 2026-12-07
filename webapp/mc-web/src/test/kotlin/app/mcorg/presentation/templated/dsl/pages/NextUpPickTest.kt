@@ -199,7 +199,7 @@ class NextUpPickTest {
         )
 
         assertEquals(
-            "Bartering setup makes this, about 12.4 days of running at 1,000/hr. Empty it as it fills.",
+            "Bartering setup makes this, about 12.4 days of running at 1,000 / hour. Empty it as it fills.",
             NextUpPick.reasonFor(nuggets, isFirst = true, farmRuns = listOf(bartering)),
         )
     }

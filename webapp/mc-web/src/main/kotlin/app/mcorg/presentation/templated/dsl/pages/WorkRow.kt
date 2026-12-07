@@ -102,7 +102,7 @@ internal fun workSteps(stackSize: Int?): List<WorkStep> {
  * A Collect line's place in its farm's block (MCO-604).
  *
  * The line a farm's time comes from carries no label of its own: the block heading names it ("set
- * by Iron Nugget, 296,800 at 1,000/hr"), and a "sets the time" beside the row said the same thing
+ * by Iron Nugget, 296,800 at 1,000 / hour"), and a "sets the time" beside the row said the same thing
  * less clearly (decided 2026-11-26, in review).
  *
  * @param modeLabel on a chip in a mode that runs under a minute, which mode makes it: those chips

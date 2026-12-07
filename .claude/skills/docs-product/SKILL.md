@@ -295,7 +295,14 @@ it: each figure, then its unit ("sb", "st") in muted monospace at ¾ of the figu
 6. **One pair.** Remaining is the figure; the need appears only once something is gathered
    ("left of 2 sb").
 
-The search dropdown shows no quantity. Rates ("1,000/hr"), thresholds and import totals are plain.
+The search dropdown shows no quantity. Thresholds and import totals are plain.
+
+**Rates are "N / hour"** (MCO-738, MCO-644): a plain grouped count, a spaced slash and the word,
+"82,901 / hour", never "/hr" or "per hour". A rate nobody measured is "rate unknown". A built
+farm's MAKES and a design's Makes draw them in the same table: item, then Mode when there is more
+than one, then rate. Kotlin writes one through `ratePerHourText`; a rate input has a muted
+"/ hour" unit beside it.
+*(This said `Rates ("1,000/hr") … are plain` until 2026-12-07.)*
 An item is drawn everywhere by one component, glyph, name and muted kind (`itemName`, MCO-519); a
 quantity that follows the name on its line (the small-job chip) goes in its `trailing` slot.
 

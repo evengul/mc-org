@@ -43,7 +43,7 @@
 
         var rateLabel = document.createElement('span');
         rateLabel.className = 'farm-production-row__rate';
-        rateLabel.textContent = rate > 0 ? rate + '/hr' : 'rate unknown';
+        rateLabel.textContent = rate > 0 ? rate.toLocaleString('en-US') + ' / hour' : 'rate unknown';
         row.appendChild(rateLabel);
 
         var hidden = document.createElement('input');
