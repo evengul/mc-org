@@ -315,7 +315,7 @@ private fun FlowContent.designComments(user: TokenProfile?, idea: Idea, comments
                 id = "idea-comment-input-section"
                 if (user == null) {
                     // Read, but not written, signed out (MCO-691).
-                    linkButton(ButtonVariant.SECONDARY, href = signInHref, small = true) { +"Sign in to comment" }
+                    linkButton(ButtonVariant.SECONDARY, href = signInHref) { +"Sign in to comment" }
                 } else if (comments.any { it.commenterId == user.id }) {
                     p("design-comments__done") { +"You have already commented on this design." }
                 } else {
