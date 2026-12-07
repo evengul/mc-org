@@ -15,6 +15,7 @@ import kotlinx.html.code
 import kotlinx.html.div
 import kotlinx.html.h1
 import kotlinx.html.h2
+import kotlinx.html.id
 import kotlinx.html.li
 import kotlinx.html.main
 import kotlinx.html.p
@@ -54,6 +55,7 @@ private fun renderPrivacyPage(user: TokenProfile?): String = pageShell(pageTitle
                 signIn()
                 theMod()
                 whoSees()
+                uploads()
                 whereItLives()
                 cookies()
                 logs()
@@ -64,8 +66,9 @@ private fun renderPrivacyPage(user: TokenProfile?): String = pageShell(pageTitle
     }
 }
 
-private fun FlowContent.legalSection(title: String, block: FlowContent.() -> Unit) {
+private fun FlowContent.legalSection(title: String, anchor: String? = null, block: FlowContent.() -> Unit) {
     section("legal-page__section") {
+        if (anchor != null) id = anchor
         h2("legal-page__heading") { +title }
         block()
     }
@@ -150,7 +153,26 @@ private fun FlowContent.whoSees() = legalSection("Who can see what") {
     p { +"Apart from this page and the designs shared with the community, nothing in Seam is visible to someone who is not signed in." }
 }
 
-// fly.toml (region arn), Neon project region aws-eu-central-1, Axiom org mcorg (cloud.eu-central-1.aws), configuration.md, rate-limiting.md, WebhookDeliveryPoller.kt, Layout.kt (htmx).
+// MCO-776 (stored_file, documentation/file-storage.md), MCO-780: V2_98_0__file_report.sql, FileReports.kt,
+// ReportFileHandler.kt (contact optional, 200 characters, never logged; no address stored), scrub-fork.sql.
+private fun FlowContent.uploads() = legalSection("Uploads and reporting a file", anchor = "uploads") {
+    p {
+        +"Upload what you made yourself, or what its maker already shared publicly, and say where it came from. "
+        +"Uploaded files are stored with Cloudflare and shown to whoever can see the design they belong to."
+    }
+    p {
+        +"Every file has a \"Report this file\" link, which works without signing in. A report hides the file at once, "
+        +"and Seam's operator then restores it or removes it for good. Removing a file deletes it; the design stays listed "
+        +"with its credit and source. This is also how a maker asks for their work to be taken down."
+    }
+    p {
+        +"A report keeps the reason you chose and, if you give one, a way to reach you, and, if you are signed in, your account. "
+        +"Only Seam's operator sees them. The way to reach you is deleted as soon as the report is dealt with, "
+        +"and is never written to the logs. Your IP address is not stored with the report."
+    }
+}
+
+// fly.toml (region arn), S3FileStore (R2 in production), Neon project region aws-eu-central-1, Axiom org mcorg (cloud.eu-central-1.aws), configuration.md, rate-limiting.md, WebhookDeliveryPoller.kt, Layout.kt (htmx).
 // seam.gg is the seam-landing repo on GitHub Pages, not proxied by Cloudflare (no cf-ray; server: GitHub.com).
 private fun FlowContent.whereItLives() = legalSection("Who else handles it") {
     p { +"Seam runs on a few services that hold or pass on data for it:" }
@@ -158,7 +180,7 @@ private fun FlowContent.whereItLives() = legalSection("Who else handles it") {
         li { +"Fly.io runs the app, in Stockholm." }
         li { +"Neon hosts the database, in Frankfurt." }
         li { +"Axiom keeps the app's logs, in Frankfurt (see Logs below)." }
-        li { +"Cloudflare sits in front of app.seam.gg, and runs the small service that posts to Discord." }
+        li { +"Cloudflare sits in front of app.seam.gg, stores uploaded files, and runs the small service that posts to Discord." }
         li { +"GitHub Pages serves seam.gg, the site that describes Seam." }
         li { +"Discord, only for a world whose admin has connected a channel." }
         li { +"Microsoft, Xbox Live and Minecraft's services, during sign-in." }

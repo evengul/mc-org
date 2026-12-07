@@ -115,6 +115,8 @@ class ErrorRoutingSourceScanTest {
             "app/mcorg/pipeline/auth/DemoSignInPipeline.kt",
             // The device-link page is a plain form post; its refusal is that page with the reason.
             "app/mcorg/presentation/handler/link/LinkHandler.kt",
+            // The file report page (MCO-780) is the same: a plain form post, no htmx, readable signed out.
+            "app/mcorg/presentation/handler/files/ReportFileHandler.kt",
             // A row that no longer exists is left as it is on purpose.
             "app/mcorg/pipeline/resources/PlanRowPipeline.kt",
             // The player head image (MCO-722) is an <img> source, not a swap: a 404 means "no image", and the slot never emits one.

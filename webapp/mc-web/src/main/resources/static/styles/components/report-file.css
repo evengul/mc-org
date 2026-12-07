@@ -1,0 +1,23 @@
+/* ==========================================================================
+   Report a file (MCO-780)
+   Covers: .report-file-link, the small link beside every offered file, and
+   .report-file__reasons, the reason list on the report page.
+   ========================================================================== */
+
+.report-file-link {
+    font-family: var(--font-ui);
+    font-size: var(--text-sm);
+    color: var(--text-muted);
+}
+
+.report-file-link:hover,
+.report-file-link:focus-visible {
+    color: var(--text-primary);
+}
+
+.report-file__reasons {
+    border: 0;
+    margin: 0;
+    padding: 0;
+    min-inline-size: 0;
+}

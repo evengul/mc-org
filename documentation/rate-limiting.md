@@ -18,6 +18,7 @@ the bill this project has been burned by before), or an outbound call.
 | `/auth/oidc/*` (the sign-in callbacks) | 20 / min | an outbound round trip to Microsoft per bogus callback |
 | all of `/api/v1` | 120 / min, on top of the above | a token lookup per bad bearer token |
 | `GET /designs` and `GET /designs/{id}`, signed out (MCO-691) | 60 / min | a database read per page or search |
+| `POST /files/report`, signed in or not (MCO-780) | 5 / min and 20 / hour | a `file_report` row, and the file hidden until the operator looks |
 
 The design limit counts only calls with no player: it is declared on all of `/designs`, so that it
 runs before the plugins that read the design, and a signed-in reader is skipped rather than
@@ -43,6 +44,9 @@ while the row exists.
   When it comes, the key is the user id, not the address.
 - **`/integrations/*` and `/test/ready`.** Gated by `WEBHOOK_ADMIN_SECRET`; a caller without it is
   refused before any work.
+- **The report form, `GET /files/report`.** A constant page; it reads nothing. Only its POST is a
+  write. That POST is exempt from AuthPlugin by exact path and checks `Origin`, so another site
+  cannot make its visitors' browsers report files from many addresses.
 - **The sign-in page and sign-out.** A JWT check and a page — and `AuthPlugin` redirects every
   signed-out request there, so a limit would hit people with several tabs open before it hit anyone
   abusing it.

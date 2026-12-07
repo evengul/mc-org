@@ -29,7 +29,7 @@ object StylesheetBundle : AssetBundle(dir = "/static/styles", extension = "css")
         "alert", "app-header", "avatar", "badge", "btn", "callout", "collect-block", "danger-zone", "data-table",
         "drill", "empty-state", "error-page", "farm-panel", "form", "item-glyph", "item-name", "item-search",
         "modal", "np-menu", "page-heading", "pending-invitations", "person-row", "progress", "quantity",
-        "record-farm", "resource-panel", "resource-row", "section", "set-it-to",
+        "record-farm", "report-file", "resource-panel", "resource-row", "section", "set-it-to",
         "site-footer", "tabs",
         "task-list", "work-row", "world-tabs", "world-tally",
     )

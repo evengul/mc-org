@@ -94,5 +94,8 @@ sealed interface Link {
 
         /** A world as the admin page manages it: `DELETE` removes it for a superadmin who is no member. */
         fun world(worldId: Int): String = "$to/worlds/$worldId"
+
+        /** A reported file (MCO-780): `DELETE` removes it for good, `POST …/restore` offers it again. */
+        fun file(fileId: java.util.UUID): String = "$to/files/$fileId"
     }
 }

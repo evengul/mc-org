@@ -55,6 +55,30 @@ local HMAC computation: it makes no network call and touches no database.
 - **Rate limiting.** The signed-out reads are the public pages themselves (MCO-691), and the
   limits belong on those routes. The bucket adds nothing to rate-limit.
 
+### Reported files (MCO-780)
+
+Every file has a status on its `stored_file` row: `OFFERED`, `HIDDEN` or `REMOVED`.
+`FileStorage.signedUrl` returns null for anything not `OFFERED`, and it is the only way a file
+reaches HTML. So a report takes a file off every page at once, and no feature that shows files
+needs to know reports exist. A null is drawn as no image, or as a download that says the file was
+removed. `StoredFile.status` has no default, so a query that builds a `StoredFile` without reading
+it does not compile; build rows with `toStoredFile()`.
+
+- **Report.** `/files/report`, signed in or not, rate limited per address (rate-limiting.md). It
+  inserts a `file_report` row and sets the file `HIDDEN` in one statement. The bytes stay, so a
+  mistaken report costs nothing. The link beside a file is `reportFileLink(file)`.
+- **Restore.** From the admin page: the file is `OFFERED` again.
+- **Remove.** From the admin page: the bytes are deleted, then the row is set `REMOVED`. The row
+  stays, so the feature that linked the file still knows it existed and can say it was removed.
+- **Review.** `FileStorage.signedUrlForReview` signs a hidden file for the admin queue. Nothing else
+  calls it.
+- Resolving a report clears its contact (privacy page, "Uploads and reporting a file").
+
+**Hiding is not instant for someone who already has the URL.** A URL handed out before the report
+stays valid until it expires (one to two hours), and a browser may keep its cached copy for an
+hour. Hiding stops new URLs; only Remove makes the bytes unreadable at once. A route that checked
+the status on every read would close the gap, at the cost this page's decision avoids.
+
 ### Uploads
 
 Uploads still pass through the app, because the type check needs the bytes:

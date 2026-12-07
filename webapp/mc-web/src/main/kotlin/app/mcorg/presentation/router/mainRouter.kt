@@ -5,6 +5,7 @@ import app.mcorg.pipeline.auth.handleDeleteAccount
 import app.mcorg.presentation.handler.handleGetLanding
 import app.mcorg.presentation.handler.handleGetPrivacy
 import app.mcorg.presentation.handler.handleReadinessProbe
+import app.mcorg.presentation.handler.files.reportFileRoutes
 import app.mcorg.presentation.handler.link.handleApproveLinkPage
 import app.mcorg.presentation.handler.link.handleGetLinkPage
 import app.mcorg.presentation.plugins.AuthPlugin
@@ -61,6 +62,9 @@ fun Application.configureAppRouter() {
         get("/privacy") {
             call.handleGetPrivacy()
         }
+        // Public, signed in or not (MCO-780): a shared design's files are readable signed out
+        // (MCO-691), so they are reportable signed out. Rate limited per address.
+        reportFileRoutes()
         route("/account") {
             delete {
                 call.handleDeleteAccount()

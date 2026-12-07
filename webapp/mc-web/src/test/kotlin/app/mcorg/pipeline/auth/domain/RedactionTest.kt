@@ -13,6 +13,7 @@ import java.time.Instant
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 /**
  * MCO-340, MCO-423. Every type carrying a token, a signing secret, a verbatim upstream body or
@@ -247,5 +248,32 @@ class RedactionTest {
 
         assertContains(rendered, "aaa111")
         assertContains(rendered, "bbb222")
+    }
+
+    @Test
+    fun `ReportFileInput hides the reporter's contact`() {
+        val rendered = app.mcorg.storage.ReportFileInput(
+            fileId = java.util.UUID.randomUUID(),
+            reason = app.mcorg.storage.FileReportReason.OTHER,
+            contact = secret,
+            reporterUserId = null,
+        ).toString()
+        assertRedacted(rendered)
+        assertTrue(rendered.contains("OTHER"), rendered)
+    }
+
+    @Test
+    fun `OpenFileReport hides the reporter's contact`() {
+        val file = app.mcorg.storage.StoredFile(
+            id = java.util.UUID.randomUUID(), ownerId = 1, kind = app.mcorg.storage.FileKind.IMAGE,
+            contentType = "image/png", sizeBytes = 1, sha256 = "0".repeat(64),
+            createdAt = java.time.Instant.EPOCH, status = app.mcorg.storage.FileStatus.HIDDEN,
+        )
+        assertRedacted(
+            app.mcorg.storage.OpenFileReport(
+                id = 1, file = file, reason = app.mcorg.storage.FileReportReason.OTHER,
+                contact = secret, reporterUsername = null, createdAt = java.time.Instant.EPOCH,
+            ).toString()
+        )
     }
 }

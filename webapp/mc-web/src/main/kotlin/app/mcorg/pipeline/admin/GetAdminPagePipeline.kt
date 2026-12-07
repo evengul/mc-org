@@ -3,6 +3,7 @@ package app.mcorg.pipeline.admin
 import app.mcorg.pipeline.Quadruple
 import app.mcorg.pipeline.admin.commonsteps.*
 import app.mcorg.presentation.handler.handlePipeline
+import app.mcorg.storage.GetOpenFileReportsStep
 import app.mcorg.presentation.templated.admin.adminPage
 import app.mcorg.presentation.utils.getUser
 import app.mcorg.presentation.utils.respondHtml
@@ -12,22 +13,25 @@ suspend fun ApplicationCall.handleGetAdminPage() {
     val user = getUser()
 
     handlePipeline(
-        onSuccess = { (users, userCount, worlds, worldCount) ->
+        onSuccess = { (counts, fileReports) ->
+            val (users, userCount, worlds, worldCount) = counts
             respondHtml(adminPage(
                 user,
                 users,
                 worlds,
                 userCount,
                 worldCount,
+                fileReports,
             ))
         },
     ) {
+        val fileReports = GetOpenFileReportsStep.run(Unit)
         val (users, userCount, worlds, worldCount) = parallel(
             { GetManagedUsersStep.run(GetManagedUsersInput()) },
             { CountManagedUsersStep.run("") },
             { GetManagedWorldsStep.run(GetManagedWorldsInput()) },
             { CountManagedWorldsStep.run("") },
         )
-        Quadruple(users, userCount, worlds, worldCount)
+        Quadruple(users, userCount, worlds, worldCount) to fileReports
     }
 }
