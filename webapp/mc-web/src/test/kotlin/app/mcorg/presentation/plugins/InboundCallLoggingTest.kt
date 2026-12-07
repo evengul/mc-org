@@ -18,6 +18,7 @@ import io.ktor.server.request.receiveText
 import io.ktor.server.response.respondRedirect
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.get
+import io.ktor.server.routing.header
 import io.ktor.server.routing.post
 import io.ktor.server.routing.route
 import io.ktor.server.routing.routing
@@ -75,6 +76,11 @@ class InboundCallLoggingTest {
                 route("/worlds/{worldId}") {
                     get("/projects/{projectId}") { call.respondText("ok") }
                 }
+                route("/typed") {
+                    header(HttpHeaders.Accept, "text/html") {
+                        get("/page") { call.respondText("ok") }
+                    }
+                }
                 post("/submit") { call.respondText(call.receiveText().length.toString()) }
                 get("/signin") {
                     // The sign-in handlers reach Microsoft from a pipeline step on Dispatchers.IO.
@@ -108,6 +114,13 @@ class InboundCallLoggingTest {
         val outboundLine = appender.list.map { it.formattedMessage }.single { it.startsWith("outbound ") }
         assertTrue(outboundLine.contains(" call=signin-123 "), outboundLine)
         assertTrue(inboundLines().single().endsWith(" call=signin-123"))
+    }
+
+    @Test
+    fun `a selector whose text holds a slash is dropped from the template`() = withApp {
+        client.get("/typed/page") { header(HttpHeaders.Accept, "text/html") }
+
+        assertTrue(" route=/typed/page " in inboundLines().single(), inboundLines().single())
     }
 
     @Test

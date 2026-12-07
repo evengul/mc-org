@@ -60,11 +60,10 @@ private val ROUTE_TEMPLATE = AttributeKey<String>("SeamRouteTemplate")
  * parentheses — `(method:GET)`, `(header:HX-Request=true)` — and those are dropped.
  */
 internal fun routeTemplate(route: Route): String =
-    route.toString()
-        .split('/')
-        .filterNot { it.startsWith("(") && it.endsWith(")") }
-        .joinToString("/")
-        .ifEmpty { "/" }
+    route.toString().replace(SELECTOR_SEGMENT, "").ifEmpty { "/" }
+
+/** A `/(…)` selector segment, whole, so one whose text holds a slash (`text/html`) goes too. */
+private val SELECTOR_SEGMENT = Regex("/\\([^)]*\\)")
 
 /**
  * True for a speculative fetch: `Sec-Purpose: prefetch` (or `prefetch;prerender`), and the
