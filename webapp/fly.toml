@@ -32,8 +32,9 @@ primary_region = 'arn'
   # interval would pin it awake permanently. /test/ready exists for the dependency check and is
   # called on demand instead.
   #
-  # The path must be auth-exempt (AUTH_EXEMPT_PATHS in AuthPlugin.kt), or the checker is redirected
-  # to sign-in and every machine is marked down. PingIT reads this file and fails if it is not.
+  # The checker skips Cloudflare and has no cookie, so the path must be ungated in EdgeOriginGate.kt
+  # and auth-exempt in AuthPlugin.kt, or every machine is marked down. PingIT reads this file and
+  # fails if the path does not answer 200 through both (MCO-432).
   [[http_service.checks]]
     interval = "30s"
     timeout = "5s"

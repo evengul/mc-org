@@ -50,8 +50,8 @@ private val AUTH_EXEMPT_PREFIXES = listOf(
  * rather than exempt by accident.
  *
  * `fly.toml` and `dev.fly.toml` name the path Fly polls. `PingIT` reads both and fails if a path
- * either of them checks does not answer 200 signed out (MCO-432), so the check and this set can no
- * longer drift apart silently.
+ * either of them checks does not answer 200 with no credentials through EdgeOriginGate,
+ * PreviewGate and this plugin (MCO-432).
  */
 private val AUTH_EXEMPT_PATHS = setOf(
     "/test/ping",

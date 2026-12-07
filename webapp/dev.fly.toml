@@ -32,7 +32,7 @@ primary_region = 'arn'
 
     # Mirrors fly.toml (MCO-349). /test/ping is auth-exempt and ungated by PreviewGate, so the
     # check works on a preview even though the rest of the app is behind basic auth. PingIT reads
-    # this file and fails if the path does not answer 200 signed out (MCO-432).
+    # this file and fails if the path does not answer 200 through every gate (MCO-432).
     [[http_service.checks]]
       interval = "30s"
       timeout = "5s"
