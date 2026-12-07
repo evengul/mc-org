@@ -13,8 +13,10 @@
     gap: var(--space-3);
 }
 
-/* The verb in sentence case and the page's ink: the section's label, not a warning colour. */
-.danger-zone__title {
+/* The verb in sentence case and the page's ink: the section's label, not a warning colour.
+   Two classes, because section.css's `.section-heading` comes later in the bundle and would win
+   a tie: with one class every danger zone read "DELETE WORLD" in the muted label style. */
+.danger-zone .danger-zone__title {
     font-size: var(--text-sm);
     letter-spacing: normal;
     text-transform: none;
