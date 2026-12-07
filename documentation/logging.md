@@ -21,12 +21,15 @@ There is deliberately **no real email anywhere in the system** — see below.
 
 1. **Never log an exception whose message can carry data.** The rendered stack trace starts with
    `getMessage()`, so `logger.error("...", e)` leaks exactly as much as interpolating the message.
-   Two known offenders, both handled:
+   Three known offenders, all handled:
    - kotlinx-serialization appends `"\nJSON input: " + input` to decoding failures
      (`exceptionsWithDebugInfo` defaults to true). See `ApiProvider.logDeserializationFailure`.
    - PostgreSQL appends `DETAIL: Key (column)=(value) already exists`. See
      `DatabaseSteps.logDatabaseFailure`, which keeps SQLState, constraint, table and routine and
      drops the message.
+   - java-jwt's `JWTParser` throws `JWTDecodeException("The string '%s' doesn't have a valid JSON
+     format.")` with the base64-decoded header or payload as `%s`. The auth cookie is that input,
+     and anyone can send one. See `ConvertTokenStep`, which logs the exception's class only.
 2. **Log `request.path()`, never `request.uri`.** `uri` includes the query string; `path()` does
    not. Ktor's `CallLogging.defaultFormat` already uses `path()`.
 3. **Never log a response body from an upstream API.** Status, URL and byte count only. A truncated
@@ -65,6 +68,7 @@ There is deliberately **no real email anywhere in the system** — see below.
 | `ApiProvider` non-2xx | previously an unbounded upstream error body | **Fixed** (MCO-338). Status + URL + byte count; truncated body at DEBUG only. |
 | `ErrorBoundary` (`defaultHandleError`) | previously nothing at all | **Added** (MCO-350). Failure type, method, `path()`, user id. No exception object is attached. Levelled so ordinary outcomes stay quiet: validation, redirects and a missing token are silent, an expired token and a missing row are INFO, a refused authorization is WARN. **Caveat:** not every `AppFailure` variant is a `data object` — `FileError(source, filename)`, `IllegalConfigurationError(reason)`, `ConvertTokenError(errorCode, arguments)` and `ChecksumMismatch` carry free text that the generated `toString()` prints in full. `filename` exists to hold an uploaded schematic name and `arguments` can hold a JWT claim value. Both are unpopulated on today's `mc-web` paths, so this is latent rather than live — but do not populate them without giving the variant a redacting `toString()`. |
 | `StatusPages` boundary (`Routing.kt`) | every uncaught `Throwable` | **Fixed** (MCO-326 review). Previously Ktor's `logError(call, cause)`, which hands the throwable to slf4j — and the rendered trace starts with `getMessage()`, so both libraries in the section above leaked through it. Now an app-owned line: exception types, `httpMethod`, `path()`, call id, and a stack trace with messages stripped (`describeWithoutMessages`). Pinned by `StatusPagesIT`, which asserts against the captured **log line**, not just the rendered page — the page was always clean, which is why this went unnoticed. |
+| `ConvertTokenStep` | previously any java-jwt failure it did not map, at ERROR with the exception | **Fixed** (MCO-719, MCO-596). A malformed cookie is an `invalidToken()` and logs nothing; an unmapped java-jwt failure logs its class at INFO; anything else logs at ERROR via `describeWithoutMessages`. No message from java-jwt reaches the log. Pinned by `AuthPluginIT`, which sends a cookie whose payload decodes to non-JSON text and asserts that text is absent from every captured line. |
 | `GetServerFileStep` timeout | version + the configured budgets | **Accepted** (MCO-346, reworded MCO-552). No exception message at all since the download moved onto the shared Ktor client: a mid-body stall arrives as a chain of `ClosedByteChannelException`s with the socket timeout at the root, and none of their messages says anything a fixed line does not. The generic branch still attaches the throwable for a non-timeout failure — a Mojang CDN URL and a Ktor stack, no user data. |
 
 ### The call id is user-visible
