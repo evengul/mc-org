@@ -319,8 +319,8 @@ Run it after the claiming build has stopped and before the new one starts, or ro
 `FAILED`.
 
 **When the database fails.** The poll loop backs off and never spins (MCO-427). A cycle whose claim
-or wake lookup failed waits 1s, then 2s, 4s and so on up to 5 minutes, logging one ERROR per cycle.
-A healthy cycle resets it. Delivery resumes on its own once the database answers. Nothing alerts on
+or wake lookup failed waits 1s, then 2s, 4s and so on up to 5 minutes, with an ERROR line for each
+query that failed (two per cycle while the database is down). A healthy cycle resets it. Delivery resumes on its own once the database answers. Nothing alerts on
 it beyond those log lines.
 
 **The status constraint.** V2_103 checks that exactly one CHECK on `webhook_deliveries` covers

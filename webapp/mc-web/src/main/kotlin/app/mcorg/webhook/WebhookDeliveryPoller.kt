@@ -2,6 +2,7 @@ package app.mcorg.webhook
 
 import app.mcorg.config.OUTBOUND_DELIVERY_IDS
 import app.mcorg.config.OutboundHttp
+import app.mcorg.logging.describeWithoutMessages
 import app.mcorg.pipeline.Result
 import io.ktor.client.HttpClient
 import io.ktor.client.request.header
@@ -35,11 +36,12 @@ import org.slf4j.LoggerFactory
  *    [MAX_ATTEMPTS]; the subscription's failure streak bumped, auto-deactivating it at
  *    [DEACTIVATE_THRESHOLD] consecutive failures.
  *
- * There is no fixed heartbeat: [awaitNextWake] is the wake/park mechanism the driving loop
- * (`configureWebhooks`) uses between calls to [pollOnce], so an idle app issues zero
- * `webhook_deliveries` queries and can autosuspend. Started and stopped by `configureWebhooks`
- * against the Ktor lifecycle. Stateless apart from the shared [client] and the cleanup throttle, so
- * it is safe to drive from a single polling loop.
+ * There is no fixed heartbeat: [awaitNextWake] is the wake/park mechanism [run] uses between calls
+ * to [pollOnce], so an idle app issues zero `webhook_deliveries` queries and can autosuspend.
+ * `configureWebhooks` starts [run] and cancels it against the Ktor lifecycle. Apart from the shared
+ * [client], the poller holds the cleanup throttle and the failure backoff below, both of which
+ * assume **one** loop: two loops on one poller would back each other off and reset each other.
+ * Make a poller per loop.
  *
  * [client] defaults to [OutboundHttp.webhook] — 5s timeouts and no transport retry, because the
  * outbox below is the retry. Why that is a separate client from the API one is written on
@@ -92,21 +94,23 @@ class WebhookDeliveryPoller(
 
     /**
      * The polling loop `configureWebhooks` runs: [pollOnce], then [awaitNextWake], until cancelled.
-     * A poll cycle that throws counts as a failed cycle, so it backs off like any other.
+     * A cycle that throws, in either half, backs off like a failed query does rather than ending
+     * the loop: nothing restarts it, so a loop that exits stops webhook delivery until the next
+     * deploy.
      */
     suspend fun run() {
         while (currentCoroutineContext().isActive) {
             try {
                 pollOnce(System.currentTimeMillis())
+                awaitNextWake()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                cycleFailed = true
-                // The class only, not the exception: a JDBC or serialization message can carry row
-                // data (documentation/logging.md).
-                logger.error("Webhook poll cycle failed: {}", e::class.simpleName)
+                // Frames without messages: a JDBC or serialization message can carry row data
+                // (documentation/logging.md), but a bug in the loop still needs a file and a line.
+                logger.error("Webhook poll cycle failed\n{}", e.describeWithoutMessages())
+                backOff()
             }
-            awaitNextWake()
         }
     }
 
@@ -163,19 +167,25 @@ class WebhookDeliveryPoller(
      * KDoc).
      */
     suspend fun awaitNextWake(nowMs: Long = System.currentTimeMillis()) {
-        val next = WebhookStore.findNextScheduledDeliveryAt()
-        if (cycleFailed || next is Result.Failure) {
-            cycleFailed = false
-            consecutiveFailedCycles++
-            delay(failureBackoffMs(consecutiveFailedCycles))
-            return
+        // A cycle that already failed does not ask: the answer would be thrown away, and against a
+        // database that is down the question costs a connection timeout and another ERROR line.
+        if (cycleFailed) return backOff()
+        val nextScheduledAtMs = when (val next = WebhookStore.findNextScheduledDeliveryAt()) {
+            is Result.Failure -> return backOff()
+            is Result.Success -> next.value?.toEpochMilli()
         }
         consecutiveFailedCycles = 0
-        val nextScheduledAtMs = (next as Result.Success).value?.toEpochMilli()
         val nextCleanupAtMs = lastCleanupAtMs + CLEANUP_INTERVAL_MS
         val wakeAtMs = if (nextScheduledAtMs != null) minOf(nextScheduledAtMs, nextCleanupAtMs) else nextCleanupAtMs
         val delayMs = (wakeAtMs - nowMs).coerceAtLeast(minWakeDelayMs)
         withTimeoutOrNull(delayMs) { wakeSignal.receive() }
+    }
+
+    /** Waits out the failure backoff, ignoring enqueue signals; they stay buffered for later. */
+    private suspend fun backOff() {
+        cycleFailed = false
+        consecutiveFailedCycles++
+        delay(failureBackoffMs(consecutiveFailedCycles))
     }
 
     /** [minWakeDelayMs] doubled per failed cycle after the first, capped at [maxFailureBackoffMs]. */

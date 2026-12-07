@@ -193,7 +193,9 @@ class WebhookDeliveryPollerTest {
 
         val claims = claimsIn(500)
 
-        assertTrue(claims in 2..12, "expected about one claim per 50ms floor, got $claims")
+        // About ten at a 50ms floor. The bound is loose on purpose: a slow runner only lowers the
+        // count, and without the floor the same window holds thousands.
+        assertTrue(claims in 2..20, "expected about one claim per 50ms floor, got $claims")
     }
 
     @Test
@@ -226,9 +228,33 @@ class WebhookDeliveryPollerTest {
         // backoff cadence going.
         coEvery { WebhookStore.findNextScheduledDeliveryAt() } returns Result.Success(null)
 
-        // 3 failing claims (0, 50, 150ms), then one that succeeds at ~350ms and parks.
-        val claims = claimsIn(1_200)
+        // 3 failing claims (0, 50, 150ms), then one that succeeds at ~350ms and parks. Waits for the
+        // fourth rather than counting a fixed window, so a slow runner cannot make this flaky.
+        val claims = AtomicInteger(0)
+        val answer = claimAnswer
+        coEvery { WebhookStore.claimDueDeliveries(any(), any()) } coAnswers {
+            claims.incrementAndGet()
+            answer()
+        }
+        val job = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default).launch { pacedPoller.run() }
+        withTimeout(10_000) { while (claims.get() < 4) delay(10) }
+        delay(500) // ten floors' worth: long enough for a loop still on a backoff cadence to show it
+        job.cancel()
+        job.join()
 
-        assertEquals(4, claims, "after recovering, an idle loop must park, not keep polling")
+        assertEquals(4, claims.get(), "after recovering, an idle loop must park, not keep polling")
+    }
+
+    @Test
+    fun `a lookup that throws backs off instead of ending the loop`() = runBlocking {
+        // Nothing restarts the loop, so an exception escaping it would stop webhook delivery until
+        // the next deploy. DatabaseSteps catches Exception, so this is a guard against what it does
+        // not: a refactor, or a mapper bug.
+        claimAnswer = { Result.Success(emptyList()) }
+        coEvery { WebhookStore.findNextScheduledDeliveryAt() } throws IllegalStateException("boom")
+
+        val claims = claimsIn(500)
+
+        assertTrue(claims >= 2, "the loop must survive a throwing lookup, got $claims claim(s)")
     }
 }
