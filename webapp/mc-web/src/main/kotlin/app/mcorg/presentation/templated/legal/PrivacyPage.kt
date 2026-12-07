@@ -172,7 +172,7 @@ private fun FlowContent.uploads() = legalSection("Uploads and reporting a file",
     }
 }
 
-// fly.toml (region arn), Neon project region aws-eu-central-1, Axiom org mcorg (cloud.eu-central-1.aws), configuration.md, rate-limiting.md, WebhookDeliveryPoller.kt, Layout.kt (htmx).
+// fly.toml (region arn), S3FileStore (R2 in production), Neon project region aws-eu-central-1, Axiom org mcorg (cloud.eu-central-1.aws), configuration.md, rate-limiting.md, WebhookDeliveryPoller.kt, Layout.kt (htmx).
 // seam.gg is the seam-landing repo on GitHub Pages, not proxied by Cloudflare (no cf-ray; server: GitHub.com).
 private fun FlowContent.whereItLives() = legalSection("Who else handles it") {
     p { +"Seam runs on a few services that hold or pass on data for it:" }
@@ -180,7 +180,7 @@ private fun FlowContent.whereItLives() = legalSection("Who else handles it") {
         li { +"Fly.io runs the app, in Stockholm." }
         li { +"Neon hosts the database, in Frankfurt." }
         li { +"Axiom keeps the app's logs, in Frankfurt (see Logs below)." }
-        li { +"Cloudflare sits in front of app.seam.gg, and runs the small service that posts to Discord." }
+        li { +"Cloudflare sits in front of app.seam.gg, stores uploaded files, and runs the small service that posts to Discord." }
         li { +"GitHub Pages serves seam.gg, the site that describes Seam." }
         li { +"Discord, only for a world whose admin has connected a channel." }
         li { +"Microsoft, Xbox Live and Minecraft's services, during sign-in." }

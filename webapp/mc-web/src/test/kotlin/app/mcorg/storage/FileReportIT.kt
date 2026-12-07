@@ -43,8 +43,7 @@ import kotlin.test.fail
  * everywhere a page could offer it ([FileStorage.signedUrl]), and the operator restores or removes
  * it from the admin page.
  *
- * No page offers a stored file yet (MCO-645 adds images, MCO-455 downloads), so "hidden
- * everywhere" is asserted where every one of those pages will get its URL: `signedUrl`.
+ * "Hidden everywhere" is asserted where every page that offers a file gets its URL: `signedUrl`.
  */
 @Tag("database")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)

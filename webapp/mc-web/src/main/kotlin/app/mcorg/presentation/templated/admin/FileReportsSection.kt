@@ -33,8 +33,8 @@ const val FILE_REPORTS_ID = "admin-file-reports"
  * waits on the operator. Each reported file is hidden everywhere else; this is the only place that
  * still shows it ([FileStorage.signedUrlForReview]), so the operator can judge it.
  *
- * Which design a file belongs to is not shown yet: the features that link files to designs
- * (MCO-645 images, MCO-455 schematics) add that join when they land.
+ * The queue knows the file, not what links to it: `stored_file` is pointed at by each feature's own
+ * table, so naming the design is a join that feature adds.
  */
 fun FlowContent.fileReportsSection(reports: List<OpenFileReport>) {
     section(title = "Reported files", tight = true) {

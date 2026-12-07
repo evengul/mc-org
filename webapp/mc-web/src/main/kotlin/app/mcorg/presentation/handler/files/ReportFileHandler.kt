@@ -17,6 +17,7 @@ import app.mcorg.storage.ReportFileStep
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.request.receiveParameters
+import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
@@ -51,7 +52,8 @@ suspend fun ApplicationCall.handleGetReportFile() {
     val user = currentUserOrNull()
     val fileId = request.queryParameters["file"].toFileId()
     if (fileId == null) {
-        respondHtml(reportFilePage(user, UUID(0, 0), ReportFileOutcome.NoLongerOffered), HttpStatusCode.NotFound)
+        // Not a file id at all: StatusPages answers a 404 with the not-found page.
+        respond(HttpStatusCode.NotFound)
         return
     }
     respondHtml(reportFilePage(user, fileId, ReportFileOutcome.Form()))
@@ -62,7 +64,8 @@ suspend fun ApplicationCall.handleReportFile() {
     val params = receiveParameters()
     val fileId = params["file"].toFileId()
     if (fileId == null) {
-        respondHtml(reportFilePage(user, UUID(0, 0), ReportFileOutcome.NoLongerOffered), HttpStatusCode.NotFound)
+        // Not a file id at all: StatusPages answers a 404 with the not-found page.
+        respond(HttpStatusCode.NotFound)
         return
     }
     val reason = params["reason"]?.let { name -> FileReportReason.entries.firstOrNull { it.name == name } }
