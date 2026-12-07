@@ -40,6 +40,9 @@ data class CreateIdeaInput(
      */
     val productionModes: List<IdeaProductionModeInput> = emptyList(),
     val categoryData: Map<String, CategoryValue>,
+    /** What it copies (MCO-484). False is "it doesn't". */
+    val dupesTnt: Boolean = false,
+    val dupesBlocks: Boolean = false,
 )
 
 data class CreateIdeaStep(val userId: Int) : Step<CreateIdeaInput, AppFailure.DatabaseError, Int> {
@@ -59,9 +62,9 @@ data class CreateIdeaStep(val userId: Int) : Step<CreateIdeaInput, AppFailure.Da
                             INSERT INTO ideas (
                                 name, description, category, author, sub_authors, labels,
                                 difficulty, minecraft_version_range, category_data, created_by,
-                                created_at, updated_at
+                                dupes_tnt, dupes_blocks, created_at, updated_at
                             )
-                            VALUES (?, ?, ?, ?::jsonb, ?::jsonb[], ?, ?, ?::jsonb, ?::jsonb, ?, NOW(), NOW())
+                            VALUES (?, ?, ?, ?::jsonb, ?::jsonb[], ?, ?, ?::jsonb, ?::jsonb, ?, ?, ?, NOW(), NOW())
                             RETURNING id
                         """),
                             parameterSetter = { statement, _ ->
@@ -82,6 +85,8 @@ data class CreateIdeaStep(val userId: Int) : Step<CreateIdeaInput, AppFailure.Da
                                 statement.setString(8, versionRangeJson)
                                 statement.setString(9, categoryDataJson)
                                 statement.setInt(10, userId)
+                                statement.setBoolean(11, input.dupesTnt)
+                                statement.setBoolean(12, input.dupesBlocks)
                             },
                             connection
                         ).process(input)

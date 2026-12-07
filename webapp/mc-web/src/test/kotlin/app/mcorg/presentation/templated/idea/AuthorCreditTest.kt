@@ -167,14 +167,15 @@ class AuthorCreditTest {
             versions = DesignVersions.fromRange(MinecraftVersionRange.LowerBounded(MinecraftVersion.Release(1, 21, 0))),
         )
 
-        assertEquals("1.21 and later · author unknown", versionsAndCreditSummary(unknown))
+        // The card's short form since MCO-454 (board VA2).
+        assertEquals("1.21+ · author unknown", versionsAndCreditSummary(unknown))
         assertEquals(
             "All versions · by Mossbottom",
             versionsAndCreditSummary(DesignFormData(author = Author.SingleAuthor("Mossbottom"), versions = DesignVersions.fromRange(MinecraftVersionRange.Unbounded)))
         )
-        // Boards F1 and F6 (MCO-645): a new design reads "All versions · credit not set". A credit
-        // nobody gave is said to be unset, never filled with the uploader's name.
-        assertEquals("All versions · credit not set", versionsAndCreditSummary(DesignFormData()))
+        // Board VA1 (MCO-454): a new design's versions are not chosen, which is not "All versions".
+        // A credit nobody gave is said to be unset, never filled with the uploader's name.
+        assertEquals("Versions not chosen · credit not set", versionsAndCreditSummary(DesignFormData()))
     }
 
     private fun team(vararg names: String) =

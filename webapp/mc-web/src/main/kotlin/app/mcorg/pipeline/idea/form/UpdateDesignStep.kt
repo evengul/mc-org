@@ -42,7 +42,7 @@ object UpdateDesignStep : Step<UpdateDesignInput, AppFailure.DatabaseError, Int>
                                 UPDATE ideas SET
                                     name = ?, description = ?, category = ?, author = ?::jsonb,
                                     difficulty = ?, minecraft_version_range = ?::jsonb, category_data = ?::jsonb,
-                                    updated_at = NOW()
+                                    dupes_tnt = ?, dupes_blocks = ?, updated_at = NOW()
                                 WHERE id = ?
                             """.trimIndent()),
                             parameterSetter = { stmt, _ ->
@@ -53,7 +53,9 @@ object UpdateDesignStep : Step<UpdateDesignInput, AppFailure.DatabaseError, Int>
                                 stmt.setString(5, input.createInput.difficulty?.name)
                                 stmt.setString(6, versionRangeJson)
                                 stmt.setString(7, categoryDataJson)
-                                stmt.setInt(8, input.ideaId)
+                                stmt.setBoolean(8, input.createInput.dupesTnt)
+                                stmt.setBoolean(9, input.createInput.dupesBlocks)
+                                stmt.setInt(10, input.ideaId)
                             },
                             connection
                         ).process(input)

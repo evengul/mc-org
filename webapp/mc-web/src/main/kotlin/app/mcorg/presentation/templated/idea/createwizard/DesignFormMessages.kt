@@ -42,6 +42,8 @@ internal fun ValidationFailure.designFormMessage(): DesignFormMessage {
                 else -> DesignFormMessage("Check this value.", "$label has a value Seam can't use.")
             }
         }
+        field.startsWith("versionRange[") && this is ValidationFailure.CustomValidation ->
+            DesignFormMessage(message, "Works in: ${message.replaceFirstChar { it.lowercase() }}")
         this is ValidationFailure.InvalidValue -> DesignFormMessage("Pick one of the options.", "${fieldName(field)} isn't one of the options.")
         else -> userMessage().let { DesignFormMessage(it, it) }
     }
@@ -55,7 +57,8 @@ internal fun designFormAnchor(field: String): String = when (field) {
     "difficulty" -> "draft-difficulty"
     SOURCE_PARAM -> DESIGN_SOURCE_INPUT_ID
     DESIGN_FILE_PARAM -> DESIGN_FILES_ID
-    else -> DESIGN_FORM_ID
+    "worksIn" -> "draft-works-in"
+    else -> if (field.startsWith("versionRange[")) "draft-works-in" else DESIGN_FORM_ID
 }
 
 /** "categoryData.storageType" as "Storage type". */

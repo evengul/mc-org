@@ -1,5 +1,9 @@
 package app.mcorg.presentation.templated.idea.createwizard
 
+import kotlinx.html.p
+import kotlinx.html.span
+import kotlinx.html.legend
+import kotlinx.html.fieldSet
 import app.mcorg.domain.model.idea.IdeaDifficulty
 import app.mcorg.pipeline.idea.form.DesignFormData
 import app.mcorg.presentation.templated.dsl.fieldError
@@ -72,6 +76,33 @@ fun FlowContent.draftDescriptionField(data: DesignFormData, messages: FieldMessa
             +(data.description ?: "")
         }
         fieldError("description", messages["description"])
+    }
+}
+
+/**
+ * What it dupes (MCO-484, board D1): two boxes, both empty on a new design. Empty means it dupes
+ * nothing, so there is no third "not said" answer for a world's setting to trip over.
+ */
+fun FlowContent.draftDupingFields(data: DesignFormData) {
+    fieldSet("form-group design-duping") {
+        id = "draft-duping"
+        legend("form-label") { +"Duping" }
+        dupingBox("dupesTnt", "It dupes TNT", "Flying machines, world eaters and tunnel bores that copy TNT", data.dupesTnt)
+        dupingBox("dupesBlocks", "It dupes other blocks", "Sand, gravel, rails, carpets and the like", data.dupesBlocks)
+        p("form-help-text") { +"Leave both empty if it dupes nothing. Worlds can leave dupers out of their suggestions." }
+    }
+}
+
+private fun FlowContent.dupingBox(field: String, text: String, detail: String, checked: Boolean) {
+    label("design-duping__choice") {
+        input(type = InputType.checkBox, name = field) {
+            id = "draft-$field"
+            this.checked = checked
+        }
+        span("design-duping__text") {
+            span { +text }
+            span("design-duping__detail") { +detail }
+        }
     }
 }
 

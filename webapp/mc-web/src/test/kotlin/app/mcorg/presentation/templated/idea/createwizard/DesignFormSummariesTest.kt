@@ -1,9 +1,10 @@
 package app.mcorg.presentation.templated.idea.createwizard
 
+import app.mcorg.domain.model.idea.VersionSpan
+import app.mcorg.domain.model.idea.DesignVersions
 import app.mcorg.domain.model.idea.Author
 import app.mcorg.domain.model.idea.IdeaDifficulty
 import app.mcorg.domain.model.idea.schema.CategoryValue
-import app.mcorg.domain.model.minecraft.MinecraftVersionRange
 import app.mcorg.pipeline.failure.ValidationFailure
 import app.mcorg.pipeline.idea.form.DesignFormData
 import app.mcorg.pipeline.idea.form.DesignFormProductionMode
@@ -61,7 +62,7 @@ class DesignFormSummariesTest {
 
     @Test
     fun `About it lists what it holds, or what it asks for`() {
-        assertEquals("Image, description, difficulty, links", aboutItSummary(DesignForm(null, DesignFormData())))
+        assertEquals("Image, description, duping, difficulty, links", aboutItSummary(DesignForm(null, DesignFormData())))
         val image = DesignImage(1, 0, file(), 10, 10, file())
         val filled = DesignForm(
             ideaId = 1,
@@ -82,8 +83,40 @@ class DesignFormSummariesTest {
         )
         assertEquals(
             "A saved design is private until you share it.",
-            saveHint(DesignFormData(versionRange = MinecraftVersionRange.Unbounded, author = Author.Unknown))
+            saveHint(DesignFormData(versions = DesignVersions.All, author = Author.Unknown))
         )
+    }
+
+    private fun v(s: String) = app.mcorg.domain.model.minecraft.MinecraftVersion.fromString(s)
+
+    /** MCO-454, board VA3: overlapping ranges save, and the hint names the two. */
+    @Test
+    fun `the hint under Save names overlapping ranges, and a note that is missing`() {
+        val overlapping = DesignVersions.Some(listOf(VersionSpan(v("1.17"), v("1.21.4")), VersionSpan(v("1.21.3"), null)))
+        assertEquals(
+            "To share it later, its ranges can't overlap: 1.21.3 to the latest starts inside 1.17 to 1.21.4.",
+            saveHint(DesignFormData(versions = overlapping, author = Author.Unknown)),
+        )
+        val noNote = DesignVersions.Some(listOf(VersionSpan(v("1.21"), null), VersionSpan(v("1.13"), v("1.20.6"), withChanges = true)))
+        assertEquals(
+            "To share it later, it needs a note on what changes between versions.",
+            saveHint(DesignFormData(versions = noNote, author = Author.Unknown)),
+        )
+    }
+
+    /** Boards VA1 and VA2. */
+    @Test
+    fun `the versions summary is the card's short form, or says nothing is chosen`() {
+        assertEquals("Versions not chosen · credit not set", versionsAndCreditSummary(DesignFormData()))
+        val piglin = DesignVersions.Some(listOf(VersionSpan(v("1.21"), null), VersionSpan(v("1.13"), v("1.20.6"), withChanges = true)))
+        assertEquals("1.21+, 1.13–1.20.6 with changes · author unknown", versionsAndCreditSummary(DesignFormData(versions = piglin, author = Author.Unknown)))
+        assertEquals("All versions · author unknown", versionsAndCreditSummary(DesignFormData(versions = DesignVersions.All, author = Author.Unknown)))
+    }
+
+    /** MCO-484, board D1. */
+    @Test
+    fun `About it says what the design dupes`() {
+        assertEquals("Dupes blocks", aboutItSummary(DesignForm(ideaId = null, data = DesignFormData(dupesBlocks = true))))
     }
 
     @Test

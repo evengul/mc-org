@@ -79,7 +79,8 @@ select.form-control option {
 
 .wizard-fields label:not(.filter-radio-label):not(.filter-checkbox-label),
 .design-materials label:not(.btn),
-.idea-form__section-body label:not(.filter-radio-label):not(.filter-checkbox-label):not(.btn):not(.production-rate__label) {
+/* Works in's buttons and bounds, and the Duping boxes, lay themselves out (MCO-454, MCO-484). */
+.idea-form__section-body label:not(.filter-radio-label):not(.filter-checkbox-label):not(.btn):not(.production-rate__label):not(.design-category__option):not(.version-range__bound):not(.design-duping__choice) {
     display: block;
     font-family: var(--font-ui);
     font-size: var(--text-sm);

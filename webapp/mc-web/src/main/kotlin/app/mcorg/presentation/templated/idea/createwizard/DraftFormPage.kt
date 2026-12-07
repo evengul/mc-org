@@ -14,7 +14,16 @@ import app.mcorg.pipeline.idea.form.DesignFormData
 import app.mcorg.pipeline.idea.form.SHARING_PARAM
 import app.mcorg.presentation.templated.idea.itemDisplayName
 import app.mcorg.pipeline.idea.validators.CreditAnswer
-import app.mcorg.domain.model.minecraft.MinecraftVersionRange
+import app.mcorg.domain.idea.firstOverlap
+import app.mcorg.domain.idea.hasWithChanges
+import app.mcorg.domain.idea.noteOrNull
+import app.mcorg.domain.model.idea.DesignVersions
+import app.mcorg.domain.model.idea.VersionSpan
+import app.mcorg.pipeline.idea.form.VERSION_NOTE_PARAM
+import app.mcorg.pipeline.idea.form.VERSION_RANGE_PARAM
+import app.mcorg.pipeline.idea.form.WORKS_IN_PARAM
+import app.mcorg.presentation.templated.idea.dupesPhrase
+import app.mcorg.presentation.templated.idea.short
 import app.mcorg.presentation.templated.idea.creditPhrase
 import app.mcorg.pipeline.failure.userMessage
 import app.mcorg.presentation.hxPost
@@ -172,7 +181,7 @@ private fun FlowContent.designFormContent(
         )
         aboutItSection(form, messages, open = form.openImages || refused("description", "difficulty", "categoryData"))
         optionalSection("Versions and credit", versionsAndCreditSummary(data), open = refused(*VERSIONS_AND_CREDIT_PARAMS.toTypedArray()) || sharingRefused) {
-            draftVersionFields(data, supportedVersions)
+            draftVersionFields(data, supportedVersions, messages)
             hr("idea-form__rule")
             draftAuthorFields(data, defaultAuthorName)
             designSourceField(form.sourceUrl)
@@ -222,6 +231,7 @@ private fun FlowContent.aboutItSection(form: DesignForm, messages: FieldMessages
     optionalSection("About it", aboutItSummary(form), open = open) {
         designImageFields(form.ideaId, form.images)
         draftDescriptionField(form.data, messages)
+        draftDupingFields(form.data)
         draftDifficultyField(form.data, messages)
         draftCategorySchemaFields(form.data)
     }
@@ -235,10 +245,11 @@ internal fun aboutItSummary(form: DesignForm): String {
     val parts = listOfNotNull(
         form.images.size.takeIf { it > 0 }?.let { if (it == 1) "1 image" else "$it images" },
         "description".takeIf { !data.description.isNullOrBlank() },
+        dupesPhrase(data.dupesTnt, data.dupesBlocks)?.let { "dupes $it" },
         "difficulty".takeIf { data.difficulty != null },
         links.takeIf { it > 0 }?.let { if (it == 1) "1 link" else "$it links" },
     )
-    return if (parts.isEmpty()) "Image, description, difficulty, links" else parts.joinToString(" · ").replaceFirstChar { it.uppercase() }
+    return if (parts.isEmpty()) "Image, description, duping, difficulty, links" else parts.joinToString(" · ").replaceFirstChar { it.uppercase() }
 }
 
 /**
@@ -246,13 +257,32 @@ internal fun aboutItSummary(form: DesignForm): String {
  * sharing needs is missing, which, in words.
  */
 internal fun saveHint(data: DesignFormData, needsSource: Boolean = false): String {
+    val versions = data.versions
     val missing = listOfNotNull(
-        "the versions it was built for".takeIf { data.versionRange == null },
+        "the versions it was built for".takeIf { versions == null },
+        "a note on what changes between versions".takeIf { versions != null && versions.hasWithChanges && versions.noteOrNull() == null },
         "who made it, or that you don't know".takeIf { data.author == null },
         "a link to where it came from".takeIf { needsSource },
     )
-    return if (missing.isEmpty()) "A saved design is private until you share it."
-    else "To share it later, it needs ${missing.dropLast(1).joinToString(", ").let { if (it.isEmpty()) "" else "$it and " }}${missing.last()}."
+    // Its own sentence, since it has to say which two (MCO-454, board VA3).
+    val overlap = versions?.firstOverlap()?.let { (earlier, later) ->
+        "To share it later, its ranges can't overlap: ${later.rangeWords()} starts inside ${earlier.rangeWords()}."
+    }
+    val needs = if (missing.isEmpty()) null
+        else "To share it later, it needs ${missing.dropLast(1).joinToString(", ").let { if (it.isEmpty()) "" else "$it and " }}${missing.last()}."
+    return listOfNotNull(overlap, needs).joinToString(" ").ifEmpty { "A saved design is private until you share it." }
+}
+
+/** "1.21.3 to the latest", "1.17 to 1.21.4", "up to 1.19": a range as the overlap sentence names it. */
+private fun VersionSpan.rangeWords(): String {
+    val from = from
+    val to = to
+    return when {
+        from != null && to != null -> if (from == to) from.short() else "${from.short()} to ${to.short()}"
+        from != null -> "${from.short()} to the latest"
+        to != null -> "up to ${to.short()}"
+        else -> "every version"
+    }
 }
 
 /**
@@ -285,23 +315,18 @@ private fun FlowContent.optionalSection(
 }
 
 private val VERSIONS_AND_CREDIT_PARAMS =
-    setOf(CreditAnswer.PARAM, CreditAnswer.NAMES_PARAM, "versionRangeType", "versionFrom", "versionTo", SOURCE_PARAM)
+    setOf(CreditAnswer.PARAM, CreditAnswer.NAMES_PARAM, WORKS_IN_PARAM, VERSION_RANGE_PARAM, VERSION_NOTE_PARAM, SOURCE_PARAM)
 
 /**
- * What the "Versions and credit" section holds, readable while it is collapsed (boards F1, F2, F6):
- * "1.21 and later · author unknown", or "All versions · credit not set" on a new design. A credit
- * nobody has given is said to be unset, never guessed (MCO-453, MCO-640).
+ * What the "Versions and credit" section holds, readable while it is collapsed (boards F1, F2, F6,
+ * VA1, VA2): "1.21+, 1.13–1.20.6 with changes · author unknown", or "Versions not chosen · credit
+ * not set" on a new design. Neither is guessed (MCO-453, MCO-640).
  */
-internal fun versionsAndCreditSummary(data: DesignFormData): String =
-    (data.versionRange ?: MinecraftVersionRange.Unbounded).summaryText() + " · " +
-        (data.author?.creditPhrase() ?: "credit not set")
-
-private fun MinecraftVersionRange.summaryText(): String = when (this) {
-    MinecraftVersionRange.Unbounded -> "All versions"
-    is MinecraftVersionRange.LowerBounded -> "${from.short()} and later"
-    is MinecraftVersionRange.UpperBounded -> "${to.short()} and earlier"
-    is MinecraftVersionRange.Bounded -> "${from.short()} to ${to.short()}"
+internal fun versionsAndCreditSummary(data: DesignFormData): String {
+    val versions = when (val v = data.versions) {
+        null -> "Versions not chosen"
+        DesignVersions.All -> "All versions"
+        is DesignVersions.Some -> v.short()
+    }
+    return versions + " · " + (data.author?.creditPhrase() ?: "credit not set")
 }
-
-/** "1.21" rather than "1.21.0", as versions are written everywhere else a player reads them. */
-private fun MinecraftVersion.short(): String = toString().removeSuffix(".0")

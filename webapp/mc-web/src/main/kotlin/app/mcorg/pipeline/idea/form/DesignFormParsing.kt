@@ -1,7 +1,9 @@
 package app.mcorg.pipeline.idea.form
 
 import app.mcorg.domain.model.idea.Author
+import app.mcorg.domain.idea.toParams
 import app.mcorg.domain.model.idea.DesignVersions
+import app.mcorg.domain.model.idea.VersionSpan
 import app.mcorg.domain.model.idea.IdeaCategory
 import app.mcorg.domain.model.idea.IdeaModeKind
 import app.mcorg.domain.model.idea.schema.CategoryField
@@ -55,6 +57,9 @@ private fun buildGroup(group: FormGroup, params: Parameters, selfName: String): 
             params["description"]?.let { put("description", it.trim()) }
             // Blank is "no difficulty" (MCO-447), not a value to decode.
             params["difficulty"]?.takeIf { it.isNotBlank() }?.let { put("difficulty", it) }
+            // Checkboxes: an unticked one is not posted, and unticked is "it doesn't dupe" (MCO-484).
+            put("dupesTnt", params["dupesTnt"] != null)
+            put("dupesBlocks", params["dupesBlocks"] != null)
         }
 
         // An unanswered "Who made it" leaves the key out, so the design keeps no credit rather than
@@ -63,23 +68,12 @@ private fun buildGroup(group: FormGroup, params: Parameters, selfName: String): 
             parseCredit(params, selfName)?.let { put("author", Json.encodeToJsonElement(Author.serializer(), it)) }
         }
 
-        // No range type is no answer, and it stays null rather than becoming "All versions":
-        // a range the author chose is one of the things sharing needs (MCO-640).
-        FormGroup.VERSIONS -> {
-            val rangeType = params["versionRangeType"]?.takeIf { it.isNotBlank() }
-                ?: return JsonObject(emptyMap())
-            val versionFrom = params["versionFrom"]?.let { runCatching { MinecraftVersion.Release.fromString(it) }.getOrNull() }
-            val versionTo = params["versionTo"]?.let { runCatching { MinecraftVersion.Release.fromString(it) }.getOrNull() }
-            val versionRange: MinecraftVersionRange = when (rangeType) {
-                "lowerBounded" -> versionFrom?.let { MinecraftVersionRange.LowerBounded(it) } ?: MinecraftVersionRange.Unbounded
-                "upperBounded" -> versionTo?.let { MinecraftVersionRange.UpperBounded(it) } ?: MinecraftVersionRange.Unbounded
-                "bounded" -> if (versionFrom != null && versionTo != null) MinecraftVersionRange.Bounded(versionFrom, versionTo) else MinecraftVersionRange.Unbounded
-                else -> MinecraftVersionRange.Unbounded
-            }
-            buildJsonObject {
-                put("versions", Json.encodeToJsonElement(DesignVersions.serializer(), DesignVersions.fromRange(versionRange)))
-            }
-        }
+        // Works in (MCO-454, board VA): "all", or "some" with one row per range. Neither pressed is
+        // no answer, and it stays null rather than becoming "All versions": a range the author
+        // chose is one of the things sharing needs (MCO-640).
+        FormGroup.VERSIONS -> parseDesignVersions(params)
+            ?.let { buildJsonObject { put("versions", Json.encodeToJsonElement(DesignVersions.serializer(), it)) } }
+            ?: JsonObject(emptyMap())
 
         FormGroup.MATERIALS -> buildJsonObject {
             val items = params.names()
@@ -277,3 +271,66 @@ private fun extractCategoryValue(field: CategoryField, params: Parameters, param
     }
 }
 
+
+/** The Works in answer's field names (MCO-454). `versionRange[i][from|to|changes]` is one row. */
+internal const val WORKS_IN_PARAM = "worksIn"
+internal const val VERSION_RANGE_PARAM = "versionRange"
+internal const val VERSION_NOTE_PARAM = "versionNote"
+
+/**
+ * One row of Works in, as posted. The index is positional only, like a production mode's: rows are
+ * added and removed in the page, so gaps are normal and nothing may reference it.
+ */
+internal data class PostedVersionRange(val index: String, val from: String, val to: String, val withChanges: Boolean)
+
+internal fun postedVersionRanges(params: Parameters): List<PostedVersionRange> =
+    params.names()
+        .filter { it.startsWith("$VERSION_RANGE_PARAM[") }
+        .map { it.removePrefix("$VERSION_RANGE_PARAM[").substringBefore("]") }
+        .distinct()
+        .sortedWith(compareBy({ it.toIntOrNull() ?: Int.MAX_VALUE }, { it }))
+        .map { i ->
+            PostedVersionRange(
+                index = i,
+                from = params["$VERSION_RANGE_PARAM[$i][from]"]?.trim().orEmpty(),
+                to = params["$VERSION_RANGE_PARAM[$i][to]"]?.trim().orEmpty(),
+                withChanges = params["$VERSION_RANGE_PARAM[$i][changes]"] == "changes",
+            )
+        }
+
+/**
+ * Works in as [DesignVersions], or null when it is not answered. "some" with no row that names a
+ * version is not an answer either. A row that names no version at all is dropped; a version that
+ * will not read is [ValidateDesignFormStep]'s to refuse, never a range widened to all versions.
+ */
+internal fun parseDesignVersions(params: Parameters): DesignVersions? = when (params[WORKS_IN_PARAM]) {
+    "all" -> DesignVersions.All
+    "some" -> {
+        val ranges = postedVersionRanges(params).mapNotNull { row ->
+            if (row.from.isEmpty() && row.to.isEmpty()) return@mapNotNull null
+            val from = row.from.takeIf { it.isNotEmpty() }?.let { runCatching { MinecraftVersion.Release.fromString(it) }.getOrNull() ?: return@mapNotNull null }
+            val to = row.to.takeIf { it.isNotEmpty() }?.let { runCatching { MinecraftVersion.Release.fromString(it) }.getOrNull() ?: return@mapNotNull null }
+            VersionSpan(from = from, to = to, withChanges = row.withChanges)
+        }
+        val note = params[VERSION_NOTE_PARAM]?.trim()?.takeIf { it.isNotEmpty() }
+        if (ranges.isEmpty()) null else DesignVersions.Some(ranges, note)
+    }
+    else -> null
+}
+
+/**
+ * [params] with `versionRangeType` / `versionFrom` / `versionTo` set to the widest range Works in
+ * answers (MCO-454), for the validators that scope item lookups by them. Material and output ids
+ * are checked against every version the design claims, with or without changes.
+ */
+internal fun Parameters.scopedToWorksIn(): Parameters {
+    val (type, from, to) = (parseDesignVersions(this)?.widest() ?: MinecraftVersionRange.Unbounded).toParams()
+    return Parameters.build {
+        this@scopedToWorksIn.forEach { name, values ->
+            if (name !in setOf("versionRangeType", "versionFrom", "versionTo")) appendAll(name, values)
+        }
+        append("versionRangeType", type)
+        append("versionFrom", from)
+        append("versionTo", to)
+    }
+}

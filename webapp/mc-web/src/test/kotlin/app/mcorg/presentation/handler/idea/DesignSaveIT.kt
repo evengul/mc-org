@@ -78,7 +78,50 @@ class DesignSaveIT : WithUser() {
         assertEquals(1, Regex("<form").findAll(body).count(), "a nested form orphans the submit button")
         // Nothing is answered for the author: no difficulty and no version range are picked.
         assertTrue(Regex("""<option value="" selected[^>]*>Not set</option>""").containsMatchIn(body), "difficulty starts as Not set")
-        assertTrue(Regex("""<option value=""[^>]*selected[^>]*>Not chosen yet""").containsMatchIn(body), "no version range is chosen")
+        assertTrue(!Regex("""name="worksIn"[^>]*checked""").containsMatchIn(body), "neither All nor Some versions is pressed (VA1)")
+    }
+
+    /** MCO-454 and MCO-484: ranges, their qualifiers, the note and the duping boxes, saved and drawn again. */
+    @Test
+    fun `Works in ranges, the note and duping are saved and drawn back on the form`() = testApplication {
+        val author = createExtraUser()
+        val client = app()
+        val response = client.submitForm(
+            url = "/designs/create",
+            formParameters = form(
+                "name" to "Piglin farm", "category" to "FARM",
+                "worksIn" to "some",
+                "versionRange[0][from]" to "1.21.0", "versionRange[0][to]" to "", "versionRange[0][changes]" to "published",
+                "versionRange[1][from]" to "1.13.0", "versionRange[1][to]" to "1.20.6", "versionRange[1][changes]" to "changes",
+                "versionNote" to "Before 1.21 there is no crafter.",
+                "dupesBlocks" to "on",
+            ),
+        ) { addAuthCookie(this, author); htmx() }
+
+        assertEquals(HttpStatusCode.OK, response.status)
+        val ideaId = Regex("""^/designs/(\d+)$""").find(response.headers["HX-Redirect"].orEmpty())?.groupValues?.get(1)?.toInt()
+        assertNotNull(ideaId)
+        val stored = idea(ideaId)
+        assertEquals(
+            DesignVersions.Some(
+                listOf(
+                    VersionSpan(MinecraftVersion.Release(1, 21, 0), null),
+                    VersionSpan(MinecraftVersion.Release(1, 13, 0), MinecraftVersion.Release(1, 20, 6), withChanges = true),
+                ),
+                note = "Before 1.21 there is no crafter.",
+            ),
+            stored.worksIn,
+        )
+        assertTrue(stored.dupesBlocks)
+        assertTrue(!stored.dupesTnt)
+
+        val formPage = client.get("/designs/$ideaId/edit") { addAuthCookie(this, author) }.bodyAsText()
+        assertTrue(Regex("""name="worksIn"[^>]*value="some"[^>]*checked|name="worksIn"[^>]*checked[^>]*value="some"""").containsMatchIn(formPage))
+        assertTrue(Regex("""name="versionRange\[1]\[changes]"[^>]*value="changes"[^>]*checked""").containsMatchIn(formPage))
+        assertContains(formPage, "1.21+, 1.13–1.20.6 with changes · credit not set")
+        assertContains(formPage, ">Before 1.21 there is no crafter.<")
+        assertTrue(Regex("""name="dupesBlocks"[^>]*checked""").containsMatchIn(formPage))
+        assertContains(formPage, "Older, items not checked")
     }
 
     @Test
@@ -499,7 +542,7 @@ class DesignSaveIT : WithUser() {
         val fields = linkedMapOf(
             "name" to "Complete farm",
             "category" to "FARM",
-            "versionRangeType" to "unbounded",
+            "worksIn" to "all",
             "credit" to "other",
             "creditNames" to "Mossbottom",
             "itemRequirements[minecraft:stone]" to "64",

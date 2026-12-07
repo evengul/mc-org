@@ -50,8 +50,11 @@ data class DesignFormData(
     /** What the design produces, by mode (MCO-412). Absent for anything that produces nothing. */
     val productionModes: List<DesignFormProductionMode>? = null,
     val categoryData: Map<String, CategoryValue>? = null,
+    /** What it copies (MCO-484). Unticked is "it doesn't", so these are never unanswered. */
+    val dupesTnt: Boolean = false,
+    val dupesBlocks: Boolean = false,
 ) {
-    /** One range spanning [versions], which item search is scoped to. */
+    /** One range spanning [versions], which item search and the category fields are scoped to. */
     val versionRange: MinecraftVersionRange?
         get() = versions?.widest()
 
@@ -94,5 +97,7 @@ data class DesignFormData(
             )
         },
         categoryData = categoryData.orEmpty(),
+        dupesTnt = dupesTnt,
+        dupesBlocks = dupesBlocks,
     )
 }

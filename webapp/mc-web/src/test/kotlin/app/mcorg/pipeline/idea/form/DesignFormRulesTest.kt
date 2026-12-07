@@ -10,7 +10,8 @@ import app.mcorg.domain.model.idea.IdeaCategory
 import app.mcorg.domain.model.idea.IdeaDifficulty
 import app.mcorg.domain.model.idea.IdeaModeKind
 import app.mcorg.domain.model.idea.schema.CategoryValue
-import app.mcorg.domain.model.minecraft.MinecraftVersionRange
+import app.mcorg.domain.model.idea.VersionSpan
+import app.mcorg.domain.model.minecraft.MinecraftVersion
 import app.mcorg.pipeline.Result
 import io.ktor.http.Parameters
 import io.ktor.http.parametersOf
@@ -60,24 +61,101 @@ class DesignFormRulesTest {
     }
 
     @Test
-    fun `no version range type is no range, not All versions`() {
-        assertNull(parseDesignForm(params("name" to "Iron farm")).versionRange)
-        assertNull(parseDesignForm(params("versionRangeType" to "")).versionRange)
-        assertEquals(emptyList(), errors("name" to "Iron farm", "category" to "FARM", "versionRangeType" to ""))
+    fun `no Works in answer is no range, not All versions`() {
+        assertNull(parseDesignForm(params("name" to "Iron farm")).versions)
+        assertNull(parseDesignForm(params("worksIn" to "")).versions)
+        assertEquals(emptyList(), errors("name" to "Iron farm", "category" to "FARM", "worksIn" to ""))
     }
 
     @Test
     fun `All versions is kept when it is chosen`() {
+        assertEquals(DesignVersions.All, parseDesignForm(params("worksIn" to "all")).versions)
+    }
+
+    private fun v(s: String) = MinecraftVersion.fromString(s)
+
+    /** MCO-454, board VA2: two ranges, one with changes, below Seam's data, and the note. */
+    @Test
+    fun `Some versions parses each row, its qualifier and the note`() {
+        val versions = parseDesignForm(
+            params(
+                "worksIn" to "some",
+                "versionRange[0][from]" to "1.21.0",
+                "versionRange[0][to]" to "",
+                "versionRange[0][changes]" to "published",
+                "versionRange[3][from]" to "1.13.0",
+                "versionRange[3][to]" to "1.20.6",
+                "versionRange[3][changes]" to "changes",
+                "versionNote" to "  Before 1.21 there is no crafter.  ",
+            )
+        ).versions
         assertEquals(
-            MinecraftVersionRange.Unbounded,
-            parseDesignForm(params("versionRangeType" to "unbounded")).versionRange,
+            DesignVersions.Some(
+                listOf(VersionSpan(v("1.21"), null), VersionSpan(v("1.13"), v("1.20.6"), withChanges = true)),
+                note = "Before 1.21 there is no crafter.",
+            ),
+            versions,
         )
     }
 
     @Test
-    fun `a chosen range that is malformed is refused`() {
-        val refused = errors("name" to "Iron farm", "category" to "FARM", "versionRangeType" to "lowerBounded")
-        assertEquals(listOf("versionFrom"), refused.map { it.parameterName })
+    fun `Some versions with no row that names a version is no answer`() {
+        assertNull(parseDesignForm(params("worksIn" to "some", "versionRange[0][from]" to "", "versionRange[0][to]" to "")).versions)
+    }
+
+    @Test
+    fun `the rows are ignored while All versions is pressed`() {
+        assertEquals(DesignVersions.All, parseDesignForm(params("worksIn" to "all", "versionRange[0][from]" to "1.21.0")).versions)
+    }
+
+    @Test
+    fun `a range that ends before it starts, or a version that isn't one, is refused and never widened`() {
+        val backwards = errors(
+            "name" to "Iron farm", "category" to "FARM", "worksIn" to "some",
+            "versionRange[0][from]" to "1.21.0", "versionRange[0][to]" to "1.20.0",
+        )
+        assertEquals(listOf("versionRange[0][to]"), backwards.map { it.parameterName })
+
+        val notAVersion = params("worksIn" to "some", "versionRange[0][from]" to "nope")
+        assertEquals(listOf("versionRange[0][from]"), runBlocking {
+            (ValidateDesignFormStep.process(ValidateDesignFormInput(notAVersion, "x")) as Result.Success).value
+        }.filter { it.parameterName.startsWith("versionRange") }.map { it.parameterName })
+        assertNull(parseDesignForm(notAVersion).versions, "never All versions")
+    }
+
+    /** Overlap and a missing note save: sharing asks for them (MCO-454). */
+    @Test
+    fun `overlapping ranges save`() {
+        assertEquals(
+            emptyList(),
+            errors(
+                "name" to "Iron farm", "category" to "FARM", "worksIn" to "some",
+                "versionRange[0][from]" to "1.17.0", "versionRange[0][to]" to "1.21.4",
+                "versionRange[1][from]" to "1.21.3", "versionRange[1][to]" to "",
+                "versionRange[1][changes]" to "changes",
+            ),
+        )
+    }
+
+    @Test
+    fun `item checks are scoped to the widest range Works in claims`() {
+        val scoped = params(
+            "worksIn" to "some",
+            "versionRange[0][from]" to "1.21.0", "versionRange[0][to]" to "",
+            "versionRange[1][from]" to "1.13.0", "versionRange[1][to]" to "1.20.6",
+        ).scopedToWorksIn()
+        assertEquals("lowerBounded", scoped["versionRangeType"])
+        assertEquals("1.13.0", scoped["versionFrom"])
+        assertEquals("unbounded", params("name" to "x").scopedToWorksIn()["versionRangeType"])
+    }
+
+    /** MCO-484, board D1. */
+    @Test
+    fun `the duping boxes are read, and unticked is it doesn't dupe`() {
+        val both = parseDesignForm(params("dupesTnt" to "on", "dupesBlocks" to "on"))
+        assertTrue(both.dupesTnt && both.dupesBlocks)
+        val none = parseDesignForm(params("name" to "x"))
+        assertTrue(!none.dupesTnt && !none.dupesBlocks)
     }
 
     @Test
@@ -269,7 +347,7 @@ class DesignFormRulesTest {
                 "category" to "FARM",
                 "credit" to "other",
                 "creditNames" to "Mossbottom",
-                "versionRangeType" to "unbounded",
+                "worksIn" to "all",
                 "itemRequirements[minecraft:bed]" to "3",
             )
         )
@@ -277,7 +355,7 @@ class DesignFormRulesTest {
         assertEquals(IdeaDifficulty.MID_GAME, data.difficulty)
         assertEquals(IdeaCategory.FARM, data.category)
         assertEquals(Author.SingleAuthor("Mossbottom"), data.author)
-        assertEquals(MinecraftVersionRange.Unbounded, data.versionRange)
+        assertEquals(DesignVersions.All, data.versions)
         assertEquals(mapOf("minecraft:bed" to 3), data.itemRequirements)
     }
 }
