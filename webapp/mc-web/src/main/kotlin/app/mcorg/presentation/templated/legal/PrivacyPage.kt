@@ -153,7 +153,7 @@ private fun FlowContent.whoSees() = legalSection("Who can see what") {
     p { +"Apart from this page and the designs shared with the community, nothing in Seam is visible to someone who is not signed in." }
 }
 
-// MCO-776 (stored_file, documentation/file-storage.md), MCO-780: V2_97_0__file_report.sql, FileReports.kt,
+// MCO-776 (stored_file, documentation/file-storage.md), MCO-780: V2_98_0__file_report.sql, FileReports.kt,
 // ReportFileHandler.kt (contact optional, 200 characters, never logged; no address stored), scrub-fork.sql.
 private fun FlowContent.uploads() = legalSection("Uploads and reporting a file", anchor = "uploads") {
     p {
