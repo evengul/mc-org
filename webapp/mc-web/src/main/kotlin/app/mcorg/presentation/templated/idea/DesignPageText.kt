@@ -84,9 +84,9 @@ internal fun importHintText(versions: DesignVersions?, limitedToShares: Boolean 
 /**
  * The ranges as the fewest spans that cover them: overlapping ranges, and ranges that follow on
  * from one another, are one span. "Follow on" is read from the numbers alone, since the list of
- * releases is not to hand: 1.21.4 then 1.21.5, or 1.20.6 then 1.21. A range ending on a minor
- * release's last patch is the case that reads as a gap when it is not, and it says one more span
- * than it needs to, never one fewer.
+ * releases is not to hand: 1.21.4 then 1.21.5, 1.20.6 then 1.21, or 1.21.11 then 26.1. So a range
+ * that stops short of its line's last patch (1.13 to 1.20.4, then 1.21) reads as one span here and
+ * hides that gap. This is the hint only: the world list beside it uses [DesignVersions.fit].
  */
 private fun mergeTouching(ranges: List<VersionSpan>): List<VersionSpan> {
     val sorted = ranges.sortedWith(compareBy(nullsFirst(DesignVersions.versionOrder)) { it.from })
