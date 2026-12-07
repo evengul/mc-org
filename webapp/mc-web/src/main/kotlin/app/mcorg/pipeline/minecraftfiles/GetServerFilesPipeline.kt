@@ -548,8 +548,8 @@ data object GetServerFileStep : Step<ResolvedServerJar, AppFailure, Path> {
                 withContext(Dispatchers.IO) {
                     val tempFile = Files.createTempFile("server-${input.version}", ".jar")
                     try {
-                        // SHA-1 is not a choice made here, and CodeQL's "use SHA-256 instead"
-                        // (alert 18) cannot be acted on: the digest we are checking against is
+                        // SHA-1 is not a choice made here, and "use SHA-256 instead" cannot be
+                        // acted on: the digest we are checking against is
                         // Mojang's, and their version manifest publishes only `sha1`. Verified
                         // against the live manifest — `downloads.server` carries exactly
                         // {sha1, size, url}, with no sha256 anywhere in the document. Hashing with

@@ -8,12 +8,6 @@ updates:
     schedule:
       interval: monthly
     open-pull-requests-limit: 10
-    ignore:
-      # Kotlin is deliberately held at the latest CodeQL-analysable 2.3.x (see the
-      # rationale in webapp/mc-bom/pom.xml). 2.4.x breaks CodeQL's Kotlin extractor
-      # (github/codeql#21938). Drop this ignore once CodeQL supports 2.4.x.
-      - dependency-name: "org.jetbrains.kotlin:*"
-        versions: [ ">=2.4.0" ]
     # Versions are centralised in mc-bom (libraries) and webapp/pom.xml (build-plugin
     # versions), so nearly every bump edits one of the same two files — separate PRs
     # conflict with each other as soon as the first one merges. So every minor and patch
