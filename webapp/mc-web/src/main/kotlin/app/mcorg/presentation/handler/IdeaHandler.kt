@@ -9,10 +9,7 @@ import app.mcorg.pipeline.idea.form.handleCreateDesign
 import app.mcorg.pipeline.idea.form.handleGetEditDesignForm
 import app.mcorg.pipeline.idea.form.handleGetNewDesignForm
 import app.mcorg.pipeline.idea.form.handleUpdateDesign
-import app.mcorg.pipeline.idea.handleClearCategoryFilters
-import app.mcorg.pipeline.idea.handleGetCategoryFilters
 import app.mcorg.pipeline.idea.handleGetIdeas
-import app.mcorg.pipeline.idea.handleSearchIdeas
 import app.mcorg.pipeline.idea.single.handleCreateIdeaComment
 import app.mcorg.pipeline.idea.single.handleDeleteIdea
 import app.mcorg.pipeline.idea.single.handleDeleteIdeaComment
@@ -48,19 +45,6 @@ class IdeaHandler {
         route("/designs") {
             get {
                 call.handleGetIdeas()
-            }
-
-            get("/search") {
-                call.handleSearchIdeas()
-            }
-
-            route("/filters") {
-                get("/clear") {
-                    call.handleClearCategoryFilters()
-                }
-                get("/{category}") {
-                    call.handleGetCategoryFilters()
-                }
             }
 
             // Open to every signed-in user (MCO-291): a new design is private, and gating creation is

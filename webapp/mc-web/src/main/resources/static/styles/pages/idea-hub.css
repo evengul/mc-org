@@ -2,239 +2,240 @@
    IDEA HUB — List page + Detail page
    ========================================================================== */
 
-/* --- Page layout --- */
+/* --- Designs page (MCO-643) ---
+   Two shelves of ruled rows, not boxed cards (a column of identical cards is an AI tell, MCO-659).
+   Desktop sets the rows three across; the rule stays on each row's top edge. */
 
-.ideas-layout {
-    display: grid;
-    grid-template-columns: 280px 1fr;
+.designs {
+    display: flex;
+    flex-direction: column;
     gap: var(--space-6);
-    align-items: start;
     margin-top: var(--space-5);
 }
 
-/* --- Filter sidebar --- */
-
-.ideas-filter-panel {
-    background: var(--bg-surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    padding: var(--space-4);
+.designs-results {
     display: flex;
     flex-direction: column;
-    gap: var(--space-4);
+    gap: var(--space-6);
 }
 
-.ideas-filter__header {
+.designs-toolbar {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
+    flex-direction: column;
     gap: var(--space-3);
 }
 
-.ideas-filter__title {
-    font-family: var(--font-ui);
-    font-size: var(--text-base);
-    font-weight: 600;
-    color: var(--text-primary);
-    margin: 0;
-}
-
-.ideas-filter__group {
+.designs-toolbar__search {
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
 }
 
-.ideas-filter__label {
-    font-family: var(--font-ui);
-    font-size: var(--text-label);
-    font-weight: 500;
-    color: var(--text-muted);
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    margin: 0;
-}
-
-.ideas-filter__input {
-    width: 100%;
-}
-
-.ideas-filter__options {
+/* Category: radios drawn as buttons with --radius, never pills. Pressed is lapis, the system's
+   active state, as an outline with bold text rather than a fill: the solid lapis on this page is
+   "+ New design", and two solid blocks would not say which one acts. Weight marks it too, so the
+   state is never colour alone. */
+.designs-category {
     display: flex;
-    flex-direction: column;
-    gap: var(--space-1);
-}
-
-.ideas-filter__radio-label,
-.ideas-filter__checkbox-label {
-    display: flex;
-    align-items: center;
+    flex-wrap: wrap;
     gap: var(--space-2);
-    font-family: var(--font-body);
-    font-size: var(--text-sm);
-    color: var(--text-primary);
-    cursor: pointer;
-}
-
-.ideas-filter__radio,
-.ideas-filter__checkbox {
-    accent-color: var(--accent);
-    width: 14px;
-    height: 14px;
-    flex-shrink: 0;
-}
-
-.ideas-filter__help {
-    font-family: var(--font-body);
-    font-size: var(--text-xs);
-    color: var(--text-muted);
-}
-
-.ideas-filter__range-sep {
-    font-family: var(--font-body);
-    font-size: var(--text-sm);
-    color: var(--text-muted);
-    align-self: center;
-}
-
-/* Hide mobile-only elements on desktop */
-.ideas-filter-toggle,
-.ideas-filter-backdrop,
-.ideas-filter-close {
-    display: none;
-}
-
-/* --- Card grid --- */
-
-.ideas-card-grid {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-3);
-}
-
-/* --- Idea card --- */
-
-.idea-card {
-    display: block;
-    background: var(--bg-surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    padding: var(--space-4);
-    text-decoration: none;
-    color: inherit;
-    transition: border-color 0.15s ease, background 0.15s ease;
-}
-
-.idea-card:hover {
-    border-color: var(--border-strong);
-    background: var(--bg-raised);
-}
-
-.idea-card__header {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: var(--space-3);
-    margin-bottom: var(--space-2);
-}
-
-.idea-card__name {
-    font-family: var(--font-ui);
-    font-size: var(--text-base);
-    font-weight: 600;
-    color: var(--text-primary);
     margin: 0;
+    padding: 0;
+    border: 0;
     min-width: 0;
 }
 
-.idea-card__meta {
+.designs-category__option {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+    padding: 0 var(--space-3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--bg-surface);
+    color: var(--text-primary);
     font-family: var(--font-ui);
-    font-size: var(--text-xs);
-    color: var(--text-muted);
-    margin: 0 0 var(--space-2) 0;
+    font-size: var(--text-sm);
+    cursor: pointer;
 }
 
-.idea-card__description {
-    font-family: var(--font-body);
+.designs-category__option:hover {
+    border-color: var(--border-strong);
+}
+
+.designs-category__option:has(input:checked) {
+    border-color: var(--accent);
+    box-shadow: inset 0 0 0 1px var(--accent);
+    background: var(--bg-raised);
+    color: var(--accent);
+    font-weight: 600;
+}
+
+.designs-category__option:has(input:focus-visible) {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+.designs-category__count {
+    color: var(--text-muted);
+    font-weight: 400;
+}
+
+.designs-shelf {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+.designs-shelf__heading {
+    margin: 0;
+    font-family: var(--font-ui);
+    font-size: var(--text-base);
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+.designs-shelf__count {
+    color: var(--text-muted);
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+}
+
+.designs-shelf__empty,
+.designs-search__count {
+    margin: 0;
     font-size: var(--text-sm);
     color: var(--text-muted);
-    margin: 0 0 var(--space-3) 0;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
 }
 
-.idea-card__footer {
+.designs-shelf__more {
+    align-self: flex-start;
+}
+
+.designs-search__summary {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: var(--space-3);
-}
-
-.idea-card__badges {
-    display: flex;
-    gap: var(--space-2);
     flex-wrap: wrap;
 }
 
-.idea-card__stats {
+.design-rows {
     display: flex;
-    gap: var(--space-3);
-    flex-shrink: 0;
+    flex-direction: column;
 }
 
-.idea-card__stat {
+.design-row {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 14px 0;
+    border-top: 1px solid var(--border);
+    color: var(--text-primary);
+    text-decoration: none;
+}
+
+.design-rows > .design-row:last-child {
+    border-bottom: 1px solid var(--border);
+}
+
+.design-row:hover .design-row__name {
+    color: var(--accent);
+}
+
+.design-row__head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-3);
+}
+
+.design-row__name {
+    font-family: var(--font-ui);
+    font-size: var(--text-base);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.design-row__vis,
+.design-row__meta {
     font-family: var(--font-ui);
     font-size: var(--text-xs);
     color: var(--text-muted);
+}
+
+.design-row__vis {
+    flex: 0 0 auto;
+}
+
+.design-row__makes {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-2);
+    font-size: var(--text-sm);
+}
+
+.design-row__makes-label,
+.design-row__more,
+.design-row__size {
+    color: var(--text-muted);
+    font-size: var(--text-sm);
+}
+
+.design-row__outputs {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-width: 0;
+}
+
+.design-row__output {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0 var(--space-2);
+}
+
+.design-row__rate {
+    font-family: var(--font-ui);
+    font-variant-numeric: tabular-nums;
+}
+
+@media (min-width: 768px) {
+    .designs-toolbar {
+        flex-direction: row;
+        align-items: flex-end;
+        flex-wrap: wrap;
+        gap: var(--space-4);
+    }
+
+    .designs-toolbar__search {
+        width: 420px;
+        max-width: 100%;
+    }
+
+    .designs-category__option {
+        min-height: 36px;
+    }
+
+    .design-rows {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        column-gap: var(--space-6);
+    }
+
+    .design-rows > .design-row:last-child {
+        border-bottom: 0;
+    }
 }
 
 /* Badges are components/badge.css's. This sheet used to re-declare `.badge` (square corners,
    muted text) and won on this page only because it was linked last; with one bundle that would
    have restyled every badge in the app. What stays is the layout the badge rows here need. */
-.idea-card__header .badge,
-.idea-card__badges .badge,
 .idea-detail__badges .badge {
     white-space: nowrap;
     flex-shrink: 0;
-}
-
-/* The empty state used to be defined here, which is why it only looked right on this page.
-   It is components/empty-state.css's now — link that instead of redefining it. */
-
-/* --- Pagination --- */
-
-.ideas-pagination {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    margin-top: var(--space-5);
-    flex-wrap: wrap;
-}
-
-.ideas-pagination__page {
-    font-family: var(--font-ui);
-    font-size: var(--text-sm);
-    color: var(--text-muted);
-    text-decoration: none;
-    padding: 4px 8px;
-    border-radius: var(--radius);
-    border: 1px solid var(--border);
-    cursor: pointer;
-    transition: background 0.15s ease, color 0.15s ease;
-}
-
-a.ideas-pagination__page:hover {
-    background: var(--bg-raised);
-    color: var(--text-primary);
-}
-
-.ideas-pagination__page--current {
-    background: var(--accent);
-    color: var(--on-accent);
-    border-color: var(--accent);
-    cursor: default;
 }
 
 /* ==========================================================================
@@ -670,56 +671,6 @@ a.ideas-pagination__page:hover {
    ========================================================================== */
 
 @media (max-width: 767px) {
-    .ideas-layout {
-        grid-template-columns: 1fr;
-        gap: var(--space-4);
-    }
-
-    /* Show mobile toggle, hide sidebar inline */
-    .ideas-filter-toggle {
-        display: flex;
-        margin-bottom: var(--space-3);
-    }
-
-    .ideas-filter-panel {
-        position: fixed;
-        top: 0;
-        left: 0;
-        width: 100%;
-        height: 100%;
-        overflow-y: auto;
-        z-index: 200;
-        border-radius: 0;
-        transform: translateX(-100%);
-        transition: transform 0.2s ease;
-    }
-
-    .ideas-filter-panel.ideas-filter-panel--open {
-        transform: translateX(0);
-    }
-
-    .ideas-filter-backdrop {
-        display: block;
-        position: fixed;
-        inset: 0;
-        background: rgba(0, 0, 0, 0.6);
-        z-index: 199;
-        opacity: 0;
-        pointer-events: none;
-        transition: opacity 0.2s ease;
-    }
-
-    .ideas-filter-backdrop.ideas-filter-backdrop--open {
-        opacity: 1;
-        pointer-events: auto;
-    }
-
-    .ideas-filter-close {
-        display: flex;
-        justify-content: flex-end;
-        margin-bottom: var(--space-3);
-    }
-
     .idea-ratings-layout {
         flex-direction: column;
         gap: var(--space-4);

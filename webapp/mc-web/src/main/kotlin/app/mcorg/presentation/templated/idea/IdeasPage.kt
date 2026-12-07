@@ -1,23 +1,36 @@
 package app.mcorg.presentation.templated.idea
 
-import app.mcorg.presentation.templated.dsl.pageHeading
-import app.mcorg.presentation.templated.dsl.ghostButton
-import app.mcorg.presentation.templated.dsl.linkButton
-import app.mcorg.presentation.templated.dsl.ButtonVariant
-import app.mcorg.domain.model.idea.Idea
 import app.mcorg.domain.model.user.TokenProfile
-import app.mcorg.pipeline.idea.IdeaSearchFilters
-import app.mcorg.pipeline.idea.PaginatedResult
+import app.mcorg.pipeline.idea.DesignFilters
+import app.mcorg.pipeline.idea.DesignLibraryView
+import app.mcorg.presentation.hxGet
+import app.mcorg.presentation.hxSwap
+import app.mcorg.presentation.hxTarget
+import app.mcorg.presentation.hxTrigger
+import app.mcorg.presentation.templated.dsl.ButtonVariant
 import app.mcorg.presentation.templated.dsl.Link
 import app.mcorg.presentation.templated.dsl.appHeader
 import app.mcorg.presentation.templated.dsl.container
+import app.mcorg.presentation.templated.dsl.linkButton
+import app.mcorg.presentation.templated.dsl.pageHeading
 import app.mcorg.presentation.templated.dsl.pageShell
+import app.mcorg.presentation.templated.utils.label
 import kotlinx.html.*
 
+/** The part htmx swaps when the search or the category changes, selected out of the page it fetches. */
+const val DESIGNS_RESULTS_ID = "designs-results"
+
+/**
+ * The designs page (MCO-643, direction A of the MCO-613 round, redrawn in MCO-743): your shelf
+ * above the community's, search by name or by what a design makes, and category buttons.
+ *
+ * Search and category are one GET form, so the URL carries both and reload and back keep them.
+ * htmx swaps only the results and pushes the URL; without it the form still submits on Enter.
+ */
 fun ideasPage(
     user: TokenProfile,
-    result: PaginatedResult<Idea>,
-    filters: IdeaSearchFilters = IdeaSearchFilters()
+    view: DesignLibraryView,
+    filters: DesignFilters,
 ): String = pageShell(
     pageTitle = "Designs",
     user = user,
@@ -28,55 +41,79 @@ fun ideasPage(
     main {
         container {
             // Open to everyone (MCO-291): creating a design is unprivileged and the result is
-            // private, so the entry point must not be gated on the publishing role. "New" rather
-            // than "Submit" — this no longer puts anything in front of the community.
-            //
-            // Sits above the layout grid, not inside it: as a grid child it landed in the second
-            // row *under* the filter sidebar, which was tolerable when only creators saw it and is
-            // not now that it is every user's way in.
+            // private, so the entry point is not gated on the publishing role. Primary, as the
+            // roadmap's "+ New project": it is the page's one action, and the only lapis on it.
             pageHeading(title = "Designs", titleInHeader = true) {
-                linkButton(ButtonVariant.PRIMARY) {
-                    href = "${Link.Ideas.to}/create"
-                    +"New design"
+                linkButton(ButtonVariant.PRIMARY, href = "${Link.Ideas.to}/create") {
+                    +"+ New design"
                 }
             }
 
-            div("ideas-layout") {
-                // Mobile: filter toggle button (hidden on desktop)
-                ghostButton(classes = "ideas-filter-toggle") {
-                    attributes["aria-controls"] = "ideas-filter-panel"
-                    attributes["onclick"] =
-                        "document.getElementById('ideas-filter-panel').classList.toggle('ideas-filter-panel--open'); document.getElementById('ideas-filter-backdrop').classList.toggle('ideas-filter-backdrop--open')"
-                    +"Filters"
+            div("designs") {
+                // One design or none is nothing to search; frames 1 and 2 draw no toolbar. A URL
+                // that already filters keeps it, so the way back out is on the page.
+                if (view.total > 1 || filters.query != null || filters.category != null) {
+                    designsToolbar(view, filters)
                 }
-
-                // Mobile: backdrop for filter overlay
-                div("ideas-filter-backdrop") {
-                    id = "ideas-filter-backdrop"
-                    attributes["onclick"] =
-                        "document.getElementById('ideas-filter-panel').classList.remove('ideas-filter-panel--open'); this.classList.remove('ideas-filter-backdrop--open')"
-                }
-
-                // Filter sidebar
-                aside("ideas-filter-panel") {
-                    id = "ideas-filter-panel"
-                    // Mobile close button
-                    div("ideas-filter-close") {
-                        ghostButton(small = true) {
-                            attributes["onclick"] =
-                                "document.getElementById('ideas-filter-panel').classList.remove('ideas-filter-panel--open'); document.getElementById('ideas-filter-backdrop').classList.remove('ideas-filter-backdrop--open')"
-                            +"Close"
-                        }
-                    }
-                    ideaFilter(unknownAuthorOnly = filters.unknownAuthorOnly)
-                }
-
-                // Card grid + pagination wrapped in #ideas-list-container
-                div {
-                    id = "ideas-list-container"
-                    ideasListContainerContent(result, filters)
+                div("designs-results") {
+                    id = DESIGNS_RESULTS_ID
+                    designsResults(view, filters)
                 }
             }
         }
+    }
+}
+
+private fun FlowContent.designsToolbar(view: DesignLibraryView, filters: DesignFilters) {
+    form(action = Link.Ideas.to, method = FormMethod.get, classes = "designs-toolbar") {
+        id = "designs-filter"
+        hxGet(Link.Ideas.to)
+        hxTarget("#$DESIGNS_RESULTS_ID")
+        hxSwap("outerHTML")
+        // The server answers with the whole page and htmx takes the results out of it, so the
+        // address it pushes is the page's own and nothing reads htmx's request headers (whose
+        // format htmx 4 changed: HX-Target became "div#id").
+        attributes["hx-select"] = "#$DESIGNS_RESULTS_ID"
+        attributes["hx-push-url"] = "true"
+        // `search` is the clear button inside a search field; it fires no `input` in every browser.
+        hxTrigger("input changed delay:300ms from:#designs-query, search from:#designs-query, change from:.designs-category__input, submit")
+
+        if (filters.unknownAuthorOnly) {
+            // `?credit=unknown` has no control of its own (MCO-453); carried so searching inside it keeps it.
+            input(type = InputType.hidden, name = "credit") { value = "unknown" }
+        }
+
+        label("designs-toolbar__search") {
+            htmlFor = "designs-query"
+            span("form-label") { +"Search" }
+            input(type = InputType.search, name = "query", classes = "form-control") {
+                id = "designs-query"
+                placeholder = "A name, or an item it makes"
+                attributes["autocomplete"] = "off"
+                filters.query?.let { value = it }
+            }
+        }
+
+        // Radios drawn as buttons: the group keeps its own state between swaps, and the URL gets
+        // `category=` like any other field. The counts are the whole library's, so they never
+        // change under a search and need no swap.
+        fieldSet("designs-category") {
+            legend("visually-hidden") { +"Category" }
+            categoryOption(value = "", text = "All", count = view.total, checked = filters.category == null)
+            view.categories.forEach { (category, count) ->
+                categoryOption(category.name, category.label(), count, filters.category == category)
+            }
+        }
+    }
+}
+
+private fun FIELDSET.categoryOption(value: String, text: String, count: Int, checked: Boolean) {
+    label("designs-category__option") {
+        input(type = InputType.radio, name = "category", classes = "designs-category__input visually-hidden") {
+            this.value = value
+            this.checked = checked
+        }
+        +"$text "
+        span("designs-category__count") { +count.toString() }
     }
 }

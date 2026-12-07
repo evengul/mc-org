@@ -15,7 +15,7 @@ fun ideaVisibilityOf(stored: String): IdeaVisibility =
 /**
  * The visibility half of what the idea route checks: IdeaVisibilityPlugin applies this, after
  * IdeaParamPlugin has refused an inactive idea. Listings filter on the same rule in SQL
- * (GetIdeaProducersStep, IdeaSqlBuilder), without the superadmin bypass.
+ * (GetIdeaProducersStep, GetDesignSummariesStep), without the superadmin bypass.
  */
 fun IdeaVisibility.isVisibleTo(viewer: TokenProfile, createdBy: Int): Boolean =
     this == IdeaVisibility.PUBLIC || createdBy == viewer.id || viewer.isSuperAdmin
