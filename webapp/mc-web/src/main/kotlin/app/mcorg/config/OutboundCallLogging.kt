@@ -39,7 +39,9 @@ private val logger = LoggerFactory.getLogger("app.mcorg.http.outbound")
  * One line per outbound attempt (MCO-637), so the five sequential sign-in calls show where the
  * time went, and a call that only succeeded on its third try is no longer invisible:
  *
- * `outbound client=api method=POST host=user.auth.xboxlive.com path=/user/authenticate status=200 ms=412 attempt=1 bytes=1234 call=<id>`
+ * `outbound client=api method=POST host=user.auth.xboxlive.com path=/user/authenticate status=200 ms=412 attempt=1 call=<id> bytes=1234`
+ *
+ * A failed attempt has `error=<exception class>` in place of `status`, and no `bytes`.
  *
  * Ours rather than Ktor's `Logging` plugin, which logs full URLs with query strings at every
  * useful level, `Authorization` at HEADERS, and no duration.
@@ -68,7 +70,11 @@ val OutboundCallLogging = createClientPlugin("SeamOutboundCallLogging", ::Outbou
             logger.info("$prefix status=${call.response.status.value} ms=${elapsed()}$suffix bytes=$bytes")
             call
         } catch (e: CancellationException) {
-            // Shutdown or a cancelled caller, not an upstream failure (see OutboundHttp's lifecycle note).
+            // HttpTimeout sits outside this hook and ends a slow attempt by cancelling it, so the
+            // slowest calls arrive here, not below: name what caused the cancellation. Still rethrown
+            // as is: shutdown and a cancelled caller are not upstream failures (OutboundHttp's
+            // lifecycle note), and HttpTimeout turns it into HttpRequestTimeoutException further out.
+            logger.info("$prefix error=${cancellationCause(e)} ms=${elapsed()}$suffix")
             throw e
         } catch (e: Throwable) {
             logger.info("$prefix error=${e::class.java.simpleName} ms=${elapsed()}$suffix")
@@ -76,6 +82,14 @@ val OutboundCallLogging = createClientPlugin("SeamOutboundCallLogging", ::Outbou
         }
     }
 }
+
+/** The class of the first cause that is not itself a cancellation, else `Cancelled`. Class only (rule 1). */
+private fun cancellationCause(e: CancellationException): String =
+    generateSequence<Throwable>(e) { it.cause }
+        .take(8)
+        .firstOrNull { it !is CancellationException }
+        ?.let { it::class.java.simpleName }
+        ?: "Cancelled"
 
 internal fun outboundLinePrefix(client: String, request: HttpRequestBuilder): String = buildString {
     append("outbound client=").append(client)

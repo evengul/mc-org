@@ -10,6 +10,8 @@ import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockEngineConfig
 import io.ktor.client.engine.mock.MockRequestHandleScope
 import io.ktor.client.engine.mock.respond
+import io.ktor.client.plugins.HttpRequestTimeoutException
+import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.request.HttpRequestData
 import io.ktor.client.request.HttpResponseData
 import io.ktor.client.request.get
@@ -20,6 +22,7 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
@@ -142,6 +145,24 @@ class OutboundCallLoggingTest {
         val line = outboundLines().single()
         assertTrue(" error=ConnectException ms=" in line, line)
         assertFalse(secret in allText(), allText())
+    }
+
+    @Test
+    fun `a request timeout still leaves a line`() {
+        // The slowest calls are the ones this line exists for. HttpTimeout sits outside the Send
+        // hook, so how its timeout reaches the hook decides whether they are logged at all.
+        val slow = client({
+            install(HttpTimeout) { requestTimeoutMillis = 100 }
+            install(OutboundCallLogging) { client = API_CLIENT }
+        }) {
+            delay(5_000)
+            respond("", HttpStatusCode.OK)
+        }
+
+        assertThrows<HttpRequestTimeoutException> { runBlocking { slow.get("https://user.auth.xboxlive.com/user/authenticate") } }
+
+        val line = outboundLines().single()
+        assertTrue(" error=HttpRequestTimeoutException " in line, line)
     }
 
     @Test
