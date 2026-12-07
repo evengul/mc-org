@@ -5,8 +5,8 @@
 # Why this exists: ApiProvider.deserializeJson used to `println(e.message)` on the OAuth token
 # path, and kotlinx-serialization puts the response body — the access token — in that message
 # (MCO-336). `println` bypasses logback entirely, so no level, filter or appender configuration
-# could ever have suppressed it. CodeQL's security-extended suite runs `java/sensitive-log` on
-# every PR and did *not* flag it, so this grep is not redundant with CodeQL.
+# could ever have suppressed it. CodeQL's security-extended suite, which ran on every PR until
+# it was removed, did *not* flag it with `java/sensitive-log` — nothing else catches this.
 #
 # Run locally:  bash webapp/scripts/check-no-stdout.sh
 set -uo pipefail

@@ -82,7 +82,7 @@
 
               Bound to process-test-classes, not the goal's default `initialize`: the goal
               resolves TEST scope, which includes mc-pipeline's test-jar, and a compile-only
-              build (CodeQL's `mvn clean compile`) has not built that jar yet. Running just
+              build (`mvn clean compile`) has not built that jar yet. Running just
               before `test` keeps compile-only builds from resolving test dependencies at all.
             -->
             <plugin>
