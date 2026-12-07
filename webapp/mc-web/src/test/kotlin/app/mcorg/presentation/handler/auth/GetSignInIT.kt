@@ -1,5 +1,7 @@
 package app.mcorg.presentation.handler.auth
 
+import app.mcorg.config.AppConfig
+import app.mcorg.domain.Test as TestEnv
 import app.mcorg.pipeline.auth.commonsteps.CreateTokenStep
 import app.mcorg.pipeline.failure.SignInError
 import app.mcorg.presentation.consts.AUTH_COOKIE
@@ -19,6 +21,7 @@ import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.extension.ExtendWith
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
+import java.net.URLEncoder
 import kotlin.test.assertFalse
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
@@ -140,6 +143,36 @@ class GetSignInIT : WithUser() {
 
         val statuses = (1..SeamRateLimit.SIGN_IN.limit + 5).map { client.get("/auth/sign-in").status }
         assertTrue(statuses.all { it == HttpStatusCode.OK }, "got $statuses")
+    }
+
+    @Test
+    fun `The demo sign-in link encodes the requested username on previews, as it does locally`() {
+        // MCO-437: the Test branch interpolated `username` raw while the Local branch encoded it.
+        val (savedEnv, savedSkip) = AppConfig.env to AppConfig.skipMicrosoftSignIn
+        AppConfig.env = TestEnv
+        AppConfig.skipMicrosoftSignIn = true
+        try {
+            testApplication {
+                routing { route("/auth") { authRouter() } }
+
+                val body = client.get("/auth/sign-in?username=${URLEncoder.encode("a b&redirect_to=//x", "UTF-8")}").bodyAsText()
+
+                assertContains(body, "username=a+b%26redirect_to%3D%2F%2Fx\"")
+            }
+        } finally {
+            AppConfig.env = savedEnv
+            AppConfig.skipMicrosoftSignIn = savedSkip
+        }
+    }
+
+    @Test
+    fun `Starting a Microsoft sign-in is not limited either`() = testApplication {
+        // No database, no outbound call: a random value, a cookie and a redirect.
+        val client = createClient { followRedirects = false }
+        routing { route("/auth") { authRouter() } }
+
+        val statuses = (1..SeamRateLimit.SIGN_IN.limit + 5).map { client.get("/auth/sign-in/microsoft").status }
+        assertTrue(statuses.all { it == HttpStatusCode.Found }, "got $statuses")
     }
 
     @Test

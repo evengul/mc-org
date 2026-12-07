@@ -50,6 +50,9 @@ while the row exists.
 - **The sign-in page and sign-out.** A JWT check and a page — and `AuthPlugin` redirects every
   signed-out request there, so a limit would hit people with several tabs open before it hit anyone
   abusing it.
+- **Starting a Microsoft sign-in** (`GET /auth/sign-in/microsoft`). A random nonce, a cookie and a
+  redirect to Microsoft; nothing is stored and nothing is called. It is the sign-in button's target,
+  so the nonce is minted on the click and not on every render of the page (MCO-437).
 - **Static assets.** Served from memory.
 
 ## Where it runs: the app, because the edge has no rule to spare

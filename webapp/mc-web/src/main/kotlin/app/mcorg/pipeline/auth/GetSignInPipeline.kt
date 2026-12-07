@@ -55,28 +55,47 @@ suspend fun ApplicationCall.handleGetSignIn() {
     }
 }
 
-private fun ApplicationCall.getSignInUrl(redirectPath: String = "/", requestedUsername: String?): String {
-    return if (AppConfig.skipMicrosoftSignIn) {
-        when (AppConfig.env) {
-            Local -> "/auth/oidc/demo-redirect?redirect_to=${URLEncoder.encode(redirectPath, "UTF-8")}${if (requestedUsername != null) "&username=${URLEncoder.encode(requestedUsername, "UTF-8")}" else ""}"
-            Test -> "/auth/oidc/demo-redirect?redirect_to=${URLEncoder.encode(redirectPath, "UTF-8")}&username=${requestedUsername ?: "random"}"
-            Production -> SignOutReason.MISCONFIGURED.url
-        }
-    } else getMicrosoftSignInUrl(redirectPath)
-}
+/**
+ * `GET /auth/sign-in/microsoft`: the sign-in button's target. Mints the OAuth nonce and sends the
+ * browser on to Microsoft.
+ *
+ * The nonce used to be minted while the sign-in page was drawn, as a side effect of building the
+ * button's href (MCO-437). The cookie holds one value, so every later render — a second tab, a
+ * speculative prefetch, an HTMX request `AuthPlugin` bounced to `/auth/sign-in` — replaced it, and
+ * a sign-in already under way at Microsoft came back to `invalid_state`. Minting on the click
+ * means only another *click* can replace it, and that is a second sign-in, which then wins.
+ */
+suspend fun ApplicationCall.handleStartMicrosoftSignIn() {
+    val redirectPath = safeRedirectPath(parameters["redirect_to"], fallback = "/")
+    if (AppConfig.skipMicrosoftSignIn) {
+        // Not a door on this deployment: the sign-in page offers whichever one is.
+        respondRedirect("/auth/sign-in?redirect_to=${encode(redirectPath)}")
+        return
+    }
 
-private fun ApplicationCall.getMicrosoftSignInUrl(redirectPath: String): String {
-    val clientId = AppConfig.microsoftClientId
-    val env = AppConfig.env
-    val host = getHost()
-    val redirectUrl = microsoftRedirectUri(env, host, AppConfig.port)
-
-    // state now carries a nonce alongside the redirect path, with its twin in a short-lived
-    // cookie (MCO-355). The callback requires both and rejects a mismatch before spending the
-    // code, which is what stops an attacker feeding a victim their own authorization code.
+    // state carries a nonce alongside the redirect path, with its twin in a short-lived cookie
+    // (MCO-355). The callback requires both and rejects a mismatch before spending the code, which
+    // is what stops an attacker feeding a victim their own authorization code.
     val nonce = newOAuthNonce()
     response.cookies.setOAuthNonce(nonce)
-    val state = encodeOAuthState(nonce, redirectPath)
+    respondRedirect(microsoftAuthorizeUrl(encodeOAuthState(nonce, redirectPath)))
+}
 
-    return "${AppConfig.microsoftLoginBaseUrl}/consumers/oauth2/v2.0/authorize?response_type=code&scope=openid,XboxLive.signin&client_id=$clientId&redirect_uri=$redirectUrl&state=${URLEncoder.encode(state, "UTF-8")}"
+private fun encode(value: String): String = URLEncoder.encode(value, "UTF-8")
+
+private fun getSignInUrl(redirectPath: String = "/", requestedUsername: String?): String {
+    return if (AppConfig.skipMicrosoftSignIn) {
+        when (AppConfig.env) {
+            Local -> "/auth/oidc/demo-redirect?redirect_to=${encode(redirectPath)}${if (requestedUsername != null) "&username=${encode(requestedUsername)}" else ""}"
+            Test -> "/auth/oidc/demo-redirect?redirect_to=${encode(redirectPath)}&username=${encode(requestedUsername ?: "random")}"
+            Production -> SignOutReason.MISCONFIGURED.url
+        }
+    } else "/auth/sign-in/microsoft?redirect_to=${encode(redirectPath)}"
+}
+
+private fun ApplicationCall.microsoftAuthorizeUrl(state: String): String {
+    val clientId = AppConfig.microsoftClientId
+    val redirectUrl = microsoftRedirectUri(AppConfig.env, getHost(), AppConfig.port)
+
+    return "${AppConfig.microsoftLoginBaseUrl}/consumers/oauth2/v2.0/authorize?response_type=code&scope=openid,XboxLive.signin&client_id=$clientId&redirect_uri=$redirectUrl&state=${encode(state)}"
 }
