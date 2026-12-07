@@ -74,7 +74,7 @@ class Quantity(val count: Long, val stackSize: Int?) {
     }
 }
 
-/** "172 sb", "21 st", "57", "1,234" — for an attribute, an aria-label, or a sentence. */
+/** "172 sb", "21 st", "57", "1,234" — for an attribute or a label. A sentence uses [toProse]. */
 fun QuantityPart.toText(): String = listOfNotNull(formatPlainCount(n), unit).joinToString(" ")
 
 /**
