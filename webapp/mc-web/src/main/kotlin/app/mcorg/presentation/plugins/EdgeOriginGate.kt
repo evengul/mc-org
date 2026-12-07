@@ -24,7 +24,8 @@ const val CF_CONNECTING_IP_HEADER = "CF-Connecting-IP"
 
 // Fly's health checker reaches the machine without passing Cloudflare, so it cannot carry the
 // secret. /test/ping is a constant; /test/ready carries its own secret and its callers come in
-// through the edge like everyone else.
+// through the edge like everyone else. Must hold the path fly.toml checks; PingIT fails if it does
+// not (MCO-432).
 private val UNGATED_PATHS = setOf("/test/ping")
 
 /**

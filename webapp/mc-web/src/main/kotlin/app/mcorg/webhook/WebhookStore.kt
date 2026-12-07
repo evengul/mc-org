@@ -3,6 +3,7 @@ package app.mcorg.webhook
 import app.mcorg.pipeline.DatabaseSteps
 import app.mcorg.pipeline.Result
 import app.mcorg.pipeline.SafeSQL
+import app.mcorg.pipeline.failure.AppFailure
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
@@ -11,9 +12,15 @@ import java.time.Instant
 
 /**
  * All database access for webhook subscriptions and the delivery outbox. Used by
- * [WebhookFanoutConsumer] (enqueue) and [WebhookDeliveryPoller] (drain). Every call swallows and
- * logs database failures, returning a safe default — webhook delivery is best-effort and must never
- * propagate into the event-bus dispatch or the polling loop that drive it.
+ * [WebhookFanoutConsumer] (enqueue) and [WebhookDeliveryPoller] (drain). Every call logs database
+ * failures and never throws — webhook delivery is best-effort and must never propagate into the
+ * event-bus dispatch or the polling loop that drive it.
+ *
+ * Most calls then return a safe default. The two the poll loop paces itself on,
+ * [claimDueDeliveries] and [findNextScheduledDeliveryAt], return the failure instead (MCO-427): an
+ * empty claim and "nothing scheduled" are exactly the answers that are *not* safe to give when the
+ * database is failing. The first made the loop spin on the next due row as fast as the database
+ * would refuse it; the second parked it for 24 hours with rows still due.
  */
 object WebhookStore {
     private val logger = LoggerFactory.getLogger(WebhookStore::class.java)
@@ -97,7 +104,10 @@ object WebhookStore {
      * `SKIP LOCKED` means a second poller racing on the same rows takes the *next* ones instead of
      * blocking behind the first.
      */
-    suspend fun claimDueDeliveries(maxAttempts: Int, limit: Int = 200): List<DueDelivery> {
+    suspend fun claimDueDeliveries(
+        maxAttempts: Int,
+        limit: Int = 200,
+    ): Result<AppFailure.DatabaseError, List<DueDelivery>> {
         val result = DatabaseSteps.query<Unit, List<DueDelivery>>(
             sql = SafeSQL.with(
                 """
@@ -167,7 +177,7 @@ object WebhookStore {
                 }
             },
         ).process(Unit)
-        return result.orEmpty("claimDueDeliveries")
+        return result.logged("claimDueDeliveries")
     }
 
     /**
@@ -325,8 +335,11 @@ object WebhookStore {
      * if the outbox holds no such row. Drives [WebhookDeliveryPoller]'s timed wait: when this is
      * `null` the loop parks on the enqueue signal indefinitely (zero `webhook_deliveries` queries)
      * instead of polling on a fixed heartbeat.
+     *
+     * A failure is returned, not read as `null`: `null` means "park until signalled", which is the
+     * wrong answer when the database simply could not say (MCO-427).
      */
-    suspend fun findNextScheduledDeliveryAt(): Instant? {
+    suspend fun findNextScheduledDeliveryAt(): Result<AppFailure.DatabaseError, Instant?> {
         val result = DatabaseSteps.query<Unit, Instant?>(
             sql = SafeSQL.select(
                 """
@@ -350,13 +363,7 @@ object WebhookStore {
             parameterSetter = { _, _ -> },
             resultMapper = { rs -> if (rs.next()) rs.getTimestamp("next_attempt_at")?.toInstant() else null },
         ).process(Unit)
-        return when (result) {
-            is Result.Success -> result.value
-            is Result.Failure -> {
-                logger.error("Webhook DB op failed: {} ({})", "findNextScheduledDeliveryAt", result.error)
-                null
-            }
-        }
+        return result.logged("findNextScheduledDeliveryAt")
     }
 
     /**
@@ -390,6 +397,8 @@ object WebhookStore {
             emptyList()
         }
     }
+
+    private fun <E, S> Result<E, S>.logged(op: String): Result<E, S> = also { logIfFailed(op) }
 
     private fun Result<*, *>.logIfFailed(op: String) {
         if (this is Result.Failure) logger.error("Webhook DB op failed: {} ({})", op, error)

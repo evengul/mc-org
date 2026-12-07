@@ -299,6 +299,43 @@ compatibility-handling that does not exist. Path-based versioning cannot be igno
 If a future consumer genuinely needs to negotiate, add the field then — it is an additive change,
 which this policy permits.
 
+## Operating the outbox (producer side)
+
+Notes for whoever changes or deploys mc-org's end of this. A receiver can skip this section.
+
+**Rolling back.** An older image cannot be started against a newer schema: `SchemaValidation`
+refuses to boot when an applied migration is missing from the build (MCO-551). So a Fly image
+rollback past V2_59 does not happen, and with it the case MCO-433 was filed for, where a pre-MCO-357
+build scanning only `PENDING` would never see the rows left `IN_FLIGHT`. The case that remains
+is a *forward* deploy of code that stops claiming, such as a revert of the claim logic that keeps
+the migrations. Before shipping that, return any claimed rows to the queue:
+
+```sql
+UPDATE webhook_deliveries SET status = 'PENDING', claimed_at = NULL WHERE status = 'IN_FLIGHT';
+```
+
+Run it after the claiming build has stopped and before the new one starts, or rows stranded at
+`IN_FLIGHT` are never delivered and never pruned. `pruneOldDeliveries` sweeps only `DELIVERED` and
+`FAILED`.
+
+**When the database fails.** The poll loop backs off and never spins (MCO-427). A cycle whose claim
+or wake lookup failed waits 1s, then 2s, 4s and so on up to 5 minutes, with an ERROR line for each
+query that failed (two per cycle while the database is down). A healthy cycle resets it. Delivery resumes on its own once the database answers. Nothing alerts on
+it beyond those log lines.
+
+**The status constraint.** V2_103 checks that exactly one CHECK on `webhook_deliveries` covers
+`status`, and that it allows `IN_FLIGHT`. If a later migration changes the status set, drop the
+constraint **by name** without `IF EXISTS`, so that a different name fails the migration instead
+of leaving the old check in place.
+
+**Changing the table under load.** Retention is 7 days for `DELIVERED` and 30 for `FAILED`, so the
+table is small, and V2_59's single-transaction `ACCESS EXCLUSIVE` profile was fine. If it ever is
+not, write a new CHECK as `ADD CONSTRAINT ... NOT VALID` followed by a separate
+`VALIDATE CONSTRAINT`, and an index as `CREATE INDEX CONCURRENTLY` in a migration of its own (it
+cannot run inside a transaction). The claim query was measured on 2026-12-07 with 200,000
+delivered/failed rows and 23 due ones: a BitmapOr over the two `status`-leading indexes, 0.1 ms, no
+sequential scan.
+
 ## Related
 
 - `documentation/logging.md` — what may appear in a log line; delivery bodies and secrets may not.

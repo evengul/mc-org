@@ -84,7 +84,7 @@ class WebhookDeliveryScopeIT : WithUser() {
         assertNoPosts(wm)
         assertEquals("FAILED" to 0, deliveryStatus(subId), "refused without spending an attempt")
         assertEquals(0 to true, subscriptionHealth(subId), "a refusal is not the subscription failing")
-        assertNull(runBlocking { WebhookStore.findNextScheduledDeliveryAt() }, "nothing left to wake for")
+        assertNull(runBlocking { WebhookStore.findNextScheduledDeliveryAt().getOrThrow() }, "nothing left to wake for")
     }
 
     @Test

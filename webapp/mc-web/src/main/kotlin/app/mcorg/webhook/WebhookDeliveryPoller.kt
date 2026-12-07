@@ -2,6 +2,8 @@ package app.mcorg.webhook
 
 import app.mcorg.config.OUTBOUND_DELIVERY_IDS
 import app.mcorg.config.OutboundHttp
+import app.mcorg.logging.describeWithoutMessages
+import app.mcorg.pipeline.Result
 import io.ktor.client.HttpClient
 import io.ktor.client.request.header
 import io.ktor.client.request.post
@@ -15,6 +17,9 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withTimeoutOrNull
 import org.slf4j.LoggerFactory
 
@@ -31,11 +36,12 @@ import org.slf4j.LoggerFactory
  *    [MAX_ATTEMPTS]; the subscription's failure streak bumped, auto-deactivating it at
  *    [DEACTIVATE_THRESHOLD] consecutive failures.
  *
- * There is no fixed heartbeat: [awaitNextWake] is the wake/park mechanism the driving loop
- * (`configureWebhooks`) uses between calls to [pollOnce], so an idle app issues zero
- * `webhook_deliveries` queries and can autosuspend. Started and stopped by `configureWebhooks`
- * against the Ktor lifecycle. Stateless apart from the shared [client] and the cleanup throttle, so
- * it is safe to drive from a single polling loop.
+ * There is no fixed heartbeat: [awaitNextWake] is the wake/park mechanism [run] uses between calls
+ * to [pollOnce], so an idle app issues zero `webhook_deliveries` queries and can autosuspend.
+ * `configureWebhooks` starts [run] and cancels it against the Ktor lifecycle. Apart from the shared
+ * [client], the poller holds the cleanup throttle and the failure backoff below, both of which
+ * assume **one** loop: two loops on one poller would back each other off and reset each other.
+ * Make a poller per loop.
  *
  * [client] defaults to [OutboundHttp.webhook] — 5s timeouts and no transport retry, because the
  * outbox below is the retry. Why that is a separate client from the API one is written on
@@ -44,10 +50,23 @@ import org.slf4j.LoggerFactory
  * [mayDeliver] decides, per batch, whether this app may post to the subscription at all — see
  * [WebhookDeliveryScope] for why a non-production app must not. A batch it refuses is failed without
  * a request and without counting against the subscription's health.
+ *
+ * **Pacing (MCO-427).** Two rules keep a failing database from turning the loop into a hot spin,
+ * which is also the shape that keeps Neon from autosuspending:
+ *  - no timed wake comes sooner than [minWakeDelayMs] after the last cycle, whatever the outbox
+ *    says is due. A due row the claim does not return (locked by another poller, or a predicate
+ *    the two queries disagree on) would otherwise be re-polled as fast as the query runs;
+ *  - a cycle in which the claim or the wake lookup failed waits [failureBackoffMs] instead, which
+ *    doubles with each consecutive failed cycle up to [maxFailureBackoffMs], and ignores enqueue
+ *    signals meanwhile (they stay buffered). One cycle that succeeds resets it.
+ *
+ * The two delays are constructor parameters only so a test can run the loop in milliseconds.
  */
 class WebhookDeliveryPoller(
     private val client: HttpClient = OutboundHttp.webhook,
     private val mayDeliver: (DueDelivery) -> Boolean = WebhookDeliveryScope::allowsFromConfig,
+    private val minWakeDelayMs: Long = MIN_WAKE_DELAY_MS,
+    private val maxFailureBackoffMs: Long = MAX_FAILURE_BACKOFF_MS,
 ) {
     private val logger = LoggerFactory.getLogger(WebhookDeliveryPoller::class.java)
 
@@ -64,6 +83,36 @@ class WebhookDeliveryPoller(
      * [awaitNextWake] call observes it immediately instead of suspending.
      */
     private val wakeSignal = Channel<Unit>(Channel.CONFLATED)
+
+    /** Set by a cycle that could not reach the outbox; read and cleared by [awaitNextWake]. */
+    @Volatile
+    private var cycleFailed = false
+
+    /** Failed cycles in a row, for [failureBackoffMs]. Only the polling loop touches it. */
+    @Volatile
+    private var consecutiveFailedCycles = 0
+
+    /**
+     * The polling loop `configureWebhooks` runs: [pollOnce], then [awaitNextWake], until cancelled.
+     * A cycle that throws, in either half, backs off like a failed query does rather than ending
+     * the loop: nothing restarts it, so a loop that exits stops webhook delivery until the next
+     * deploy.
+     */
+    suspend fun run() {
+        while (currentCoroutineContext().isActive) {
+            try {
+                pollOnce(System.currentTimeMillis())
+                awaitNextWake()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Frames without messages: a JDBC or serialization message can carry row data
+                // (documentation/logging.md), but a bug in the loop still needs a file and a line.
+                logger.error("Webhook poll cycle failed\n{}", e.describeWithoutMessages())
+                backOff()
+            }
+        }
+    }
 
     /**
      * Wake the poll loop promptly. Called by [WebhookFanoutConsumer] right after it enqueues an
@@ -82,7 +131,13 @@ class WebhookDeliveryPoller(
         // because an expiring claim always looks like scheduled work.
         WebhookStore.failAbandonedClaims(MAX_ATTEMPTS)
 
-        val due = WebhookStore.claimDueDeliveries(MAX_ATTEMPTS)
+        val due = when (val claimed = WebhookStore.claimDueDeliveries(MAX_ATTEMPTS)) {
+            is Result.Success -> claimed.value
+            is Result.Failure -> {
+                cycleFailed = true
+                emptyList()
+            }
+        }
         if (due.isNotEmpty()) {
             coroutineScope {
                 due.groupBy { it.subscriptionId }
@@ -106,13 +161,37 @@ class WebhookDeliveryPoller(
      * When the outbox holds no pending row at all, this parks on [wakeSignal] for up to
      * [CLEANUP_INTERVAL_MS] and issues no `webhook_deliveries` query in the meantime, letting the
      * database autosuspend.
+     *
+     * A timed wake is never sooner than [minWakeDelayMs]. If this cycle or the lookup below failed,
+     * none of the above applies: it waits out [failureBackoffMs] and nothing else (see the class
+     * KDoc).
      */
     suspend fun awaitNextWake(nowMs: Long = System.currentTimeMillis()) {
-        val nextScheduledAtMs = WebhookStore.findNextScheduledDeliveryAt()?.toEpochMilli()
+        // A cycle that already failed does not ask: the answer would be thrown away, and against a
+        // database that is down the question costs a connection timeout and another ERROR line.
+        if (cycleFailed) return backOff()
+        val nextScheduledAtMs = when (val next = WebhookStore.findNextScheduledDeliveryAt()) {
+            is Result.Failure -> return backOff()
+            is Result.Success -> next.value?.toEpochMilli()
+        }
+        consecutiveFailedCycles = 0
         val nextCleanupAtMs = lastCleanupAtMs + CLEANUP_INTERVAL_MS
         val wakeAtMs = if (nextScheduledAtMs != null) minOf(nextScheduledAtMs, nextCleanupAtMs) else nextCleanupAtMs
-        val delayMs = (wakeAtMs - nowMs).coerceAtLeast(0)
+        val delayMs = (wakeAtMs - nowMs).coerceAtLeast(minWakeDelayMs)
         withTimeoutOrNull(delayMs) { wakeSignal.receive() }
+    }
+
+    /** Waits out the failure backoff, ignoring enqueue signals; they stay buffered for later. */
+    private suspend fun backOff() {
+        cycleFailed = false
+        consecutiveFailedCycles++
+        delay(failureBackoffMs(consecutiveFailedCycles))
+    }
+
+    /** [minWakeDelayMs] doubled per failed cycle after the first, capped at [maxFailureBackoffMs]. */
+    internal fun failureBackoffMs(failedCycles: Int): Long {
+        val doublings = (failedCycles - 1).coerceIn(0, 30)
+        return (minWakeDelayMs shl doublings).coerceAtMost(maxFailureBackoffMs)
     }
 
     private suspend fun deliverBatch(subscriptionId: Int, rows: List<DueDelivery>) {
@@ -186,6 +265,10 @@ class WebhookDeliveryPoller(
         const val MAX_ATTEMPTS = 3
         const val DEACTIVATE_THRESHOLD = 10
         const val CLEANUP_INTERVAL_MS = 86_400_000L // 24 hours
+        /** The floor under every timed wake (MCO-427). A webhook a second late costs nothing. */
+        const val MIN_WAKE_DELAY_MS = 1_000L
+        /** The ceiling on the failure backoff: a database that is down is retried every 5 minutes. */
+        const val MAX_FAILURE_BACKOFF_MS = 300_000L
         const val OUT_OF_SCOPE_ERROR = "Not delivered: outside this environment's delivery scope (not production, " +
             "and the subscription's callback or secret is not this app's SEAM_DISCORD_URL / SEAM_WEBHOOK_SHARED_SECRET)"
     }

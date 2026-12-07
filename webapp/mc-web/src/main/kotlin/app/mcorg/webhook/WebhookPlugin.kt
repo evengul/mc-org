@@ -9,9 +9,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import org.slf4j.LoggerFactory
 
 /**
  * Process-wide webhook delivery, following the same singleton convention as [SeamEventBus]: a
@@ -33,23 +31,14 @@ object SeamWebhooks {
  * [SeamWebhooks.poller] right after it enqueues an outbox row, and between poll cycles the loop
  * parks on [WebhookDeliveryPoller.awaitNextWake] — which resolves on that signal, the next
  * scheduled retry, or the cleanup throttle window elapsing, whichever comes first. An idle app
- * therefore issues no `webhook_deliveries` queries, letting the database autosuspend.
+ * therefore issues no `webhook_deliveries` queries, letting the database autosuspend. How the loop
+ * paces itself when the database is failing is on [WebhookDeliveryPoller].
  */
 fun Application.configureWebhooks() {
-    val logger = LoggerFactory.getLogger("WebhookPlugin")
     SeamEventBus.bus.subscribe(WebhookFanoutConsumer(onEnqueued = SeamWebhooks.poller::signalWork))
 
     monitor.subscribe(ApplicationStarted) {
-        SeamWebhooks.scope.launch {
-            while (isActive) {
-                try {
-                    SeamWebhooks.poller.pollOnce(System.currentTimeMillis())
-                } catch (e: Exception) {
-                    logger.error("Webhook poll cycle failed", e)
-                }
-                SeamWebhooks.poller.awaitNextWake()
-            }
-        }
+        SeamWebhooks.scope.launch { SeamWebhooks.poller.run() }
     }
     monitor.subscribe(ApplicationStopping) { SeamWebhooks.scope.cancel("Application stopping") }
 }

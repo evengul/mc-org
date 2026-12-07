@@ -3,7 +3,10 @@ package app.mcorg.presentation.handler
 import app.mcorg.config.AppConfig
 import app.mcorg.config.Database
 import app.mcorg.config.DatabaseConnectionProvider
+import app.mcorg.domain.Test as TestEnv
 import app.mcorg.presentation.plugins.MACHINE_SECRET_HEADER
+import app.mcorg.presentation.plugins.configureEdgeOriginGate
+import app.mcorg.presentation.plugins.configurePreviewGate
 import app.mcorg.presentation.router.configureAppRouter
 import app.mcorg.test.postgres.DatabaseTestExtension
 import io.ktor.client.request.get
@@ -17,6 +20,7 @@ import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.extension.ExtendWith
+import java.io.File
 import java.sql.Connection
 import java.sql.SQLTransientConnectionException
 import kotlin.test.assertEquals
@@ -73,6 +77,58 @@ class PingIT {
         val response = createClient { followRedirects = false }.get("/test/ping")
 
         assertEquals(HttpStatusCode.OK, response.status)
+    }
+
+    /**
+     * The `path` of every `[[http_service.checks]]` in a Fly config. The file is found by walking up
+     * from the working directory to `webapp/`, so the test does not depend on where it is run from.
+     * A regex rather than a TOML parser: `path` is the only key of that name in either file, and the
+     * test below fails if it stops finding one.
+     */
+    private fun flyCheckPaths(file: String): List<String> {
+        val toml = generateSequence(File("").absoluteFile) { it.parentFile }
+            .flatMap { sequenceOf(File(it, file), File(it, "webapp/$file")) }
+            .firstOrNull { it.isFile }
+            ?: error("$file not found above ${File("").absolutePath}")
+        return toml.readLines()
+            .mapNotNull { Regex("""^\s*path\s*=\s*["'](.+)["']\s*$""").find(it)?.groupValues?.get(1) }
+    }
+
+    @Test
+    fun `every path Fly health-checks gets through every gate without credentials`() {
+        // MCO-432. The tests above pin /test/ping; this pins whatever fly.toml and dev.fly.toml
+        // actually point at. Fly's checker skips Cloudflare and has no cookie and no password, so
+        // the path has to be let through by all three things that stand in front of the router:
+        // EdgeOriginGate (production), PreviewGate (previews) and AuthPlugin. Any of them answering
+        // a redirect, 401 or 403 makes Fly mark every machine down, with the rest of the suite green.
+        //
+        // One stack with every gate armed, for both files: stricter than either environment alone.
+        val saved = Triple(AppConfig.env, AppConfig.previewPassword, AppConfig.edgeOriginSecret)
+        AppConfig.env = TestEnv
+        AppConfig.previewPassword = "preview-password"
+        AppConfig.edgeOriginSecret = "edge-secret"
+        try {
+            testApplication {
+                application {
+                    configureEdgeOriginGate()
+                    configurePreviewGate()
+                    configureAppRouter()
+                }
+                val client = createClient { followRedirects = false }
+
+                for (file in listOf("fly.toml", "dev.fly.toml")) {
+                    val paths = flyCheckPaths(file)
+                    kotlin.test.assertTrue(paths.isNotEmpty(), "$file: no health-check path found; is the check still configured?")
+                    for (path in paths) {
+                        assertEquals(HttpStatusCode.OK, client.get(path).status, "$file checks $path")
+                    }
+                }
+            }
+        } finally {
+            AppConfig.env = saved.first
+            AppConfig.previewPassword = saved.second
+            AppConfig.edgeOriginSecret = saved.third
+        }
     }
 
     @Test
