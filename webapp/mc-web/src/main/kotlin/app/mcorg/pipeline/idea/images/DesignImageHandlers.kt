@@ -31,13 +31,15 @@ suspend fun ApplicationCall.handleAddDesignImage() {
 
     handlePipeline(onSuccess = { images -> respondImages(ideaId, images) }) {
         val bytes = ReceiveImageStep.run(input)
-        val added = AddDesignImageStep(ideaId, ownerId).run(bytes)
-        if (replacing != null) {
-            val index = GetDesignImagesStep.run(ideaId).indexOfFirst { it.id == replacing }
-            if (index >= 0) {
-                PlaceDesignImageStep.run(PlaceDesignImageStep.Placement(ideaId, added, index))
-                RemoveDesignImageStep().run(RemoveDesignImageStep.Removal(ideaId, replacing))
-            }
+        // The replaced image's place, found before the upload: an id that is not this design's
+        // (removed in another tab, say) is refused rather than turned into a gallery addition.
+        val replacedIndex = replacing?.let { id ->
+            GetDesignImagesStep.run(ideaId).indexOfFirst { it.id == id }.takeIf { it >= 0 } ?: notFound().bind()
+        }
+        val added = AddDesignImageStep(ideaId, ownerId, replacing = replacing != null).run(bytes)
+        if (replacing != null && replacedIndex != null) {
+            PlaceDesignImageStep.run(PlaceDesignImageStep.Placement(ideaId, added, replacedIndex))
+            RemoveDesignImageStep().run(RemoveDesignImageStep.Removal(ideaId, replacing))
         }
         GetDesignImagesStep.run(ideaId)
     }

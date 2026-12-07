@@ -31,9 +31,11 @@ suspend fun ApplicationCall.handleDeleteIdea() {
         // Read before the delete: it cascades to the image rows, which are the only record of
         // which stored files were this design's (MCO-645).
         val imageFiles = GetDesignImageFilesStep.run(ideaId)
-        DeleteIdeaStep.run(ideaId to userId)
+        val deleted = DeleteIdeaStep.run(ideaId to userId)
         CacheManager.onIdeaDeleted(ideaId)
-        imageFiles
+        // Only a design that is gone gives up its files: deleting them under a design that is still
+        // there would leave it with broken images.
+        if (deleted > 0) imageFiles else emptyList()
     }
 }
 

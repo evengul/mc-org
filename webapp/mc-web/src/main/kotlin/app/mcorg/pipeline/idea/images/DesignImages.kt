@@ -74,7 +74,13 @@ class AddDesignImageStep(
     private val ideaId: Int,
     private val ownerId: Int,
     private val store: () -> FileStore = { FileStorage.store },
+    /**
+     * True when this upload replaces an image the caller removes right after: the design may hold
+     * one over the cap for that moment, or a full design could never have its headpiece replaced.
+     */
+    private val replacing: Boolean = false,
 ) : Step<ByteArray, AppFailure, Int> {
+    private val cap = MAX_DESIGN_IMAGES + if (replacing) 1 else 0
 
     override suspend fun process(input: ByteArray): Result<AppFailure, Int> {
         FileKind.IMAGE.refusalFor(input, DESIGN_IMAGE_FIELD)?.let { return Result.failure(it) }
@@ -82,13 +88,13 @@ class AddDesignImageStep(
         // Checked before the CPU work, and again by the insert, which is what holds under a race.
         when (val count = countImages.process(ideaId)) {
             is Result.Failure -> return count
-            is Result.Success -> if (count.value >= MAX_DESIGN_IMAGES) return Result.failure(tooMany())
+            is Result.Success -> if (count.value >= cap) return Result.failure(tooMany())
         }
 
         val scaled = when (val outcome = withContext(ImageScalingDispatcher) { DesignImageScaler.scale(input) }) {
             is DesignImageScaler.Outcome.Scaled -> outcome.image
             DesignImageScaler.Outcome.Unreadable -> return Result.failure(
-                AppFailure.customValidationError(DESIGN_IMAGE_FIELD, "Seam couldn't read that image. Save it again as PNG or JPEG and try once more.")
+                AppFailure.customValidationError(DESIGN_IMAGE_FIELD, "Seam couldn't read that image. Save it again as a PNG and try once more.")
             )
             DesignImageScaler.Outcome.TooManyPixels -> return Result.failure(
                 AppFailure.customValidationError(DESIGN_IMAGE_FIELD, "That image has too many pixels. Scale it down and try again.")
@@ -108,7 +114,7 @@ class AddDesignImageStep(
             is Result.Success -> stored.value
         }
 
-        val row = NewImage(ideaId, page.id, scaled.page.width, scaled.page.height, card.id)
+        val row = NewImage(ideaId, page.id, scaled.page.width, scaled.page.height, card.id, cap)
         return when (val inserted = insert.process(row)) {
             is Result.Success -> inserted
             is Result.Failure -> {
@@ -119,7 +125,7 @@ class AddDesignImageStep(
         }
     }
 
-    private data class NewImage(val ideaId: Int, val page: UUID, val width: Int, val height: Int, val card: UUID)
+    private data class NewImage(val ideaId: Int, val page: UUID, val width: Int, val height: Int, val card: UUID, val cap: Int)
 
     private companion object {
         fun tooMany() = AppFailure.customValidationError(
@@ -152,7 +158,7 @@ class AddDesignImageStep(
                 statement.setInt(4, image.height)
                 statement.setObject(5, image.card)
                 statement.setInt(6, image.ideaId)
-                statement.setInt(7, MAX_DESIGN_IMAGES)
+                statement.setInt(7, image.cap)
             },
         )
     }

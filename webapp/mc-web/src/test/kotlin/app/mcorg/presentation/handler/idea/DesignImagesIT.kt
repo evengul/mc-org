@@ -201,6 +201,32 @@ class DesignImagesIT : WithUser() {
     }
 
     @Test
+    fun `a full design can still have its headpiece replaced`() = testApplication {
+        val design = createDesign(IdeaVisibility.PRIVATE)
+        repeat(MAX_DESIGN_IMAGES) { addImage(design) }
+        val old = images(design).first()
+
+        val response = app().upload(design, png(300, 300), query = "?replace=${old.id}")
+
+        assertEquals(HttpStatusCode.OK, response.status)
+        val after = images(design)
+        assertEquals(MAX_DESIGN_IMAGES, after.size)
+        assertFalse(after.any { it.id == old.id })
+        assertEquals(300 to 300, after.first().pageWidth to after.first().pageHeight)
+    }
+
+    @Test
+    fun `replacing an image that is no longer there adds nothing`() = testApplication {
+        val design = createDesign(IdeaVisibility.PRIVATE)
+        addImage(design)
+
+        val response = app().upload(design, png(300, 300), query = "?replace=999999")
+
+        assertEquals(HttpStatusCode.NotFound, response.status)
+        assertEquals(1, images(design).size)
+    }
+
+    @Test
     fun `an image id from another design finds nothing`() = testApplication {
         val mine = createDesign(IdeaVisibility.PRIVATE)
         val other = createDesign(IdeaVisibility.PRIVATE)
