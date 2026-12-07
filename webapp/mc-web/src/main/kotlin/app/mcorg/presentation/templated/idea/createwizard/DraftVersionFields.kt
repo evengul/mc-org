@@ -139,7 +139,7 @@ private fun FlowContent.versionRangeRow(
                     option {
                         value = ""
                         selected = span.from == null
-                        +"Choose a version"
+                        +"Choose"
                     }
                     versionOptions(span.from, known, groups = true)
                 }

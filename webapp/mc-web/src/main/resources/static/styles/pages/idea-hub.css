@@ -246,6 +246,11 @@
 }
 
 @media (min-width: 768px) {
+    /* Duping has its own line under Category (D3), not beside it. */
+    .designs-duping {
+        flex-basis: 100%;
+    }
+
     .designs-toolbar {
         flex-direction: row;
         align-items: flex-end;
