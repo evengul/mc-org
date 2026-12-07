@@ -32,13 +32,15 @@ object DesignFixtures {
         author: String? = namedAuthor("Mossbottom"),
         versionRange: String? = FROM_1_21,
         active: Boolean = true,
+        dupesTnt: Boolean = false,
+        dupesBlocks: Boolean = false,
     ): Int = runBlocking {
         val result = DatabaseSteps.update<Unit>(
             sql = SafeSQL.insert(
                 """
                 INSERT INTO ideas (name, description, category, author, difficulty, minecraft_version_range,
-                                   category_data, created_by, visibility, is_active)
-                VALUES (?, '', ?, ?::jsonb, 'MID_GAME', ?::jsonb, '{}', ?, ?, ?)
+                                   category_data, created_by, visibility, is_active, dupes_tnt, dupes_blocks)
+                VALUES (?, '', ?, ?::jsonb, 'MID_GAME', ?::jsonb, '{}', ?, ?, ?, ?, ?)
                 RETURNING id
                 """.trimIndent()
             ),
@@ -50,6 +52,8 @@ object DesignFixtures {
                 ps.setInt(5, createdBy)
                 ps.setString(6, visibility.name)
                 ps.setBoolean(7, active)
+                ps.setBoolean(8, dupesTnt)
+                ps.setBoolean(9, dupesBlocks)
             },
         ).process(Unit)
         (result as Result.Success).value

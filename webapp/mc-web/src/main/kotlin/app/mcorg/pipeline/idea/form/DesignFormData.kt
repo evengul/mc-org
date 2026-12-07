@@ -2,6 +2,7 @@ package app.mcorg.pipeline.idea.form
 
 import app.mcorg.domain.idea.firstItemUsedFasterThanMade
 import app.mcorg.domain.model.idea.Author
+import app.mcorg.domain.model.idea.DesignVersions
 import app.mcorg.domain.model.idea.IdeaCategory
 import app.mcorg.domain.model.idea.IdeaDifficulty
 import app.mcorg.domain.model.idea.IdeaModeKind
@@ -44,12 +45,16 @@ data class DesignFormData(
     val difficulty: IdeaDifficulty? = null,
     val category: IdeaCategory? = null,
     val author: Author? = null,
-    val versionRange: MinecraftVersionRange? = null,
+    val versions: DesignVersions? = null,
     val itemRequirements: Map<String, Int>? = null,
     /** What the design produces, by mode (MCO-412). Absent for anything that produces nothing. */
     val productionModes: List<DesignFormProductionMode>? = null,
     val categoryData: Map<String, CategoryValue>? = null,
 ) {
+    /** One range spanning [versions], which item search is scoped to. */
+    val versionRange: MinecraftVersionRange?
+        get() = versions?.widest()
+
     /**
      * Whether building this takes anything: a base material list, or a build-time variant with its
      * own (MCO-463), which replaces the base list.
@@ -76,7 +81,7 @@ data class DesignFormData(
         labels = emptyList(),
         author = author,
         subAuthors = emptyList(),
-        versionRange = versionRange,
+        versions = versions,
         testData = null,
         itemRequirements = itemRequirements.orEmpty(),
         productionModes = productionModes.orEmpty().map {

@@ -2,13 +2,14 @@ package app.mcorg.pipeline.resources
 
 import app.mcorg.domain.model.idea.IdeaVisibility
 import app.mcorg.domain.model.minecraft.MinecraftVersion
-import app.mcorg.domain.model.minecraft.MinecraftVersionRange
+import app.mcorg.domain.idea.DesignVersionsJson
+import app.mcorg.domain.model.idea.DesignVersions
+import app.mcorg.domain.model.idea.VersionFit
 import app.mcorg.pipeline.Step
 import app.mcorg.pipeline.DatabaseSteps
 import app.mcorg.pipeline.Result
 import app.mcorg.pipeline.SafeSQL
 import app.mcorg.pipeline.failure.AppFailure
-import kotlinx.serialization.json.Json
 
 /**
  * What to look up: the items a plan demands, who is asking, and the version of the world asking.
@@ -46,11 +47,19 @@ data class IdeaProducerInput(
  *
  * ## Version
  *
- * A design whose version range does not contain [IdeaProducerInput.worldVersion] is left out: the
- * import refuses it ("This design does not work in this world's Minecraft version"), so suggesting it
- * only leads the user to that refusal. The range is JSON, so it is checked here rather than in SQL,
- * with the same [MinecraftVersionRange.contains] the import uses — decoded once per idea, and an
- * idea whose range will not decode is left out on its own rather than failing every suggestion.
+ * A design that works in no range holding [IdeaProducerInput.worldVersion] is left out: the import
+ * refuses it ("This design does not work in this world's Minecraft version"), so suggesting it only
+ * leads the user to that refusal. One that works there only with changes is kept and carries the
+ * version, so the line can say so (MCO-454). The ranges are JSON, so they are checked here rather
+ * than in SQL, with the same [DesignVersions.fit] the import uses — decoded once per idea, and an
+ * idea whose ranges will not decode is left out on its own rather than failing every suggestion.
+ *
+ * ## Dupers
+ *
+ * A world can leave designs that dupe TNT, or dupe other blocks, out of its suggestions (MCO-484).
+ * That is a filter on the bank, so it applies here, before the per-world dismissals, which are about
+ * items rather than designs ([farmDismissalsFor]). Only suggestions read it: the Designs page and
+ * import never do.
  *
  * ## MAX over modes
  *
@@ -71,7 +80,10 @@ object GetIdeaProducersStep : Step<IdeaProducerInput, AppFailure, List<IdeaProdu
             FROM idea_production_rates r
             JOIN idea_production_modes m ON m.id = r.mode_id
             JOIN ideas i ON i.id = m.idea_id
+            JOIN world w ON w.id = ?
             WHERE r.item_id = ANY(?)
+              AND (w.suggest_tnt_dupers OR NOT i.dupes_tnt)
+              AND (w.suggest_block_dupers OR NOT i.dupes_blocks)
               AND i.is_active = TRUE
               AND (i.visibility = ? OR i.created_by = ?
                    OR EXISTS (SELECT 1 FROM idea_shares s WHERE s.idea_id = i.id AND s.world_id = ?))
@@ -79,10 +91,11 @@ object GetIdeaProducersStep : Step<IdeaProducerInput, AppFailure, List<IdeaProdu
             """.trimIndent()
         ),
         parameterSetter = { ps, input ->
-            ps.setArray(1, ps.connection.createArrayOf("text", input.itemIds.toTypedArray()))
-            ps.setString(2, IdeaVisibility.PUBLIC.name)
-            ps.setInt(3, input.viewerId)
-            ps.setInt(4, input.worldId)
+            ps.setInt(1, input.worldId)
+            ps.setArray(2, ps.connection.createArrayOf("text", input.itemIds.toTypedArray()))
+            ps.setString(3, IdeaVisibility.PUBLIC.name)
+            ps.setInt(4, input.viewerId)
+            ps.setInt(5, input.worldId)
         },
         resultMapper = { rs ->
             buildList {
@@ -104,30 +117,29 @@ object GetIdeaProducersStep : Step<IdeaProducerInput, AppFailure, List<IdeaProdu
             is Result.Success -> Result.success(
                 r.value
                     .groupBy { it.ideaId to it.ideaName }
-                    .filterValues { rows -> importableInto(rows.first().versionRange, input.worldVersion) }
-                    .map { (idea, rows) ->
+                    .mapNotNull { (idea, rows) ->
+                        val fit = fitIn(rows.first().versionRange, input.worldVersion)
+                        if (fit == VersionFit.OUTSIDE) return@mapNotNull null
                         IdeaProducer(
                             ideaId = idea.first,
                             ideaName = idea.second,
                             rates = rows.associate { it.itemId to it.ratePerHour },
+                            withChangesOn = input.worldVersion.takeIf { fit == VersionFit.WITH_CHANGES },
                         )
                     }
             )
         }
     }
 
-    /** A range its author has not chosen yet (MCO-640) claims no limit, so it fits any world. */
-    private fun importableInto(rangeJson: String?, version: MinecraftVersion): Boolean =
-        if (rangeJson == null) true
-        else runCatching { Json.decodeFromString(MinecraftVersionRange.serializer(), rangeJson) }
-            .getOrNull()
-            ?.contains(version)
-            ?: false
+    /** Versions their author has not chosen yet (MCO-640) claim no limit, so they fit any world. */
+    private fun fitIn(versionsJson: String?, version: MinecraftVersion): VersionFit =
+        if (versionsJson == null) VersionFit.AS_PUBLISHED
+        else DesignVersionsJson.decodeOrNull(versionsJson)?.fit(version) ?: VersionFit.OUTSIDE
 
     private data class Row(
         val ideaId: Int,
         val ideaName: String,
-        /** Raw JSON: decoded once per idea in [importableInto], not once per row. Null when not chosen. */
+        /** Raw JSON: decoded once per idea in [fitIn], not once per row. Null when not chosen. */
         val versionRange: String?,
         val itemId: String,
         val ratePerHour: Int?,

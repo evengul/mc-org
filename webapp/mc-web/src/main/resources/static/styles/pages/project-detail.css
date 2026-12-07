@@ -621,6 +621,14 @@
     text-decoration: underline;
 }
 
+/* MCO-454 — a design that works in this world only with changes says so after its name. */
+.plan-farm-scale__changes {
+    margin-left: var(--space-2);
+    font-family: var(--font-ui);
+    font-size: var(--text-sm);
+    color: var(--amber);
+}
+
 /* MCO-459 — the batch. Selecting designs is the primary action of this section now, so the
    checkbox sits where the name was and the name rides with it: one target, not two. */
 .plan-farm-scale__batch {

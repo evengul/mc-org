@@ -26,6 +26,28 @@ enum class Shelf(val param: String) {
 }
 
 /**
+ * The Designs page's Duping filter (MCO-484, D3), kept in the URL as `duping=`. The page belongs to
+ * no world, so a world's "Designs Seam suggests" setting does not reach it; this does instead.
+ */
+enum class DupingFilter(val param: String, val label: String) {
+    ANY("", "Any"),
+    /** Leaves out designs that dupe blocks; TNT dupers stay. */
+    NO_BLOCK_DUPING("no-block-duping", "No block duping"),
+    /** Leaves out every duper. */
+    NO_DUPING("none", "No duping");
+
+    fun admits(design: DesignSummary): Boolean = when (this) {
+        ANY -> true
+        NO_BLOCK_DUPING -> !design.dupesBlocks
+        NO_DUPING -> !design.dupesBlocks && !design.dupesTnt
+    }
+
+    companion object {
+        fun fromParam(value: String?): DupingFilter = entries.firstOrNull { it.param.isNotEmpty() && it.param == value } ?: ANY
+    }
+}
+
+/**
  * What the designs page was asked for. Everything here lives in the URL, so reload and back keep it.
  *
  * The filter sidebar's difficulty, rating, version and per-category filters are gone with the
@@ -49,6 +71,7 @@ data class DesignFilters(
      * like [unknownAuthorOnly].
      */
     val sourceMissingOnly: Boolean = false,
+    val duping: DupingFilter = DupingFilter.ANY,
 ) {
     companion object {
         fun parse(parameters: Parameters): DesignFilters = DesignFilters(
@@ -59,11 +82,15 @@ data class DesignFilters(
             expanded = Shelf.fromParam(parameters["shelf"]),
             unknownAuthorOnly = parameters["credit"] == "unknown",
             sourceMissingOnly = parameters["source"] == "missing",
+            duping = DupingFilter.fromParam(parameters["duping"]),
         )
     }
 }
 
 data class CategoryCount(val category: IdeaCategory, val count: Int)
+
+/** How many designs each Duping option keeps, out of the whole library, as the category counts are. */
+data class DupingCount(val filter: DupingFilter, val count: Int)
 
 /** A design found by a search, and the output it was found by, if it was found by one. */
 data class DesignMatch(val design: DesignSummary, val madeItem: DesignOutput?)
@@ -74,10 +101,13 @@ sealed interface DesignLibraryView {
     val total: Int
     /** Only the categories that occur, most designs first. */
     val categories: List<CategoryCount>
+    /** Every Duping option, in order. */
+    val duping: List<DupingCount>
 
     data class Shelves(
         override val total: Int,
         override val categories: List<CategoryCount>,
+        override val duping: List<DupingCount>,
         val yours: List<DesignSummary>,
         val worlds: List<DesignSummary>,
         val community: List<DesignSummary>,
@@ -86,6 +116,7 @@ sealed interface DesignLibraryView {
     data class Search(
         override val total: Int,
         override val categories: List<CategoryCount>,
+        override val duping: List<DupingCount>,
         val matches: List<DesignMatch>,
         /** How many of [matches] make a matching item. */
         val makeCount: Int,
@@ -103,13 +134,17 @@ object DesignLibrary {
         val categories = library.groupingBy { it.category }.eachCount()
             .map { (category, count) -> CategoryCount(category, count) }
             .sortedWith(compareByDescending<CategoryCount> { it.count }.thenBy { it.category.label() })
-        val inCategory = filters.category?.let { c -> library.filter { it.category == c } } ?: library
+        val duping = DupingFilter.entries.map { f -> DupingCount(f, library.count { f.admits(it) }) }
+        val inCategory = library
+            .filter { filters.category == null || it.category == filters.category }
+            .filter { filters.duping.admits(it) }
 
         val query = filters.query
         if (query == null) {
             return DesignLibraryView.Shelves(
                 total = library.size,
                 categories = categories,
+                duping = duping,
                 yours = inCategory.filter { viewerId != null && it.createdBy == viewerId },
                 // Not public and not the viewer's, yet in the library: the SQL let it in through a
                 // world share, which is the only other way in.
@@ -119,7 +154,7 @@ object DesignLibrary {
                 community = inCategory.filter { it.createdBy != viewerId && it.visibility == IdeaVisibility.PUBLIC },
             )
         }
-        return search(inCategory, query, library.size, categories)
+        return search(inCategory, query, library.size, categories, duping)
     }
 
     /**
@@ -132,6 +167,7 @@ object DesignLibrary {
         query: String,
         total: Int,
         categories: List<CategoryCount>,
+        duping: List<DupingCount>,
     ): DesignLibraryView.Search {
         val needle = query.lowercase()
         val makers = mutableListOf<DesignMatch>()
@@ -153,6 +189,7 @@ object DesignLibrary {
         return DesignLibraryView.Search(
             total = total,
             categories = categories,
+            duping = duping,
             matches = makers + named,
             makeCount = makers.size,
             itemName = itemNames.singleOrNull(),

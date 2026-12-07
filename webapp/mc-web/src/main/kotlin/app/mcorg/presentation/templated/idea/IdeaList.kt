@@ -1,8 +1,10 @@
 package app.mcorg.presentation.templated.idea
 
+import app.mcorg.pipeline.idea.DupingFilter
 import app.mcorg.domain.model.idea.IdeaVisibility
 import app.mcorg.domain.model.minecraft.MinecraftVersion
-import app.mcorg.domain.model.minecraft.MinecraftVersionRange
+import app.mcorg.domain.model.idea.DesignVersions
+import app.mcorg.domain.model.idea.VersionSpan
 import app.mcorg.pipeline.idea.DesignFilters
 import app.mcorg.pipeline.idea.DesignLibraryView
 import app.mcorg.pipeline.idea.DesignMatch
@@ -29,14 +31,14 @@ fun FlowContent.designsResults(view: DesignLibraryView, filters: DesignFilters, 
     when (view) {
         is DesignLibraryView.Shelves -> {
             shelf(Shelf.YOURS, "Yours", view.yours, filters, emptyLine = when {
-                filters.category != null -> "None of yours in ${filters.category.label()}."
+                filters.scope() != null -> "None of yours ${filters.scope()}."
                 else -> "You have no designs. Drop a .litematic into a new one and Seam reads its material list."
             })
             if (view.worlds.isNotEmpty()) {
                 shelf(Shelf.WORLDS, "Shared with your worlds", view.worlds, filters, emptyLine = "")
             }
             shelf(Shelf.COMMUNITY, "Shared with the community", view.community, filters, emptyLine = when {
-                filters.category != null -> "None shared in ${filters.category.label()}."
+                filters.scope() != null -> "None shared ${filters.scope()}."
                 else -> "Nobody has shared a design yet."
             })
         }
@@ -79,7 +81,7 @@ private fun FlowContent.shelf(
 private fun FlowContent.communityRows(designs: List<DesignSummary>, filters: DesignFilters) {
     if (designs.isEmpty()) {
         p("designs-shelf__empty") {
-            +(filters.category?.let { "None shared in ${it.label()}." } ?: "Nobody has shared a design yet.")
+            +(filters.scope()?.let { "None shared $it." } ?: "Nobody has shared a design yet.")
         }
         return
     }
@@ -157,8 +159,13 @@ private fun FlowOrPhrasingContent.designRowText(design: DesignSummary, madeItem:
     }
     span("design-row__meta") {
         // A version range or a credit nobody has given yet is left out, not guessed (MCO-640).
-        +listOfNotNull(design.category.label(), design.versionRange?.short(), design.author?.creditPhrase())
-            .joinToString(" · ")
+        // Only block duping shows here; TNT duping is on the design's page (MCO-484, R1).
+        +listOfNotNull(
+            design.category.label(),
+            design.versions?.short(),
+            "dupes blocks".takeIf { design.dupesBlocks },
+            design.author?.creditPhrase(),
+        ).joinToString(" · ")
     }
     if (madeItem != null) {
         span("design-row__makes") { output(madeItem) }
@@ -215,13 +222,38 @@ private fun rateRange(min: Int?, max: Int?): String? = when {
     else -> "${formatPlainCount(min.toLong())}–${formatPlainCount(max.toLong())} / hour"
 }
 
-/** "1.21+", "1.18–1.21.4": a row has room for the range, not the sentence the design page writes. */
-internal fun MinecraftVersionRange.short(): String = when (this) {
-    MinecraftVersionRange.Unbounded -> "any version"
-    is MinecraftVersionRange.LowerBounded -> "${from.short()}+"
-    is MinecraftVersionRange.UpperBounded -> "up to ${to.short()}"
-    is MinecraftVersionRange.Bounded -> "${from.short()}–${to.short()}"
+/**
+ * "1.21+", "1.18–1.21.4": a row has room for the range, not the sentence the design page writes.
+ * Every range, joined by commas, and no note (MCO-454): "1.21+, 1.13–1.20.6 with changes".
+ */
+internal fun DesignVersions.short(): String = when (this) {
+    DesignVersions.All -> "any version"
+    is DesignVersions.Some -> ranges.joinToString(", ") { if (it.withChanges) "${it.short()} with changes" else it.short() }
 }
+
+private fun VersionSpan.short(): String {
+    val from = from
+    val to = to
+    return when {
+        from != null && to != null -> "${from.short()}–${to.short()}"
+        from != null -> "${from.short()}+"
+        to != null -> "up to ${to.short()}"
+        else -> "any version"
+    }
+}
+
+/**
+ * What the category and Duping filters narrow to, as the end of "None shared …": "in Farm", "without
+ * block duping", "in Farm, without duping". Null when neither is set.
+ */
+internal fun DesignFilters.scope(): String? = listOfNotNull(
+    category?.let { "in ${it.label()}" },
+    when (duping) {
+        DupingFilter.ANY -> null
+        DupingFilter.NO_BLOCK_DUPING -> "without block duping"
+        DupingFilter.NO_DUPING -> "without duping"
+    },
+).takeIf { it.isNotEmpty() }?.joinToString(", ")
 
 /** The page's own address for [filters], for links that change one of them. */
 internal fun designsHref(filters: DesignFilters): String {
@@ -230,6 +262,7 @@ internal fun designsHref(filters: DesignFilters): String {
         filters.category?.let { add("category=${it.name}") }
         filters.expanded?.let { add("shelf=${it.param}") }
         if (filters.unknownAuthorOnly) add("credit=unknown")
+        if (filters.duping != DupingFilter.ANY) add("duping=${filters.duping.param}")
     }
     return if (params.isEmpty()) Link.Ideas.to else "${Link.Ideas.to}?${params.joinToString("&")}"
 }

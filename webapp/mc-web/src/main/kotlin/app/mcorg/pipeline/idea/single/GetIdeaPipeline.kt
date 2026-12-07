@@ -8,7 +8,8 @@ import app.mcorg.domain.model.idea.Comment
 import app.mcorg.domain.model.idea.Idea
 import app.mcorg.domain.model.idea.IdeaProductionMode
 import app.mcorg.domain.model.idea.IdeaVisibility
-import app.mcorg.domain.model.minecraft.MinecraftVersionRange
+import app.mcorg.domain.model.idea.DesignVersions
+import app.mcorg.domain.model.idea.VersionFit
 import app.mcorg.pipeline.idea.commonsteps.GetItemFactsStep
 import app.mcorg.pipeline.idea.commonsteps.ItemFacts
 import app.mcorg.pipeline.Step
@@ -71,14 +72,18 @@ suspend fun ApplicationCall.handleGetIdea(
         // What only a signed-in reader, or only the owner, sees. Signed out neither is read: the
         // page names no world and counts no imports (MCO-691).
         // A range not chosen yet (MCO-640) claims no limit, as the import review reads it.
-        val range = idea.worksInVersionRange ?: MinecraftVersionRange.Unbounded
+        val versions = idea.worksIn ?: DesignVersions.All
         val isCreator = user != null && idea.createdBy == user.id
         val runWorlds = if (user == null) emptyList() else GetImportWorldsStep.run(user.id)
         // A design that is not public imports only where its creator could take it, or into a
         // world it is shared with (MCO-774) — the import refuses the rest (ValidateImportTargetStep).
         val sharedWorldIds = if (idea.visibility == IdeaVisibility.PUBLIC || isCreator || user == null) null
             else GetSharedWorldIdsStep.run(ideaId)
-        val importWorlds = runWorlds.filter { range.contains(it.version) && (sharedWorldIds == null || it.id in sharedWorldIds) }
+        // A world in a with-changes range is listed, never hidden (MCO-454); only one outside every range is not.
+        val importWorlds = runWorlds
+            .filter { sharedWorldIds == null || it.id in sharedWorldIds }
+            .map { it.copy(fit = versions.fit(it.version)) }
+            .filter { it.fit != VersionFit.OUTSIDE }
         val importedProjects = if (isCreator) CountImportedProjectsStep.run(ideaId) else 0
         val canManage = user != null && (isCreator || user.isSuperAdmin)
         val worldShares = if (canManage) GetWorldSharesStep.run(ideaId to idea.createdBy) else emptyList()

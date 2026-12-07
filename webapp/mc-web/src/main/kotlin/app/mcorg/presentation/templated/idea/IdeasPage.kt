@@ -1,5 +1,6 @@
 package app.mcorg.presentation.templated.idea
 
+import app.mcorg.pipeline.idea.DupingFilter
 import app.mcorg.domain.model.user.TokenProfile
 import app.mcorg.pipeline.idea.CategoryCount
 import app.mcorg.pipeline.idea.DesignFilters
@@ -64,7 +65,7 @@ fun ideasPage(
             div("designs") {
                 // One design or none is nothing to search; frames 1 and 2 draw no toolbar. A URL
                 // that already filters keeps it, so the way back out is on the page.
-                if (view.total > 1 || filters.query != null || filters.category != null) {
+                if (view.total > 1 || filters.query != null || filters.category != null || filters.duping != DupingFilter.ANY) {
                     designsToolbar(view, filters)
                 }
                 div("designs-results") {
@@ -90,7 +91,7 @@ private fun FlowContent.designsToolbar(view: DesignLibraryView, filters: DesignF
         attributes["hx-select"] = "#$DESIGNS_RESULTS_ID"
         attributes["hx-push-url"] = "true"
         // `search` is the clear button inside a search field; it fires no `input` in every browser.
-        hxTrigger("input changed delay:300ms from:#designs-query, search from:#designs-query, change from:.designs-category__input, submit")
+        hxTrigger("input changed delay:300ms from:#designs-query, search from:#designs-query, change from:.designs-category__input, change from:.designs-duping__input, submit")
 
         if (filters.unknownAuthorOnly) {
             // `?credit=unknown` has no control of its own (MCO-453); carried so searching inside it keeps it.
@@ -122,6 +123,24 @@ private fun FlowContent.designsToolbar(view: DesignLibraryView, filters: DesignF
             )
             shown.forEach { (category, count) ->
                 categoryOption(category.name, category.label(), count, filters.category == category)
+            }
+        }
+
+        // MCO-484, D3: under Category, drawn the same way and counted over the whole library too,
+        // with a label of its own: "No duping" alone does not say what it filters.
+        fieldSet("designs-duping") {
+            legend("form-label designs-duping__legend") { +"Duping" }
+            div("designs-category") {
+                view.duping.forEach { (filter, count) ->
+                    label("designs-category__option") {
+                        input(type = InputType.radio, name = "duping", classes = "designs-duping__input visually-hidden") {
+                            value = filter.param
+                            checked = filters.duping == filter
+                        }
+                        +"${filter.label} "
+                        span("designs-category__count") { +count.toString() }
+                    }
+                }
             }
         }
     }

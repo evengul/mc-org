@@ -1,5 +1,6 @@
 package app.mcorg.presentation.templated.idea.createwizard
 
+import app.mcorg.domain.idea.toParams
 import app.mcorg.presentation.templated.dsl.fieldError
 import app.mcorg.domain.model.minecraft.MinecraftVersion
 import app.mcorg.domain.model.minecraft.MinecraftVersionRange
@@ -21,15 +22,9 @@ import kotlinx.html.span
 fun FlowContent.draftVersionFields(data: DesignFormData, supportedVersions: List<MinecraftVersion.Release>) {
     val versionRange = data.versionRange
 
-    val selectedType = when (versionRange) {
-        is MinecraftVersionRange.Bounded -> "bounded"
-        is MinecraftVersionRange.LowerBounded -> "lowerBounded"
-        is MinecraftVersionRange.UpperBounded -> "upperBounded"
-        MinecraftVersionRange.Unbounded -> "unbounded"
-        // Not chosen yet. "All versions" is an answer; it is not what a design starts with, because
-        // a range its author chose is one of the things sharing needs (MCO-640).
-        null -> ""
-    }
+    // Not chosen yet is "". "All versions" is an answer; it is not what a design starts with,
+    // because a range its author chose is one of the things sharing needs (MCO-640).
+    val selectedType = versionRange?.toParams()?.type.orEmpty()
 
     div {
         label {

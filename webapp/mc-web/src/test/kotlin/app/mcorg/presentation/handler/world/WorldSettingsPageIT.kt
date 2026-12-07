@@ -117,6 +117,30 @@ class WorldSettingsPageIT : WithUser() {
         assertEquals("oak", world.preferredWoodSpecies)
     }
 
+    /** MCO-484, D2: both kinds of duper are suggested until a box is unticked, and an unticked box is not posted. */
+    @Test
+    fun `Designs Seam suggests starts with both boxes ticked, and Save stores what is ticked`() = testApplication {
+        val client = setupRoutes()
+        val worldId = createWorld()
+        assertTrue(storedWorld(worldId).suggestTntDupers)
+        assertTrue(storedWorld(worldId).suggestBlockDupers)
+
+        val response = client.patch("/worlds/$worldId/settings/general") {
+            addAuthCookie(this)
+            contentType(ContentType.Application.FormUrlEncoded)
+            setBody("name=Settings+World&description=&farmScaleThreshold=1728&preferredWoodSpecies=&suggestTntDupers=on")
+        }
+
+        assertEquals(HttpStatusCode.OK, response.status)
+        val body = response.bodyAsText()
+        assertContains(body, "Designs Seam suggests")
+        assertTrue(Regex("""<input[^>]*name="suggestTntDupers"[^>]*checked""").containsMatchIn(body))
+        assertFalse(Regex("""<input[^>]*name="suggestBlockDupers"[^>]*checked""").containsMatchIn(body))
+        val world = storedWorld(worldId)
+        assertTrue(world.suggestTntDupers)
+        assertFalse(world.suggestBlockDupers)
+    }
+
     @Test
     fun `Save reports every wrong field at once and writes none of them`() = testApplication {
         val client = setupRoutes()

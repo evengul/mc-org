@@ -1,5 +1,6 @@
 package app.mcorg.presentation.templated.idea.createwizard
 
+import app.mcorg.domain.idea.toParams
 import app.mcorg.domain.model.idea.IdeaCategory
 import app.mcorg.presentation.templated.dsl.fieldError
 import app.mcorg.domain.model.idea.schema.IdeaCategorySchemas
@@ -38,22 +39,7 @@ fun FlowContent.draftCategorySelect(data: DesignFormData, messages: FieldMessage
     val selectedCategory = data.category
     val versionRange = data.versionRange ?: MinecraftVersionRange.Unbounded
 
-    val versionRangeType = when (versionRange) {
-        is MinecraftVersionRange.Bounded -> "bounded"
-        is MinecraftVersionRange.LowerBounded -> "lowerBounded"
-        is MinecraftVersionRange.UpperBounded -> "upperBounded"
-        else -> "unbounded"
-    }
-    val versionFrom = when (versionRange) {
-        is MinecraftVersionRange.Bounded -> versionRange.from.toString()
-        is MinecraftVersionRange.LowerBounded -> versionRange.from.toString()
-        else -> ""
-    }
-    val versionTo = when (versionRange) {
-        is MinecraftVersionRange.Bounded -> versionRange.to.toString()
-        is MinecraftVersionRange.UpperBounded -> versionRange.to.toString()
-        else -> ""
-    }
+    val (versionRangeType, versionFrom, versionTo) = versionRange.toParams()
 
     // Radios drawn as buttons (board F1): one answer of seven, said with `--radius`, never pills.
     fieldSet("form-group design-category") {

@@ -17,8 +17,8 @@ import app.mcorg.engine.plan.MemberPrior
 const val GENERAL_FORM_ID = "world-general-form"
 
 /**
- * The General section's one form (MCO-731): name, description, the farm-scale threshold and the
- * wood the world farms, saved together by one Save. Nothing here sends a request on a keystroke;
+ * The General section's one form (MCO-731): name, description, the farm-scale threshold, the
+ * wood the world farms and which dupers it is suggested (MCO-484), saved together by one Save. Nothing here sends a request on a keystroke;
  * `dirty-form.js` shows "Unsaved changes" while a field differs from what is stored, and the
  * response to Save is this form again, drawn from what the database now holds, with "Saved".
  *
@@ -116,6 +116,29 @@ fun FlowContent.worldGeneralForm(world: World, saved: Boolean = false) {
                 +"Bamboo answers plank and slab recipes but not ones needing a log, so those keep asking."
             }
             fieldError("preferredWoodSpecies")
+        }
+
+        // MCO-484, frame D2. A fieldset, since the two boxes answer one question.
+        fieldSet("input-group settings-form__checks") {
+            legend("settings-form__legend") { +"Designs Seam suggests" }
+            label("settings-form__check") {
+                input(type = InputType.checkBox, name = "suggestTntDupers") {
+                    id = "world-suggest-tnt-dupers"
+                    checked = world.suggestTntDupers
+                }
+                +" Designs that dupe TNT"
+            }
+            label("settings-form__check") {
+                input(type = InputType.checkBox, name = "suggestBlockDupers") {
+                    id = "world-suggest-block-dupers"
+                    checked = world.suggestBlockDupers
+                }
+                +" Designs that dupe other blocks"
+            }
+            p("settings-form__helper subtle") {
+                +"Farm suggestions leave out what you untick. The Designs page lists every design and has a duping "
+                +"filter of its own, and you can import any of them."
+            }
         }
 
         div("settings-form__save") {

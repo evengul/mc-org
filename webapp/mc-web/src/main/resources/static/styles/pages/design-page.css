@@ -111,6 +111,23 @@
     color: var(--text-primary);
 }
 
+/* Works in: one range per line, a with-changes one muted, then the note (MCO-454). */
+.design-facts__range {
+    display: block;
+}
+
+.design-facts__range--changes {
+    color: var(--text-muted);
+}
+
+.design-facts__version-note {
+    margin: var(--space-1) 0 0;
+    font-family: var(--font-body);
+    font-size: var(--text-base);
+    line-height: 1.6;
+    color: var(--text-primary);
+}
+
 .design-facts__description {
     margin: var(--space-3) 0 0;
     font-size: var(--text-base);

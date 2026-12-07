@@ -4,7 +4,7 @@ import app.mcorg.domain.model.idea.Author
 import app.mcorg.domain.model.idea.IdeaCategory
 import app.mcorg.domain.model.idea.IdeaDifficulty
 import app.mcorg.domain.model.idea.schema.CategoryValue
-import app.mcorg.domain.model.minecraft.MinecraftVersionRange
+import app.mcorg.domain.idea.DesignVersionsJson
 import app.mcorg.pipeline.DatabaseSteps
 import app.mcorg.pipeline.SafeSQL
 import kotlinx.serialization.builtins.ListSerializer
@@ -81,8 +81,7 @@ val GetDesignFormDataStep = DatabaseSteps.query<Int, DesignFormData?>(
             difficulty = rs.getString("difficulty")?.let { IdeaDifficulty.valueOf(it) },
             category = IdeaCategory.valueOf(rs.getString("category")),
             author = rs.getString("author")?.let { rowJson.decodeFromString(Author.serializer(), it) },
-            versionRange = rs.getString("minecraft_version_range")
-                ?.let { rowJson.decodeFromString(MinecraftVersionRange.serializer(), it) },
+            versions = rs.getString("minecraft_version_range")?.let { DesignVersionsJson.decode(it) },
             categoryData = rowJson.decodeFromString(
                 MapSerializer(String.serializer(), CategoryValue.serializer()),
                 rs.getString("category_data") ?: "{}",

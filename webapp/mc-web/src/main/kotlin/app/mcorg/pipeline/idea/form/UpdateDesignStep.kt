@@ -2,7 +2,7 @@ package app.mcorg.pipeline.idea.form
 
 import app.mcorg.domain.model.idea.Author
 import app.mcorg.domain.model.idea.schema.CategoryValue
-import app.mcorg.domain.model.minecraft.MinecraftVersionRange
+import app.mcorg.domain.idea.DesignVersionsJson
 import app.mcorg.pipeline.Step
 import app.mcorg.pipeline.DatabaseSteps
 import app.mcorg.pipeline.Result
@@ -31,7 +31,7 @@ object UpdateDesignStep : Step<UpdateDesignInput, AppFailure.DatabaseError, Int>
                 object : Step<UpdateDesignInput, AppFailure.DatabaseError, Int> {
                     override suspend fun process(input: UpdateDesignInput): Result<AppFailure.DatabaseError, Int> {
                         val authorJson = input.createInput.author?.let { Json.encodeToString(Author.serializer(), it) }
-                        val versionRangeJson = input.createInput.versionRange?.let { Json.encodeToString(MinecraftVersionRange.serializer(), it) }
+                        val versionRangeJson = input.createInput.versions?.let { DesignVersionsJson.encode(it) }
                         val categoryDataJson = Json.encodeToString(
                             MapSerializer(String.serializer(), CategoryValue.serializer()),
                             input.createInput.categoryData

@@ -2,7 +2,8 @@ package app.mcorg.presentation.templated.idea
 
 import app.mcorg.domain.idea.SharingNeed
 import app.mcorg.domain.model.minecraft.MinecraftVersion
-import app.mcorg.domain.model.minecraft.MinecraftVersionRange
+import app.mcorg.domain.model.idea.DesignVersions
+import app.mcorg.domain.model.idea.VersionSpan
 
 /** "1.21" for 1.21.0: a player calls the release by its name, not its zero patch. */
 internal fun MinecraftVersion.short(): String = when (this) {
@@ -11,30 +12,117 @@ internal fun MinecraftVersion.short(): String = when (this) {
 }
 
 /**
- * The facts row "Works in": "1.21 and later", "1.20 to 1.21.4", "All versions", or "Not chosen
- * yet" (MCO-640), which Sharing then asks for. Import treats an unchosen range as no limit.
+ * The facts row "Works in", one line per range as stored (MCO-454): "1.21 and later", then
+ * "1.13 to 1.20.6, with changes", which the page draws muted. "All versions", or "Not chosen yet"
+ * (MCO-640), which Sharing then asks for. Import treats an unchosen range as no limit.
  */
-internal fun worksInText(range: MinecraftVersionRange?): String = when (range) {
-    null -> "Not chosen yet"
-    is MinecraftVersionRange.Unbounded -> "All versions"
-    is MinecraftVersionRange.LowerBounded -> "${range.from.short()} and later"
-    is MinecraftVersionRange.UpperBounded -> "${range.to.short()} and earlier"
-    is MinecraftVersionRange.Bounded ->
-        if (range.from == range.to) range.from.short() else "${range.from.short()} to ${range.to.short()}"
+internal data class WorksInLine(val text: String, val withChanges: Boolean = false)
+
+internal fun worksInLines(versions: DesignVersions?): List<WorksInLine> = when (versions) {
+    null -> listOf(WorksInLine("Not chosen yet"))
+    DesignVersions.All -> listOf(WorksInLine("All versions"))
+    is DesignVersions.Some -> versions.ranges.map { span ->
+        WorksInLine(if (span.withChanges) "${span.words()}, with changes" else span.words(), span.withChanges)
+    }
 }
 
-/** The hint under the world select: which worlds it lists, and why. */
-internal fun importHintText(range: MinecraftVersionRange?, limitedToShares: Boolean = false): String {
+/** [worksInLines] as one phrase, for a sentence that names them. */
+internal fun worksInText(versions: DesignVersions?): String = worksInLines(versions).joinToString("; ") { it.text }
+
+private fun VersionSpan.words(): String {
+    val from = from
+    val to = to
+    return when {
+        from != null && to != null -> if (from == to) from.short() else "${from.short()} to ${to.short()}"
+        from != null -> "${from.short()} and later"
+        to != null -> "${to.short()} and earlier"
+        else -> "All versions"
+    }
+}
+
+/** "on 1.21 or later": the words after "Worlds you run, ". */
+private fun VersionSpan.onWords(): String {
+    val from = from
+    val to = to
+    return when {
+        from != null && to != null -> if (from == to) "on ${from.short()}" else "on ${from.short()} to ${to.short()}"
+        from != null -> "on ${from.short()} or later"
+        to != null -> "on ${to.short()} or earlier"
+        else -> ""
+    }
+}
+
+/**
+ * The hint under the world select: which worlds it lists, and why. With a with-changes range it
+ * says where the changes are needed: "Worlds you run, on 1.13 or later. Before 1.21 it needs the
+ * changes above."
+ */
+internal fun importHintText(versions: DesignVersions?, limitedToShares: Boolean = false): String {
     // A design shared with a world, read by someone else, goes only into those worlds (MCO-774).
     val worlds = if (limitedToShares) "Worlds it is shared with that you run" else "Worlds you run"
-    return when (range) {
-        null, is MinecraftVersionRange.Unbounded -> "$worlds."
-        is MinecraftVersionRange.LowerBounded -> "$worlds, on ${range.from.short()} or later."
-        is MinecraftVersionRange.UpperBounded -> "$worlds, on ${range.to.short()} or earlier."
-        is MinecraftVersionRange.Bounded ->
-            if (range.from == range.to) "$worlds, on ${range.from.short()}."
-            else "$worlds, on ${range.from.short()} to ${range.to.short()}."
+    if (versions !is DesignVersions.Some || versions.ranges.isEmpty()) return "$worlds."
+
+    val listed = "$worlds, ${mergeTouching(versions.ranges).joinToString(", or ") { it.onWords() }}."
+    val changed = versions.ranges.filter { it.withChanges }
+    if (changed.isEmpty()) return listed
+
+    val published = versions.ranges.filter { !it.withChanges }
+    val lowestPublished = published.mapNotNull { it.from }.minWithOrNull(DesignVersions.versionOrder)
+    val needs = when {
+        published.isEmpty() -> "It needs the changes above."
+        lowestPublished != null && published.none { it.from == null } &&
+            changed.all { span -> span.to.let { it != null && it < lowestPublished } } ->
+            "Before ${lowestPublished.short()} it needs the changes above."
+        else -> "${changed.joinToString(", or ") { it.onWords() }.replaceFirstChar(Char::uppercase)} it needs the changes above."
     }
+    return "$listed $needs"
+}
+
+/**
+ * The ranges as the fewest spans that cover them: overlapping ranges, and ranges that follow on
+ * from one another, are one span. "Follow on" is read from the numbers alone, since the list of
+ * releases is not to hand: 1.21.4 then 1.21.5, or 1.20.6 then 1.21. A range ending on a minor
+ * release's last patch is the case that reads as a gap when it is not, and it says one more span
+ * than it needs to, never one fewer.
+ */
+private fun mergeTouching(ranges: List<VersionSpan>): List<VersionSpan> {
+    val sorted = ranges.sortedWith(compareBy(nullsFirst(DesignVersions.versionOrder)) { it.from })
+    val merged = mutableListOf<VersionSpan>()
+    sorted.forEach { span ->
+        val last = merged.lastOrNull()
+        if (last != null && (last.overlaps(span) || followsOn(last.to, span.from))) {
+            val lastTo = last.to
+            val spanTo = span.to
+            val to = if (lastTo == null || spanTo == null) null else maxOf(lastTo, spanTo, DesignVersions.versionOrder)
+            merged[merged.lastIndex] = VersionSpan(from = last.from, to = to)
+        } else {
+            merged += VersionSpan(from = span.from, to = span.to)
+        }
+    }
+    return merged
+}
+
+private fun followsOn(end: MinecraftVersion?, start: MinecraftVersion?): Boolean {
+    if (end !is MinecraftVersion.Release || start !is MinecraftVersion.Release) return false
+    if (end.major != start.major) return false
+    return (start.minor == end.minor && start.patch == end.patch + 1) ||
+        (start.minor == end.minor + 1 && start.patch == 0)
+}
+
+/** "TNT", "Blocks", "TNT and blocks", or null when it dupes nothing (MCO-484, D1). */
+internal fun dupesText(tnt: Boolean, blocks: Boolean): String? = when {
+    tnt && blocks -> "TNT and blocks"
+    tnt -> "TNT"
+    blocks -> "Blocks"
+    else -> null
+}
+
+/** What follows "This design dupes": "TNT", "blocks", "TNT and blocks" (MCO-484, R4). */
+internal fun dupesPhrase(tnt: Boolean, blocks: Boolean): String? = when {
+    tnt && blocks -> "TNT and blocks"
+    tnt -> "TNT"
+    blocks -> "blocks"
+    else -> null
 }
 
 private fun count(n: Int, one: String, many: String = one + "s") = "$n ${if (n == 1) one else many}"

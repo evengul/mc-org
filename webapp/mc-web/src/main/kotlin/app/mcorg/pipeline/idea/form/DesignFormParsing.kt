@@ -1,6 +1,7 @@
 package app.mcorg.pipeline.idea.form
 
 import app.mcorg.domain.model.idea.Author
+import app.mcorg.domain.model.idea.DesignVersions
 import app.mcorg.domain.model.idea.IdeaCategory
 import app.mcorg.domain.model.idea.IdeaModeKind
 import app.mcorg.domain.model.idea.schema.CategoryField
@@ -76,7 +77,7 @@ private fun buildGroup(group: FormGroup, params: Parameters, selfName: String): 
                 else -> MinecraftVersionRange.Unbounded
             }
             buildJsonObject {
-                put("versionRange", Json.encodeToJsonElement(MinecraftVersionRange.serializer(), versionRange))
+                put("versions", Json.encodeToJsonElement(DesignVersions.serializer(), DesignVersions.fromRange(versionRange)))
             }
         }
 

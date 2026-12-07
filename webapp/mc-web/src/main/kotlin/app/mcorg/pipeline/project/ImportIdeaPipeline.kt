@@ -4,7 +4,11 @@ import app.mcorg.config.CacheManager
 import app.mcorg.domain.model.idea.schema.CategoryValue
 import app.mcorg.domain.model.minecraft.Item
 import app.mcorg.domain.model.minecraft.MinecraftVersion
-import app.mcorg.domain.model.minecraft.MinecraftVersionRange
+import app.mcorg.domain.idea.DesignVersionsJson
+import app.mcorg.domain.idea.noteOrNull
+import app.mcorg.domain.model.idea.DesignVersions
+import app.mcorg.domain.model.idea.VersionFit
+import app.mcorg.presentation.templated.idea.dupesPhrase
 import app.mcorg.event.IdeaImported
 import app.mcorg.event.actorDisplayName
 import app.mcorg.event.eventBus
@@ -178,7 +182,7 @@ suspend fun ApplicationCall.handleReviewIdeaImport() {
     }
 
     handlePipeline(
-        onSuccess = { idea: IdeaForImport ->
+        onSuccess = { (idea: IdeaForImport, caveats: ImportCaveats) ->
             // Already resolved by ValidateItemIdsStep, through the same tables the schematic
             // door reads (MCO-396, MCO-308) — placed forms are the gathered item, fluids are
             // one bucket, non-materials are gone. Nothing to normalize a second time here.
@@ -210,6 +214,7 @@ suspend fun ApplicationCall.handleReviewIdeaImport() {
                     production = idea.production,
                     stackSizes = stackSizesForWorld(worldId),
                     origin = ImportOrigin.Design(ideaId, idea.name),
+                    caveats = caveats,
                     action = Link.Ideas.single(ideaId) + "/import",
                     hiddenFields = buildMap {
                         put("worldId", worldId.toString())
@@ -232,7 +237,8 @@ suspend fun ApplicationCall.handleReviewIdeaImport() {
         ValidateImportTargetStep(user.id).run(worldId to ideaId)
         ValidateVersionRangeStep.run(worldId to ideaId)
         val ideaData = GetIdeaForImportStep.run(ImportSelection(ideaId, chosenBuildTimeMode))
-        ValidateItemIdsStep(items).run(ideaData)
+        val caveats = GetImportCaveatsStep.run(worldId to ideaId)
+        ValidateItemIdsStep(items).run(ideaData) to caveats
     }
 }
 
@@ -394,6 +400,10 @@ internal data class ApplyReviewedRequirementsStep(
         submitted["name"]?.trim()?.takeIf { it.isNotBlank() }?.take(100) ?: fallback
 }
 
+/**
+ * Refuses a design that works in no range holding the world's version. A world in a with-changes
+ * range is let through (MCO-454): the review says what it needs, and the import goes ahead.
+ */
 private object ValidateVersionRangeStep : Step<Pair<Int, Int>, AppFailure, Pair<Int, Int>> {
     override suspend fun process(input: Pair<Int, Int>): Result<AppFailure, Pair<Int, Int>> {
         val worldVersion = DatabaseSteps.query<Int, MinecraftVersion>(
@@ -407,7 +417,7 @@ private object ValidateVersionRangeStep : Step<Pair<Int, Int>, AppFailure, Pair<
             }
         ).process(input.first)
 
-        val ideaVersion = DatabaseSteps.query<Int, MinecraftVersionRange>(
+        val ideaVersions = DatabaseSteps.query<Int, DesignVersions>(
             sql = SafeSQL.select("SELECT minecraft_version_range FROM ideas WHERE id = ?"),
             parameterSetter = { statement, ideaId ->
                 statement.setInt(1, ideaId)
@@ -416,8 +426,8 @@ private object ValidateVersionRangeStep : Step<Pair<Int, Int>, AppFailure, Pair<
                 resultSet.next()
                 // A range not chosen yet (MCO-640) claims no limit, as on the world picker.
                 resultSet.getString("minecraft_version_range")
-                    ?.let { Json.decodeFromString(MinecraftVersionRange.serializer(), it) }
-                    ?: MinecraftVersionRange.Unbounded
+                    ?.let { DesignVersionsJson.decode(it) }
+                    ?: DesignVersions.All
             }
         ).process(input.second)
 
@@ -425,16 +435,70 @@ private object ValidateVersionRangeStep : Step<Pair<Int, Int>, AppFailure, Pair<
             return worldVersion
         }
 
-        if (ideaVersion is Result.Failure) {
-            return ideaVersion
+        if (ideaVersions is Result.Failure) {
+            return ideaVersions
         }
 
-        return if (ideaVersion.getOrNull()!!.contains(worldVersion.getOrNull()!!)) {
+        return if (ideaVersions.getOrNull()!!.fit(worldVersion.getOrNull()!!) != VersionFit.OUTSIDE) {
             Result.Success(input)
         } else {
             Result.Failure(AppFailure.customValidationError("idea", "This design does not work in this world's Minecraft version"))
         }
     }
+}
+
+/**
+ * What the review says before the project name, when there is something to say. Neither stops the
+ * import.
+ *
+ * * [changesOn]: the world's version, when it is in a with-changes range (MCO-454, R3), with the
+ *   design's [note].
+ * * [excludedDupes]: what the design dupes that this world leaves out of its farm suggestions
+ *   (MCO-484, R4). The world setting is about suggestions only, so here it is a sentence.
+ */
+data class ImportCaveats(
+    val worldName: String,
+    val changesOn: MinecraftVersion? = null,
+    val note: String? = null,
+    val excludedDupes: String? = null,
+) {
+    companion object {
+        val NONE = ImportCaveats(worldName = "")
+    }
+}
+
+internal object GetImportCaveatsStep : Step<Pair<Int, Int>, AppFailure.DatabaseError, ImportCaveats> {
+    private val query = DatabaseSteps.query<Pair<Int, Int>, ImportCaveats>(
+        sql = SafeSQL.select(
+            """
+            SELECT w.name, w.version, w.suggest_tnt_dupers, w.suggest_block_dupers,
+                   i.minecraft_version_range::text AS minecraft_version_range, i.dupes_tnt, i.dupes_blocks
+            FROM world w, ideas i
+            WHERE w.id = ? AND i.id = ?
+            """.trimIndent()
+        ),
+        parameterSetter = { statement, (worldId, ideaId) ->
+            statement.setInt(1, worldId)
+            statement.setInt(2, ideaId)
+        },
+        resultMapper = { rs ->
+            if (!rs.next()) ImportCaveats.NONE else {
+                val worldVersion = runCatching { MinecraftVersion.fromString(rs.getString("version")) }.getOrNull()
+                val versions = DesignVersionsJson.decodeOrNull(rs.getString("minecraft_version_range"))
+                val withChanges = worldVersion != null && versions?.fit(worldVersion) == VersionFit.WITH_CHANGES
+                val tnt = rs.getBoolean("dupes_tnt") && !rs.getBoolean("suggest_tnt_dupers")
+                val blocks = rs.getBoolean("dupes_blocks") && !rs.getBoolean("suggest_block_dupers")
+                ImportCaveats(
+                    worldName = rs.getString("name"),
+                    changesOn = worldVersion.takeIf { withChanges },
+                    note = versions?.noteOrNull().takeIf { withChanges },
+                    excludedDupes = dupesPhrase(tnt, blocks),
+                )
+            }
+        }
+    )
+
+    override suspend fun process(input: Pair<Int, Int>): Result<AppFailure.DatabaseError, ImportCaveats> = query.process(input)
 }
 
 data class BasicIdeaInfo(

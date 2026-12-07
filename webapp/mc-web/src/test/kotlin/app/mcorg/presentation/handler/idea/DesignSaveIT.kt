@@ -1,5 +1,9 @@
 package app.mcorg.presentation.handler.idea
 
+import app.mcorg.domain.model.minecraft.MinecraftVersion
+import app.mcorg.domain.model.idea.VersionSpan
+import app.mcorg.domain.idea.DesignVersionsJson
+import app.mcorg.domain.model.idea.DesignVersions
 import app.mcorg.config.CacheManager
 import app.mcorg.domain.model.idea.Author
 import app.mcorg.domain.model.idea.IdeaCategory
@@ -116,7 +120,7 @@ class DesignSaveIT : WithUser() {
         assertEquals(author.id, idea.createdBy)
         assertNull(idea.difficulty, "no difficulty (MCO-447)")
         assertNull(idea.author, "no credit, rather than the person saving")
-        assertNull(idea.worksInVersionRange, "no range, rather than All versions")
+        assertNull(idea.worksIn, "no range, rather than All versions")
     }
 
     @Test
@@ -377,6 +381,31 @@ class DesignSaveIT : WithUser() {
         assertEquals(IdeaVisibility.PRIVATE, idea(ideaId).visibility)
     }
 
+    /** MCO-454: overlapping ranges, and a with-changes range without its note, save but do not share. */
+    @Test
+    fun `sharing is refused for overlapping ranges, and for changes nobody described`() = testApplication {
+        val owner = createExtraUser("idea_creator")
+        val ideaId = design(owner, complete = true)
+        setVersions(
+            ideaId,
+            DesignVersions.Some(
+                listOf(
+                    VersionSpan(MinecraftVersion.Release(1, 17, 0), MinecraftVersion.Release(1, 21, 4)),
+                    VersionSpan(MinecraftVersion.Release(1, 21, 3), null, withChanges = true),
+                ),
+            ),
+        )
+
+        val response = app().patch("/designs/$ideaId/public") { addAuthCookie(this, owner); htmx() }
+
+        assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
+        assertContains(
+            response.bodyAsText(),
+            "Before it can be shared, it needs version ranges that don't overlap and a note on what changes between versions.",
+        )
+        assertEquals(IdeaVisibility.PRIVATE, idea(ideaId).visibility)
+    }
+
     @Test
     fun `All versions counts as a chosen range, and unknown as an answer to Who made it`() = testApplication {
         val owner = createExtraUser("idea_creator")
@@ -412,6 +441,16 @@ class DesignSaveIT : WithUser() {
 
     // --- Helpers ---------------------------------------------------------------------------------
 
+    private fun setVersions(ideaId: Int, versions: DesignVersions) = runBlocking {
+        DatabaseSteps.update<Int>(
+            sql = SafeSQL.update("UPDATE ideas SET minecraft_version_range = ?::jsonb WHERE id = ?"),
+            parameterSetter = { stmt, id ->
+                stmt.setString(1, DesignVersionsJson.encode(versions))
+                stmt.setInt(2, id)
+            }
+        ).process(ideaId)
+    }
+
     private companion object {
         const val SOURCE = "https://discord.com/channels/1/2/3"
     }
@@ -431,7 +470,7 @@ class DesignSaveIT : WithUser() {
             name = if (complete) "Complete farm" else "Bare farm",
             category = IdeaCategory.FARM,
             author = author,
-            versionRange = versionRange,
+            versions = versionRange?.let(DesignVersions::fromRange),
             itemRequirements = materials,
             productionModes = modes,
         )

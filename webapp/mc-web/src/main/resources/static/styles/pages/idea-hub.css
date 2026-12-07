@@ -77,6 +77,19 @@
     outline-offset: 2px;
 }
 
+/* MCO-484, D3: the Duping filter, a labelled row of the same buttons. */
+.designs-duping {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    min-width: 0;
+}
+
+.designs-duping__legend {
+    padding: 0;
+    margin-bottom: var(--space-2);
+}
+
 .designs-category__count {
     color: var(--text-muted);
     font-weight: 400;

@@ -33,6 +33,12 @@ data class World(
      */
     val preferredWoodSpecies: String? = null,
     /**
+     * Whether farm suggestions include designs that dupe TNT, and designs that dupe other blocks
+     * (MCO-484). Both by default. Suggestions only: the Designs page and import ignore them.
+     */
+    val suggestTntDupers: Boolean = true,
+    val suggestBlockDupers: Boolean = true,
+    /**
      * Projects split by lifecycle state (MCO-468). [completedProjects] / [totalProjects]
      * stay for the public API's sake; this is what the Worlds page renders.
      */
