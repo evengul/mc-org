@@ -95,6 +95,22 @@ class DesignPageTextTest {
         assertEquals("Worlds you run, on 1.13 or later. Before 1.21 it needs the changes above.", importHintText(piglin))
     }
 
+    /** Review finding: there is no note above to point at until its author writes one. */
+    @Test
+    fun `with no note, the hint says changes are needed without pointing at them`() {
+        assertEquals(
+            "Worlds you run, on 1.13 or later. Before 1.21 it needs changes.",
+            importHintText(piglin.copy(note = null)),
+        )
+    }
+
+    /** Review finding, seen in /verify: 26.1 is the release after 1.21.11, not a gap. */
+    @Test
+    fun `the new numbering follows on from the last 1-x release`() {
+        val across = DesignVersions.Some(listOf(span("26.1", null), span("1.13", "1.21.11", changes = true)), note = "n")
+        assertEquals("Worlds you run, on 1.13 or later. Before 26.1 it needs the changes above.", importHintText(across))
+    }
+
     @Test
     fun `a gap is named as two spans in the import hint`() {
         val gap = DesignVersions.Some(listOf(span("1.17", "1.21.4"), span("1.21.6", null)))
@@ -103,7 +119,7 @@ class DesignPageTextTest {
 
     @Test
     fun `a with-changes range above the published one names itself`() {
-        val later = DesignVersions.Some(listOf(span("1.18", "1.20.6"), span("1.21", null, changes = true)))
+        val later = DesignVersions.Some(listOf(span("1.18", "1.20.6"), span("1.21", null, changes = true)), note = "n")
         assertEquals("Worlds you run, on 1.18 or later. On 1.21 or later it needs the changes above.", importHintText(later))
     }
 

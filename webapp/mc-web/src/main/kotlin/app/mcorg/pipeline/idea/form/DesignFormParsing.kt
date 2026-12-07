@@ -1,6 +1,7 @@
 package app.mcorg.pipeline.idea.form
 
 import app.mcorg.domain.model.idea.Author
+import app.mcorg.domain.idea.forItemLookup
 import app.mcorg.domain.idea.toParams
 import app.mcorg.domain.model.idea.DesignVersions
 import app.mcorg.domain.model.idea.VersionSpan
@@ -324,7 +325,7 @@ internal fun parseDesignVersions(params: Parameters): DesignVersions? = when (pa
  * are checked against every version the design claims, with or without changes.
  */
 internal fun Parameters.scopedToWorksIn(): Parameters {
-    val (type, from, to) = (parseDesignVersions(this)?.widest() ?: MinecraftVersionRange.Unbounded).toParams()
+    val (type, from, to) = (parseDesignVersions(this)?.widest()?.forItemLookup() ?: MinecraftVersionRange.Unbounded).toParams()
     return Parameters.build {
         this@scopedToWorksIn.forEach { name, values ->
             if (name !in setOf("versionRangeType", "versionFrom", "versionTo")) appendAll(name, values)

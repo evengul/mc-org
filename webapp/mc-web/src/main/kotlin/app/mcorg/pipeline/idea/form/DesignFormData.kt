@@ -1,6 +1,7 @@
 package app.mcorg.pipeline.idea.form
 
 import app.mcorg.domain.idea.firstItemUsedFasterThanMade
+import app.mcorg.domain.idea.forItemLookup
 import app.mcorg.domain.model.idea.Author
 import app.mcorg.domain.model.idea.DesignVersions
 import app.mcorg.domain.model.idea.IdeaCategory
@@ -56,7 +57,7 @@ data class DesignFormData(
 ) {
     /** One range spanning [versions], which item search and the category fields are scoped to. */
     val versionRange: MinecraftVersionRange?
-        get() = versions?.widest()
+        get() = versions?.widest()?.forItemLookup()
 
     /**
      * Whether building this takes anything: a base material list, or a build-time variant with its

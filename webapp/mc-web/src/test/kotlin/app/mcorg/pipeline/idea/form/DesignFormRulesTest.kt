@@ -12,6 +12,7 @@ import app.mcorg.domain.model.idea.IdeaModeKind
 import app.mcorg.domain.model.idea.schema.CategoryValue
 import app.mcorg.domain.model.idea.VersionSpan
 import app.mcorg.domain.model.minecraft.MinecraftVersion
+import app.mcorg.domain.model.minecraft.MinecraftVersionRange
 import app.mcorg.pipeline.Result
 import io.ktor.http.Parameters
 import io.ktor.http.parametersOf
@@ -147,6 +148,16 @@ class DesignFormRulesTest {
         assertEquals("lowerBounded", scoped["versionRangeType"])
         assertEquals("1.13.0", scoped["versionFrom"])
         assertEquals("unbounded", params("name" to "x").scopedToWorksIn()["versionRangeType"])
+    }
+
+    /** Review finding: no ingested version lies in 1.13 to 1.17, so scoping to it found no item at all. */
+    @Test
+    fun `a range wholly before the ingested versions checks items against every version, not none`() {
+        val older = params("worksIn" to "some", "versionRange[0][from]" to "1.13.0", "versionRange[0][to]" to "1.17.0")
+        assertEquals("unbounded", older.scopedToWorksIn()["versionRangeType"])
+        assertEquals(MinecraftVersionRange.Unbounded, parseDesignForm(older).versionRange)
+        val reaching = params("worksIn" to "some", "versionRange[0][from]" to "1.13.0", "versionRange[0][to]" to "1.18.2")
+        assertEquals("bounded", reaching.scopedToWorksIn()["versionRangeType"])
     }
 
     /** MCO-484, board D1. */

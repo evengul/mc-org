@@ -1,6 +1,7 @@
 package app.mcorg.presentation.templated.idea
 
 import app.mcorg.domain.idea.SharingNeed
+import app.mcorg.domain.idea.noteOrNull
 import app.mcorg.domain.model.minecraft.MinecraftVersion
 import app.mcorg.domain.model.idea.DesignVersions
 import app.mcorg.domain.model.idea.VersionSpan
@@ -66,14 +67,16 @@ internal fun importHintText(versions: DesignVersions?, limitedToShares: Boolean 
     val changed = versions.ranges.filter { it.withChanges }
     if (changed.isEmpty()) return listed
 
+    // "The changes above" only when the note is there to be above; a private design may lack it.
+    val changes = if (versions.noteOrNull() != null) "the changes above" else "changes"
     val published = versions.ranges.filter { !it.withChanges }
     val lowestPublished = published.mapNotNull { it.from }.minWithOrNull(DesignVersions.versionOrder)
     val needs = when {
-        published.isEmpty() -> "It needs the changes above."
+        published.isEmpty() -> "It needs $changes."
         lowestPublished != null && published.none { it.from == null } &&
             changed.all { span -> span.to.let { it != null && it < lowestPublished } } ->
-            "Before ${lowestPublished.short()} it needs the changes above."
-        else -> "${changed.joinToString(", or ") { it.onWords() }.replaceFirstChar(Char::uppercase)} it needs the changes above."
+            "Before ${lowestPublished.short()} it needs $changes."
+        else -> "${changed.joinToString(", or ") { it.onWords() }.replaceFirstChar(Char::uppercase)} it needs $changes."
     }
     return "$listed $needs"
 }
@@ -104,6 +107,8 @@ private fun mergeTouching(ranges: List<VersionSpan>): List<VersionSpan> {
 
 private fun followsOn(end: MinecraftVersion?, start: MinecraftVersion?): Boolean {
     if (end !is MinecraftVersion.Release || start !is MinecraftVersion.Release) return false
+    // 1.21.11 then 26.1: a new major line's first release follows the last of the old one.
+    if (start.major > end.major) return start.minor <= 1 && start.patch == 0
     if (end.major != start.major) return false
     return (start.minor == end.minor && start.patch == end.patch + 1) ||
         (start.minor == end.minor + 1 && start.patch == 0)

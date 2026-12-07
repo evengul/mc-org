@@ -6,6 +6,7 @@ import app.mcorg.domain.model.minecraft.Item
 import app.mcorg.domain.model.minecraft.MinecraftVersion
 import app.mcorg.domain.idea.DesignVersionsJson
 import app.mcorg.domain.idea.noteOrNull
+import app.mcorg.logging.redacted
 import app.mcorg.domain.model.idea.DesignVersions
 import app.mcorg.domain.model.idea.VersionFit
 import app.mcorg.presentation.templated.idea.dupesPhrase
@@ -462,6 +463,10 @@ data class ImportCaveats(
     val note: String? = null,
     val excludedDupes: String? = null,
 ) {
+    /** The note is the design author's own words. */
+    override fun toString(): String =
+        "ImportCaveats(worldName=${redacted(worldName)}, changesOn=$changesOn, note=${redacted(note)}, excludedDupes=$excludedDupes)"
+
     companion object {
         val NONE = ImportCaveats(worldName = "")
     }
