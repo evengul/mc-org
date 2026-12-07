@@ -10,7 +10,7 @@ import io.ktor.client.plugins.HttpRequestTimeoutException
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.request.HttpRequest
-import io.ktor.client.request.HttpRequestData
+import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.statement.request
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
@@ -116,6 +116,11 @@ internal fun HttpClientConfig<*>.apiClientConfig() {
             isLenient = true
         })
     }
+    // Install order is load-bearing (MCO-425): HttpTimeout goes in *before* HttpRequestRetry, which
+    // puts it outside the retry loop, so requestTimeoutMillis is one budget for every attempt and
+    // the backoff between them. Swap the two blocks and each attempt gets its own 30s, and an
+    // upstream that hangs holds a sign-in for 3x30s plus backoff. OutboundRetryPolicyTest pins it.
+    // The connect and socket timeouts are the engine's, so they fire per attempt either way.
     install(HttpTimeout) {
         requestTimeoutMillis = OutboundHttp.API_TIMEOUT_MS
         connectTimeoutMillis = OutboundHttp.CONNECT_TIMEOUT_MS
@@ -126,7 +131,9 @@ internal fun HttpClientConfig<*>.apiClientConfig() {
     install(HttpRequestRetry) {
         maxRetries = MAX_RETRIES
         retryIf { _, response -> response.request.isReplayable() && isTransientStatus(response.status) }
-        retryOnExceptionIf { request, cause -> request.build().isReplayable() && isTransientCause(cause) }
+        // Reads method and attributes off the builder; it used to build() a whole HttpRequestData
+        // per failed attempt just to read the same two fields (MCO-425).
+        retryOnExceptionIf { request, cause -> request.isReplayable() && isTransientCause(cause) }
         exponentialDelay(maxDelayMs = RETRY_MAX_DELAY_MS, randomizationMs = RETRY_JITTER_MS)
         modifyRequest { it.attributes.put(OUTBOUND_ATTEMPT, retryCount + 1) }
     }
@@ -166,14 +173,17 @@ fun Application.configureOutboundHttp() {
  * each one's worst case is how a slow sign-in becomes an abandoned one.
  *
  * What the sign-in button actually waits for (MCO-552 audit). Only *fast* failures are retried —
- * a 5xx/429 response or a refused/reset connection — never a timeout, so a retry costs the backoff
+ * a 5xx response or a refused/reset connection — never a timeout, so a retry costs the backoff
  * and little else. Ktor's exponentialDelay is base 2 from 1s, capped at RETRY_MAX_DELAY_MS, so
  * both retries wait 2s (+ ≤250ms jitter): a hop that is down adds ~4.5s, and the four retryable
  * hops (the Microsoft token exchange is not one) add ~18s in the worst case before the flow fails
- * as it would have anyway. The one open edge is `respectRetryAfterHeader`, on by default: a 429
- * carrying `Retry-After: 60` holds the button for 60s rather than 2s. Left as is — honouring the
- * header is what keeps a rate-limited account from being limited harder, and none of the four
- * providers has been seen sending one.
+ * as it would have anyway. `respectRetryAfterHeader` is on by default, so a 503 carrying
+ * `Retry-After` waits as long as it says — inside the 30s request timeout, which bounds the lot.
+ *
+ * A 429 is not retried (MCO-425). Retrying it here meant two more requests into a throttle within
+ * seconds, and the rate limiter in [DefaultApiProvider] only ever saw the last response. It now
+ * goes straight back to the provider, which closes its gate for that host until the 429's
+ * `Retry-After` has passed, so the next call fails locally instead of reaching the upstream.
  */
 private const val MAX_RETRIES = 2
 private const val RETRY_MAX_DELAY_MS = 2_000L
@@ -198,15 +208,18 @@ val RETRY_SAFE = AttributeKey<Boolean>("SeamRetrySafeRequest")
 private fun HttpRequest.isReplayable(): Boolean =
     method.isIdempotent() || attributes.getOrNull(RETRY_SAFE) == true
 
-private fun HttpRequestData.isReplayable(): Boolean =
+private fun HttpRequestBuilder.isReplayable(): Boolean =
     method.isIdempotent() || attributes.getOrNull(RETRY_SAFE) == true
 
 private fun HttpMethod.isIdempotent(): Boolean =
     this == HttpMethod.Get || this == HttpMethod.Head || this == HttpMethod.Options
 
-/** 5xx and 429 are "try again"; every 4xx is "this request is wrong" and will stay wrong. */
+/**
+ * 5xx is "try again"; every 4xx is "this request is wrong" and will stay wrong — including 429,
+ * which is "try again *later*", and is the rate limiter's to act on, not the retry's (MCO-425).
+ */
 private fun isTransientStatus(status: HttpStatusCode): Boolean =
-    status.value >= 500 || status == HttpStatusCode.TooManyRequests
+    status.value >= 500
 
 /**
  * Retry a connection that failed, never one that timed out.
@@ -216,6 +229,11 @@ private fun isTransientStatus(status: HttpStatusCode): Boolean =
  * budget — retrying it would turn one 30s wait into ninety, on a sign-in path a user is actively
  * waiting on. `HttpRequestTimeoutException` extends `IOException`, so it has to be excluded
  * explicitly rather than by leaving it out.
+ *
+ * In [apiClientConfig] that first arm is unreachable: HttpTimeout is installed outside the retry,
+ * so the request timeout ends the whole call and never reaches this predicate (MCO-425 — deleting
+ * the arm fails no test). It stays as the backstop for that install order: swap the two blocks
+ * and this arm is what keeps one 30s timeout from becoming three.
  */
 private fun isTransientCause(cause: Throwable): Boolean = when (cause) {
     is HttpRequestTimeoutException -> false

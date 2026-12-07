@@ -14,7 +14,10 @@ import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import java.net.ConnectException
 import java.net.UnknownHostException
+import java.time.Duration
 import java.time.Instant
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
 import java.util.concurrent.ConcurrentHashMap
 
 private data class RateLimitInfo(
@@ -301,6 +304,11 @@ class DefaultApiProvider(
     }
 
     private suspend fun updateRateLimit(baseUrl: String, response: HttpResponse) {
+        if (response.status == HttpStatusCode.TooManyRequests) {
+            closeGateOnTooManyRequests(baseUrl, response)
+            return
+        }
+
         val limitHeader = response.headers["X-Ratelimit-Limit"]?.toIntOrNull()
         val remainingHeader = response.headers["X-Ratelimit-Remaining"]?.toIntOrNull()
         val resetHeader = response.headers["X-Ratelimit-Reset"]?.toLongOrNull()
@@ -312,6 +320,57 @@ class DefaultApiProvider(
             }
         }
     }
+
+    /**
+     * A 429 closes this host's gate until its `Retry-After` has passed (MCO-425).
+     *
+     * The shared client no longer retries a 429, so this is the one place that hears it — and
+     * it must act on it, because none of the upstreams sends the `X-Ratelimit-*` headers the
+     * branch above reads. Without this, the ingest's per-release metadata loop
+     * (`GetServerUrlsStep`) would carry on firing a GET per release into the throttle.
+     *
+     * Keyed by base URL like the rest of the limiter, so one 429 refuses every caller of that host
+     * locally until the window passes. That is the intended reading of a 429 from a host that
+     * sees all of Seam as one client IP.
+     */
+    private suspend fun closeGateOnTooManyRequests(baseUrl: String, response: HttpResponse) {
+        val retryAfter = parseRetryAfter(response.headers[HttpHeaders.RetryAfter], Instant.now())
+        val wait = (retryAfter ?: TOO_MANY_REQUESTS_DEFAULT_WAIT).coerceIn(Duration.ZERO, TOO_MANY_REQUESTS_MAX_WAIT)
+        val resetTime = Instant.now().plus(wait)
+        rateLimitMutex.withLock {
+            rateLimitState[baseUrl] = RateLimitInfo(limit = 0, remaining = 0, resetTime = resetTime)
+        }
+        logger.warn(
+            "429 from {}; refusing calls to it locally for {}s (Retry-After: {})",
+            baseUrl,
+            wait.seconds,
+            if (retryAfter == null) "absent or unreadable" else "${retryAfter.seconds}s",
+        )
+    }
+}
+
+/**
+ * When a 429 carries no usable `Retry-After`. Long enough that a loop of calls stops reaching the
+ * upstream, short enough that a sign-in shortly after is not refused for long.
+ */
+internal val TOO_MANY_REQUESTS_DEFAULT_WAIT: Duration = Duration.ofSeconds(60)
+
+/**
+ * Ceiling on how long one 429 closes a host's gate. A `Retry-After` of a day — bogus or not — would
+ * otherwise refuse every sign-in until the process restarts.
+ */
+internal val TOO_MANY_REQUESTS_MAX_WAIT: Duration = Duration.ofMinutes(15)
+
+/**
+ * RFC 9110 §10.2.3: either delay-seconds or an HTTP-date. Null when absent or neither; a date in
+ * the past reads as zero.
+ */
+internal fun parseRetryAfter(value: String?, now: Instant): Duration? {
+    val trimmed = value?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+    trimmed.toLongOrNull()?.let { return if (it < 0) null else Duration.ofSeconds(it) }
+    val at = runCatching { ZonedDateTime.parse(trimmed, DateTimeFormatter.RFC_1123_DATE_TIME).toInstant() }.getOrNull()
+        ?: return null
+    return Duration.between(now, at).takeIf { !it.isNegative } ?: Duration.ZERO
 }
 
 class FakeApiProvider<S>(
