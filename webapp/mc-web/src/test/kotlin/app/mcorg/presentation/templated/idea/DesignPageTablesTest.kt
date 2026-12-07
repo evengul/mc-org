@@ -86,6 +86,16 @@ class DesignPageTablesTest {
 
         assertEquals(8, Regex("class=\"design-fold__more\"").findAll(html).count())
         assertContains(html, "Show all 13")
+        assertContains(html, "design-fold design-fold--split")
+    }
+
+    @Test
+    fun `with a Mode column the rows stay in one table, too narrow to split`() {
+        val modes = (1..7).map { mode("Mode $it", it, "minecraft:log_$it" to it * 100) }
+        val html = makes(modes)
+
+        assertEquals(1, Regex("<table").findAll(html).count())
+        assertFalse(html.contains("design-fold--split"))
     }
 
     @Test

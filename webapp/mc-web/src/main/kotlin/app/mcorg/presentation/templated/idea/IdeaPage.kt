@@ -140,7 +140,7 @@ private fun FlowContent.designImport(idea: Idea, worlds: List<ImportWorld>, runs
         if (worlds.isEmpty()) {
             p("design-import__none") {
                 +if (runsAnyWorld) {
-                    "None of the worlds you run is on a version it works in. It works in ${worksInText(idea.worksInVersionRange).replaceFirstChar(Char::lowercase)}."
+                    "None of the worlds you run is on a version it works in, ${worksInText(idea.worksInVersionRange).replaceFirstChar(Char::lowercase)}."
                 } else {
                     "You don't run a world yet. Once you do, it can go in from here."
                 }

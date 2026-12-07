@@ -69,7 +69,8 @@ internal fun FlowContent.designMakes(modes: List<IdeaProductionMode>, items: Map
             rows = rows,
             shown = MAKES_SHOWN,
             foldId = "design-makes-all",
-            split = true,
+            // A Mode column leaves a half too narrow for the item names (MCO-644 UX review).
+            split = !named,
             head = {
                 th { +"Item" }
                 if (named) th { +"Mode" }
@@ -136,7 +137,7 @@ internal fun FlowContent.designMaterials(
             } else {
                 variants.forEachIndexed { i, (name, rows) ->
                     div("design-materials__variant") {
-                        sectionHeading(name, note = materialCountLine(rows), level = 3)
+                        sectionHeading(name, note = materialCountLine(rows), level = 3, classes = "design-page__heading")
                         materialTable(rows, stackSizes, "design-materials-all-$i")
                     }
                 }
@@ -174,7 +175,8 @@ private fun FlowContent.materialTable(rows: List<MaterialRow>, stackSizes: Stack
 /**
  * A table that shows its first [shown] rows and folds the rest behind "Show all N", without a
  * script: a visually hidden checkbox and its label, and CSS that shows the folded rows once it is
- * checked (`pages/design-page.css`). A `<details>` cannot live inside a table.
+ * checked and turns the label into "Show fewer" (`pages/design-page.css`). A `<details>` cannot
+ * live inside a table.
  *
  * [split] lays the rows out in two tables side by side at desktop width, where every row shows
  * and the toggle is hidden (MCO-743, "A · A design — 1440").
@@ -189,7 +191,7 @@ private fun <T> FlowContent.foldedTable(
 ) {
     val folds = rows.size > shown
     val halves = if (split && folds) rows.chunked((rows.size + 1) / 2) else listOf(rows)
-    div(if (split) "design-fold design-fold--split" else "design-fold") {
+    div(if (halves.size > 1) "design-fold design-fold--split" else "design-fold") {
         if (folds) {
             checkBoxInput(classes = "design-fold__toggle visually-hidden") { id = foldId }
         }
@@ -210,7 +212,9 @@ private fun <T> FlowContent.foldedTable(
         if (folds) {
             label(buttonClasses(ButtonVariant.GHOST, small = true, classes = "design-fold__show")) {
                 htmlFor = foldId
-                +"Show all ${rows.size}"
+                // The label stays where it is when toggled, so keyboard focus has somewhere to be.
+                span("design-fold__label-more") { +"Show all ${rows.size}" }
+                span("design-fold__label-less") { +"Show fewer" }
             }
         }
     }

@@ -42,8 +42,8 @@ class DesignPageTextTest {
     }
 
     @Test
-    fun `a range not chosen yet reads as all versions`() {
-        assertEquals("All versions", worksInText(null))
+    fun `a range not chosen yet says so, and imports into any world`() {
+        assertEquals("Not chosen yet", worksInText(null))
         assertEquals("Worlds you run.", importHintText(null))
     }
 

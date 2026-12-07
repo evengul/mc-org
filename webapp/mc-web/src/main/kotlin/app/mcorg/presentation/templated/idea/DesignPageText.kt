@@ -11,11 +11,12 @@ internal fun MinecraftVersion.short(): String = when (this) {
 }
 
 /**
- * The facts row "Works in": "1.21 and later", "1.20 to 1.21.4", "All versions". A range not chosen
- * yet (MCO-640) claims no limit, so it reads as all versions; Sharing says it still needs choosing.
+ * The facts row "Works in": "1.21 and later", "1.20 to 1.21.4", "All versions", or "Not chosen
+ * yet" (MCO-640), which Sharing then asks for. Import treats an unchosen range as no limit.
  */
 internal fun worksInText(range: MinecraftVersionRange?): String = when (range) {
-    null, is MinecraftVersionRange.Unbounded -> "All versions"
+    null -> "Not chosen yet"
+    is MinecraftVersionRange.Unbounded -> "All versions"
     is MinecraftVersionRange.LowerBounded -> "${range.from.short()} and later"
     is MinecraftVersionRange.UpperBounded -> "${range.to.short()} and earlier"
     is MinecraftVersionRange.Bounded ->
