@@ -19,7 +19,7 @@ permissions:
   contents: read
 # Retry Central's 429s longer than the default; resolve.yml says why.
 env:
-  MAVEN_OPTS: -Daether.transport.http.retryHandler.count=8
+  MAVEN_OPTS: -Daether.connector.http.retryHandler.count=8 -Daether.transport.http.retryHandler.count=8
 
 jobs:
   warm:

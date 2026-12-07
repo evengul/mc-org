@@ -7,7 +7,7 @@ env:
   GH_TOKEN: ${{ secrets.GH_TOKEN }}
   DB_USERNAME: mcorg_owner
   # Retry Central's 429s longer than the default; resolve.yml says why.
-  MAVEN_OPTS: -Daether.transport.http.retryHandler.count=8
+  MAVEN_OPTS: -Daether.connector.http.retryHandler.count=8 -Daether.transport.http.retryHandler.count=8
 on:
   pull_request:
     types: [ opened, synchronize, reopened, labeled ]

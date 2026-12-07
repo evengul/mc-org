@@ -23,8 +23,11 @@ on:
 # fails 30s in. Eight retries, the pause growing by 5s each time, give up after 3 minutes.
 # Set here and in every workflow that runs mvn — an env does not cross into a reusable workflow —
 # and not in webapp/.mvn/maven.config, which worktree-m2.sh writes per worktree.
+# Both spellings, because the runner image decides the Maven version: resolver 1.9 (Maven 3.9)
+# reads aether.connector.*, resolver 2.0 (Maven 3.10+) aether.transport.*, and each ignores the
+# other's name without a word.
 env:
-  MAVEN_OPTS: -Daether.transport.http.retryHandler.count=8
+  MAVEN_OPTS: -Daether.connector.http.retryHandler.count=8 -Daether.transport.http.retryHandler.count=8
 
 jobs:
   resolve:
