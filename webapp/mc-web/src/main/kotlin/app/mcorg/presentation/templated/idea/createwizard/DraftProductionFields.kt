@@ -292,6 +292,9 @@ private fun FlowContent.productionModeBlock(
                     multiple = true
                     hxPost(MaterialListScope(index).uploadUrl)
                     hxInclude("#mode-materials-$index")
+                    // Emptied once sent: an unchanged selection fires no change event, so after a Cancel the
+                    // same files could not be picked again, and the bytes would ride along with every later post.
+                    attributes["hx-on::after:request"] = "this.value = ''"
                     hxTarget("#mode-materials-$index")
                     hxSwap("outerHTML")
                     hxTrigger("change")
@@ -326,7 +329,7 @@ private fun FlowContent.productionModeBlock(
  * "400 cobblestone" is the check that catches the likely mistake here, which is dropping the same
  * file into two variants when four downloads have near-identical names.
  */
-internal fun materialsSummary(requirements: Map<String, Int>): String {
+private fun materialsSummary(requirements: Map<String, Int>): String {
     if (requirements.isEmpty()) return "No materials yet"
     val largest = requirements.maxByOrNull { it.value }!!
     val name = largest.key.substringAfter(':').replace('_', ' ')

@@ -156,7 +156,7 @@ class DesignLitematicUploadIT : WithUser() {
         )
 
         assertEquals(listOf("64"), hiddenValues(body, "modeRequirements[1][minecraft:stone]"))
-        assertTrue(body.contains("""id="mode-materials-summary-1""""), "summary line follows")
+        assertEquals(emptyList(), hiddenValues(body, "modeRequirements[1][minecraft:dirt]"))
     }
 
     private suspend fun ApplicationTestBuilder.upload(

@@ -86,6 +86,9 @@ fun FlowContent.draftItemRequirementFields(data: DesignFormData, itemNames: Map<
             hxPost(MaterialListScope(null).uploadUrl)
             // The list is posted with the file and comes back whole, merged (MCO-448).
             hxInclude("#draft-item-list")
+            // Emptied once sent: an unchanged selection fires no change event, so after a Cancel the
+            // same files could not be picked again, and the bytes would ride along with every later post.
+            attributes["hx-on::after:request"] = "this.value = ''"
             hxTarget("#draft-item-list")
             hxSwap("outerHTML")
             hxTrigger("change")

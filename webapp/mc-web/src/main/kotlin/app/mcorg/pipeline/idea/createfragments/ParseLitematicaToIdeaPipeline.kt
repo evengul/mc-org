@@ -10,15 +10,10 @@ import app.mcorg.pipeline.project.ReceiveSchematicStep
 import app.mcorg.pipeline.project.SchematicParseGate
 import app.mcorg.pipeline.project.readLitematicParts
 import app.mcorg.presentation.handler.handlePipeline
-import app.mcorg.presentation.hxOutOfBands
 import app.mcorg.presentation.templated.idea.createwizard.MaterialListScope
 import app.mcorg.presentation.templated.idea.createwizard.draftMaterialListHtml
 import app.mcorg.presentation.templated.idea.createwizard.litematicReviewOob
 import app.mcorg.presentation.templated.idea.createwizard.litematicReviewSlotClearedOob
-import app.mcorg.presentation.templated.idea.createwizard.materialsSummary
-import kotlinx.html.id
-import kotlinx.html.span
-import kotlinx.html.stream.createHTML
 import app.mcorg.presentation.plugins.UPLOAD_TOO_LARGE_MESSAGE
 import app.mcorg.presentation.utils.respondHtml
 import io.ktor.http.content.MultiPartData
@@ -100,7 +95,7 @@ suspend fun ApplicationCall.handleAcceptLitematicReview() {
                 else -> {
                     val amount = value.toIntOrNull()?.takeIf { it > 0 } ?: continue
                     scope.reviewRowOf(field)?.let { (section, itemId) -> rows.add(Triple(section, itemId, amount)) }
-                    scope.itemIdOf(field)?.let { itemId -> listed[itemId] = (listed[itemId] ?: 0) + amount }
+                    scope.itemIdOf(field)?.let { itemId -> listed[itemId] = addQuantities(listed[itemId] ?: 0, amount) }
                 }
             }
         } finally {
@@ -124,7 +119,8 @@ private fun ApplicationCall.listScope() = MaterialListScope(
 private suspend fun listResponse(scope: MaterialListScope, rows: Map<String, Int>): String {
     // Display only: a failed lookup leaves tidied ids, never a failed upload (MCO-445).
     val names = GetItemDisplayNamesStep.process(rows.keys).getOrNull().orEmpty()
-    return draftMaterialListHtml(scope, rows, names) + modeSummaryOob(scope.modeIndex, rows)
+    // A variant's summary line follows by itself: `refreshModeMaterials` runs on the swap's settle.
+    return draftMaterialListHtml(scope, rows, names)
 }
 
 /**
@@ -135,21 +131,8 @@ private suspend fun listResponse(scope: MaterialListScope, rows: Map<String, Int
  */
 internal fun mergeMaterialRows(listed: Map<String, Int>, uploaded: Map<String, Int>): Map<String, Int> {
     val merged = LinkedHashMap(listed)
-    uploaded.forEach { (id, count) -> merged[id] = (merged[id] ?: 0) + count }
+    uploaded.forEach { (id, count) -> merged[id] = addQuantities(merged[id] ?: 0, count) }
     return merged
-}
-
-/**
- * A variant's collapsed summary line, which names its largest row, kept in step with the list
- * the response replaces.
- */
-private fun modeSummaryOob(modeIndex: String?, rows: Map<String, Int>): String {
-    if (modeIndex == null) return ""
-    return createHTML().span("production-mode__materials-count") {
-        id = "mode-materials-summary-$modeIndex"
-        hxOutOfBands("true")
-        +materialsSummary(rows)
-    }
 }
 
 /** The uploaded files, and the rows of the list the upload is going into as the form posted them. */
@@ -173,7 +156,7 @@ private data class GetContentStep(val scope: MaterialListScope) : Step<MultiPart
         val read = input.readLitematicParts { part ->
             val itemId = scope.itemIdOf(part.name ?: return@readLitematicParts) ?: return@readLitematicParts
             val count = part.value.trim().toIntOrNull()?.takeIf { it > 0 } ?: return@readLitematicParts
-            listed[itemId] = (listed[itemId] ?: 0) + count
+            listed[itemId] = addQuantities(listed[itemId] ?: 0, count)
         }
         val files = when (read) {
             LitematicParts.TooLarge -> return Result.failure(

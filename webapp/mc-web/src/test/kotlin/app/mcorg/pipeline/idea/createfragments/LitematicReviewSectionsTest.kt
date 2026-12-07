@@ -92,4 +92,11 @@ class LitematicReviewSectionsTest {
         assertEquals("f", sectionName("f", "F", 2))
         assertEquals("f · Main", sectionName("f", "Main", 2))
     }
+
+    @Test
+    fun `a sum past the form's maximum holds at it instead of wrapping negative`() {
+        assertEquals(MAX_ROW_QUANTITY, addQuantities(2_000_000_000, 200_000_000))
+        assertEquals(MAX_ROW_QUANTITY, mergeMaterialRows(mapOf("a" to 1_999_999_999), mapOf("a" to 5))["a"])
+        assertEquals(MAX_ROW_QUANTITY, acceptedReviewItems(setOf(0, 1), listOf(Triple(0, "a", 2_000_000_000), Triple(1, "a", 2_000_000_000)))["a"])
+    }
 }

@@ -87,6 +87,12 @@ internal fun bucketPerSection(items: Map<String, Int>): Map<String, Int> {
 fun acceptedReviewItems(includedSections: Set<Int>, rows: List<Triple<Int, String, Int>>): Map<String, Int> {
     val total = LinkedHashMap<String, Int>()
     rows.filter { (section, _, amount) -> section in includedSections && amount > 0 }
-        .forEach { (_, itemId, amount) -> total[itemId] = (total[itemId] ?: 0) + amount }
+        .forEach { (_, itemId, amount) -> total[itemId] = addQuantities(total[itemId] ?: 0, amount) }
     return total
 }
+
+/** The most a material row may ask for, as the form's own quantity field allows. */
+const val MAX_ROW_QUANTITY = 2_000_000_000
+
+/** Two quantities of one row added, held at [MAX_ROW_QUANTITY] rather than wrapping negative. */
+fun addQuantities(a: Int, b: Int): Int = (a.toLong() + b.toLong()).coerceIn(0, MAX_ROW_QUANTITY.toLong()).toInt()
