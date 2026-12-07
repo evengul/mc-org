@@ -23,7 +23,9 @@ import io.ktor.http.encodeURLParameter
 import kotlinx.html.*
 
 /** The part of the designs page a search or a category swaps: the shelves, or the ranked results. */
-fun FlowContent.designsResults(view: DesignLibraryView, filters: DesignFilters) {
+fun FlowContent.designsResults(view: DesignLibraryView, filters: DesignFilters, signedIn: Boolean) {
+    // A visitor has only the community's shelf, so it needs no heading (MCO-743 S2).
+    if (!signedIn && view is DesignLibraryView.Shelves) return communityRows(view.community, filters)
     when (view) {
         is DesignLibraryView.Shelves -> {
             shelf(Shelf.YOURS, "Yours", view.yours, filters, emptyLine = when {
@@ -68,6 +70,18 @@ private fun FlowContent.shelf(
                 +"Show all ${designs.size}"
             }
         }
+    }
+}
+
+private fun FlowContent.communityRows(designs: List<DesignSummary>, filters: DesignFilters) {
+    if (designs.isEmpty()) {
+        p("designs-shelf__empty") {
+            +(filters.category?.let { "None shared in ${it.label()}." } ?: "Nobody has shared a design yet.")
+        }
+        return
+    }
+    div("design-rows") {
+        designs.forEach { designRow(it, madeItem = null) }
     }
 }
 

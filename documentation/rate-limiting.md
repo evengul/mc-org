@@ -17,6 +17,12 @@ the bill this project has been burned by before), or an outbound call.
 | `POST /api/v1/auth/device-code/poll` | 30 / min | a read, per code sprayed |
 | `/auth/oidc/*` (the sign-in callbacks) | 20 / min | an outbound round trip to Microsoft per bogus callback |
 | all of `/api/v1` | 120 / min, on top of the above | a token lookup per bad bearer token |
+| `GET /designs` and `GET /designs/{id}`, signed out (MCO-691) | 60 / min | a database read per page or search |
+
+The design limit counts only calls with no player: it is declared on all of `/designs`, so that it
+runs before the plugins that read the design, and a signed-in reader is skipped rather than
+counted. A signed-out write under `/designs` never reaches it, because `AuthPlugin` has already
+redirected it.
 
 Over a limit, a client gets `429` with `Retry-After`. Under `/api/` the body is the RFC 8628
 `{"error":"slow_down"}`, which the mod's device-code poll already answers by widening its interval
@@ -29,7 +35,8 @@ while the row exists.
 
 **Not limited, deliberately:**
 
-- **Signed-in HTML routes.** Every one of them is behind a session, and the expensive ones are
+- **Signed-in HTML routes.** Every one of them is behind a session (the two design reads above are
+  limited only for a reader who is not signed in), and the expensive ones are
   bounded on their own terms — schematic parses are capped in size and run two at a time (MCO-426).
   Six people have accounts. The signal that brings this back is a signed-in user (or a stolen
   session) measurably loading the app — in `flyctl logs` or Neon's active time — not a hypothetical.

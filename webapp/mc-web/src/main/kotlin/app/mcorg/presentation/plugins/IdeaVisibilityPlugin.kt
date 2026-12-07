@@ -8,7 +8,13 @@ import app.mcorg.pipeline.SafeSQL
 import app.mcorg.pipeline.failure.AppFailure
 import app.mcorg.presentation.handler.defaultHandleError
 import app.mcorg.presentation.utils.getIdeaId
-import app.mcorg.presentation.utils.getUser
+import app.mcorg.presentation.templated.error.designNotFoundPage
+import app.mcorg.presentation.utils.currentUserOrNull
+import app.mcorg.presentation.utils.getUserOrNull
+import app.mcorg.presentation.utils.isHtmxRequest
+import app.mcorg.presentation.utils.pageUri
+import app.mcorg.presentation.utils.signInRedirectUrl
+import io.ktor.server.application.ApplicationCall
 import io.ktor.server.application.createRouteScopedPlugin
 
 /**
@@ -25,7 +31,8 @@ import io.ktor.server.application.createRouteScopedPlugin
 val IdeaVisibilityPlugin = createRouteScopedPlugin("IdeaVisibilityPlugin") {
     onUnansweredCall { call ->
         val ideaId = call.getIdeaId()
-        val user = call.getUser()
+        // Null on a page read signed out (MCO-691), which isVisibleTo reads as "shared only".
+        val user = call.getUserOrNull()
 
         val result = DatabaseSteps.query<Int, Pair<String, Int>>(
             sql = SafeSQL.select("SELECT visibility, created_by FROM ideas WHERE id = ?"),
@@ -41,9 +48,22 @@ val IdeaVisibilityPlugin = createRouteScopedPlugin("IdeaVisibilityPlugin") {
             is Result.Success -> {
                 val (visibility, createdBy) = result.value
                 if (!ideaVisibilityOf(visibility).isVisibleTo(user, createdBy)) {
-                    call.defaultHandleError(AppFailure.DatabaseError.NotFound)
+                    call.respondDesignNotFound()
                 }
             }
         }
+    }
+}
+
+/**
+ * The 404 for a design that is not there for this reader: missing, deleted or not shared, in the
+ * same words for each (MCO-743 S4). Under htmx it is the usual alert, since a fragment request has
+ * no page to replace.
+ */
+suspend fun ApplicationCall.respondDesignNotFound() {
+    if (isHtmxRequest()) {
+        defaultHandleError(AppFailure.DatabaseError.NotFound)
+    } else {
+        respondNotFoundPage(designNotFoundPage(currentUserOrNull(), signInRedirectUrl(pageUri())))
     }
 }

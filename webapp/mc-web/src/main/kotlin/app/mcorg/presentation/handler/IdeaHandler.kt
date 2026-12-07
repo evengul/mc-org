@@ -26,7 +26,10 @@ import app.mcorg.presentation.plugins.IdeaOwnerPlugin
 import app.mcorg.presentation.plugins.IdeaParamPlugin
 import app.mcorg.presentation.plugins.IdeaPublisherPlugin
 import app.mcorg.presentation.plugins.IdeaVisibilityPlugin
+import app.mcorg.presentation.plugins.SeamRateLimit
 import app.mcorg.presentation.plugins.limitSchematicUploads
+import app.mcorg.presentation.plugins.rateLimited
+import app.mcorg.presentation.plugins.readableSignedOut
 import io.ktor.http.HttpMethod
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.delete
@@ -41,118 +44,126 @@ class IdeaHandler {
     fun Route.ideaRoutes() {
         // The library moved from /ideas to /designs (MCO-642). There is no redirect from the old
         // address: no one outside Seam linked to it yet.
-        route("/designs") {
-            get {
-                call.handleGetIdeas()
-            }
+        //
+        // The catalog and a shared design can be read signed out (MCO-691): `readableSignedOut`
+        // marks those two GETs, and every other route here keeps AuthPlugin's redirect. Each is a
+        // database read for anyone, so the limit sits on all of /designs, above IdeaParamPlugin
+        // and IdeaVisibilityPlugin, where a refused call has read nothing yet. It counts only
+        // calls with no player (rate-limiting.md).
+        rateLimited(SeamRateLimit.DESIGN_READ_SIGNED_OUT) {
+            route("/designs") {
+                readableSignedOut {
+                    call.handleGetIdeas()
+                }
 
-            // Open to every signed-in user (MCO-291): a new design is private, and gating creation is
-            // what kept the idea bank empty. Sharing with the community is the privileged step.
-            // There are no drafts (MCO-640): GET is always a blank form, and POST saves a design.
-            route("/create") {
-                get {
-                    call.handleGetNewDesignForm()
-                }
-                post {
-                    call.handleCreateDesign()
-                }
-                // Fragment endpoints the create form swaps in as you change category, add a credit name
-                // or version range. Not legacy — the single-page form drives all of these.
-                get("/fields/{category}") {
-                    call.handleGetCreateCategoryFields()
-                }
-                get("/credit-name-field") {
-                    call.handleGetCreditNameField()
-                }
-                get("/version-fields") {
-                    call.handleGetVersionFields()
-                }
-                get("/item-requirement-field") {
-                    call.handleGetItemRequirementFields()
-                }
-                route("/litematic") {
-                    limitSchematicUploads()
-                    post {
-                        call.handleParseLitematica()
-                    }
-                    post("/accept") {
-                        call.handleAcceptLitematicReview()
-                    }
-                }
-            }
-
-            route("/{ideaId}") {
-                install(IdeaParamPlugin)
-                // Must come after IdeaParamPlugin — it reads the id that plugin resolves.
-                install(IdeaVisibilityPlugin)
-                get {
-                    call.handleGetIdea()
-                }
-                route("/import") {
-                    get("/review") {
-                        call.handleReviewIdeaImport()
-                    }
-                    post {
-                        call.handleImportIdea()
-                    }
-                }
-                // Edited in place (MCO-640): the design stays visible throughout.
-                route("/edit") {
-                    install(IdeaEditorPlugin)
+                // Open to every signed-in user (MCO-291): a new design is private, and gating creation is
+                // what kept the idea bank empty. Sharing with the community is the privileged step.
+                // There are no drafts (MCO-640): GET is always a blank form, and POST saves a design.
+                route("/create") {
                     get {
-                        call.handleGetEditDesignForm()
+                        call.handleGetNewDesignForm()
                     }
                     post {
-                        call.handleUpdateDesign()
+                        call.handleCreateDesign()
                     }
-                }
-                route("/public") {
-                    install(IdeaEditorPlugin)
-                    install(IdeaPublisherPlugin)
-                    patch {
-                        call.handlePublishIdeaToHub()
+                    // Fragment endpoints the create form swaps in as you change category, add a credit name
+                    // or version range. Not legacy — the single-page form drives all of these.
+                    get("/fields/{category}") {
+                        call.handleGetCreateCategoryFields()
                     }
-                }
-                // Back to private. No publishing role needed: taking your own design off the hub
-                // is never the privileged step, and it is how a shared design gets out of what
-                // sharing needs.
-                route("/private") {
-                    install(IdeaEditorPlugin)
-                    patch {
-                        call.handleMakeIdeaPrivate()
+                    get("/credit-name-field") {
+                        call.handleGetCreditNameField()
                     }
-                }
-                patch("/archive") {
-                    // Archive idea
-                }
-                // Owner only (MCO-624). Scoped to the delete, like the comment delete below: the
-                // routes beside it are open to other readers.
-                method(HttpMethod.Delete) {
-                    install(IdeaOwnerPlugin)
-                    handle {
-                        call.handleDeleteIdea()
+                    get("/version-fields") {
+                        call.handleGetVersionFields()
+                    }
+                    get("/item-requirement-field") {
+                        call.handleGetItemRequirementFields()
+                    }
+                    route("/litematic") {
+                        limitSchematicUploads()
+                        post {
+                            call.handleParseLitematica()
+                        }
+                        post("/accept") {
+                            call.handleAcceptLitematicReview()
+                        }
                     }
                 }
 
-                route("/comments") {
-                    post {
-                        call.handleCreateIdeaComment()
+                route("/{ideaId}") {
+                    install(IdeaParamPlugin)
+                    // Must come after IdeaParamPlugin — it reads the id that plugin resolves.
+                    install(IdeaVisibilityPlugin)
+                    readableSignedOut {
+                        call.handleGetIdea()
                     }
-                    route("/{commentId}") {
-                        install(IdeaCommentParamPlugin)
+                    route("/import") {
+                        get("/review") {
+                            call.handleReviewIdeaImport()
+                        }
+                        post {
+                            call.handleImportIdea()
+                        }
+                    }
+                    // Edited in place (MCO-640): the design stays visible throughout.
+                    route("/edit") {
+                        install(IdeaEditorPlugin)
+                        get {
+                            call.handleGetEditDesignForm()
+                        }
+                        post {
+                            call.handleUpdateDesign()
+                        }
+                    }
+                    route("/public") {
+                        install(IdeaEditorPlugin)
+                        install(IdeaPublisherPlugin)
                         patch {
-                            // Update comment
+                            call.handlePublishIdeaToHub()
                         }
-                        patch("/like") {
-                            // Like comment
+                    }
+                    // Back to private. No publishing role needed: taking your own design off the hub
+                    // is never the privileged step, and it is how a shared design gets out of what
+                    // sharing needs.
+                    route("/private") {
+                        install(IdeaEditorPlugin)
+                        patch {
+                            call.handleMakeIdeaPrivate()
                         }
-                        // Author / idea-owner / superadmin only (MCO-351). Scoped to the delete
-                        // rather than the whole {commentId} route because a future "like" must
-                        // stay open to any reader — but an edit, when it lands, belongs in here.
-                        method(HttpMethod.Delete) {
-                            install(IdeaCommentAuthorPlugin)
-                            handle {
-                                call.handleDeleteIdeaComment()
+                    }
+                    patch("/archive") {
+                        // Archive idea
+                    }
+                    // Owner only (MCO-624). Scoped to the delete, like the comment delete below: the
+                    // routes beside it are open to other readers.
+                    method(HttpMethod.Delete) {
+                        install(IdeaOwnerPlugin)
+                        handle {
+                            call.handleDeleteIdea()
+                        }
+                    }
+
+                    route("/comments") {
+                        post {
+                            call.handleCreateIdeaComment()
+                        }
+                        route("/{commentId}") {
+                            install(IdeaCommentParamPlugin)
+                            patch {
+                                // Update comment
+                            }
+                            patch("/like") {
+                                // Like comment
+                            }
+                            // Author / idea-owner / superadmin only (MCO-351). Scoped to the delete
+                            // rather than the whole {commentId} route because a future "like" must
+                            // stay open to any reader — but an edit, when it lands, belongs in here.
+                            method(HttpMethod.Delete) {
+                                install(IdeaCommentAuthorPlugin)
+                                handle {
+                                    call.handleDeleteIdeaComment()
+                                }
                             }
                         }
                     }

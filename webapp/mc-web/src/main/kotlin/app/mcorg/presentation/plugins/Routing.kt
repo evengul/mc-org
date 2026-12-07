@@ -1,5 +1,7 @@
 package app.mcorg.presentation.plugins
 
+import io.ktor.server.application.ApplicationCall
+import io.ktor.util.AttributeKey
 import app.mcorg.logging.describeWithoutMessages
 import app.mcorg.presentation.handler.UNEXPECTED_ERROR_TITLE
 import app.mcorg.presentation.handler.respondRefusal
@@ -87,6 +89,8 @@ fun Application.configureStatusStaticRouter() {
             // a whole <html> document inside the alert list (MCO-158). Returning without
             // responding sends the original body unchanged.
             if (call.isHtmxRequest()) return@status
+            // A page that drew its own 404 (a design's, MCO-743 S4) keeps it.
+            if (call.attributes.contains(OwnNotFoundPage)) return@status
             call.respondHtml(notFoundPage(call.currentUserOrNull()), HttpStatusCode.NotFound)
         }
     }
@@ -110,4 +114,15 @@ fun Route.assetBundles() {
     get("${AssetBundle.HREF_PREFIX}{version}.js") {
         call.respondText(ScriptBundle.current().content, ContentType.Text.JavaScript)
     }
+}
+
+private val OwnNotFoundPage = AttributeKey<Unit>("OwnNotFoundPage")
+
+/**
+ * Answers 404 with [html], a page that says more than the generic "Page not found" (a design's,
+ * MCO-743 S4). The status handler above replaces every other 404 page load with the generic one.
+ */
+suspend fun ApplicationCall.respondNotFoundPage(html: String) {
+    attributes.put(OwnNotFoundPage, Unit)
+    respondHtml(html, HttpStatusCode.NotFound)
 }

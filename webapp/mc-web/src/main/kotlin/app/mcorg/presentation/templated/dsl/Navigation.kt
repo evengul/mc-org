@@ -108,9 +108,17 @@ fun FlowContent.appHeader(
      * the world's name there.
      */
     pageName: String? = null,
+    /**
+     * For a page someone may read signed out (MCO-691): where "Sign in" goes, back to this page.
+     * With no [user] it draws a visitor's shell, Designs and Sign in where a player has Profile
+     * and the drawer. Without it a signed-out header is the mark alone (the status pages and
+     * /privacy, MCO-719), since there is nothing there a visitor could open.
+     */
+    signInHref: String? = null,
     breadcrumbBlock: (BreadcrumbBuilder.() -> BreadcrumbBuilder)? = null
 ) {
     val showProfile = user != null
+    val visitor = user == null && signInHref != null
 
     header("app-header") {
         div("app-header__desktop") {
@@ -147,6 +155,16 @@ fun FlowContent.appHeader(
                 }
             }
 
+            if (visitor) {
+                div("app-header__actions") {
+                    a(classes = "app-header__link") {
+                        href = "/designs"
+                        +"Designs"
+                    }
+                    // In Profile's place (MCO-743, "A visitor at 1440").
+                    linkButton(ButtonVariant.SECONDARY, href = signInHref, small = true) { +"Sign in" }
+                }
+            }
             // Signed out (the status pages and /privacy, MCO-719) the header is the mark alone.
             if (showProfile) {
                 div("app-header__actions") {
@@ -193,7 +211,7 @@ fun FlowContent.appHeader(
                     +pageName
                 }
             }
-            if (user != null) {
+            if (user != null || visitor) {
                 button(classes = "app-header__tap app-header__menu") {
                     type = ButtonType.button
                     attributes["aria-label"] = "Menu"
@@ -205,6 +223,7 @@ fun FlowContent.appHeader(
         }
 
         if (user != null) navDrawer(worldName, worldId, user, isWorldAdmin, projectSettingsHref, worldCount)
+        else if (signInHref != null) visitorDrawer(signInHref)
     }
 }
 
@@ -257,6 +276,40 @@ private fun FlowContent.navDrawer(
                 }
                 div("nav-drawer__group nav-drawer__group--last") {
                     drawerLink("/auth/sign-out", "Sign out")
+                }
+            }
+        }
+    }
+}
+
+/**
+ * A visitor's drawer (MCO-743 S1): the same dialog, holding only what they can open, and Sign in
+ * at its foot where Sign out sits for a player.
+ */
+private fun FlowContent.visitorDrawer(signInHref: String) {
+    dialog("nav-drawer") {
+        id = NAV_DRAWER_ID
+        attributes["aria-label"] = "Menu"
+        div("nav-drawer__panel") {
+            div("nav-drawer__top") {
+                span("nav-drawer__identity nav-drawer__player nav-drawer__player--visitor") { +"Not signed in" }
+                button(classes = "nav-drawer__close") {
+                    type = ButtonType.button
+                    attributes["aria-label"] = "Close menu"
+                    attributes["data-nav-drawer-close"] = ""
+                    +"×"
+                }
+            }
+            nav("nav-drawer__nav") {
+                attributes["aria-label"] = "Menu"
+                div("nav-drawer__group") {
+                    drawerLink("/designs", "Designs")
+                }
+                div("nav-drawer__group nav-drawer__group--last nav-drawer__sign-in") {
+                    linkButton(ButtonVariant.PRIMARY, href = signInHref, classes = "nav-drawer__sign-in-button") {
+                        +"Sign in with Microsoft"
+                    }
+                    p("nav-drawer__note") { +"Signing in brings you back to this page." }
                 }
             }
         }

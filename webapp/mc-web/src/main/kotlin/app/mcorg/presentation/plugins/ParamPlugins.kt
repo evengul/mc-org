@@ -226,7 +226,7 @@ val IdeaParamPlugin = createRouteScopedPlugin("IdeaParamPlugin") {
     onUnansweredCall { call ->
         val ideaId = call.parameters["ideaId"]?.toIntOrNull()
         if (ideaId == null) {
-            call.defaultHandleError(AppFailure.DatabaseError.NotFound)
+            call.respondDesignNotFound()
         } else {
             val checkResult = cachedEnsureExists(
                 CacheManager.ideaExists,
@@ -237,7 +237,7 @@ val IdeaParamPlugin = createRouteScopedPlugin("IdeaParamPlugin") {
             if (checkResult is Result.Success && checkResult.value) {
                 call.setIdeaId(ideaId)
             } else if ((checkResult is Result.Success && !checkResult.value) || (checkResult is Result.Failure && checkResult.error is AppFailure.DatabaseError.NotFound)) {
-                call.defaultHandleError(AppFailure.DatabaseError.NotFound)
+                call.respondDesignNotFound()
             } else {
                 call.defaultHandleError(checkResult.errorOrNull()!!)
             }
