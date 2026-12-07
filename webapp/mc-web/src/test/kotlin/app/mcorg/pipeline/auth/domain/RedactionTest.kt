@@ -15,10 +15,12 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 
 /**
- * MCO-340. Every type carrying a token, a signing secret, or a verbatim upstream body must have a
- * `toString()` that omits it, so that a future `logger.debug("$thing")` is safe by construction.
+ * MCO-340, MCO-423. Every type carrying a token, a signing secret, a verbatim upstream body or
+ * user-authored content must have a `toString()` that omits it, so that a future
+ * `logger.debug("$thing")` is safe by construction.
  *
- * Each case seeds a distinctive value and asserts it does not survive rendering.
+ * Each case seeds a distinctive value and asserts it does not survive rendering. The few cases that
+ * assert a value *does* survive pin a deliberate decision not to redact, with the reason beside them.
  */
 class RedactionTest {
 
@@ -193,5 +195,57 @@ class RedactionTest {
         assertRedacted(rendered)
         // The row is the debuggable half and should survive.
         assertContains(rendered, "Mac Mini")
+    }
+
+    @Test
+    fun `ConvertTokenError hides the claim value but keeps the code and claim name`() {
+        // MCO-423. ErrorBoundary logs this at INFO, and incorrectClaim's value is read from a token
+        // the client sent.
+        val rendered = AppFailure.AuthError.ConvertTokenError.incorrectClaim("iss", secret).toString()
+
+        assertRedacted(rendered)
+        assertContains(rendered, "incorrect_claim")
+        assertContains(rendered, "iss")
+    }
+
+    @Test
+    fun `ConvertTokenError for a missing claim still names the claim`() {
+        val rendered = AppFailure.AuthError.ConvertTokenError.missingClaim("minecraft_uuid").toString()
+
+        assertContains(rendered, "missing_claim")
+        assertContains(rendered, "minecraft_uuid")
+    }
+
+    @Test
+    fun `FileError hides the filename but keeps the step`() {
+        // MCO-423. The field exists to hold an uploaded schematic name: user-authored content.
+        @Suppress("UNCHECKED_CAST")
+        val rendered = AppFailure.FileError(
+            app.mcorg.storage.StoreFileStep::class.java as Class<app.mcorg.pipeline.Step<*, *, *>>,
+            filename = secret,
+        ).toString()
+
+        assertRedacted(rendered)
+        assertContains(rendered, "StoreFileStep")
+    }
+
+    @Test
+    fun `IllegalConfigurationError keeps its reason, which is ours to write`() {
+        // MCO-423, deliberately not redacted: every reason is a message we wrote plus an operator's
+        // own environment value, and it is the whole of IngestServerFiles' failure line. If a
+        // reason ever starts carrying user-authored content, this is the test to flip.
+        val rendered = AppFailure.IllegalConfigurationError("INGEST_VERSIONS names 9.9").toString()
+
+        assertContains(rendered, "INGEST_VERSIONS names 9.9")
+    }
+
+    @Test
+    fun `ChecksumMismatch keeps both hashes`() {
+        // MCO-423, deliberately not redacted: SHA-1s of a public Mojang jar, and the only clue to
+        // which download went wrong.
+        val rendered = AppFailure.ApiError.ChecksumMismatch(expected = "aaa111", actual = "bbb222").toString()
+
+        assertContains(rendered, "aaa111")
+        assertContains(rendered, "bbb222")
     }
 }
