@@ -13,8 +13,17 @@ import app.mcorg.presentation.utils.redirectClientOrBrowser
 import app.mcorg.presentation.utils.removeToken
 import app.mcorg.presentation.utils.signInRedirectUrl
 import app.mcorg.presentation.utils.storeUser
+import io.ktor.http.HttpMethod
+import io.ktor.server.application.ApplicationCall
 import io.ktor.server.application.createRouteScopedPlugin
+import io.ktor.server.request.httpMethod
 import io.ktor.server.request.path
+import io.ktor.server.routing.Route
+import io.ktor.server.routing.RoutingHandler
+import io.ktor.server.routing.RoutingNode
+import io.ktor.server.routing.RoutingPipelineCall
+import io.ktor.server.routing.method
+import io.ktor.util.AttributeKey
 
 /**
  * Path prefixes exempt from the JWT sign-in redirect. Static assets are served before auth, and
@@ -47,6 +56,43 @@ private val AUTH_EXEMPT_PATHS = setOf(
     "/privacy",
 )
 
+/** Set only by [readableSignedOut], on the GET node it creates. */
+private val ReadableSignedOut = AttributeKey<Unit>("ReadableSignedOut")
+
+/**
+ * A GET that someone who is not signed in may read (MCO-691): the design catalog and a shared
+ * design. Optional sign-in, not an exemption: [AuthPlugin] still reads the cookie and stores the
+ * player when there is one, so a signed-in reader keeps their own private designs and owner
+ * controls, and it only skips the redirect when there is none. The handler reads the player with
+ * `currentUserOrNull()`, and every check below it must read "no player" as "shared only".
+ *
+ * A marker on the route rather than a second AuthPlugin installed here, because of when each runs.
+ * A plugin installed on a leaf replaces the root's for that leaf, but runs after the plugins of
+ * the routes between, so `IdeaVisibilityPlugin` on `/designs/{ideaId}` would look for a player
+ * nobody had stored yet. The root plugin runs first and can see the route the request resolved to.
+ *
+ * Only a GET can be marked, and AuthPlugin also checks the request's method. The marker is on
+ * this one node and is not inherited, so a route nested under it keeps the redirect.
+ * `ReadableSignedOutRoutesTest` pins the set of marked routes.
+ */
+fun Route.readableSignedOut(body: RoutingHandler): Route = method(HttpMethod.Get) {
+    (this as RoutingNode).attributes.put(ReadableSignedOut, Unit)
+    handle(body)
+}
+
+/** The full paths of every route [readableSignedOut] marked under [root]. */
+fun readableSignedOutRoutes(root: RoutingNode): Set<String> = buildSet {
+    fun walk(node: RoutingNode) {
+        if (node.attributes.contains(ReadableSignedOut)) add(node.toString())
+        node.children.forEach(::walk)
+    }
+    walk(root)
+}
+
+private fun ApplicationCall.isReadableSignedOut(): Boolean =
+    request.httpMethod == HttpMethod.Get &&
+        (this as? RoutingPipelineCall)?.route?.attributes?.contains(ReadableSignedOut) == true
+
 /**
  * Both redirects go through [redirectClientOrBrowser] (MCO-590). A plain 302 to an HTMX request is
  * followed inside the fetch, and htmx swaps the whole sign-in or sign-out page into whatever
@@ -64,6 +110,11 @@ val AuthPlugin = createRouteScopedPlugin("AuthPlugin") {
             val user = ConvertTokenStep(ISSUER).run(token)
             it.storeUser(user)
         }
+        if (result is Result.Success) return@onUnansweredCall
+        // No player, or a cookie that does not verify: on a readable route the page is drawn
+        // signed out. The cookie is left alone, as `currentUserOrNull` leaves it; the next route
+        // that needs a player clears it and redirects.
+        if (it.isReadableSignedOut()) return@onUnansweredCall
         if (result is Result.Failure && (result.error is AppFailure.Redirect || result.error is AppFailure.AuthError.ConvertTokenError)) {
             it.response.cookies.removeToken(it.getHost() ?: "false")
             val url = when (val error = result.error) {

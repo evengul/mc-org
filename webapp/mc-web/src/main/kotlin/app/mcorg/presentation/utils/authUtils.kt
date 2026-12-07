@@ -30,6 +30,13 @@ fun ApplicationCall.storeUser(user: TokenProfile) = attributes.put(AttributeKey(
 fun ApplicationCall.getUser() = attributes[AttributeKey<TokenProfile>("user")]
 
 /**
+ * The player AuthPlugin stored, or null on a route someone may read signed out (MCO-691). For a
+ * plugin; a handler drawing a page uses [currentUserOrNull], which also keeps it out of a shared
+ * cache.
+ */
+fun ApplicationCall.getUserOrNull(): TokenProfile? = attributes.getOrNull(AttributeKey<TokenProfile>("user"))
+
+/**
  * The signed-in player, for a page that shows a header either way (the status pages, /privacy,
  * MCO-719). Reads the user the auth plugin already resolved, else decodes the cookie's token
  * here. It only reads: a missing or bad token is a signed-out header, never a redirect and never a

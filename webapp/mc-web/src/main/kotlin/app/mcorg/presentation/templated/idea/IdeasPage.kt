@@ -29,24 +29,35 @@ const val DESIGNS_RESULTS_ID = "designs-results"
  * htmx swaps only the results and pushes the URL; without it the form still submits on Enter.
  */
 fun ideasPage(
-    user: TokenProfile,
+    user: TokenProfile?,
     view: DesignLibraryView,
     filters: DesignFilters,
+    /** Where a visitor signs in and comes back here (MCO-691). */
+    signInHref: String,
 ): String = pageShell(
     pageTitle = "Designs",
     user = user,
+    // The one part of Seam worth finding before you have a world (MCO-669): what it lists is
+    // shared, or the signed-in reader's own, which a crawler never is.
+    indexable = true,
 ) {
-    appHeader(user = user, pageName = "Designs") {
+    appHeader(user = user, pageName = "Designs", signInHref = signInHref) {
         current("Designs")
     }
     main {
         container {
-            // Open to everyone (MCO-291): creating a design is unprivileged and the result is
-            // private, so the entry point is not gated on the publishing role. Primary, as the
-            // roadmap's "+ New project": it is the page's one action, and the only lapis on it.
-            pageHeading(title = "Designs", titleInHeader = true) {
-                linkButton(ButtonVariant.PRIMARY, href = "${Link.Ideas.to}/create") {
-                    +"+ New design"
+            if (user == null) {
+                // A visitor has no shelf of their own and nothing to create (MCO-743 S2); the
+                // meta line counts what they can open.
+                pageHeading(title = "Designs", meta = sharedCountText(view.total), titleInHeader = true)
+            } else {
+                // Open to everyone (MCO-291): creating a design is unprivileged and the result is
+                // private, so the entry point is not gated on the publishing role. Primary, as the
+                // roadmap's "+ New project": it is the page's one action, and the only lapis on it.
+                pageHeading(title = "Designs", titleInHeader = true) {
+                    linkButton(ButtonVariant.PRIMARY, href = "${Link.Ideas.to}/create") {
+                        +"+ New design"
+                    }
                 }
             }
 
@@ -58,12 +69,14 @@ fun ideasPage(
                 }
                 div("designs-results") {
                     id = DESIGNS_RESULTS_ID
-                    designsResults(view, filters)
+                    designsResults(view, filters, signedIn = user != null)
                 }
             }
         }
     }
 }
+
+private fun sharedCountText(count: Int) = if (count == 1) "1 shared design" else "$count shared designs"
 
 private fun FlowContent.designsToolbar(view: DesignLibraryView, filters: DesignFilters) {
     form(action = Link.Ideas.to, method = FormMethod.get, classes = "designs-toolbar") {

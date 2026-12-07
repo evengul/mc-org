@@ -2,6 +2,7 @@ package app.mcorg.presentation.plugins
 
 import app.mcorg.api.respondApiError
 import app.mcorg.presentation.handler.respondRefusal
+import app.mcorg.presentation.utils.getUserOrNull
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
@@ -32,7 +33,16 @@ import kotlin.time.Duration.Companion.minutes
  * outermost first: an outer limit counts every request, an inner one only those the outer let
  * through.
  */
-enum class SeamRateLimit(val limit: Int, val period: Duration) {
+enum class SeamRateLimit(
+    val limit: Int,
+    val period: Duration,
+    /**
+     * Counts only calls with no player stored. AuthPlugin runs first and has stored one when the
+     * cookie verifies, so a signed-in reader is never counted: signed-in HTML is deliberately not
+     * limited (rate-limiting.md).
+     */
+    val signedOutOnly: Boolean = false,
+) {
     /**
      * Unauthenticated, and every call inserts a `device_code` row. A player links once; a
      * mistyped code or a restarted game is a handful more. Burst and sustained together.
@@ -57,6 +67,15 @@ enum class SeamRateLimit(val limit: Int, val period: Duration) {
      * 10 s, so a household of players behind one address stays far below this.
      */
     API(limit = 120, period = 1.minutes),
+
+    /**
+     * The design catalog and a shared design, read by someone not signed in (MCO-691): a database
+     * read for anyone. A page is one call and a search is one more, typed with a 300 ms pause, so
+     * a person reading designs stays far below this. Declared on all of `/designs`, above the
+     * plugins that read the design, so a refused call reads nothing; a signed-out write never
+     * reaches it, because AuthPlugin has already redirected it.
+     */
+    DESIGN_READ_SIGNED_OUT(limit = 60, period = 1.minutes, signedOutOnly = true),
 }
 
 /**
@@ -95,6 +114,7 @@ private val rateLimitPlugins: Map<SeamRateLimit, RouteScopedPlugin<Unit>> =
             // Per application, so every test application starts with empty windows.
             val windows = application.attributes.computeIfAbsent(WindowsKey) { FixedWindows() }
             onUnansweredCall { call ->
+                if (limit.signedOutOnly && call.getUserOrNull() != null) return@onUnansweredCall
                 val waitSeconds = windows.tryAcquire(limit, call.clientAddress()) ?: return@onUnansweredCall
                 call.response.header(HttpHeaders.RetryAfter, waitSeconds)
                 call.respondTooManyRequests(waitSeconds)

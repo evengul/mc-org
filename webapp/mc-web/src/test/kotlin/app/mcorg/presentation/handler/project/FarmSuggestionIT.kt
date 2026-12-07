@@ -435,7 +435,7 @@ class FarmSuggestionIT : WithUser() {
                 """
                 INSERT INTO ideas (name, description, category, author, difficulty, minecraft_version_range,
                                    category_data, created_by, visibility)
-                VALUES (?, 'test idea', 'FARM', '{"type":"single","name":"tester"}'::jsonb, 'EASY',
+                VALUES (?, 'test idea', 'FARM', '{"type":"app.mcorg.domain.model.idea.Author.SingleAuthor","name":"tester"}'::jsonb, 'EASY',
                         ?::jsonb, '{}'::jsonb, ?, ?)
                 RETURNING id
                 """.trimIndent()

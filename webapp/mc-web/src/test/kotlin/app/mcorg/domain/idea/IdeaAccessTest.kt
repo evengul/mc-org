@@ -27,4 +27,12 @@ class IdeaAccessTest {
         assertTrue(visibility.isVisibleTo(superAdmin, createdBy = 1))
         assertFalse(visibility.isVisibleTo(stranger, createdBy = 1))
     }
+
+    /** MCO-691: no viewer is someone not signed in, and they see what is shared and nothing else. */
+    @Test
+    fun `with no viewer only a shared design is visible`() {
+        assertTrue(IdeaVisibility.PUBLIC.isVisibleTo(null, createdBy = 1))
+        assertFalse(IdeaVisibility.PRIVATE.isVisibleTo(null, createdBy = 1))
+        assertFalse(ideaVisibilityOf("UNLISTED").isVisibleTo(null, createdBy = 1))
+    }
 }

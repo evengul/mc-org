@@ -18,6 +18,8 @@ import kotlinx.html.p
  *
  * @param user the signed-in player, when the request has one: they get the header's drawer. Null
  *   is the signed-out header, the mark alone.
+ * @param signInHref on a page someone may read signed out, the visitor's header with its way in
+ *   (MCO-691); see `appHeader`.
  */
 fun errorPageLayout(
     heading: String,
@@ -25,11 +27,12 @@ fun errorPageLayout(
     ctaText: String? = null,
     ctaHref: String? = null,
     user: TokenProfile? = null,
+    signInHref: String? = null,
 ): String = pageShell(
     pageTitle = heading,
     user = user,
 ) {
-    appHeader(user = user)
+    appHeader(user = user, signInHref = signInHref)
     main {
         container {
             div("error-page") {

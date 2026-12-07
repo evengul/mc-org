@@ -46,13 +46,20 @@ import kotlinx.html.stream.createHTML
  * (`pages/design-page.css`). The aside comes first in the source, so a screen reader meets the
  * facts and the import panel right after the heading on either width.
  */
-fun ideaPage(user: TokenProfile, page: DesignPageData): String = pageShell(
+fun ideaPage(
+    user: TokenProfile?,
+    page: DesignPageData,
+    /** Where each "Sign in to …" goes, returning here (MCO-691). */
+    signInHref: String,
+): String = pageShell(
     pageTitle = page.idea.name,
     user = user,
+    // What is shared is what people search for (MCO-669); a private design is never indexed.
+    indexable = page.idea.visibility == IdeaVisibility.PUBLIC,
 ) {
     val idea = page.idea
-    val canManage = user.id == idea.createdBy || user.isSuperAdmin
-    appHeader(user = user, back = HeaderBack("/designs", "Designs")) {
+    val canManage = user != null && (user.id == idea.createdBy || user.isSuperAdmin)
+    appHeader(user = user, back = HeaderBack("/designs", "Designs"), signInHref = signInHref) {
         link("Designs", "/designs").current(idea.name)
     }
     main {
@@ -62,16 +69,16 @@ fun ideaPage(user: TokenProfile, page: DesignPageData): String = pageShell(
                 div("design-page__cols") {
                     div("design-page__aside") {
                         designFacts(idea, canManage)
-                        designImport(idea, page.importWorlds, page.runsAnyWorld)
+                        if (user == null) visitorImport(signInHref) else designImport(idea, page.importWorlds, page.runsAnyWorld)
                         designReferences(idea)
                         if (canManage) designSharing(idea, user, page.sharingNeeds())
                     }
                     div("design-page__main") {
                         designMakes(page.productionModes, page.items)
                         designMaterials(page.materials, page.productionModes, page.items)
-                        designComments(user, idea, page.comments)
+                        designComments(user, idea, page.comments, signInHref)
                         // Only the creator may delete (IdeaOwnerPlugin); a superadmin may Edit.
-                        if (user.id == idea.createdBy) designDelete(page)
+                        if (user != null && user.id == idea.createdBy) designDelete(page)
                     }
                 }
             }
@@ -168,6 +175,21 @@ private fun FlowContent.designImport(idea: Idea, worlds: List<ImportWorld>, runs
                 +"Review import"
             }
             p("form-help-text") { +importHintText(idea.worksInVersionRange) }
+        }
+    }
+}
+
+/**
+ * The import panel for someone not signed in (MCO-743 S3): no world select, which would have to
+ * name worlds, and a way in that comes back to this design.
+ */
+private fun FlowContent.visitorImport(signInHref: String) {
+    section("design-page__block design-page__block--import design-import") {
+        id = "design-import"
+        sectionHeading("Import into a world")
+        p("design-import__none") { +"Seam turns its materials into a gathering plan in one of your worlds." }
+        linkButton(ButtonVariant.PRIMARY, href = signInHref, classes = "design-import__go") {
+            +"Sign in to import"
         }
     }
 }
@@ -279,7 +301,7 @@ internal fun DesignPageData.sharingNeeds(): List<SharingNeed> = sharingNeeds(
 // --- Comments ---------------------------------------------------------------------------------
 
 /** A disclosure, closed: most designs have none, and the page is for deciding to import. */
-private fun FlowContent.designComments(user: TokenProfile, idea: Idea, comments: List<Comment>) {
+private fun FlowContent.designComments(user: TokenProfile?, idea: Idea, comments: List<Comment>, signInHref: String) {
     details("design-page__block design-page__block--comments design-disclosure") {
         id = "design-comments"
         summary("design-disclosure__summary") {
@@ -291,7 +313,10 @@ private fun FlowContent.designComments(user: TokenProfile, idea: Idea, comments:
         div("design-disclosure__body") {
             div {
                 id = "idea-comment-input-section"
-                if (comments.any { it.commenterId == user.id }) {
+                if (user == null) {
+                    // Read, but not written, signed out (MCO-691).
+                    linkButton(ButtonVariant.SECONDARY, href = signInHref) { +"Sign in to comment" }
+                } else if (comments.any { it.commenterId == user.id }) {
                     p("design-comments__done") { +"You have already commented on this design." }
                 } else {
                     ideaCommentForm(idea.id)
@@ -301,7 +326,7 @@ private fun FlowContent.designComments(user: TokenProfile, idea: Idea, comments:
                 id = "idea-comments-list"
                 comments.forEach { comment ->
                     li {
-                        ideaCommentItem(comment, canDelete = canDeleteComment(user, idea.createdBy, comment))
+                        ideaCommentItem(comment, canDelete = user != null && canDeleteComment(user, idea.createdBy, comment))
                     }
                 }
             }

@@ -16,14 +16,17 @@ import app.mcorg.pipeline.idea.commonsteps.GetIdeaStep
 import app.mcorg.presentation.handler.handlePipeline
 import app.mcorg.presentation.templated.idea.ideaPage
 import app.mcorg.presentation.utils.getIdeaId
-import app.mcorg.presentation.utils.getUser
+import app.mcorg.presentation.utils.currentUserOrNull
+import app.mcorg.presentation.utils.pageUri
 import app.mcorg.presentation.utils.respondHtml
+import app.mcorg.presentation.utils.signInRedirectUrl
 import io.ktor.server.application.*
 import java.sql.ResultSet
 
 data class GetCommentsInput(
     val ideaId: Int,
-    val userId: Int
+    /** Null signed out (MCO-691), when no comment is "yours". */
+    val userId: Int?
 )
 
 /**
@@ -35,17 +38,19 @@ suspend fun ApplicationCall.handleGetIdea(
         ::GetIdeaProductionModesStep,
 ) {
     val ideaId = this.getIdeaId()
-    val user = this.getUser()
+    // Null for someone not signed in (MCO-691); IdeaVisibilityPlugin has let them through only to
+    // a shared design.
+    val user = currentUserOrNull()
 
     handlePipeline(
-        onSuccess = { page -> respondHtml(ideaPage(user, page)) }
+        onSuccess = { page -> respondHtml(ideaPage(user, page, signInHref = signInRedirectUrl(pageUri()))) }
     ) {
         // What a design makes is read like the rest of the page, failure included. Most designs
         // make nothing, so a swallowed failure would render as an empty section that reads as
         // "your rates were never saved" (MCO-420).
         val (idea, comments, materials, productionModes) = parallel(
             { GetIdeaStep.run(ideaId) },
-            { GetIdeaCommentsStep.run(GetCommentsInput(ideaId, user.id)) },
+            { GetIdeaCommentsStep.run(GetCommentsInput(ideaId, user?.id)) },
             { GetIdeaMaterialsStep.run(ideaId) },
             { loadProductionModes(ideaId).run(Unit) },
         )
@@ -53,13 +58,13 @@ suspend fun ApplicationCall.handleGetIdea(
             productionModes.flatMap { it.rates.keys + it.requirements.keys }
         val items = GetItemFactsStep.run(itemIds)
 
-        // What only a signed-in reader, or only the owner, sees. Kept after the shared reads so a
-        // signed-out page (MCO-691) can drop these two steps and keep the rest.
+        // What only a signed-in reader, or only the owner, sees. Signed out neither is read: the
+        // page names no world and counts no imports (MCO-691).
         // A range not chosen yet (MCO-640) claims no limit, as the import review reads it.
         val range = idea.worksInVersionRange ?: MinecraftVersionRange.Unbounded
-        val runWorlds = GetImportWorldsStep.run(user.id)
+        val runWorlds = if (user == null) emptyList() else GetImportWorldsStep.run(user.id)
         val importWorlds = runWorlds.filter { range.contains(it.version) }
-        val importedProjects = if (idea.createdBy == user.id) CountImportedProjectsStep.run(ideaId) else 0
+        val importedProjects = if (user != null && idea.createdBy == user.id) CountImportedProjectsStep.run(ideaId) else 0
 
         DesignPageData(idea, comments, materials, productionModes, items, importWorlds, runWorlds.isNotEmpty(), importedProjects)
     }
@@ -152,7 +157,8 @@ private val GetIdeaCommentsStep = DatabaseSteps.query<GetCommentsInput, List<Com
                 ORDER BY c.created_at DESC
             """.trimIndent()),
     parameterSetter = { statement, input ->
-        statement.setInt(1, input.userId) // For you_liked check
+        // For you_liked; NULL matches no like, signed out.
+        if (input.userId == null) statement.setNull(1, java.sql.Types.INTEGER) else statement.setInt(1, input.userId)
         statement.setInt(2, input.ideaId) // For filtering comments by idea
     },
     resultMapper = { resultSet ->
