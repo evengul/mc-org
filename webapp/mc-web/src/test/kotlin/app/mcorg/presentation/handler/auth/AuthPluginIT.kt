@@ -4,6 +4,13 @@ import app.mcorg.presentation.consts.AUTH_COOKIE
 import app.mcorg.presentation.plugins.AuthPlugin
 import app.mcorg.test.WithUser
 import app.mcorg.test.postgres.DatabaseTestExtension
+import ch.qos.logback.classic.Level
+import ch.qos.logback.classic.Logger
+import ch.qos.logback.classic.spi.ILoggingEvent
+import ch.qos.logback.classic.spi.ThrowableProxyUtil
+import ch.qos.logback.core.read.ListAppender
+import com.auth0.jwt.JWT
+import com.auth0.jwt.exceptions.JWTDecodeException
 import io.ktor.client.HttpClient
 import io.ktor.client.request.cookie
 import io.ktor.client.request.get
@@ -22,9 +29,14 @@ import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.extension.ExtendWith
+import org.slf4j.LoggerFactory
+import java.util.Base64
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @ExtendWith(DatabaseTestExtension::class)
@@ -178,6 +190,46 @@ class AuthPluginIT : WithUser() {
         }
         assertEquals(HttpStatusCode.OK, response.status)
         assertEquals("protected content", response.bodyAsText())
+    }
+
+    @Test
+    fun `a token whose header or payload is not JSON leaves the decoded text out of the log`() = testApplication {
+        // MCO-596. java-jwt's JWTParser builds "The string '%s' doesn't have a valid JSON format."
+        // with the base64-decoded segment as %s, so a crafted cookie is text its sender chose. Anyone
+        // can send one: AuthPlugin converts the cookie on every non-exempt request.
+        val sentinel = "sender-chosen-text-596"
+        val segment = { text: String -> Base64.getUrlEncoder().withoutPadding().encodeToString(text.toByteArray()) }
+        val validHeader = segment("""{"alg":"RS256","typ":"JWT"}""")
+        val tokens = listOf(
+            "$validHeader.${segment("not json $sentinel")}.c2ln",
+            "${segment("not json $sentinel")}.${segment("{}")}.c2ln",
+        )
+        tokens.forEach { token ->
+            // The premise: java-jwt really does put the decoded text in its message. Without this
+            // the absence check below would pass for the wrong reason.
+            val message = assertFailsWith<JWTDecodeException> { JWT.decode(token) }.message.orEmpty()
+            assertTrue(message.contains(sentinel), "java-jwt no longer echoes the segment; was: $message")
+        }
+
+        val root = LoggerFactory.getLogger(org.slf4j.Logger.ROOT_LOGGER_NAME) as Logger
+        val appender = ListAppender<ILoggingEvent>().also { it.start() }
+        root.addAppender(appender)
+        try {
+            val client = setup()
+            tokens.forEach { token ->
+                val response = client.get("/some-protected-path") { cookie(AUTH_COOKIE, token) }
+                assertEquals("/auth/sign-out?error=invalid_token", response.headers["Location"])
+            }
+
+            val rendered = appender.list.joinToString("\n") { event ->
+                // Everything slf4j would print: the formatted message plus any attached throwable.
+                event.formattedMessage + (event.throwableProxy?.let { "\n" + ThrowableProxyUtil.asString(it) } ?: "")
+            }
+            assertFalse(rendered.contains(sentinel), "the decoded token reached the log: $rendered")
+            assertTrue(appender.list.none { it.level.isGreaterOrEqual(Level.WARN) }, "logged: $rendered")
+        } finally {
+            root.detachAppender(appender)
+        }
     }
 
     private fun ApplicationTestBuilder.setup(): HttpClient {
