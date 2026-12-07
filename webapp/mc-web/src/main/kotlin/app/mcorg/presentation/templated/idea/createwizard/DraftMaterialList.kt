@@ -22,6 +22,15 @@ import kotlinx.html.ul
 data class MaterialListScope(val modeIndex: String?) {
     val listId: String get() = if (modeIndex == null) "draft-item-list" else "mode-materials-$modeIndex"
 
+    /** Where a several-file upload's review opens, under this list's upload control. */
+    val reviewSlotId: String get() = "litematic-review-$listId"
+
+    val uploadUrl: String
+        get() = if (modeIndex == null) "/designs/create/litematic" else "/designs/create/litematic?mode=$modeIndex"
+
+    val acceptUrl: String
+        get() = if (modeIndex == null) "/designs/create/litematic/accept" else "/designs/create/litematic/accept?mode=$modeIndex"
+
     // Scoped by mode: the same item appears in several variants' lists.
     fun rowId(itemId: String) = if (modeIndex == null) "item-req-$itemId" else "item-req-$modeIndex-$itemId"
 
@@ -33,6 +42,26 @@ data class MaterialListScope(val modeIndex: String?) {
         val prefix = if (modeIndex == null) "itemRequirements[" else "modeRequirements[$modeIndex]["
         if (!fieldName.startsWith(prefix) || !fieldName.endsWith("]")) return null
         return fieldName.removePrefix(prefix).removeSuffix("]").takeIf { it.isNotBlank() }
+    }
+
+    /**
+     * A review's checkboxes, named per list: every review on the form posts with the whole form,
+     * so a variant's "Add" must not pick up the base list's open review, or the other way round.
+     * None of them start with `itemRequirements[` or `modeRequirements[`, so a Save made while a
+     * review is open records nothing from it.
+     */
+    val reviewSectionField: String get() = "reviewSection[$listId]"
+
+    fun reviewRowField(section: Int, itemId: String) = "reviewRow[$listId][$section][$itemId]"
+
+    /** `(section, item id)` for a review row field of this list, or null. */
+    fun reviewRowOf(fieldName: String): Pair<Int, String>? {
+        val prefix = "reviewRow[$listId]["
+        if (!fieldName.startsWith(prefix) || !fieldName.endsWith("]")) return null
+        val body = fieldName.removePrefix(prefix).removeSuffix("]")
+        val section = body.substringBefore("][", missingDelimiterValue = "").toIntOrNull() ?: return null
+        val itemId = body.substringAfter("][", missingDelimiterValue = "").takeIf { it.isNotBlank() } ?: return null
+        return section to itemId
     }
 
     val classes: String

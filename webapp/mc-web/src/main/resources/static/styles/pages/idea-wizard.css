@@ -172,6 +172,98 @@
     color: var(--text-primary);
 }
 
+/*
+ * --- Several-file .litematic review (MCO-448) ---
+ *
+ * Sections are collapsed: the header carries enough to decide "not building that" without
+ * opening it. An unticked section dims its rows, which the server ignores whatever their boxes say.
+ */
+
+.litematic-review {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    margin-top: var(--space-3);
+}
+
+.litematic-review__lead {
+    margin: 0;
+    font-size: var(--text-sm);
+    color: var(--text-muted);
+}
+
+.litematic-review__section {
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--bg-surface);
+}
+
+.litematic-review__section-summary {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-2) var(--space-3);
+    cursor: pointer;
+    list-style: none;
+}
+
+.litematic-review__section-summary::-webkit-details-marker {
+    display: none;
+}
+
+.litematic-review__section-name {
+    font-family: var(--font-ui);
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+.litematic-review__section-meta {
+    margin-left: auto;
+    font-family: var(--font-ui);
+    font-size: var(--text-xs);
+    color: var(--text-muted);
+}
+
+.litematic-review__toggle {
+    pointer-events: none;
+    white-space: nowrap;
+}
+
+.litematic-review__toggle--open,
+.litematic-review__section[open] .litematic-review__toggle--closed {
+    display: none;
+}
+
+.litematic-review__section[open] .litematic-review__toggle--open {
+    display: inline;
+}
+
+.litematic-review__rows {
+    list-style: none;
+    margin: 0;
+    padding: 0 var(--space-3) var(--space-3);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+}
+
+.litematic-review__row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-size: var(--text-sm);
+    color: var(--text-primary);
+}
+
+.litematic-review__section:has(.litematic-review__section-include:not(:checked)) .litematic-review__rows {
+    opacity: 0.5;
+}
+
+.litematic-review__actions {
+    display: flex;
+    gap: var(--space-2);
+}
+
 /* --- Category-specific fields --- */
 
 .wizard-category-fields {

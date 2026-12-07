@@ -4,6 +4,7 @@ import app.mcorg.pipeline.idea.createfragments.handleGetCreateCategoryFields
 import app.mcorg.pipeline.idea.createfragments.handleGetItemRequirementFields
 import app.mcorg.pipeline.idea.createfragments.handleGetCreditNameField
 import app.mcorg.pipeline.idea.createfragments.handleGetVersionFields
+import app.mcorg.pipeline.idea.createfragments.handleAcceptLitematicReview
 import app.mcorg.pipeline.idea.createfragments.handleParseLitematica
 import app.mcorg.pipeline.idea.form.handleCreateDesign
 import app.mcorg.pipeline.idea.form.handleGetEditDesignForm
@@ -73,6 +74,9 @@ class IdeaHandler {
                     limitSchematicUploads()
                     post {
                         call.handleParseLitematica()
+                    }
+                    post("/accept") {
+                        call.handleAcceptLitematicReview()
                     }
                 }
             }

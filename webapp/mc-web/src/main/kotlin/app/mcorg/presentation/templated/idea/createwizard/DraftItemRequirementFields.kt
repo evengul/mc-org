@@ -80,10 +80,10 @@ fun FlowContent.draftItemRequirementFields(data: DesignFormData, itemNames: Map<
         input(type = InputType.file, classes = "form-control") {
             name = "litematicFile"
             accept = ".litematic"
-            // A design that spans dimensions is several files (MCO-414); their material lists
-            // are summed into one list here.
+            // A design that spans dimensions is several files (MCO-414). One file goes straight
+            // into the list; several open a review by section first (MCO-448).
             multiple = true
-            hxPost("/designs/create/litematic")
+            hxPost(MaterialListScope(null).uploadUrl)
             // The list is posted with the file and comes back whole, merged (MCO-448).
             hxInclude("#draft-item-list")
             hxTarget("#draft-item-list")
@@ -92,6 +92,7 @@ fun FlowContent.draftItemRequirementFields(data: DesignFormData, itemNames: Map<
             attributes["hx-encoding"] = "multipart/form-data"
         }
         fieldError("litematicFile")
+        litematicReviewSlot(MaterialListScope(null))
     }
 
     // --- Item list ---

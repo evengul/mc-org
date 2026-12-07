@@ -290,7 +290,7 @@ private fun FlowContent.productionModeBlock(
                     // spans dimensions is more than one file (MCO-414), and every one of them is
                     // part of what *this* variant costs.
                     multiple = true
-                    hxPost("/designs/create/litematic?mode=$index")
+                    hxPost(MaterialListScope(index).uploadUrl)
                     hxInclude("#mode-materials-$index")
                     hxTarget("#mode-materials-$index")
                     hxSwap("outerHTML")
@@ -300,6 +300,7 @@ private fun FlowContent.productionModeBlock(
                 // Its own slot: an upload's message goes to the nearest slot above the input
                 // (form-errors.js), which would otherwise be the base list's.
                 fieldError("litematicFile")
+                litematicReviewSlot(MaterialListScope(index))
 
                 // Collapsed by default, and it has to be: four variants of a large farm is four
                 // three-hundred-row lists, and the comparison worth seeing — 400 cobblestone

@@ -1,6 +1,7 @@
 package app.mcorg.presentation.handler.idea
 
 import app.mcorg.pipeline.Result
+import app.mcorg.pipeline.idea.createfragments.handleAcceptLitematicReview
 import app.mcorg.pipeline.idea.createfragments.handleParseLitematica
 import app.mcorg.pipeline.project.SchematicParseGate
 import app.mcorg.presentation.plugins.AuthPlugin
@@ -24,6 +25,8 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.extension.ExtendWith
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 /**
  * The design form's `.litematic` upload (MCO-448).
@@ -81,6 +84,81 @@ class DesignLitematicUploadIT : WithUser() {
         assertEquals(emptyList(), hiddenValues(body, "modeRequirements[3][$itemId]"))
     }
 
+    @Test
+    fun `one file renders no review`() = testApplication {
+        setupRoutes()
+
+        val body = upload("/designs/create/litematic", fields = emptyList())
+
+        assertFalse(body.contains("litematic-review"), "no group chrome for one file")
+        assertEquals(fileItems.size, Regex("""name="itemRequirements\[""").findAll(body).count())
+    }
+
+    @Test
+    fun `several files open a review and leave the list as it was`() = testApplication {
+        setupRoutes()
+
+        val body = upload(
+            "/designs/create/litematic",
+            fields = listOf("itemRequirements[minecraft:kept]" to "7"),
+            files = listOf("loader-overworld.litematic" to litematicBytes, "loader-nether.litematic" to litematicBytes),
+        )
+
+        assertEquals(listOf("7"), hiddenValues(body, "itemRequirements[minecraft:kept]"))
+        assertEquals(1, Regex("""name="itemRequirements\[""").findAll(body).count(), "nothing added before Add")
+        assertTrue(body.contains("""id="litematic-review-draft-item-list" hx-swap-oob="true""""), body)
+        assertTrue(body.contains("loader-overworld") && body.contains("loader-nether"), "sections named by file")
+        assertTrue(body.contains("""name="reviewSection[draft-item-list]""""))
+        assertTrue(body.contains("""hx-post="/designs/create/litematic/accept""""))
+    }
+
+    @Test
+    fun `adding a review sums the ticked sections into the list and closes it`() = testApplication {
+        setupRoutes()
+
+        val body = upload(
+            "/designs/create/litematic/accept",
+            fields = listOf(
+                "itemRequirements[minecraft:stone]" to "10",
+                "reviewSection[draft-item-list]" to "0",
+                "reviewSection[draft-item-list]" to "1",
+                "reviewRow[draft-item-list][0][minecraft:stone]" to "500",
+                "reviewRow[draft-item-list][1][minecraft:stone]" to "200",
+                "reviewRow[draft-item-list][1][minecraft:glass]" to "4",
+                // Section 2 was unticked, so its rows count for nothing even though they posted.
+                "reviewRow[draft-item-list][2][minecraft:stone]" to "9000",
+                // Another list's open review rides along with the form and is not this list's.
+                "reviewSection[mode-materials-0]" to "0",
+                "reviewRow[mode-materials-0][0][minecraft:dirt]" to "64",
+            ),
+            files = emptyList(),
+        )
+
+        assertEquals(listOf("710"), hiddenValues(body, "itemRequirements[minecraft:stone]"))
+        assertEquals(listOf("4"), hiddenValues(body, "itemRequirements[minecraft:glass]"))
+        assertEquals(emptyList(), hiddenValues(body, "itemRequirements[minecraft:dirt]"))
+        assertTrue(body.contains("""<div class="litematic-review-slot" id="litematic-review-draft-item-list" hx-swap-oob="true"></div>"""), body)
+    }
+
+    @Test
+    fun `a variant's review adds to the variant's list`() = testApplication {
+        setupRoutes()
+
+        val body = upload(
+            "/designs/create/litematic/accept?mode=1",
+            fields = listOf(
+                "reviewSection[mode-materials-1]" to "0",
+                "reviewRow[mode-materials-1][0][minecraft:stone]" to "64",
+                "reviewSection[draft-item-list]" to "0",
+                "reviewRow[draft-item-list][0][minecraft:stone]" to "9000",
+            ),
+            files = emptyList(),
+        )
+
+        assertEquals(listOf("64"), hiddenValues(body, "modeRequirements[1][minecraft:stone]"))
+        assertTrue(body.contains("""id="mode-materials-summary-1""""), "summary line follows")
+    }
+
     private suspend fun ApplicationTestBuilder.upload(
         url: String,
         fields: List<Pair<String, String>>,
@@ -112,6 +190,7 @@ class DesignLitematicUploadIT : WithUser() {
         routing {
             install(AuthPlugin)
             post("/designs/create/litematic") { call.handleParseLitematica() }
+            post("/designs/create/litematic/accept") { call.handleAcceptLitematicReview() }
         }
     }
 }
