@@ -1,9 +1,8 @@
 package app.mcorg.presentation.handler
 
-import app.mcorg.pipeline.idea.createfragments.handleGetAuthorFields
 import app.mcorg.pipeline.idea.createfragments.handleGetCreateCategoryFields
 import app.mcorg.pipeline.idea.createfragments.handleGetItemRequirementFields
-import app.mcorg.pipeline.idea.createfragments.handleGetTeamMemberField
+import app.mcorg.pipeline.idea.createfragments.handleGetCreditNameField
 import app.mcorg.pipeline.idea.createfragments.handleGetVersionFields
 import app.mcorg.pipeline.idea.createfragments.handleParseLitematica
 import app.mcorg.pipeline.idea.draft.handleCreateDraft
@@ -75,16 +74,13 @@ class IdeaHandler {
                 post {
                     call.handleCreateDraft()
                 }
-                // Fragment endpoints the create form swaps in as you change category, author type
+                // Fragment endpoints the create form swaps in as you change category, add a credit name
                 // or version range. Not legacy — the single-page form drives all of these.
                 get("/fields/{category}") {
                     call.handleGetCreateCategoryFields()
                 }
-                get("/author-fields") {
-                    call.handleGetAuthorFields()
-                }
-                get("/team-member-field") {
-                    call.handleGetTeamMemberField()
+                get("/credit-name-field") {
+                    call.handleGetCreditNameField()
                 }
                 get("/version-fields") {
                     call.handleGetVersionFields()

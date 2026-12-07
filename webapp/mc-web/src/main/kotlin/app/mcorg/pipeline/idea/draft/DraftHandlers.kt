@@ -25,7 +25,6 @@ import app.mcorg.presentation.utils.redirectClientOrBrowser
 import app.mcorg.presentation.utils.respondHtml
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.Parameters
-import io.ktor.http.ParametersBuilder
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.request.receiveParameters
 import kotlinx.html.div
@@ -33,6 +32,7 @@ import kotlinx.html.h1
 import kotlinx.html.id
 import kotlinx.html.stream.createHTML
 import app.mcorg.domain.model.idea.Author
+import app.mcorg.pipeline.idea.validators.parseCredit
 import app.mcorg.domain.model.idea.IdeaModeKind
 import app.mcorg.domain.model.idea.IdeaCategory
 import app.mcorg.domain.model.idea.schema.CategoryField
@@ -193,7 +193,7 @@ suspend fun ApplicationCall.handlePublishDraft() {
 
     val validationErrors = params?.let { submitted ->
         DraftWizardStage.entries.flatMap { stage ->
-            (ValidateStageStep.process(ValidateStageInput(stage, submitted)) as? Result.Success)?.value ?: emptyList()
+            (ValidateStageStep.process(ValidateStageInput(stage, submitted, user.minecraftUsername)) as? Result.Success)?.value ?: emptyList()
         }
     } ?: emptyList()
 
@@ -284,21 +284,9 @@ suspend fun ApplicationCall.handleSaveDraftForm() {
  * per-stage builders rather than duplicating their parsing — the stages are gone from the UI but
  * remain a useful grouping for parsing and validation.
  */
-private fun buildFormJson(params: Parameters, fallbackAuthorName: String): String {
-    val effective = if (params["authorName"].isNullOrBlank()) {
-        // "Credited to you" unless you say otherwise — the author field is optional on the form.
-        ParametersBuilder().apply {
-            params.names().filter { it != "authorName" }.forEach { name ->
-                params.getAll(name)?.forEach { append(name, it) }
-            }
-            append("authorName", fallbackAuthorName)
-        }.build()
-    } else {
-        params
-    }
-
+private fun buildFormJson(params: Parameters, selfName: String): String {
     val merged = DraftWizardStage.entries
-        .map { Json.parseToJsonElement(buildStageJson(it, effective)).jsonObject }
+        .map { Json.parseToJsonElement(buildStageJson(it, params, selfName)).jsonObject }
         .fold(mutableMapOf<String, JsonElement>()) { acc, obj -> acc.apply { putAll(obj) } }
     return JsonObject(merged).toString()
 }
@@ -307,7 +295,7 @@ private fun buildFormJson(params: Parameters, fallbackAuthorName: String): Strin
  * Converts form params for a given wizard stage into a JSON string suitable for JSONB merge.
  */
 /** Internal rather than private so the per-stage parsing can be tested directly. */
-internal fun buildStageJson(stage: DraftWizardStage, params: Parameters): String {
+internal fun buildStageJson(stage: DraftWizardStage, params: Parameters, selfName: String = ""): String {
     return when (stage) {
         DraftWizardStage.BASIC_INFO -> buildJsonObject {
             params["name"]?.let { put("name", it) }
@@ -315,34 +303,11 @@ internal fun buildStageJson(stage: DraftWizardStage, params: Parameters): String
             params["difficulty"]?.let { put("difficulty", it) }
         }.toString()
 
-        DraftWizardStage.AUTHOR_INFO -> {
-            val authorType = params["authorType"] ?: "single"
-            val author: Author = when (authorType) {
-                "team" -> {
-                    val indices = params.names()
-                        .mapNotNull { Regex("""teamMembers\[(\d+)]\[name]""").find(it)?.groupValues?.get(1)?.toIntOrNull() }
-                        .sorted()
-                    val members = indices.mapIndexedNotNull { order, index ->
-                        val name = params["teamMembers[$index][name]"]
-                        if (name.isNullOrBlank()) null
-                        else Author.TeamAuthor(
-                            name = name,
-                            order = order,
-                            role = params["teamMembers[$index][role]"] ?: "",
-                            contributions = params["teamMembers[$index][contributions]"]
-                                ?.split(",")?.map { it.trim() }?.filter { it.isNotBlank() }
-                                ?: emptyList()
-                        )
-                    }
-                    if (members.isEmpty()) Author.SingleAuthor(params["authorName"] ?: "")
-                    else Author.Team(members)
-                }
-                else -> Author.SingleAuthor(params["authorName"] ?: "")
-            }
-            buildJsonObject {
-                put("author", Json.encodeToJsonElement(Author.serializer(), author))
-            }.toString()
-        }
+        // An unanswered "Who made it" leaves the key out, so the draft keeps no credit rather than
+        // one guessed for it (MCO-453).
+        DraftWizardStage.AUTHOR_INFO -> buildJsonObject {
+            parseCredit(params, selfName)?.let { put("author", Json.encodeToJsonElement(Author.serializer(), it)) }
+        }.toString()
 
         DraftWizardStage.VERSION_COMPATIBILITY -> {
             val rangeType = params["versionRangeType"] ?: "unbounded"

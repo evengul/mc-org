@@ -411,3 +411,71 @@
     gap: var(--space-2);
     flex-wrap: wrap;
 }
+
+/* --- "Who made it" (MCO-453) ---
+   Each answer's own field shows only under that answer, keyed off the checked radio, so switching
+   answers needs no request. */
+
+.credit {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    border: 0;
+    padding: 0;
+    margin: 0;
+    min-width: 0;
+}
+
+.credit__legend {
+    padding: 0;
+    margin-bottom: var(--space-1);
+    font-family: var(--font-ui);
+    font-size: var(--text-sm);
+    font-weight: 500;
+    color: var(--text-muted);
+}
+
+.credit__choice-text {
+    display: flex;
+    flex-direction: column;
+}
+
+.credit__names,
+.credit__unknown-hint {
+    padding-left: var(--space-6);
+}
+
+.credit__names {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    align-items: flex-start;
+}
+
+.credit__name-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    width: 100%;
+}
+
+.credit:not(:has(input[name="credit"][value="other"]:checked)) .credit__names,
+.credit:not(:has(input[name="credit"][value="unknown"]:checked)) .credit__unknown-hint {
+    display: none;
+}
+
+.credit__with {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    align-items: flex-start;
+    padding-left: var(--space-6);
+}
+
+.credit__with .credit__name-list:empty {
+    display: none;
+}
+
+.credit:not(:has(input[name="credit"][value="self"]:checked)) .credit__with {
+    display: none;
+}

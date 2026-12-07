@@ -34,6 +34,7 @@ object IdeaFilterParser {
             minRating = minRating,
             minecraftVersion = minecraftVersion,
             categoryFilters = categoryFilters,
+            unknownAuthorOnly = parameters["credit"] == "unknown",
             page = page,
             viewerId = viewerId
         )

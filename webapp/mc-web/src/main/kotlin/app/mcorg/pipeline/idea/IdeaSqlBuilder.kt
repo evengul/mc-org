@@ -1,5 +1,6 @@
 package app.mcorg.pipeline.idea
 
+import app.mcorg.domain.model.idea.Author
 import app.mcorg.domain.model.idea.IdeaVisibility
 import app.mcorg.domain.model.idea.schema.IdeaCategorySchemas
 
@@ -53,6 +54,11 @@ object IdeaSqlBuilder {
         filters.minRating?.let {
             conditions.add("i.rating_average >= ?")
             parameters.add(it)
+        }
+
+        if (filters.unknownAuthorOnly) {
+            conditions.add("i.author->>'type' = ?")
+            parameters.add(Author.Unknown.serializer().descriptor.serialName)
         }
 
         // Full-text search on name and description

@@ -213,43 +213,33 @@ class IdeaPageControlsIT : WithUser() {
         assertContains(second, "Favourite (0)")
     }
 
-    // --- Team members on the draft form -------------------------------------------------------
+    // --- Credit names on the draft form (MCO-453) --------------------------------------------
 
     @Test
-    fun `Add Team Member returns the next row and a button for the one after`() = testApplication {
-        val body = app().get("/designs/create/team-member-field?index=1") { addAuthCookie(this); htmx() }
+    fun `Add another name returns one more name field`() = testApplication {
+        val response = app().get("/designs/create/credit-name-field") { addAuthCookie(this); htmx() }
 
-        assertEquals(HttpStatusCode.OK, body.status)
-        val html = body.bodyAsText()
-        assertContains(html, "name=\"teamMembers[1][name]\"")
-        assertContains(html, "name=\"teamMembers[1][role]\"")
-        assertContains(html, "name=\"teamMembers[1][contributions]\"")
-        assertContains(html, "hx-swap-oob=\"true\"")
-        assertContains(html, "/designs/create/team-member-field?index=2")
+        assertEquals(HttpStatusCode.OK, response.status)
+        val html = response.bodyAsText()
+        assertEquals(1, Regex("<input").findAll(html).count(), "one field; was: $html")
+        assertContains(html, "name=\"creditNames\"")
+        assertContains(html, "aria-label=\"Another name\"")
     }
 
     @Test
-    fun `Add Team Member refuses an index that is not a non-negative number`() = testApplication {
-        val client = app()
+    fun `Add another name under I did returns a name of someone you made it with`() = testApplication {
+        val html = app().get("/designs/create/credit-name-field?for=self") { addAuthCookie(this); htmx() }.bodyAsText()
 
-        val missing = client.get("/designs/create/team-member-field") { addAuthCookie(this); htmx() }
-        val negative = client.get("/designs/create/team-member-field?index=-1") { addAuthCookie(this); htmx() }
-        val text = client.get("/designs/create/team-member-field?index=two") { addAuthCookie(this); htmx() }
-
-        // A missing or malformed value is a 400 and an out-of-range one a 422 (`handlePipeline`'s
-        // mapping); either way no row comes back.
-        listOf(missing, negative, text).forEach { response ->
-            assertTrue(response.status.value in 400..499, "should refuse; was ${response.status}")
-            assertFalse(response.bodyAsText().contains("teamMembers["), "a refusal must not add a row")
-        }
+        assertContains(html, "name=\"creditWithNames\"")
+        assertFalse(html.contains("name=\"creditNames\""))
     }
 
     @Test
-    fun `Add Team Member requires signing in`() = testApplication {
-        val response = app().get("/designs/create/team-member-field?index=1")
+    fun `Add another name requires signing in`() = testApplication {
+        val response = app().get("/designs/create/credit-name-field")
 
         assertFalse(response.status == HttpStatusCode.OK, "a signed-out request must not get the fragment")
-        assertFalse(response.bodyAsText().contains("teamMembers[1][name]"))
+        assertFalse(response.bodyAsText().contains("creditNames"))
     }
 
     // --- Helpers ------------------------------------------------------------------------------

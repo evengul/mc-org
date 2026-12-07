@@ -340,7 +340,7 @@ class DraftLifecycleIT : WithUser() {
         assertContains(body, """name="category"""")
         // ...and the optional ones present in the same form rather than on later screens.
         assertContains(body, """name="versionRangeType"""")
-        assertContains(body, """name="authorName"""")
+        assertContains(body, """name="credit"""")
 
         // A nested <form> here would make the parser close the outer one early and orphan the
         // submit button — the fields would render but nothing could be submitted.
@@ -503,6 +503,84 @@ class DraftLifecycleIT : WithUser() {
         assertContains(body, "hx-target=\"#idea-form\"")
         assertContains(body, "callout--error")
         assertContains(body, "value=\"x\"", message = "the user's input stays in the form")
+    }
+
+    @Test
+    fun `POST save without an answer to Who made it keeps no credit (MCO-453)`() = testApplication {
+        // A blank credit used to be filled in with the person saving, crediting the sourcer with
+        // a stranger's design.
+        val ideaCreator = createExtraUser("idea_creator")
+        val draftId = runBlocking { (CreateDraftStep(ideaCreator.id).process(Unit) as Result.Success).value }
+
+        routing {
+            install(AuthPlugin)
+            route("/designs/drafts/{draftId}") {
+                post("/save") { call.handleSaveDraftForm() }
+            }
+        }
+
+        client.submitForm(
+            url = "/designs/drafts/$draftId/save",
+            formParameters = Parameters.build {
+                append("name", "Sourced farm")
+                append("creditNames", "")
+            },
+        ) { addAuthCookie(this, ideaCreator) }
+
+        val data = runBlocking { (GetDraftStep().process(GetDraftInput(draftId, ideaCreator.id)) as Result.Success).value.data }
+        assertContains(data, "Sourced farm")
+        assertFalse(data.contains("\"author\""), "no answer means no credit; was: $data")
+    }
+
+    @Test
+    fun `POST save with I don't know stores the unknown author (MCO-453)`() = testApplication {
+        val ideaCreator = createExtraUser("idea_creator")
+        val draftId = runBlocking { (CreateDraftStep(ideaCreator.id).process(Unit) as Result.Success).value }
+
+        routing {
+            install(AuthPlugin)
+            route("/designs/drafts/{draftId}") {
+                post("/save") { call.handleSaveDraftForm() }
+            }
+        }
+
+        client.submitForm(
+            url = "/designs/drafts/$draftId/save",
+            formParameters = Parameters.build {
+                append("name", "Sourced farm")
+                append("credit", "unknown")
+                // The hidden name field still posts; under "I don't know" it is ignored.
+                append("creditNames", "Mossbottom")
+            },
+        ) { addAuthCookie(this, ideaCreator) }
+
+        val data = runBlocking { (GetDraftStep().process(GetDraftInput(draftId, ideaCreator.id)) as Result.Success).value.data }
+        assertContains(data, "app.mcorg.domain.model.idea.Author.Unknown")
+        assertFalse(data.contains("Mossbottom"))
+    }
+
+    @Test
+    fun `POST publish without an answer to Who made it says so in place (MCO-453)`() = testApplication {
+        val ideaCreator = createExtraUser("idea_creator")
+        val draftId = runBlocking { (CreateDraftStep(ideaCreator.id).process(Unit) as Result.Success).value }
+
+        routing {
+            install(AuthPlugin)
+            route("/designs/drafts/{draftId}") {
+                post("/publish") { call.handlePublishDraft() }
+            }
+        }
+
+        val response = client.submitForm(
+            url = "/designs/drafts/$draftId/publish",
+            formParameters = Parameters.build { append("name", "Sourced farm") },
+        ) {
+            addAuthCookie(this, ideaCreator)
+            header("HX-Request", "true")
+        }
+
+        assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
+        assertContains(response.bodyAsText(), "Say who made it, or that you don")
     }
 
     @Test
