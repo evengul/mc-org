@@ -13,7 +13,7 @@
 #   webapp/scripts/cloud-setup.sh --seed     # + --ingest, then the demo user's "Demo World" (MCO-657)
 #   webapp/scripts/cloud-setup.sh --background   # the hook's: build + migrate after returning
 #
-# Two phases (MCO-658). The first (JDK, keys, local.env, Docker, DB) is quick and always runs in
+# Two phases (MCO-658). The first (JDK, local.env, Docker, DB) is quick and always runs in
 # the foreground. The second (mvn install, migrations, ingest, seed) is most of a cold start;
 # with --background it carries on after the script returns, so the session is usable in seconds.
 # It holds $SEAM_CLOUD_LOCK until done, and run.sh, test.sh, ingest-locally.sh and
@@ -72,13 +72,13 @@ phase_b() {
     # Whatever ends this phase, the status says so: the scripts that waited read it.
     trap 'rc=$?; if [[ $rc == 0 ]]; then echo ok > "$SEAM_CLOUD_STATUS"; else echo "failed at: $CURRENT_STEP" > "$SEAM_CLOUD_STATUS"; fi' EXIT
 
-    # 5. Modules into ~/.m2 — `install` so -pl builds resolve siblings (MCO-285). lib/build.sh
+    # 4. Modules into ~/.m2 — `install` so -pl builds resolve siblings (MCO-285). lib/build.sh
     #    skips it when nothing changed since the last install, so a resume costs nothing, and
     #    run.sh and ingest-locally.sh after it skip too.
     step "mvn install (skipped when nothing changed since the last; ~2 min cold)"
     run seam_install
 
-    # 6. Migrations — only when the applied versions differ from the files on disk. Compares the
+    # 5. Migrations — only when the applied versions differ from the files on disk. Compares the
     #    sets, not counts, so a renumbered migration is not missed. A DB that has a version the
     #    branch lacks makes flyway fail validation: that is reported, not papered over.
     local applied_versions
@@ -89,14 +89,14 @@ phase_b() {
         run "$WEBAPP_DIR/scripts/migrate-locally.sh"
     fi
 
-    # 7. Minecraft data, opt-in. Ledger-driven, so a re-run for an ingested version is a no-op.
+    # 6. Minecraft data, opt-in. Ledger-driven, so a re-run for an ingested version is a no-op.
     if [[ "$INGEST" == true ]]; then
         export INGEST_VERSIONS="${INGEST_VERSIONS:-latest}"
         step "ingesting Minecraft data (INGEST_VERSIONS=$INGEST_VERSIONS)"
         run "$WEBAPP_DIR/scripts/ingest-locally.sh"
     fi
 
-    # 8. The demo world, opt-in (MCO-657). Idempotent: an existing "Demo World" is left alone.
+    # 7. The demo world, opt-in (MCO-657). Idempotent: an existing "Demo World" is left alone.
     #    The install above (or the ingest's) makes the -pl run see current code.
     if [[ "$SEED" == true ]]; then
         step "seeding the demo user's world"
@@ -167,20 +167,13 @@ if ! maven_is_3_9; then
     maven_is_3_9 || { echo "cloud-setup: $MAVEN_DIR/bin/mvn is not Maven 3.9+" >&2; exit 1; }
 fi
 
-# 2. JWT signing keys — gitignored, so a fresh clone has none, and without them the demo sign-in
-#    answers 500 and screenshot.js exits 3. Before the build: they are read off the classpath.
-if [[ ! -f "$WEBAPP_DIR/mc-web/src/main/resources/keys/private_key.pem" ]]; then
-    step "generating JWT signing keys"
-    (cd "$WEBAPP_DIR/mc-web" && run bash create-keys.sh)
-fi
-
-# 3. local.env — the template's localhost DB, with docker-compose-local.yaml's password.
+# 2. local.env — the template's localhost DB, with docker-compose-local.yaml's password.
 if [[ ! -f "$WEBAPP_DIR/local.env" ]]; then
     step "seeding local.env from local.env.example"
     sed 's/^DB_PASSWORD=$/DB_PASSWORD=supersecret/' "$WEBAPP_DIR/local.env.example" > "$WEBAPP_DIR/local.env"
 fi
 
-# 4. Docker + the local postgres container.
+# 3. Docker + the local postgres container.
 if ! docker info >/dev/null 2>&1; then
     step "starting Docker"
     # A resumed session keeps the filesystem but not the processes, so the previous dockerd's

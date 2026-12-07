@@ -68,11 +68,6 @@ seam_wait_for_cloud_setup
 
 cd "$WEBAPP_DIR"
 
-if [[ ! -f mc-web/src/main/resources/keys/private_key.pem ]]; then
-    echo "Generating JWT signing keys..."
-    (cd mc-web && bash create-keys.sh)
-fi
-
 # One Maven run per invocation where possible. With Kotlin incremental compilation off (MCO-378)
 # every `mvn test` recompiles all six modules from scratch (~45s), so the old separate
 # `test-compile` pass, and a second `mvn test` for the database tier, each paid it again.

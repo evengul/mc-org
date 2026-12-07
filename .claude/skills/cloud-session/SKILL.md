@@ -29,7 +29,6 @@ rest carry on **in the background** (MCO-658):
 |------|--------------|
 | Temurin JDK 25 into `/opt/jdk25` (the image ships 21; `pom.xml` needs 25) | `/opt/jdk25/bin/java` exists |
 | Maven 3.9.16 into `/opt/maven39` (`pom.xml` enforces 3.9+) | `mvn -v` on the script's `PATH` already says 3.9 or newer |
-| JWT signing keys (`create-keys.sh`) | `mc-web/src/main/resources/keys/` has them |
 | `local.env` from `local.env.example`, `DB_PASSWORD=supersecret` | `local.env` exists |
 | `dockerd`, then `mcorg-db` (`start-db.sh`) | Docker answers / the container runs |
 | *background:* `mvn install -DskipTests` (`seam_install`, MCO-285) | nothing under `*/src/main` or a pom changed since this checkout's last install |
@@ -97,7 +96,7 @@ node webapp/scripts/screenshot.js /worlds/<id> <scratchpad>/shots/world 375,768,
 `screenshot.js` signs in through the demo sign-in. It prints status, final URL and title per
 width; exit 2 means a 4xx/5xx or a page that bounced to sign-in, exit 3 that the demo sign-in
 itself failed; the message says which: `DEMO_USER` unset, or the server failing (read
-`/tmp/seam-run.log`; missing JWT keys did it once, and `cloud-setup.sh` now generates them). Read the images yourself before sending them with
+`/tmp/seam-run.log`). Read the images yourself before sending them with
 `SendUserFile`. Interactions need their own short Node script: `require('playwright')` works
 from any directory, and the browser is preinstalled.
 

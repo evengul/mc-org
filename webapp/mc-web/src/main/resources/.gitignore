@@ -1,1 +1,3 @@
+# Nothing writes here since MCO-639, and nothing reads it. Checkouts from before then still have
+# the RSA pair create-keys.sh copied in; this keeps it out of a commit until someone deletes it.
 keys/

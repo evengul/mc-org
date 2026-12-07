@@ -7,9 +7,8 @@ import app.mcorg.pipeline.Step
 import app.mcorg.pipeline.failure.AppFailure
 import app.mcorg.presentation.consts.ISSUER
 import app.mcorg.presentation.security.JwtHelper
-import app.mcorg.presentation.security.getKeys
+import app.mcorg.presentation.security.algorithm
 import com.auth0.jwt.JWT
-import com.auth0.jwt.algorithms.Algorithm
 import com.auth0.jwt.exceptions.*
 import org.slf4j.LoggerFactory
 
@@ -21,10 +20,8 @@ data class ConvertTokenStep(val issuer: String = ISSUER) : Step<String, AppFailu
             return Result.failure(AppFailure.AuthError.ConvertTokenError.invalidToken())
         }
 
-        val (publicKey, privateKey) = JwtHelper.getKeys()
-
         val jwt = try {
-            JWT.require(Algorithm.RSA256(publicKey, privateKey))
+            JWT.require(JwtHelper.algorithm())
                 .withIssuer(issuer)
                 .withAudience(JwtHelper.AUDIENCE)
                 .withClaimPresence("sub")
@@ -52,7 +49,7 @@ data class ConvertTokenStep(val issuer: String = ISSUER) : Step<String, AppFailu
                     Result.failure(AppFailure.AuthError.ConvertTokenError.conversionError())
                 }
                 else -> {
-                    // Not a token java-jwt refused, so likely ours (keys, a claim we read wrongly).
+                    // Not a token java-jwt refused, so likely ours (the secret, a claim we read wrongly).
                     logger.error("Could not convert token: {}", e.describeWithoutMessages())
                     Result.failure(AppFailure.AuthError.ConvertTokenError.conversionError())
                 }

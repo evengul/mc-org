@@ -2,6 +2,7 @@ package app.mcorg.pipeline.auth.domain
 
 import app.mcorg.api.MintedReporterToken
 import app.mcorg.api.ReporterTokenRow
+import app.mcorg.config.readConfig
 import app.mcorg.logging.redacted
 import app.mcorg.pipeline.failure.AppFailure
 import app.mcorg.storage.FileStorageConfig
@@ -40,6 +41,28 @@ class RedactionTest {
         assertEquals("<redacted:5>", redacted("abcde"))
         assertEquals("<redacted:empty>", redacted(""))
         assertEquals("<redacted:null>", redacted(null))
+    }
+
+    @Test
+    fun `Config hides every secret but keeps the rest`() {
+        val env = mapOf(
+            "ENV" to "PRODUCTION",
+            "DB_URL" to "jdbc:postgresql://db.example.com:5432/mcorg",
+            "DB_USER" to "mcorg",
+            "DB_PASSWORD" to "$secret-db",
+            "MICROSOFT_CLIENT_ID" to "client-id",
+            "MICROSOFT_CLIENT_SECRET" to "$secret-microsoft",
+            "JWT_SECRET" to "$secret-jwt",
+            "PREVIEW_PASSWORD" to "$secret-preview",
+            "WEBHOOK_ADMIN_SECRET" to "$secret-webhook-admin",
+            "EDGE_ORIGIN_SECRET" to "$secret-edge",
+            "SEAM_WEBHOOK_SHARED_SECRET" to "$secret-webhook-shared",
+        )
+        val rendered = readConfig { env[it] }.config.toString()
+
+        assertRedacted(rendered)
+        assertContains(rendered, "db.example.com")
+        assertContains(rendered, "client-id")
     }
 
     @Test

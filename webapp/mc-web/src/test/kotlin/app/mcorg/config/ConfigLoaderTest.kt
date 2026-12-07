@@ -18,6 +18,8 @@ import org.junit.jupiter.api.Test as JUnitTest
  *
  * Everything goes through a fake `getenv`, so no test touches the real process environment.
  */
+private const val PRODUCTION_JWT_SECRET = "0123456789abcdef0123456789abcdef-production"
+
 class ConfigLoaderTest {
 
     private fun envOf(vararg pairs: Pair<String, String>): (String) -> String? {
@@ -33,8 +35,7 @@ class ConfigLoaderTest {
         "DB_PASSWORD" to "hunter2",
         "MICROSOFT_CLIENT_ID" to "client-id",
         "MICROSOFT_CLIENT_SECRET" to "client-secret",
-        "RSA_PRIVATE_KEY" to "private",
-        "RSA_PUBLIC_KEY" to "public",
+        "JWT_SECRET" to PRODUCTION_JWT_SECRET,
         "EDGE_ORIGIN_SECRET" to "edge-secret",
         "FILE_STORAGE_ENDPOINT" to "https://account.r2.cloudflarestorage.com",
         "FILE_STORAGE_BUCKET" to "seam-files",
@@ -113,9 +114,9 @@ class ConfigLoaderTest {
         }
 
         @JUnitTest
-        fun `a missing RSA private key in production is reported by name`() {
-            val load = readConfig(productionEnvWithout("RSA_PRIVATE_KEY"))
-            assertContains(load.errors, "RSA_PRIVATE_KEY is not set")
+        fun `a missing JWT secret in production is reported by name`() {
+            val load = readConfig(productionEnvWithout("JWT_SECRET"))
+            assertContains(load.errors, "JWT_SECRET is not set")
         }
 
         @JUnitTest
@@ -129,8 +130,8 @@ class ConfigLoaderTest {
         @JUnitTest
         fun `problems accumulate rather than short-circuiting on the first one`() {
             val load = readConfig(envOf("ENV" to "PRODUCTION"))
-            // DB x3, Microsoft x2, RSA x2, edge origin secret, file storage x4
-            assertEquals(12, load.errors.size, "got ${load.errors}")
+            // DB x3, Microsoft x2, JWT secret, edge origin secret, file storage x4
+            assertEquals(11, load.errors.size, "got ${load.errors}")
         }
 
         @JUnitTest
@@ -143,11 +144,11 @@ class ConfigLoaderTest {
         }
 
         @JUnitTest
-        fun `Local does not require the RSA pair`() {
-            // jwt.kt falls back to the generated PEM pair locally.
+        fun `Local does not require a JWT secret and signs with the fixed dev secret`() {
+            // A constant, so every worktree verifies every other worktree's cookie (MCO-508, MCO-639).
             val load = readConfig(envOf("ENV" to "LOCAL"))
-            assertFalse(load.errors.any { it.startsWith("RSA_") }, "got ${load.errors}")
-            assertNull(load.config.rsaPrivateKey)
+            assertFalse(load.errors.any { it.startsWith("JWT_") }, "got ${load.errors}")
+            assertEquals(LOCAL_JWT_SECRET, load.config.jwtSecret)
         }
 
         @JUnitTest
@@ -170,8 +171,51 @@ class ConfigLoaderTest {
 
         @JUnitTest
         fun `a blank required value counts as unset`() {
-            val load = readConfig(envOf(*productionEnv, "RSA_PRIVATE_KEY" to "   "))
-            assertContains(load.errors, "RSA_PRIVATE_KEY is not set")
+            val load = readConfig(envOf(*productionEnv, "JWT_SECRET" to "   "))
+            assertContains(load.errors, "JWT_SECRET is not set")
+        }
+    }
+
+    @Nested
+    inner class JwtSecret {
+
+        @JUnitTest
+        fun `production signs with the secret it is given`() {
+            assertEquals(PRODUCTION_JWT_SECRET, readConfig(envOf(*productionEnv)).config.jwtSecret)
+        }
+
+        @JUnitTest
+        fun `the TEST preview requires a JWT secret too`() {
+            val load = readConfig(envOf("ENV" to "TEST"))
+            assertContains(load.errors, "JWT_SECRET is not set")
+        }
+
+        @JUnitTest
+        fun `a secret shorter than 32 bytes is refused`() {
+            // java-jwt accepts any HMAC key length, so nothing else would stop a passphrase.
+            val load = readConfig(envOf(*productionEnv, "JWT_SECRET" to "x".repeat(31)))
+            assertContains(load.errors, "JWT_SECRET must be at least 32 bytes (got 31)")
+        }
+
+        @JUnitTest
+        fun `a 32-byte secret is accepted`() {
+            val load = readConfig(envOf(*productionEnv, "JWT_SECRET" to "x".repeat(32)))
+            assertFalse(load.hasProblems, "got ${load.all}")
+        }
+
+        @JUnitTest
+        fun `a short secret is refused in Local as well`() {
+            val load = readConfig(envOf("ENV" to "LOCAL", "JWT_SECRET" to "short"))
+            assertContains(load.errors, "JWT_SECRET must be at least 32 bytes (got 5)")
+        }
+
+        @JUnitTest
+        fun `the dev secret is refused outside Local`() {
+            // It is in the source, so anyone can sign with it.
+            for (env in listOf("PRODUCTION", "TEST")) {
+                val load = readConfig(envOf(*productionEnv, "ENV" to env, "JWT_SECRET" to LOCAL_JWT_SECRET))
+                assertContains(load.errors, "JWT_SECRET is the local development secret, which is public", "ENV=$env")
+            }
         }
     }
 
@@ -346,9 +390,9 @@ class ConfigLoaderTest {
 
         @JUnitTest
         fun `loadConfig fails with every problem listed`() {
-            val result = loadConfig(productionEnvWithout("RSA_PUBLIC_KEY", "DB_USER"))
+            val result = loadConfig(productionEnvWithout("JWT_SECRET", "DB_USER"))
             assertTrue(result is Result.Failure, "got $result")
-            assertContains(result.error, "RSA_PUBLIC_KEY is not set")
+            assertContains(result.error, "JWT_SECRET is not set")
             assertContains(result.error, "DB_USER is not set")
         }
 

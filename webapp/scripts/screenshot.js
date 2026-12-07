@@ -34,7 +34,7 @@ const { chromium } = require('playwright');
             // (MCO-657), while the old message blamed DEMO_USER.
             const hint = signIn.url().includes('demo_sign_in_not_configured')
                 ? 'DEMO_USER is unset in local.env'
-                : 'the server failed; read the app log (/tmp/seam-run.log) — no JWT keys? run cloud-setup.sh';
+                : 'the server failed; read the app log (/tmp/seam-run.log)';
             console.error(`demo sign-in did not sign in (HTTP ${status}, ended on ${signIn.url()}); ${hint}`);
             process.exitCode = 3;
             return;

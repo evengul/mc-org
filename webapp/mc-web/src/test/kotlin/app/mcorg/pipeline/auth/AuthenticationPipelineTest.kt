@@ -10,7 +10,7 @@ import app.mcorg.pipeline.auth.commonsteps.CreateUserIfNotExistsStep
 import app.mcorg.pipeline.failure.AppFailure
 import app.mcorg.presentation.consts.ISSUER
 import app.mcorg.presentation.security.JwtHelper
-import app.mcorg.presentation.security.getKeys
+import app.mcorg.presentation.security.algorithm
 import app.mcorg.pipeline.TestUtils
 import com.auth0.jwt.JWT
 import com.auth0.jwt.algorithms.Algorithm
@@ -348,7 +348,6 @@ class AuthenticationPipelineTest {
     // ===============================
 
     private fun createValidTestToken(profile: TokenProfile): String {
-        val (publicKey, privateKey) = JwtHelper.getKeys()
         return JWT.create()
             .withAudience(JwtHelper.AUDIENCE)
             .withIssuer(ISSUER)
@@ -358,11 +357,10 @@ class AuthenticationPipelineTest {
             .withClaim("display_name", profile.displayName)
             .withClaim("roles", profile.roles)
             .withExpiresAt(Date(System.currentTimeMillis() + 3600000)) // 1 hour from now
-            .sign(Algorithm.RSA256(publicKey, privateKey))
+            .sign(JwtHelper.algorithm())
     }
 
     private fun createExpiredTestToken(profile: TokenProfile): String {
-        val (publicKey, privateKey) = JwtHelper.getKeys()
         return JWT.create()
             .withAudience(JwtHelper.AUDIENCE)
             .withIssuer(ISSUER)
@@ -372,11 +370,10 @@ class AuthenticationPipelineTest {
             .withClaim("display_name", profile.displayName)
             .withClaim("roles", profile.roles)
             .withExpiresAt(Date(System.currentTimeMillis() - 3600000)) // 1 hour ago (expired)
-            .sign(Algorithm.RSA256(publicKey, privateKey))
+            .sign(JwtHelper.algorithm())
     }
 
     private fun createTestTokenWithIssuer(profile: TokenProfile, issuer: String): String {
-        val (publicKey, privateKey) = JwtHelper.getKeys()
         return JWT.create()
             .withAudience(JwtHelper.AUDIENCE)
             .withIssuer(issuer) // Wrong issuer
@@ -386,18 +383,17 @@ class AuthenticationPipelineTest {
             .withClaim("display_name", profile.displayName)
             .withClaim("roles", profile.roles)
             .withExpiresAt(Date(System.currentTimeMillis() + 3600000))
-            .sign(Algorithm.RSA256(publicKey, privateKey))
+            .sign(JwtHelper.algorithm())
     }
 
     private fun createTestTokenWithMissingClaims(): String {
-        val (publicKey, privateKey) = JwtHelper.getKeys()
         return JWT.create()
             .withAudience(JwtHelper.AUDIENCE)
             .withIssuer(ISSUER)
             .withClaim("sub", testTokenProfile.id)
             // Missing required claims: minecraft_username, minecraft_uuid, display_name, roles
             .withExpiresAt(Date(System.currentTimeMillis() + 3600000))
-            .sign(Algorithm.RSA256(publicKey, privateKey))
+            .sign(JwtHelper.algorithm())
     }
 
     private fun setupMockForExistingUser() {

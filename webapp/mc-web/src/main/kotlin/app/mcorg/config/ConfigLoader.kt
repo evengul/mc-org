@@ -4,6 +4,7 @@ import app.mcorg.domain.Env
 import app.mcorg.domain.Local
 import app.mcorg.domain.Production
 import app.mcorg.domain.Test
+import app.mcorg.logging.redacted
 import app.mcorg.pipeline.Result
 import app.mcorg.storage.FileStorageConfig
 
@@ -24,6 +25,20 @@ val LOCAL_FILE_STORAGE = FileStorageConfig(
 )
 
 /**
+ * Signs session tokens in LOCAL and in tests, where no `JWT_SECRET` is set (MCO-639). A constant
+ * rather than a generated file or a per-boot random value: every worktree verifies every other's
+ * cookie (localhost cookies are not port-scoped, MCO-508), and a restart does not sign you out. It
+ * is public by being in the source, which is why [readConfig] refuses it outside LOCAL.
+ */
+const val LOCAL_JWT_SECRET = "seam-local-development-jwt-secret-not-for-production"
+
+/**
+ * The shortest `JWT_SECRET` accepted: 256 bits, HMAC-SHA256's key size. java-jwt takes any length,
+ * so without this a passphrase would sign tokens.
+ */
+const val MIN_JWT_SECRET_BYTES = 32
+
+/**
  * The application's configuration, resolved once from the environment (MCO-332).
  *
  * Immutable by construction: everything that reads configuration goes through [AppConfig], which
@@ -40,8 +55,7 @@ data class Config(
     val microsoftClientId: String,
     val microsoftClientSecret: String,
     val skipMicrosoftSignIn: Boolean,
-    val rsaPrivateKey: String?,
-    val rsaPublicKey: String?,
+    val jwtSecret: String,
     val appHost: String?,
     val microsoftLoginBaseUrl: String,
     val xboxAuthBaseUrl: String,
@@ -57,7 +71,21 @@ data class Config(
     val forceReingest: String?,
     val ingestVersions: String?,
     val fileStorage: FileStorageConfig,
-)
+) {
+    // Seven of these are secrets (mc-web/CLAUDE.md → Secret-bearing types). A test failure message
+    // that interpolates a ConfigLoad would otherwise print them all.
+    override fun toString(): String =
+        "Config(dbUrl=$dbUrl, dbUsername=$dbUsername, dbPassword=${redacted(dbPassword)}, env=$env, " +
+            "port=$port, microsoftClientId=$microsoftClientId, " +
+            "microsoftClientSecret=${redacted(microsoftClientSecret)}, skipMicrosoftSignIn=$skipMicrosoftSignIn, " +
+            "jwtSecret=${redacted(jwtSecret)}, appHost=$appHost, microsoftLoginBaseUrl=$microsoftLoginBaseUrl, " +
+            "xboxAuthBaseUrl=$xboxAuthBaseUrl, xstsAuthBaseUrl=$xstsAuthBaseUrl, " +
+            "minecraftBaseUrl=$minecraftBaseUrl, launcherMetaBaseUrl=$launcherMetaBaseUrl, demoUser=$demoUser, " +
+            "previewPassword=${redacted(previewPassword)}, webhookAdminSecret=${redacted(webhookAdminSecret)}, " +
+            "edgeOriginSecret=${redacted(edgeOriginSecret)}, seamDiscordUrl=$seamDiscordUrl, " +
+            "webhookSharedSecret=${redacted(webhookSharedSecret)}, forceReingest=$forceReingest, " +
+            "ingestVersions=$ingestVersions, fileStorage=$fileStorage)"
+}
 
 /**
  * The outcome of reading the environment: a best-effort [Config] plus whatever was wrong with it.
@@ -71,7 +99,7 @@ data class Config(
  *   insecure cookies, no HSTS, bypassed API bearer auth and demo sign-in enabled. There is no
  *   environment in which continuing is right, because the environment is precisely what is unknown.
  * - [errors] — fatal outside LOCAL. Missing secrets, hosts and credentials: boot-time-detectable,
- *   and previously turned into runtime mysteries (a missing `RSA_PRIVATE_KEY` booted fine and threw
+ *   and previously turned into runtime mysteries (a missing signing key booted fine and threw
  *   on the first sign-in attempt). LOCAL warns and continues so `test.sh` and `mvn exec:java` work
  *   without a sourced env file.
  */
@@ -97,7 +125,7 @@ internal fun loadConfig(getenv: (String) -> String? = System::getenv): Result<Li
 
 /**
  * Pure environment read. Never throws, never logs, never exits — the caller decides what a problem
- * means. Order matters in two places: `ENV` is resolved first because the RSA and `APP_HOST` rules
+ * means. Order matters in two places: `ENV` is resolved first because the `JWT_SECRET` and `APP_HOST` rules
  * depend on it, and `SKIP_MICROSOFT_SIGN_IN` before the Microsoft credentials for the same reason.
  */
 internal fun readConfig(getenv: (String) -> String? = System::getenv): ConfigLoad {
@@ -160,13 +188,19 @@ internal fun readConfig(getenv: (String) -> String? = System::getenv): ConfigLoa
         microsoftClientSecret = required("MICROSOFT_CLIENT_SECRET", "")
     }
 
-    // LOCAL deliberately leaves the RSA pair null: jwt.kt falls back to the generated PEM pair
-    // (`mc-web/create-keys.sh` -> resources/keys), which is the intended local path.
-    var rsaPrivateKey: String? = null
-    var rsaPublicKey: String? = null
-    if (env != Local) {
-        rsaPrivateKey = required("RSA_PRIVATE_KEY", "").ifBlank { null }
-        rsaPublicKey = required("RSA_PUBLIC_KEY", "").ifBlank { null }
+    // The session-token signing secret (MCO-639). LOCAL falls back to LOCAL_JWT_SECRET; everywhere
+    // else it is required, and may not be that public constant.
+    val jwtSecret = if (env == Local) {
+        getenv("JWT_SECRET")?.takeIf { it.isNotBlank() } ?: LOCAL_JWT_SECRET
+    } else {
+        required("JWT_SECRET", "")
+    }
+    if (env != Local && jwtSecret == LOCAL_JWT_SECRET) {
+        errors.add("JWT_SECRET is the local development secret, which is public")
+    }
+    val jwtSecretBytes = jwtSecret.toByteArray(Charsets.UTF_8).size
+    if (jwtSecret.isNotBlank() && jwtSecretBytes < MIN_JWT_SECRET_BYTES) {
+        errors.add("JWT_SECRET must be at least $MIN_JWT_SECRET_BYTES bytes (got $jwtSecretBytes)")
     }
 
     val rawAppHost = getenv("APP_HOST")
@@ -228,8 +262,7 @@ internal fun readConfig(getenv: (String) -> String? = System::getenv): ConfigLoa
             microsoftClientId = microsoftClientId,
             microsoftClientSecret = microsoftClientSecret,
             skipMicrosoftSignIn = skipMicrosoftSignIn,
-            rsaPrivateKey = rsaPrivateKey,
-            rsaPublicKey = rsaPublicKey,
+            jwtSecret = jwtSecret,
             appHost = appHost,
             microsoftLoginBaseUrl = optional("MICROSOFT_LOGIN_BASE_URL", "https://login.microsoftonline.com"),
             xboxAuthBaseUrl = optional("XBOX_AUTH_BASE_URL", "https://user.auth.xboxlive.com"),
