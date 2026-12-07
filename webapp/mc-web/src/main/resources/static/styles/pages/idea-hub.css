@@ -230,19 +230,6 @@
     }
 }
 
-/* Badges are components/badge.css's. This sheet used to re-declare `.badge` (square corners,
-   muted text) and won on this page only because it was linked last; with one bundle that would
-   have restyled every badge in the app. What stays is the layout the badge rows here need. */
-<<<<<<< HEAD
-.idea-detail__badges .badge {
-=======
-.idea-card__header .badge,
-.idea-card__badges .badge {
->>>>>>> 5bbeefa0 (WIP MCO-644)
-    white-space: nowrap;
-    flex-shrink: 0;
-}
-
 /* ==========================================================================
    A DESIGN'S COMMENTS (the rest of the page is pages/design-page.css)
    ========================================================================== */
@@ -336,71 +323,3 @@
     justify-content: flex-end;
     margin-top: var(--space-2);
 }
-
-/* ==========================================================================
-   MOBILE
-   ========================================================================== */
-
-@media (max-width: 767px) {
-<<<<<<< HEAD
-    .idea-ratings-layout {
-        flex-direction: column;
-        gap: var(--space-4);
-    }
-
-    .idea-fields__row {
-        grid-template-columns: 1fr;
-        gap: var(--space-1);
-=======
-    .ideas-layout {
-        grid-template-columns: 1fr;
-        gap: var(--space-4);
-    }
-
-    /* Show mobile toggle, hide sidebar inline */
-    .ideas-filter-toggle {
-        display: flex;
-        margin-bottom: var(--space-3);
-    }
-
-    .ideas-filter-panel {
-        position: fixed;
-        top: 0;
-        left: 0;
-        width: 100%;
-        height: 100%;
-        overflow-y: auto;
-        z-index: 200;
-        border-radius: 0;
-        transform: translateX(-100%);
-        transition: transform 0.2s ease;
-    }
-
-    .ideas-filter-panel.ideas-filter-panel--open {
-        transform: translateX(0);
-    }
-
-    .ideas-filter-backdrop {
-        display: block;
-        position: fixed;
-        inset: 0;
-        background: rgba(0, 0, 0, 0.6);
-        z-index: 199;
-        opacity: 0;
-        pointer-events: none;
-        transition: opacity 0.2s ease;
-    }
-
-    .ideas-filter-backdrop.ideas-filter-backdrop--open {
-        opacity: 1;
-        pointer-events: auto;
-    }
-
-    .ideas-filter-close {
-        display: flex;
-        justify-content: flex-end;
-        margin-bottom: var(--space-3);
->>>>>>> 5bbeefa0 (WIP MCO-644)
-    }
-}
-
