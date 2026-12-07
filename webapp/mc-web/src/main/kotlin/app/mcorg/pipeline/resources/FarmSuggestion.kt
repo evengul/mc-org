@@ -395,7 +395,7 @@ suspend fun farmSuggestionsFor(
         ?.let { runCatching { MinecraftVersion.fromString(it) }.getOrNull() }
         ?: return emptyList()
     val producers = GetIdeaProducersStep
-        .process(IdeaProducerInput(itemIds = demandedIds, viewerId = viewerId, worldVersion = worldVersion))
+        .process(IdeaProducerInput(itemIds = demandedIds, viewerId = viewerId, worldId = worldId, worldVersion = worldVersion))
         .getOrNull()
         ?: return emptyList()
 

@@ -38,6 +38,7 @@ object GetProjectByIdStep : Step<Int, AppFailure.DatabaseError, Project> {
                     i.visibility as idea_visibility,
                     i.created_by as idea_created_by,
                     i.is_active as idea_is_active,
+                    EXISTS (SELECT 1 FROM idea_shares s WHERE s.idea_id = i.id AND s.world_id = p.world_id) AS idea_shared_with_world,
                     COALESCE(task_stats.tasks_total, 0) as tasks_total,
                     COALESCE(task_stats.tasks_completed, 0) as tasks_completed
                 FROM projects p

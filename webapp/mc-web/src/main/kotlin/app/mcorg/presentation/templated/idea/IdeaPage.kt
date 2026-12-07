@@ -7,6 +7,10 @@ import app.mcorg.domain.model.idea.schema.CategoryValue
 import app.mcorg.domain.model.user.TokenProfile
 import app.mcorg.pipeline.idea.single.DesignPageData
 import app.mcorg.pipeline.idea.single.ImportWorld
+import app.mcorg.pipeline.idea.single.SharingState
+import app.mcorg.pipeline.idea.single.WorldShare
+import app.mcorg.presentation.hxDelete
+import app.mcorg.presentation.hxPut
 import app.mcorg.presentation.hxDeleteWithConfirm
 import app.mcorg.presentation.hxOnSuccess
 import app.mcorg.presentation.hxOutOfBands
@@ -68,10 +72,10 @@ fun ideaPage(
                 designHeading(idea, canManage)
                 div("design-page__cols") {
                     div("design-page__aside") {
-                        designFacts(idea, canManage)
-                        if (user == null) visitorImport(signInHref) else designImport(idea, page.importWorlds, page.runsAnyWorld)
+                        designFacts(idea, canManage, page.worldShares.filter { it.shared }.map { it.worldName })
+                        if (user == null) visitorImport(signInHref) else designImport(idea, page.importWorlds, page.runsAnyWorld, page.importLimitedToShares)
                         designReferences(idea)
-                        if (canManage) designSharing(idea, user, page.sharingNeeds())
+                        if (canManage) designSharing(SharingState(idea, page.sharingNeeds(), page.worldShares), user)
                     }
                     div("design-page__main") {
                         designMakes(page.productionModes, page.items)
@@ -108,7 +112,7 @@ private fun FlowContent.designHeading(idea: Idea, canManage: Boolean) {
 }
 
 /** Category, the versions it works in, and for its owner whether it is shared: words, never a badge. */
-private fun FlowContent.designFacts(idea: Idea, canManage: Boolean) {
+private fun FlowContent.designFacts(idea: Idea, canManage: Boolean, sharedWith: List<String>) {
     div("design-page__block design-page__block--facts") {
         dl("design-facts") {
             dt { +"Category" }
@@ -117,7 +121,7 @@ private fun FlowContent.designFacts(idea: Idea, canManage: Boolean) {
             dd { +worksInText(idea.worksInVersionRange) }
             if (canManage) {
                 dt { +"Visibility" }
-                dd { visibilityValue(idea) }
+                dd { visibilityValue(idea, sharedWith) }
             }
         }
         if (idea.description.isNotBlank()) {
@@ -128,10 +132,10 @@ private fun FlowContent.designFacts(idea: Idea, canManage: Boolean) {
 
 private const val VISIBILITY_ID = "design-visibility"
 
-private fun FlowOrPhrasingContent.visibilityValue(idea: Idea) {
+private fun FlowOrPhrasingContent.visibilityValue(idea: Idea, sharedWith: List<String>) {
     span {
         id = VISIBILITY_ID
-        +if (idea.visibility == IdeaVisibility.PUBLIC) "Shared" else "Private"
+        +visibilityText(idea, sharedWith)
     }
 }
 
@@ -140,13 +144,15 @@ private fun FlowOrPhrasingContent.visibilityValue(idea: Idea) {
  * primary action. A plain GET to the import review, so it works without a script and the review
  * stays reloadable (MCO-306).
  */
-private fun FlowContent.designImport(idea: Idea, worlds: List<ImportWorld>, runsAnyWorld: Boolean) {
+private fun FlowContent.designImport(idea: Idea, worlds: List<ImportWorld>, runsAnyWorld: Boolean, limitedToShares: Boolean) {
     section("design-page__block design-page__block--import design-import") {
         id = "design-import"
         sectionHeading("Import into a world")
         if (worlds.isEmpty()) {
             p("design-import__none") {
-                +if (runsAnyWorld) {
+                +if (runsAnyWorld && limitedToShares) {
+                    "It can go into a world it is shared with, if you run that world and it is on a version this works in. None of yours is."
+                } else if (runsAnyWorld) {
                     "None of the worlds you run is on a version it works in, ${worksInText(idea.worksInVersionRange).replaceFirstChar(Char::lowercase)}."
                 } else {
                     "You don't run a world yet. Once you do, it can go in from here."
@@ -174,7 +180,7 @@ private fun FlowContent.designImport(idea: Idea, worlds: List<ImportWorld>, runs
                 type = ButtonType.submit
                 +"Review import"
             }
-            p("form-help-text") { +importHintText(idea.worksInVersionRange) }
+            p("form-help-text") { +importHintText(idea.worksInVersionRange, limitedToShares) }
         }
     }
 }
@@ -224,31 +230,50 @@ private fun FlowContent.designReferences(idea: Idea) {
 const val DESIGN_SHARING_ID = "design-sharing"
 
 /**
- * Who can see it, in words, and the one action that changes it (MCO-743 frame 4). Shown to the
- * owner and to a superadmin, as IdeaEditorPlugin admits them; sharing also needs the publisher
- * role (IdeaPublisherPlugin) and everything on MCO-640's list, which is said in words with the way
- * to fix it, never as a button that refuses.
+ * Who can see it, in words, and the actions that change it (MCO-743 frame 4). Shown to the owner
+ * and to a superadmin, as IdeaEditorPlugin admits them; sharing with everyone also needs the
+ * publisher role (IdeaPublisherPlugin) and everything on MCO-640's list, which is said in words with
+ * the way to fix it, never as a button that refuses.
+ *
+ * Below that, for the creator only, the worlds it can be shared with (MCO-774). One section, so
+ * every action on it answers with the whole of it and no sentence about who can see the design is
+ * left stale by another.
  */
-private fun FlowContent.designSharing(idea: Idea, user: TokenProfile, needs: List<SharingNeed>) {
+private fun FlowContent.designSharing(state: SharingState, user: TokenProfile) {
     section("design-page__block design-page__block--sharing design-sharing") {
         id = DESIGN_SHARING_ID
-        sharingContent(idea, user, needs)
+        sharingContent(state, user)
     }
 }
 
-/** What Share and Make it private answer with: the section, and the facts row it changes. */
-fun designSharingFragment(idea: Idea, user: TokenProfile, needs: List<SharingNeed>): String =
+/** What every action on the Sharing block answers with: the section, and the facts row it changes. */
+fun designSharingFragment(state: SharingState, user: TokenProfile): String =
     createHTML().section("design-page__block design-page__block--sharing design-sharing") {
         id = DESIGN_SHARING_ID
-        sharingContent(idea, user, needs)
+        sharingContent(state, user)
     } + createHTML().span {
         id = VISIBILITY_ID
         hxOutOfBands("outerHTML")
-        +if (idea.visibility == IdeaVisibility.PUBLIC) "Shared" else "Private"
+        +visibilityText(state.idea, state.sharedWorldNames())
     }
 
-private fun SECTION.sharingContent(idea: Idea, user: TokenProfile, needs: List<SharingNeed>) {
+private fun SharingState.sharedWorldNames(): List<String> = worlds.filter { it.shared }.map { it.worldName }
+
+/** The facts row's one word or phrase: everyone, the worlds it is shared with, or nobody. */
+internal fun visibilityText(idea: Idea, sharedWith: List<String>): String = when {
+    idea.visibility == IdeaVisibility.PUBLIC -> "Shared with the community"
+    sharedWith.isNotEmpty() -> "Shared with ${sharedWith.joinToString(", ")}"
+    else -> "Private"
+}
+
+private fun SECTION.sharingContent(state: SharingState, user: TokenProfile) {
+    val idea = state.idea
     sectionHeading("Sharing", classes = "design-page__heading")
+    communitySharing(idea, user, state.needs, state.sharedWorldNames())
+    if (idea.createdBy == user.id) worldSharing(idea, state.worlds)
+}
+
+private fun SECTION.communitySharing(idea: Idea, user: TokenProfile, needs: List<SharingNeed>, sharedWith: List<String>) {
     if (idea.visibility == IdeaVisibility.PUBLIC) {
         p("design-sharing__state") {
             b { +"Shared with the community." }
@@ -263,9 +288,15 @@ private fun SECTION.sharingContent(idea: Idea, user: TokenProfile, needs: List<S
         }
         return
     }
+    val owner = if (idea.createdBy == user.id) "you" else "its owner"
     p("design-sharing__state") {
-        b { +"Private." }
-        +if (idea.createdBy == user.id) " Only you can see it and import it." else " Only its owner can see it and import it."
+        if (sharedWith.isEmpty()) {
+            b { +"Private." }
+            +" Only ${owner} can see it and import it."
+        } else {
+            b { +"Shared with ${sharedWith.joinToString(", ")}." }
+            +" Only ${owner} and the members of ${if (sharedWith.size == 1) "that world" else "those worlds"} can see it and import it."
+        }
     }
     when {
         !user.isIdeaCreator ->
@@ -286,6 +317,60 @@ private fun SECTION.sharingContent(idea: Idea, user: TokenProfile, needs: List<S
                 hxTarget("#$DESIGN_SHARING_ID")
                 hxSwap("outerHTML")
                 +"Share with the community"
+            }
+        }
+    }
+}
+
+/**
+ * The creator's worlds, each with the one action that applies (MCO-774). Unlike the community
+ * share, nothing on MCO-640's list is needed: a world sharing a half-finished design with itself
+ * is the point. A world the creator has left keeps its share until they withdraw it.
+ */
+private fun SECTION.worldSharing(idea: Idea, worlds: List<WorldShare>) {
+    div("design-sharing__worlds") {
+        id = "design-world-shares"
+        sectionHeading("Your worlds", level = 3)
+        if (worlds.isEmpty()) {
+            p("design-sharing__note") { +"Join or create a world to share this design with the people you play with." }
+            return@div
+        }
+        p("design-sharing__note") {
+            +if (idea.visibility == IdeaVisibility.PUBLIC) {
+                "Everyone can see it now. A world you share it with keeps it if you make it private again."
+            } else {
+                "Members of a world you share it with can open it and import it there. Nobody else can."
+            }
+        }
+        ul("design-sharing__world-list") {
+            worlds.forEach { world ->
+                li("design-sharing__world") {
+                    span("design-sharing__world-name") {
+                        +world.worldName
+                        if (!world.creatorIsMember) {
+                            span("design-sharing__world-note") { +" · you left" }
+                        }
+                    }
+                    val href = Link.Ideas.single(idea.id) + "/shares/${world.worldId}"
+                    when {
+                        world.shared -> ghostButton(small = true) {
+                            type = ButtonType.button
+                            hxDelete(href)
+                            hxTarget("#$DESIGN_SHARING_ID")
+                            hxSwap("outerHTML")
+                            attributes["aria-label"] = "Stop sharing with ${world.worldName}"
+                            +"Stop sharing"
+                        }
+                        world.creatorIsMember -> secondaryButton(small = true) {
+                            type = ButtonType.button
+                            hxPut(href)
+                            hxTarget("#$DESIGN_SHARING_ID")
+                            hxSwap("outerHTML")
+                            attributes["aria-label"] = "Share with ${world.worldName}"
+                            +"Share"
+                        }
+                    }
+                }
             }
         }
     }

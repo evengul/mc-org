@@ -32,6 +32,9 @@ fun FlowContent.designsResults(view: DesignLibraryView, filters: DesignFilters, 
                 filters.category != null -> "None of yours in ${filters.category.label()}."
                 else -> "You have no designs. Drop a .litematic into a new one and Seam reads its material list."
             })
+            if (view.worlds.isNotEmpty()) {
+                shelf(Shelf.WORLDS, "Shared with your worlds", view.worlds, filters, emptyLine = "")
+            }
             shelf(Shelf.COMMUNITY, "Shared with the community", view.community, filters, emptyLine = when {
                 filters.category != null -> "None shared in ${filters.category.label()}."
                 else -> "Nobody has shared a design yet."
@@ -119,11 +122,17 @@ private fun FlowContent.designRow(design: DesignSummary, madeItem: DesignOutput?
     a(href = Link.Ideas.single(design.id), classes = "design-row") {
         span("design-row__head") {
             span("design-row__name") { +design.name }
-            // Only the owner is ever shown a private design (MCO-291), so this says which of
-            // theirs nobody else can see. Muted text, not a badge (MCO-659 rule 2).
-            if (design.visibility == IdeaVisibility.PRIVATE) {
+            // Only the owner is ever shown an unshared private design (MCO-291), so this says which
+            // of theirs nobody else can see. Muted text, not a badge (MCO-659 rule 2).
+            if (design.visibility == IdeaVisibility.PRIVATE && design.sharedWith.isEmpty()) {
                 span("design-row__vis") { +"Private" }
             }
+        }
+        // The worlds it is shared with (MCO-774): all of them for its owner, the reader's own for
+        // anyone else. A line of its own, since world names have no length limit and beside the
+        // name they squeeze it to a sliver on a phone.
+        if (design.visibility == IdeaVisibility.PRIVATE && design.sharedWith.isNotEmpty()) {
+            span("design-row__vis design-row__vis--worlds") { +"Shared with ${design.sharedWith.joinToString(", ")}" }
         }
         span("design-row__meta") {
             // A version range or a credit nobody has given yet is left out, not guessed (MCO-640).

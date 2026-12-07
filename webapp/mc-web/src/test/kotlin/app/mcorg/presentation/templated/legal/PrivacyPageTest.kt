@@ -39,6 +39,23 @@ class PrivacyPageTest {
         assertContains(body, "small picture of your skin's face")
     }
 
+    /**
+     * MCO-691 opened the catalog and shared designs to visitors, and the page went on saying the
+     * opposite: shared designs "visible to everyone signed in", and nothing visible signed out.
+     */
+    @Test
+    fun `The privacy page says shared designs are readable without signing in`() {
+        val body = privacyPage()
+        assertContains(body, "visible to everyone, signed in or not")
+        assertFalse(body.contains("Nothing in Seam is visible to someone who is not signed in, apart from this page."))
+    }
+
+    /** MCO-774: a world share is a new audience, so the page has to name it. */
+    @Test
+    fun `The privacy page says a design shared with a world is visible to its members`() {
+        assertContains(privacyPage(), "A design you share with a world is visible to that world's members.")
+    }
+
     @Test
     fun `The privacy page names where the logs go and how long they are kept`() {
         val body = privacyPage()

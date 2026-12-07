@@ -3,6 +3,7 @@ package app.mcorg.pipeline.idea.single
 import app.mcorg.domain.model.idea.Comment
 import app.mcorg.domain.model.idea.Idea
 import app.mcorg.domain.model.idea.IdeaProductionMode
+import app.mcorg.domain.model.idea.IdeaVisibility
 import app.mcorg.domain.model.minecraft.MinecraftVersionRange
 import app.mcorg.pipeline.idea.commonsteps.GetItemFactsStep
 import app.mcorg.pipeline.idea.commonsteps.ItemFacts
@@ -62,11 +63,18 @@ suspend fun ApplicationCall.handleGetIdea(
         // page names no world and counts no imports (MCO-691).
         // A range not chosen yet (MCO-640) claims no limit, as the import review reads it.
         val range = idea.worksInVersionRange ?: MinecraftVersionRange.Unbounded
+        val isCreator = user != null && idea.createdBy == user.id
         val runWorlds = if (user == null) emptyList() else GetImportWorldsStep.run(user.id)
-        val importWorlds = runWorlds.filter { range.contains(it.version) }
-        val importedProjects = if (user != null && idea.createdBy == user.id) CountImportedProjectsStep.run(ideaId) else 0
+        // A design that is not public imports only where its creator could take it, or into a
+        // world it is shared with (MCO-774) — the import refuses the rest (ValidateImportTargetStep).
+        val sharedWorldIds = if (idea.visibility == IdeaVisibility.PUBLIC || isCreator || user == null) null
+            else GetSharedWorldIdsStep.run(ideaId)
+        val importWorlds = runWorlds.filter { range.contains(it.version) && (sharedWorldIds == null || it.id in sharedWorldIds) }
+        val importedProjects = if (isCreator) CountImportedProjectsStep.run(ideaId) else 0
+        val canManage = user != null && (isCreator || user.isSuperAdmin)
+        val worldShares = if (canManage) GetWorldSharesStep.run(ideaId to idea.createdBy) else emptyList()
 
-        DesignPageData(idea, comments, materials, productionModes, items, importWorlds, runWorlds.isNotEmpty(), importedProjects)
+        DesignPageData(idea, comments, materials, productionModes, items, importWorlds, runWorlds.isNotEmpty(), importedProjects, worldShares, importLimitedToShares = sharedWorldIds != null)
     }
 }
 
@@ -82,6 +90,10 @@ data class DesignPageData(
     /** Whether the reader runs any world at all, so an empty select can say which reason it is. */
     val runsAnyWorld: Boolean,
     val importedProjects: Int,
+    /** The Sharing block's worlds (MCO-774), read only for someone who sees that block. */
+    val worldShares: List<WorldShare> = emptyList(),
+    /** Whether [importWorlds] was narrowed to the worlds the design is shared with (MCO-774). */
+    val importLimitedToShares: Boolean = false,
 )
 
 /** One line of an idea's material list. [name] is null when the item is not in the ingested catalog. */

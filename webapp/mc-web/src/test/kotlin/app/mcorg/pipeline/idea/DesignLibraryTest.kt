@@ -25,6 +25,7 @@ class DesignLibraryTest {
         category: IdeaCategory = IdeaCategory.FARM,
         outputs: List<DesignOutput> = emptyList(),
         modeCount: Int = outputs.map { it.modeId }.distinct().size,
+        sharedWith: List<String> = emptyList(),
     ) = DesignSummary(
         id = id,
         name = name,
@@ -32,6 +33,7 @@ class DesignLibraryTest {
         author = Author.Unknown,
         versionRange = MinecraftVersionRange.LowerBounded(MinecraftVersion.Release(minor = 21, patch = 0)),
         visibility = visibility,
+        sharedWith = sharedWith,
         createdBy = createdBy,
         createdAt = ZonedDateTime.now(),
         modeCount = modeCount,
@@ -44,6 +46,22 @@ class DesignLibraryTest {
         DesignOutput(modeId = mode, itemId = "minecraft:$item", name = name, ratePerHour = rate)
 
     // --- Shelves ---
+
+    /** MCO-774: someone else's private design reaches the library only through a world share. */
+    @Test
+    fun `a private design someone else shared with your world sits on its own shelf, not the community's`() {
+        val library = listOf(
+            design(1, "My shared with Survival", createdBy = me, sharedWith = listOf("Survival")),
+            design(2, "Their world share", createdBy = them, sharedWith = listOf("Survival")),
+            design(3, "Their public", createdBy = them, visibility = IdeaVisibility.PUBLIC, sharedWith = listOf("Survival")),
+        )
+
+        val view = assertIs<DesignLibraryView.Shelves>(DesignLibrary.view(library, DesignFilters(), viewerId = me))
+
+        assertEquals(listOf("My shared with Survival"), view.yours.map { it.name })
+        assertEquals(listOf("Their world share"), view.worlds.map { it.name })
+        assertEquals(listOf("Their public"), view.community.map { it.name })
+    }
 
     @Test
     fun `yours holds everything you made, the community shelf only what others shared`() {

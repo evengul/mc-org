@@ -18,7 +18,8 @@ import io.ktor.server.application.ApplicationCall
 import io.ktor.server.application.createRouteScopedPlugin
 
 /**
- * A private idea is visible only to its creator (MCO-291).
+ * A private idea is visible only to its creator (MCO-291), and to the members of any world it is
+ * shared with (MCO-774).
  *
  * Installed on the whole `/designs/{ideaId}` subtree rather than just the detail page: importing,
  * favouriting and commenting would each otherwise be a way to reach someone else's private design.
@@ -34,20 +35,24 @@ val IdeaVisibilityPlugin = createRouteScopedPlugin("IdeaVisibilityPlugin") {
         // Null on a page read signed out (MCO-691), which isVisibleTo reads as "shared only".
         val user = call.getUserOrNull()
 
-        val result = DatabaseSteps.query<Int, Pair<String, Int>>(
-            sql = SafeSQL.select("SELECT visibility, created_by FROM ideas WHERE id = ?"),
-            parameterSetter = { statement, id -> statement.setInt(1, id) },
+        val result = DatabaseSteps.query<Int, Triple<String, Int, Boolean>>(
+            sql = SafeSQL.select("SELECT visibility, created_by, idea_shared_with(id, ?) AS shared_with_viewer FROM ideas WHERE id = ?"),
+            parameterSetter = { statement, id ->
+                // NULL signed out: a member of no world, so no share reaches them.
+                if (user == null) statement.setNull(1, java.sql.Types.INTEGER) else statement.setInt(1, user.id)
+                statement.setInt(2, id)
+            },
             resultMapper = { rs ->
                 rs.next()
-                rs.getString("visibility") to rs.getInt("created_by")
+                Triple(rs.getString("visibility"), rs.getInt("created_by"), rs.getBoolean("shared_with_viewer"))
             }
         ).process(ideaId)
 
         when (result) {
             is Result.Failure -> call.defaultHandleError(result.error)
             is Result.Success -> {
-                val (visibility, createdBy) = result.value
-                if (!ideaVisibilityOf(visibility).isVisibleTo(user, createdBy)) {
+                val (visibility, createdBy, sharedWithViewer) = result.value
+                if (!ideaVisibilityOf(visibility).isVisibleTo(user, createdBy, sharedWithViewer)) {
                     call.respondDesignNotFound()
                 }
             }

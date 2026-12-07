@@ -125,13 +125,14 @@ private fun FlowContent.theMod() = legalSection("The Seam Notebook mod") {
     }
 }
 
-// RolePlugins.kt (WorldParticipantPlugin, IdeaCommentAuthorPlugin), IdeaAccess.kt, DraftHandlers.kt, PublishIdeaToHubPipeline.kt,
+// RolePlugins.kt (WorldParticipantPlugin, IdeaCommentAuthorPlugin), IdeaAccess.kt + V2_97_0 idea_shared_with, DraftHandlers.kt, PublishIdeaToHubPipeline.kt,
 // GetManagedUsersStep.kt, GetManagedWorldsStep.kt; event actorName (WorldMember display name, the mod's username).
 private fun FlowContent.whoSees() = legalSection("Who can see what") {
     ul {
         li { +"A world's projects, resources, tasks and tagged containers are visible to its members only." }
         li {
-            +"A design you share with the community is visible to everyone signed in to Seam. "
+            +"A design you share with the community is visible to everyone, signed in or not, along with its comments. "
+            +"A design you share with a world is visible to that world's members. "
             +"Designs you have not shared are visible to you and to Seam's operator."
         }
         li {
@@ -146,7 +147,7 @@ private fun FlowContent.whoSees() = legalSection("Who can see what") {
             +"and cannot open them through Seam."
         }
     }
-    p { +"Nothing in Seam is visible to someone who is not signed in, apart from this page." }
+    p { +"Apart from this page and the designs shared with the community, nothing in Seam is visible to someone who is not signed in." }
 }
 
 // fly.toml (region arn), Neon project region aws-eu-central-1, Axiom org mcorg (cloud.eu-central-1.aws), configuration.md, rate-limiting.md, WebhookDeliveryPoller.kt, Layout.kt (htmx).
