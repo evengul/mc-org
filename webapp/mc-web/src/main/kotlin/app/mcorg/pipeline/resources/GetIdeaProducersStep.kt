@@ -33,7 +33,7 @@ data class IdeaProducerInput(
  * ## Visibility
  *
  * Public designs plus the viewer's own, which is
- * [app.mcorg.pipeline.idea.IdeaSqlBuilder]'s rule for the hub (MCO-291) and must stay the same
+ * [app.mcorg.pipeline.idea.GetDesignSummariesStep]'s rule for the hub (MCO-291) and must stay the same
  * rule: a suggestion the viewer cannot then open would be worse than no suggestion. `is_active`
  * goes with it — an idea being edited is not in the hub and should not be suggested either.
  *

@@ -42,9 +42,6 @@ class SafeSqlSourceScanTest {
         "app/mcorg/pipeline/world/commonsteps/GetPermittedWorldsStep.kt" to mapOf(
             "projectTallyColumns" to "expands a fixed table alias into a fixed column list",
         ),
-        "app/mcorg/pipeline/idea/SearchIdeasPipeline.kt" to mapOf(
-            "baseSql" to "splices IdeaSqlBuilder's WHERE clause: fixed fragments over an allowlisted key set, every value bound",
-        ),
         "app/mcorg/pipeline/idea/commonsteps/GetItemsInVersionRangeStep.kt" to mapOf(
             "getQuery" to "selects between two literal statements",
         ),

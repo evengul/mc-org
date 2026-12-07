@@ -1,140 +1,197 @@
 package app.mcorg.presentation.templated.idea
 
-import app.mcorg.presentation.templated.dsl.linkButton
-import app.mcorg.presentation.templated.dsl.ButtonVariant
-import app.mcorg.domain.model.idea.Idea
 import app.mcorg.domain.model.idea.IdeaVisibility
-import app.mcorg.pipeline.idea.IdeaSearchFilters
-import app.mcorg.pipeline.idea.PaginatedResult
-import app.mcorg.presentation.hxGet
-import app.mcorg.presentation.hxInclude
-import app.mcorg.presentation.hxSwap
-import app.mcorg.presentation.hxTarget
+import app.mcorg.domain.model.minecraft.MinecraftVersion
+import app.mcorg.domain.model.minecraft.MinecraftVersionRange
+import app.mcorg.pipeline.idea.DesignFilters
+import app.mcorg.pipeline.idea.DesignLibraryView
+import app.mcorg.pipeline.idea.DesignMatch
+import app.mcorg.pipeline.idea.DesignOutput
+import app.mcorg.pipeline.idea.DesignSummary
+import app.mcorg.pipeline.idea.MakesLine
+import app.mcorg.pipeline.idea.SHELF_PREVIEW
+import app.mcorg.pipeline.idea.Shelf
+import app.mcorg.pipeline.idea.makesLine
+import app.mcorg.presentation.templated.dsl.ButtonVariant
 import app.mcorg.presentation.templated.dsl.Link
-import app.mcorg.presentation.templated.dsl.emptyState
-import app.mcorg.presentation.templated.utils.formatAsRelative
+import app.mcorg.presentation.templated.dsl.formatPlainCount
+import app.mcorg.presentation.templated.dsl.itemName
+import app.mcorg.presentation.templated.dsl.linkButton
+import app.mcorg.presentation.templated.dsl.pages.ratePerHourText
 import app.mcorg.presentation.templated.utils.label
-import app.mcorg.presentation.templated.utils.toPrettyEnumName
-import java.util.Locale
+import io.ktor.http.encodeURLParameter
 import kotlinx.html.*
-import kotlin.math.min
-import java.net.URLEncoder
 
-fun FlowContent.ideasListContainerContent(result: PaginatedResult<Idea>, filters: IdeaSearchFilters) {
-    if (result.items.isEmpty()) {
-        emptyState(heading = "No designs match your filters")
-    } else {
-        div("ideas-card-grid") {
-            result.items.forEach { idea ->
-                ideaCard(idea)
+/** The part of the designs page a search or a category swaps: the shelves, or the ranked results. */
+fun FlowContent.designsResults(view: DesignLibraryView, filters: DesignFilters) {
+    when (view) {
+        is DesignLibraryView.Shelves -> {
+            shelf(Shelf.YOURS, "Yours", view.yours, filters, emptyLine = when {
+                filters.category != null -> "None of yours in ${filters.category.label()}."
+                else -> "You have no designs. Drop a .litematic into a new one and Seam reads its material list."
+            })
+            shelf(Shelf.COMMUNITY, "Shared with the community", view.community, filters, emptyLine = when {
+                filters.category != null -> "None shared in ${filters.category.label()}."
+                else -> "Nobody has shared a design yet."
+            })
+        }
+
+        is DesignLibraryView.Search -> searchResults(view, filters)
+    }
+}
+
+private fun FlowContent.shelf(
+    shelf: Shelf,
+    title: String,
+    designs: List<DesignSummary>,
+    filters: DesignFilters,
+    emptyLine: String,
+) {
+    section("designs-shelf") {
+        h2("designs-shelf__heading") {
+            +title
+            if (designs.isNotEmpty()) {
+                +" "
+                span("designs-shelf__count") { +designs.size.toString() }
+            }
+        }
+        if (designs.isEmpty()) {
+            p("designs-shelf__empty") { +emptyLine }
+            return@section
+        }
+        val expanded = filters.expanded == shelf
+        div("design-rows") {
+            (if (expanded) designs else designs.take(SHELF_PREVIEW)).forEach { designRow(it, madeItem = null) }
+        }
+        if (!expanded && designs.size > SHELF_PREVIEW) {
+            linkButton(ButtonVariant.GHOST, href = designsHref(filters.copy(expanded = shelf)), classes = "designs-shelf__more") {
+                +"Show all ${designs.size}"
             }
         }
     }
-    ideaPaginationControls(result, filters)
 }
 
-fun FlowContent.ideaCard(idea: Idea) {
-    a(classes = "idea-card") {
-        href = Link.Ideas.single(idea.id)
-        div("idea-card__header") {
-            h2("idea-card__name") { +idea.name }
-            // The hub mixes the viewer's own private designs in with public ones, so say which
-            // is which (MCO-291). Only the owner is ever shown a private card.
-            if (idea.visibility == IdeaVisibility.PRIVATE) {
-                span("badge badge--status") { +"Private" }
-            }
-            span("badge") { +idea.category.label() }
+private fun FlowContent.searchResults(view: DesignLibraryView.Search, filters: DesignFilters) {
+    div("designs-search__summary") {
+        p("designs-search__count") { +searchSummary(view, filters.query.orEmpty()) }
+        linkButton(ButtonVariant.GHOST, href = designsHref(filters.copy(query = null)), small = true) {
+            +"Clear search"
         }
-        p("idea-card__meta") {
-            // A credit nobody has given yet is left out, not guessed (MCO-640).
-            +listOfNotNull(idea.author?.creditAtLineStart(), idea.createdAt.formatAsRelative()).joinToString(" · ")
+    }
+    if (view.matches.isNotEmpty()) {
+        div("design-rows") {
+            view.matches.forEach { (design, made) -> designRow(design, made) }
         }
-        p("idea-card__description") {
-            val maxLen = 150
-            if (idea.description.length > maxLen) {
-                +"${idea.description.take(maxLen)}…"
-            } else {
-                +idea.description
+    }
+}
+
+/** "4 designs match. 3 make Slime Ball." The item is named only when every maker makes the same one. */
+internal fun searchSummary(view: DesignLibraryView.Search, query: String): String {
+    val n = view.matches.size
+    if (n == 0) return "No designs match."
+    val matched = if (n == 1) "1 design matches." else "$n designs match."
+    if (view.makeCount == 0) return matched
+    val verb = if (view.makeCount == 1) "makes" else "make"
+    val what = view.itemName ?: "an item matching “$query”"
+    return "$matched ${view.makeCount} $verb $what."
+}
+
+/**
+ * A design on a shelf: a ruled row, not a boxed card (owner, 2026-12-04: a column of identical
+ * cards is an AI tell). [madeItem] is the output a search found it by; it replaces the Makes line,
+ * since it is what the reader asked about.
+ */
+private fun FlowContent.designRow(design: DesignSummary, madeItem: DesignOutput?) {
+    a(href = Link.Ideas.single(design.id), classes = "design-row") {
+        span("design-row__head") {
+            span("design-row__name") { +design.name }
+            // Only the owner is ever shown a private design (MCO-291), so this says which of
+            // theirs nobody else can see. Muted text, not a badge (MCO-659 rule 2).
+            if (design.visibility == IdeaVisibility.PRIVATE) {
+                span("design-row__vis") { +"Private" }
             }
         }
-        div("idea-card__footer") {
-            div("idea-card__badges") {
-                idea.difficulty?.let { span("badge") { +it.toPrettyEnumName() } }
-                idea.worksInVersionRange?.let { span("badge") { +it.toString() } }
+        span("design-row__meta") {
+            // A version range or a credit nobody has given yet is left out, not guessed (MCO-640).
+            +listOfNotNull(design.category.label(), design.versionRange?.short(), design.author?.creditPhrase())
+                .joinToString(" · ")
+        }
+        if (madeItem != null) {
+            span("design-row__makes") { output(madeItem) }
+        } else {
+            design.makesLine()?.let { makes(it) }
+        }
+        // A sum, so a plain count (MCO-707 rule 3). A design with no base list says nothing.
+        if (design.materialCount > 0) {
+            span("design-row__size") {
+                +"${formatPlainCount(design.materialCount.toLong())} ${if (design.materialCount == 1) "material" else "materials"}"
+                +" · ${formatPlainCount(design.itemCount)} ${if (design.itemCount == 1L) "item" else "items"}"
             }
-            div("idea-card__stats") {
-                span("idea-card__stat") { +"♥ ${idea.favouritesCount}" }
-                span("idea-card__stat") {
-                    val avg = "%.1f".format(Locale.ROOT, idea.rating.average)
-                    val stars = "★".repeat(min(idea.rating.average.toInt().coerceAtLeast(0), 5))
-                    +"$avg $stars (${idea.rating.total})"
+        }
+    }
+}
+
+private fun A.makes(line: MakesLine) {
+    span("design-row__makes") {
+        span("design-row__makes-label") { +"Makes" }
+        when (line) {
+            is MakesLine.Items -> {
+                span("design-row__outputs") {
+                    line.shown.forEach { output(it) }
+                    if (line.more > 0) span("design-row__more") { +"and ${line.more} more" }
+                }
+            }
+
+            is MakesLine.Modes -> span("design-row__outputs") {
+                // One run of text after the name: a tag between the name and its comma would let the
+                // pretty-printer put a space before it ("logs , 37,600").
+                val rest = listOfNotNull(rateRange(line.minRate, line.maxRate), "in ${line.modeCount} modes")
+                    .joinToString(", ", prefix = ", ")
+                span("design-row__output") {
+                    if (line.item != null) {
+                        itemName(line.item.itemId, line.item.name) { +rest }
+                    } else {
+                        +"${line.noun}$rest"
+                    }
                 }
             }
         }
     }
 }
 
-fun FlowContent.ideaPaginationControls(result: PaginatedResult<Idea>, filters: IdeaSearchFilters) {
-    if (result.totalPages <= 1) return
-
-    nav("ideas-pagination") {
-        attributes["aria-label"] = "Pagination"
-
-        if (result.hasPreviousPage) {
-            val prevPage = result.page - 1
-            linkButton(ButtonVariant.GHOST, small = true) {
-                href = "/designs/search?${filtersToQueryString(filters, prevPage)}"
-                hxGet("/designs/search?page=$prevPage${creditSuffix(filters)}")
-                hxTarget("#ideas-list-container")
-                hxSwap("outerHTML")
-                hxInclude("#idea-filter-form")
-                +"← Previous"
-            }
-        }
-
-        for (pageNum in 1..result.totalPages) {
-            if (pageNum == result.page) {
-                span("ideas-pagination__page ideas-pagination__page--current") { +"$pageNum" }
-            } else {
-                a(classes = "ideas-pagination__page") {
-                    href = "/designs/search?${filtersToQueryString(filters, pageNum)}"
-                    hxGet("/designs/search?page=$pageNum${creditSuffix(filters)}")
-                    hxTarget("#ideas-list-container")
-                    hxSwap("outerHTML")
-                    hxInclude("#idea-filter-form")
-                    +"$pageNum"
-                }
-            }
-        }
-
-        if (result.hasNextPage) {
-            val nextPage = result.page + 1
-            linkButton(ButtonVariant.GHOST, small = true) {
-                href = "/designs/search?${filtersToQueryString(filters, nextPage)}"
-                hxGet("/designs/search?page=$nextPage${creditSuffix(filters)}")
-                hxTarget("#ideas-list-container")
-                hxSwap("outerHTML")
-                hxInclude("#idea-filter-form")
-                +"Next →"
-            }
-        }
+private fun SPAN.output(output: DesignOutput) {
+    span("design-row__output") {
+        itemName(output.itemId, output.name)
+        output.ratePerHour?.let { span("design-row__rate") { +ratePerHourText(it) } }
     }
 }
 
-/** `credit` has no control in the filter form, so the htmx page links carry it themselves. */
-private fun creditSuffix(filters: IdeaSearchFilters): String =
-    if (filters.unknownAuthorOnly) "&credit=unknown" else ""
+private fun rateRange(min: Int?, max: Int?): String? = when {
+    min == null || max == null -> null
+    min == max -> ratePerHourText(min)
+    else -> "${formatPlainCount(min.toLong())}–${formatPlainCount(max.toLong())} / hour"
+}
 
-private fun encode(value: String): String = URLEncoder.encode(value, "UTF-8")
+/** "1.21+", "1.18–1.21.4": a row has room for the range, not the sentence the design page writes. */
+internal fun MinecraftVersionRange.short(): String = when (this) {
+    MinecraftVersionRange.Unbounded -> "any version"
+    is MinecraftVersionRange.LowerBounded -> "${from.short()}+"
+    is MinecraftVersionRange.UpperBounded -> "up to ${to.short()}"
+    is MinecraftVersionRange.Bounded -> "${from.short()}–${to.short()}"
+}
 
-fun filtersToQueryString(filters: IdeaSearchFilters, page: Int): String {
-    val params = mutableListOf<String>()
-    filters.query?.let { params.add("query=${encode(it)}") }
-    filters.category?.let { params.add("category=${it.name}") }
-    filters.difficulties.forEach { params.add("difficulty[]=${it.name}") }
-    filters.minRating?.let { params.add("minRating=$it") }
-    filters.minecraftVersion?.let { params.add("minecraftVersion=${encode(it)}") }
-    if (filters.unknownAuthorOnly) params.add("credit=unknown")
-    params.add("page=$page")
-    return params.joinToString("&")
+private fun MinecraftVersion.short(): String = when (this) {
+    is MinecraftVersion.Release -> if (patch == 0) "$major.$minor" else "$major.$minor.$patch"
+    else -> toString()
+}
+
+/** The page's own address for [filters], for links that change one of them. */
+internal fun designsHref(filters: DesignFilters): String {
+    val params = buildList {
+        filters.query?.let { add("query=${it.encodeURLParameter()}") }
+        filters.category?.let { add("category=${it.name}") }
+        filters.expanded?.let { add("shelf=${it.param}") }
+        if (filters.unknownAuthorOnly) add("credit=unknown")
+    }
+    return if (params.isEmpty()) Link.Ideas.to else "${Link.Ideas.to}?${params.joinToString("&")}"
 }

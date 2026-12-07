@@ -64,7 +64,7 @@ test-enforced:
   `"/static/scripts/..."` in a template.
 - **A page sheet must not re-declare a component's bare class** (`.badge { }` in `idea-hub.css`).
   It used to override only on that page; in one bundle it overrides everywhere. Scope it to the
-  page's own markup (`.idea-card__badges .badge { }`) or change the component.
+  page's own markup (`.idea-detail__badges .badge { }`) or change the component.
 - **A script runs on every page**, so it delegates from the document or looks its element up and
   returns when it is missing. It exposes behaviour only by assigning to `window.<name>`, and each
   such name is defined in exactly one file. Item-search results call `selectSearchedItem`, which

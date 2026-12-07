@@ -266,11 +266,13 @@ Project settings never has the index: at most four sections, and two of them are
 
 *(This said "Until that ships, the app says \"Ideas\"" until 2026-11-29.)*
 
-- A filterable card grid: version filter, search by name or produced resource.
+- **"+ New design" is the heading's primary action**, as the roadmap's "+ New project", and the page's one solid lapis. The pressed category button is lapis as an outline. *(MCO-643 specified a secondary button; the owner made it primary on 2026-12-07, since with no primary the page had no lapis at all.)*
+- **Two shelves** (MCO-643): "Yours" (everything you made, private or shared) above "Shared with the community" (shared designs others made). Each shows its first 3 rows and "Show all N" (`?shelf=yours`). A design is a ruled row: name and a muted "Private", "Category · version · by author", a Makes line, "N materials · N items".
+- **Search** matches a design's name and the items it makes. Once something is searched the shelves give way to one list: designs that make a matching item first, fastest first, then name matches. **Category** is a row of buttons for the categories that occur. Both live in the URL (`?query=`, `?category=`). There is no filter sidebar: difficulty, rating, version and per-category filters went with it.
 - Importing happens on the design's own page, not on a card. Its world select lists only the worlds whose version the design supports, so there is no version-mismatch warning to show.
 - Importing creates the project with its resources and no tasks, and lands on the new project's page, or on the batch's next review.
 
-*(This section described import on every card, a version-mismatch modal and two default tasks until 2026-11-27. None of them were built; the compatible-worlds select replaced the modal.)*
+*(This section described import on every card, a version-mismatch modal and two default tasks until 2026-11-27. None of them were built; the compatible-worlds select replaced the modal. It described "a filterable card grid: version filter, search by name or produced resource" until 2026-12-07; the grid had a filter sidebar and searched names and descriptions only.)*
 
 ---
 

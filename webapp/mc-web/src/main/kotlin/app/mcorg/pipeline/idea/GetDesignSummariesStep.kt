@@ -1,0 +1,178 @@
+package app.mcorg.pipeline.idea
+
+import app.mcorg.domain.model.idea.Author
+import app.mcorg.domain.model.idea.IdeaCategory
+import app.mcorg.domain.model.idea.IdeaVisibility
+import app.mcorg.domain.model.minecraft.MinecraftVersionRange
+import app.mcorg.pipeline.DatabaseSteps
+import app.mcorg.pipeline.Result
+import app.mcorg.pipeline.SafeSQL
+import app.mcorg.pipeline.Step
+import app.mcorg.pipeline.failure.AppFailure
+import kotlinx.serialization.json.Json
+import java.time.ZoneId
+import java.time.ZonedDateTime
+
+/**
+ * A design as a row on the designs page says it (MCO-643): who made it, what it makes and how big
+ * it is. Not an [app.mcorg.domain.model.idea.Idea]: the row needs the outputs and the material
+ * totals, and none of the description, ratings or category data.
+ */
+data class DesignSummary(
+    val id: Int,
+    val name: String,
+    val category: IdeaCategory,
+    /** Null until someone answers "Who made it" (MCO-640); [Author.Unknown] is an answer. */
+    val author: Author?,
+    /** Null until the design says which versions it works in (MCO-640). */
+    val versionRange: MinecraftVersionRange?,
+    val visibility: IdeaVisibility,
+    val createdBy: Int,
+    val createdAt: ZonedDateTime,
+    /** Every mode the design declares, including ones that make nothing on record. */
+    val modeCount: Int,
+    val outputs: List<DesignOutput>,
+    /** The base material list's rows. A design with only build-time variants has no base list, and 0. */
+    val materialCount: Int,
+    val itemCount: Long,
+)
+
+/** One item one mode makes. [name] is the catalog's, suffix and all; [ratePerHour] is null when unmeasured. */
+data class DesignOutput(
+    val modeId: Int,
+    val itemId: String,
+    val name: String,
+    val ratePerHour: Int?,
+)
+
+/** Who is looking, and whether only designs with an unknown author are wanted (`?credit=unknown`, MCO-453). */
+data class DesignLibraryInput(
+    /** Null shows only what is shared, so a caller that forgets the viewer fails closed. */
+    val viewerId: Int?,
+    val unknownAuthorOnly: Boolean = false,
+)
+
+/**
+ * Every design [DesignLibraryInput.viewerId] may see, newest first: the shared ones and their own
+ * private ones (MCO-291, the same rule as `GetIdeaProducersStep`), never one being edited.
+ *
+ * The whole visible library, not a page of it. The shelves, the category counts and search by
+ * output all read the same set, and splitting them into SQL each would be three queries that have
+ * to agree on visibility. This is the place to page when the community shelf grows past what one
+ * read should carry.
+ */
+object GetDesignSummariesStep : Step<DesignLibraryInput, AppFailure.DatabaseError, List<DesignSummary>> {
+
+    private val designs = DatabaseSteps.query<DesignLibraryInput, List<DesignSummary>>(
+        sql = SafeSQL.select(
+            """
+            SELECT i.id, i.name, i.category, i.author, i.minecraft_version_range, i.visibility,
+                   i.created_by, i.created_at,
+                   (SELECT COUNT(*) FROM idea_production_modes m WHERE m.idea_id = i.id) AS mode_count,
+                   req.material_count, req.item_count
+            FROM ideas i
+            -- The base list only: build-time variants own whole lists of their own (V2_61_0), and
+            -- summing them would describe none of the variants.
+            LEFT JOIN LATERAL (
+                SELECT COUNT(*) AS material_count, COALESCE(SUM(r.quantity), 0) AS item_count
+                FROM idea_item_requirements r
+                WHERE r.idea_id = i.id AND r.mode_id IS NULL
+            ) req ON TRUE
+            WHERE i.is_active = TRUE
+              AND (i.visibility = ? OR i.created_by = ?)
+              AND (? = FALSE OR i.author ->> 'type' = ?)
+            ORDER BY i.created_at DESC, i.id DESC
+            """.trimIndent()
+        ),
+        parameterSetter = { ps, input ->
+            ps.setString(1, IdeaVisibility.PUBLIC.name)
+            // -1 matches no user: with no viewer, only what is shared.
+            ps.setInt(2, input.viewerId ?: -1)
+            ps.setBoolean(3, input.unknownAuthorOnly)
+            ps.setString(4, Author.Unknown.serializer().descriptor.serialName)
+        },
+        resultMapper = { rs ->
+            buildList {
+                while (rs.next()) {
+                    add(
+                        DesignSummary(
+                            id = rs.getInt("id"),
+                            name = rs.getString("name"),
+                            category = IdeaCategory.valueOf(rs.getString("category")),
+                            author = rs.getString("author")?.let { json.decodeFromString(Author.serializer(), it) },
+                            versionRange = rs.getString("minecraft_version_range")
+                                ?.let { json.decodeFromString(MinecraftVersionRange.serializer(), it) },
+                            visibility = IdeaVisibility.entries.firstOrNull { it.name == rs.getString("visibility") }
+                                ?: IdeaVisibility.PRIVATE,
+                            createdBy = rs.getInt("created_by"),
+                            createdAt = rs.getTimestamp("created_at").toInstant().atZone(ZoneId.systemDefault()),
+                            modeCount = rs.getInt("mode_count"),
+                            outputs = emptyList(),
+                            materialCount = rs.getInt("material_count"),
+                            itemCount = rs.getLong("item_count"),
+                        )
+                    )
+                }
+            }
+        },
+    )
+
+    /**
+     * Names are per version and any version's will do for display, so the highest one is taken,
+     * as the design page's material list does.
+     */
+    private val outputs = DatabaseSteps.query<List<Int>, Map<Int, List<DesignOutput>>>(
+        sql = SafeSQL.select(
+            """
+            SELECT m.idea_id, m.id AS mode_id, r.item_id, r.rate_per_hour,
+                   (
+                       SELECT mi.item_name
+                       FROM minecraft_items mi
+                       WHERE mi.item_id = r.item_id
+                       ORDER BY mi.version DESC
+                       LIMIT 1
+                   ) AS item_name
+            FROM idea_production_rates r
+            JOIN idea_production_modes m ON m.id = r.mode_id
+            WHERE m.idea_id = ANY(?)
+            ORDER BY m.idea_id, m.position, m.id, r.item_id
+            """.trimIndent()
+        ),
+        parameterSetter = { ps, ids ->
+            ps.setArray(1, ps.connection.createArrayOf("integer", ids.toTypedArray()))
+        },
+        resultMapper = { rs ->
+            val byIdea = mutableMapOf<Int, MutableList<DesignOutput>>()
+            while (rs.next()) {
+                val itemId = rs.getString("item_id")
+                val rate = rs.getInt("rate_per_hour").takeUnless { rs.wasNull() }
+                byIdea.getOrPut(rs.getInt("idea_id")) { mutableListOf() }.add(
+                    DesignOutput(
+                        modeId = rs.getInt("mode_id"),
+                        itemId = itemId,
+                        name = rs.getString("item_name") ?: tidyItemId(itemId),
+                        ratePerHour = rate,
+                    )
+                )
+            }
+            byIdea
+        },
+    )
+
+    override suspend fun process(input: DesignLibraryInput): Result<AppFailure.DatabaseError, List<DesignSummary>> {
+        val found = when (val r = designs.process(input)) {
+            is Result.Success -> r.value
+            is Result.Failure -> return r
+        }
+        if (found.isEmpty()) return Result.success(found)
+        return outputs.process(found.map { it.id }).map { byIdea ->
+            found.map { it.copy(outputs = byIdea[it.id].orEmpty()) }
+        }
+    }
+
+    private val json = Json { ignoreUnknownKeys = true }
+}
+
+/** "minecraft:slime_ball" as "Slime ball", for an id no ingested version names. */
+internal fun tidyItemId(itemId: String): String =
+    itemId.substringAfter(':').replace('_', ' ').replaceFirstChar { it.uppercase() }

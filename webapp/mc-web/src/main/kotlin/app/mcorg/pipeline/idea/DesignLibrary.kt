@@ -1,0 +1,201 @@
+package app.mcorg.pipeline.idea
+
+import app.mcorg.domain.model.idea.IdeaCategory
+import app.mcorg.domain.model.idea.IdeaVisibility
+import app.mcorg.presentation.templated.dsl.itemKind
+import app.mcorg.presentation.templated.utils.label
+import io.ktor.http.Parameters
+
+/** The two shelves of the designs page (MCO-643). */
+enum class Shelf(val param: String) {
+    /** Every design the viewer made, private or shared. */
+    YOURS("yours"),
+
+    /** Shared designs someone else made. A design of yours is on your shelf, not twice. */
+    COMMUNITY("community");
+
+    companion object {
+        fun fromParam(value: String?): Shelf? = entries.firstOrNull { it.param == value }
+    }
+}
+
+/**
+ * What the designs page was asked for. Everything here lives in the URL, so reload and back keep it.
+ *
+ * The filter sidebar's difficulty, rating, version and per-category filters are gone with the
+ * sidebar (MCO-643, MCO-440): every design had 0 ratings, nothing read the difficulty, and search
+ * by what a design makes answers the question the per-category fields were standing in for.
+ */
+data class DesignFilters(
+    /** A name, or an item a design makes. */
+    val query: String? = null,
+    val category: IdeaCategory? = null,
+    /** The shelf "Show all" opened. The other shelf still shows its first rows. */
+    val expanded: Shelf? = null,
+    /**
+     * Only designs whose author is unknown (`?credit=unknown`, MCO-453), so the ones still waiting
+     * for a credit can be found. It is reached by address; the page has no control for it.
+     */
+    val unknownAuthorOnly: Boolean = false,
+) {
+    companion object {
+        fun parse(parameters: Parameters): DesignFilters = DesignFilters(
+            query = parameters["query"]?.trim()?.takeIf { it.isNotEmpty() },
+            category = parameters["category"]?.takeIf { it.isNotBlank() }?.let { raw ->
+                IdeaCategory.entries.firstOrNull { it.name.equals(raw, ignoreCase = true) }
+            },
+            expanded = Shelf.fromParam(parameters["shelf"]),
+            unknownAuthorOnly = parameters["credit"] == "unknown",
+        )
+    }
+}
+
+data class CategoryCount(val category: IdeaCategory, val count: Int)
+
+/** A design found by a search, and the output it was found by, if it was found by one. */
+data class DesignMatch(val design: DesignSummary, val madeItem: DesignOutput?)
+
+/** What the page shows: two shelves, or, once something is searched, one ranked list. */
+sealed interface DesignLibraryView {
+    /** Every design in view before category and search, for the "All N" button. */
+    val total: Int
+    /** Only the categories that occur, most designs first. */
+    val categories: List<CategoryCount>
+
+    data class Shelves(
+        override val total: Int,
+        override val categories: List<CategoryCount>,
+        val yours: List<DesignSummary>,
+        val community: List<DesignSummary>,
+    ) : DesignLibraryView
+
+    data class Search(
+        override val total: Int,
+        override val categories: List<CategoryCount>,
+        val matches: List<DesignMatch>,
+        /** How many of [matches] make a matching item. */
+        val makeCount: Int,
+        /** The item they make, when every one of them makes the same one. */
+        val itemName: String?,
+    ) : DesignLibraryView
+}
+
+/** How many rows a shelf shows before "Show all N". */
+const val SHELF_PREVIEW = 3
+
+object DesignLibrary {
+
+    fun view(library: List<DesignSummary>, filters: DesignFilters, viewerId: Int?): DesignLibraryView {
+        val categories = library.groupingBy { it.category }.eachCount()
+            .map { (category, count) -> CategoryCount(category, count) }
+            .sortedWith(compareByDescending<CategoryCount> { it.count }.thenBy { it.category.label() })
+        val inCategory = filters.category?.let { c -> library.filter { it.category == c } } ?: library
+
+        val query = filters.query
+        if (query == null) {
+            return DesignLibraryView.Shelves(
+                total = library.size,
+                categories = categories,
+                yours = inCategory.filter { viewerId != null && it.createdBy == viewerId },
+                community = inCategory.filter { it.createdBy != viewerId && it.visibility == IdeaVisibility.PUBLIC },
+            )
+        }
+        return search(inCategory, query, library.size, categories)
+    }
+
+    /**
+     * Name and output both match, case-insensitively, anywhere in the text. Designs that make a
+     * matching item come first, fastest first, so "Gravel" puts the farm that makes the most of it
+     * on top; designs that only match by name follow in library order.
+     */
+    private fun search(
+        designs: List<DesignSummary>,
+        query: String,
+        total: Int,
+        categories: List<CategoryCount>,
+    ): DesignLibraryView.Search {
+        val needle = query.lowercase()
+        val makers = mutableListOf<DesignMatch>()
+        val named = mutableListOf<DesignMatch>()
+        designs.forEach { design ->
+            val made = design.outputs
+                .filter { itemKind(it.name).first.lowercase().contains(needle) }
+                .sortedWith(byRateThenName)
+                .firstOrNull()
+            when {
+                made != null -> makers += DesignMatch(design, made)
+                design.name.lowercase().contains(needle) -> named += DesignMatch(design, null)
+            }
+        }
+        makers.sortWith(compareBy(byRateThenName) { it.madeItem!! })
+        val itemNames = makers.map { itemKind(it.madeItem!!.name).first }.distinct()
+        return DesignLibraryView.Search(
+            total = total,
+            categories = categories,
+            matches = makers + named,
+            makeCount = makers.size,
+            itemName = itemNames.singleOrNull(),
+        )
+    }
+
+    private val byRateThenName: Comparator<DesignOutput> =
+        compareByDescending<DesignOutput> { it.ratePerHour ?: -1 }.thenBy { it.name }
+}
+
+/**
+ * What a design's row says it makes. Null when it makes nothing on record, and then the row says
+ * nothing about it: "If it doesn't produce, then it doesn't" (owner, MCO-613).
+ */
+sealed interface MakesLine {
+    /** One way of running it: its top outputs, then "and N more". */
+    data class Items(val shown: List<DesignOutput>, val more: Int) : MakesLine
+
+    /**
+     * Several modes that make different things at different rates: "logs, 37,600–71,700 / hour,
+     * in 7 modes". [item] is set when every mode's main output is the same item, and then it is
+     * drawn instead of [noun].
+     */
+    data class Modes(
+        val noun: String,
+        val item: DesignOutput?,
+        val minRate: Int?,
+        val maxRate: Int?,
+        val modeCount: Int,
+    ) : MakesLine
+}
+
+/** How many outputs the Items line names before "and N more". */
+const val MAKES_SHOWN = 2
+
+fun DesignSummary.makesLine(): MakesLine? {
+    if (outputs.isEmpty()) return null
+    val byRate = compareByDescending<DesignOutput> { it.ratePerHour ?: -1 }.thenBy { it.name }
+    val modes = outputs.groupBy { it.modeId }
+
+    if (modes.size <= 1) {
+        // Per item, its best rate: a design whose one mode lists an item once makes this a no-op.
+        val items = outputs.groupBy { it.itemId }.values.map { it.sortedWith(byRate).first() }.sortedWith(byRate)
+        return MakesLine.Items(shown = items.take(MAKES_SHOWN), more = (items.size - MAKES_SHOWN).coerceAtLeast(0))
+    }
+
+    val mains = modes.values.map { it.sortedWith(byRate).first() }
+    val rates = mains.mapNotNull { it.ratePerHour }
+    val sameItem = mains.map { it.itemId }.distinct().size == 1
+    return MakesLine.Modes(
+        noun = collectiveNoun(mains.map { itemKind(it.name).first }),
+        item = if (sameItem) mains.sortedWith(byRate).first() else null,
+        minRate = rates.minOrNull(),
+        maxRate = rates.maxOrNull(),
+        modeCount = modes.size,
+    )
+}
+
+/**
+ * The word several items share, as a plural: Oak Log, Birch Log and Cherry Log are "logs". Items
+ * with nothing in common are "items" — honest, if plain, and never a guess at a category.
+ */
+internal fun collectiveNoun(names: List<String>): String {
+    val last = names.map { it.trim().substringAfterLast(' ').lowercase() }.distinct()
+    val word = last.singleOrNull()?.takeIf { it.isNotEmpty() } ?: return "items"
+    return if (word.endsWith("s")) word else "${word}s"
+}

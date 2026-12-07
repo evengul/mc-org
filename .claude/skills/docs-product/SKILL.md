@@ -301,7 +301,8 @@ The search dropdown shows no quantity. Thresholds and import totals are plain.
 "82,901 / hour", never "/hr" or "per hour". A rate nobody measured is "rate unknown". A built
 farm's MAKES and a design's Makes draw them in the same table: item, then Mode when there is more
 than one, then rate. Kotlin writes one through `ratePerHourText`; a rate input has a muted
-"/ hour" unit beside it.
+"/ hour" unit beside it. Several modes on one row are a range with an en dash, "37,600–71,700 /
+hour" (the designs page's Makes line, MCO-643).
 *(This said `Rates ("1,000/hr") … are plain` until 2026-12-07.)*
 An item is drawn everywhere by one component, glyph, name and muted kind (`itemName`, MCO-519); a
 quantity that follows the name on its line (the small-job chip) goes in its `trailing` slot.
