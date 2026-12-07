@@ -6,6 +6,7 @@ import app.mcorg.domain.model.idea.Author
 import app.mcorg.domain.model.idea.IdeaCategory
 import app.mcorg.domain.model.idea.IdeaDifficulty
 import app.mcorg.domain.model.idea.IdeaModeKind
+import app.mcorg.domain.model.idea.schema.CategoryValue
 import app.mcorg.domain.model.minecraft.MinecraftVersionRange
 import app.mcorg.pipeline.Result
 import io.ktor.http.Parameters
@@ -135,6 +136,37 @@ class DesignFormRulesTest {
     fun `an unknown author is an answer, so it is credit enough to share (MCO-453)`() {
         val data = parseDesignForm(params("credit" to "unknown"))
         assertEquals(Author.Unknown, data.author)
+    }
+
+    @Test
+    fun `typed map category fields keep each filled row and drop the blank one`() {
+        // Ported from the drafts' save test: the round trip it covered still matters, the route
+        // it used does not.
+        val data = parseDesignForm(
+            Parameters.build {
+                append("category", "TNT")
+                append("categoryData.specs.key[]", "TNT per piston")
+                append("categoryData.specs.value[]", "10")
+                append("categoryData.specs.key[]", "Remaining fuse")
+                append("categoryData.specs.value[]", "21gt")
+                // The form always carries a trailing blank row — it must not become an entry.
+                append("categoryData.specs.key[]", "")
+                append("categoryData.specs.value[]", "")
+            }
+        )
+
+        val specs = data.categoryData?.get("specs") as? CategoryValue.MapValue
+        assertEquals(
+            mapOf("TNT per piston" to CategoryValue.TextValue("10"), "Remaining fuse" to CategoryValue.TextValue("21gt")),
+            specs?.value,
+        )
+    }
+
+    @Test
+    fun `name and description are stored trimmed, as they are validated`() {
+        val data = parseDesignForm(params("name" to "  Iron farm ", "description" to " Golems \n"))
+        assertEquals("Iron farm", data.name)
+        assertEquals("Golems", data.description)
     }
 
     @Test

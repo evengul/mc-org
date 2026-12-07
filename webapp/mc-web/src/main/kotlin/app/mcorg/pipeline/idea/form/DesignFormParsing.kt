@@ -49,8 +49,9 @@ private enum class FormGroup { BASIC_INFO, CREDIT, VERSIONS, MATERIALS, PRODUCTI
 private fun buildGroup(group: FormGroup, params: Parameters, selfName: String): JsonObject {
     return when (group) {
         FormGroup.BASIC_INFO -> buildJsonObject {
-            params["name"]?.let { put("name", it) }
-            params["description"]?.let { put("description", it) }
+            // Trimmed as ValidateIdeaNameStep measures it, so what is stored is what was checked.
+            params["name"]?.let { put("name", it.trim()) }
+            params["description"]?.let { put("description", it.trim()) }
             // Blank is "no difficulty" (MCO-447), not a value to decode.
             params["difficulty"]?.takeIf { it.isNotBlank() }?.let { put("difficulty", it) }
         }
