@@ -74,6 +74,14 @@ past it is an allowlist entry stating why the spliced value cannot carry request
 logger when its message can carry data — kotlinx-serialization appends the JSON input, PostgreSQL
 appends `DETAIL: Key (col)=(value)`. See [documentation/logging.md](../../documentation/logging.md).
 
+**API token lifetime:** both `/api/v1` bearer kinds (player `api_token`, `reporter_token`) expire
+`ApiCrypto.TOKEN_IDLE_LIFETIME_DAYS` (90) days after their last use, and use slides it — a player
+token on every authenticated call, a reporter token on each contents push (its heartbeat; reading
+tags does not slide it). `expires_at` is NOT NULL on both tables: there is no "never expires". A
+token past its lifetime gets `401 invalid_token`, which the mod reads as "re-link". A reporter token
+is *not* revoked when the admin who minted it is demoted (MCO-556): the lifetime bounds a stale copy,
+and world settings shows each token's minter, last sweep and expiry.
+
 **Secret-bearing types:** any data class holding a token, a bearer or HMAC secret, a verbatim
 upstream response body, or user-authored content (a filename, a claim value read from a request, free
 text a user typed) needs an explicit `toString()` using `app.mcorg.logging.redacted(...)`. The

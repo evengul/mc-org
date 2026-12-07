@@ -30,6 +30,8 @@ data class ReporterTokenRow(
     val createdAt: Instant,
     val lastUsedAt: Instant?,
     val reporterVersion: String?,
+    /** Slides on every push (MCO-556); a token past it opens neither reporter endpoint. */
+    val expiresAt: Instant,
 ) {
     /** True until the reporter's first contents push stamps `last_used_at` (MCO-532). */
     val neverConnected: Boolean get() = lastUsedAt == null
@@ -59,10 +61,11 @@ private fun ResultSet.mapToReporterToken() = ReporterTokenRow(
     createdAt = getTimestamp("created_at").toInstant(),
     lastUsedAt = getTimestamp("last_used_at")?.toInstant(),
     reporterVersion = getString("reporter_version"),
+    expiresAt = getTimestamp("expires_at").toInstant(),
 )
 
 private const val REPORTER_TOKEN_COLUMNS =
-    "rt.id, rt.world_id, rt.name, rt.created_at, rt.last_used_at, rt.reporter_version, " +
+    "rt.id, rt.world_id, rt.name, rt.created_at, rt.last_used_at, rt.reporter_version, rt.expires_at, " +
         "mp.username AS created_by_name"
 
 data class CreateReporterTokenInput(
@@ -89,12 +92,13 @@ object CreateReporterTokenStep : Step<CreateReporterTokenInput, AppFailure.Datab
             sql = SafeSQL.with(
                 """
                 WITH inserted AS (
-                    INSERT INTO reporter_token (world_id, token_hash, name, created_by)
-                    VALUES (?, ?, ?, ?)
-                    RETURNING id, world_id, name, created_by, created_at, last_used_at, reporter_version
+                    INSERT INTO reporter_token (world_id, token_hash, name, created_by, expires_at)
+                    VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP + make_interval(days => ?))
+                    RETURNING id, world_id, name, created_by, created_at, last_used_at, reporter_version,
+                              expires_at
                 )
                 SELECT rt.id, rt.world_id, rt.name, rt.created_at, rt.last_used_at,
-                       rt.reporter_version, mp.username AS created_by_name
+                       rt.reporter_version, rt.expires_at, mp.username AS created_by_name
                 FROM inserted rt
                 LEFT JOIN minecraft_profiles mp ON mp.user_id = rt.created_by
                 """.trimIndent()
@@ -104,6 +108,7 @@ object CreateReporterTokenStep : Step<CreateReporterTokenInput, AppFailure.Datab
                 st.setString(2, i.tokenHash)
                 if (i.name != null) st.setString(3, i.name) else st.setNull(3, java.sql.Types.VARCHAR)
                 st.setInt(4, i.createdBy)
+                st.setInt(5, ApiCrypto.TOKEN_IDLE_LIFETIME_DAYS)
             },
             resultMapper = { if (it.next()) it.mapToReporterToken() else null },
         ).process(input).flatMap {
@@ -115,8 +120,9 @@ object CreateReporterTokenStep : Step<CreateReporterTokenInput, AppFailure.Datab
 data class ReporterTokenKey(val worldId: Int, val id: Long)
 
 /**
- * A world's live reporter tokens, newest first. Revoked tokens are omitted rather than shown struck
- * through: the question this list answers is "what can currently write to this world".
+ * A world's live reporter tokens, newest first. Revoked and expired tokens are omitted rather than
+ * shown struck through: the question this list answers is "what can currently write to this world".
+ * An expired one is warned about while it is still live (see `ReporterSection`), not after.
  */
 object ListReporterTokensStep : Step<Int, AppFailure.DatabaseError, List<ReporterTokenRow>> {
     override suspend fun process(input: Int) =
@@ -126,7 +132,7 @@ object ListReporterTokensStep : Step<Int, AppFailure.DatabaseError, List<Reporte
                 SELECT $REPORTER_TOKEN_COLUMNS
                 FROM reporter_token rt
                 LEFT JOIN minecraft_profiles mp ON mp.user_id = rt.created_by
-                WHERE rt.world_id = ? AND rt.revoked_at IS NULL
+                WHERE rt.world_id = ? AND rt.revoked_at IS NULL AND rt.expires_at > CURRENT_TIMESTAMP
                 ORDER BY rt.created_at DESC, rt.id DESC
                 """.trimIndent()
             ),

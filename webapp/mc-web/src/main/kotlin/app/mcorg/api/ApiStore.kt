@@ -19,25 +19,26 @@ data class CreateApiTokenInput(
     val userId: Int,
     val tokenHash: String,
     val name: String?,
-    val expiresAt: Instant?,
 )
 
-/** Persists a new bearer token (its hash only). Returns affected-row count. */
+/**
+ * Persists a new bearer token (its hash only), expiring [ApiCrypto.TOKEN_IDLE_LIFETIME_DAYS] from
+ * now. There is no way to mint a token that never expires (MCO-273). Returns affected-row count.
+ */
 object CreateApiTokenStep : Step<CreateApiTokenInput, AppFailure.DatabaseError, Int> {
     override suspend fun process(input: CreateApiTokenInput) =
         DatabaseSteps.update<CreateApiTokenInput>(
             sql = SafeSQL.insert(
-                "INSERT INTO api_token (user_id, token_hash, name, expires_at) VALUES (?, ?, ?, ?)"
+                """
+                INSERT INTO api_token (user_id, token_hash, name, expires_at)
+                VALUES (?, ?, ?, CURRENT_TIMESTAMP + make_interval(days => ?))
+                """.trimIndent()
             ),
             parameterSetter = { st, i ->
                 st.setInt(1, i.userId)
                 st.setString(2, i.tokenHash)
                 if (i.name != null) st.setString(3, i.name) else st.setNull(3, java.sql.Types.VARCHAR)
-                if (i.expiresAt != null) {
-                    st.setObject(4, OffsetDateTime.ofInstant(i.expiresAt, ZoneOffset.UTC))
-                } else {
-                    st.setNull(4, java.sql.Types.TIMESTAMP_WITH_TIMEZONE)
-                }
+                st.setInt(4, ApiCrypto.TOKEN_IDLE_LIFETIME_DAYS)
             },
         ).process(input)
 }
@@ -55,7 +56,7 @@ object LookupApiTokenUserStep : Step<String, AppFailure.DatabaseError, Int> {
                 FROM api_token
                 WHERE token_hash = ?
                   AND revoked_at IS NULL
-                  AND (expires_at IS NULL OR expires_at > CURRENT_TIMESTAMP)
+                  AND expires_at > CURRENT_TIMESTAMP
                 """.trimIndent()
             ),
             parameterSetter = { st, hash -> st.setString(1, hash) },
@@ -65,12 +66,28 @@ object LookupApiTokenUserStep : Step<String, AppFailure.DatabaseError, Int> {
         }
 }
 
-/** Best-effort bump of last_used_at on a successful auth. */
+/**
+ * Best-effort bump on a successful auth: stamps `last_used_at` and slides `expires_at` to
+ * [ApiCrypto.TOKEN_IDLE_LIFETIME_DAYS] from now, so an install in use never expires.
+ *
+ * Only a live token slides. The caller has just resolved it as live, but the guard keeps this step
+ * from resurrecting a token revoked or expired in between, or by any future caller.
+ */
 object TouchApiTokenStep : Step<String, AppFailure.DatabaseError, Int> {
     override suspend fun process(input: String) =
         DatabaseSteps.update<String>(
-            sql = SafeSQL.update("UPDATE api_token SET last_used_at = CURRENT_TIMESTAMP WHERE token_hash = ?"),
-            parameterSetter = { st, hash -> st.setString(1, hash) },
+            sql = SafeSQL.update(
+                """
+                UPDATE api_token
+                SET last_used_at = CURRENT_TIMESTAMP,
+                    expires_at = CURRENT_TIMESTAMP + make_interval(days => ?)
+                WHERE token_hash = ? AND revoked_at IS NULL AND expires_at > CURRENT_TIMESTAMP
+                """.trimIndent()
+            ),
+            parameterSetter = { st, hash ->
+                st.setInt(1, ApiCrypto.TOKEN_IDLE_LIFETIME_DAYS)
+                st.setString(2, hash)
+            },
         ).process(input)
 }
 

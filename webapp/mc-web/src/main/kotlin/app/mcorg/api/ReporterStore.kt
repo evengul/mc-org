@@ -38,7 +38,7 @@ object LookupReporterTokenStep : Step<String, AppFailure.DatabaseError, Reporter
                 """
                 SELECT id, world_id
                 FROM reporter_token
-                WHERE token_hash = ? AND revoked_at IS NULL
+                WHERE token_hash = ? AND revoked_at IS NULL AND expires_at > CURRENT_TIMESTAMP
                 """.trimIndent()
             ),
             parameterSetter = { st, hash -> st.setString(1, hash) },
@@ -51,9 +51,13 @@ object LookupReporterTokenStep : Step<String, AppFailure.DatabaseError, Reporter
 data class TouchReporterTokenInput(val tokenId: Long, val reporterVersion: String?)
 
 /**
- * Stamps the reporter's last-seen and build on a successful push. This is why there is no separate
+ * Stamps the reporter's last-seen and build on a successful push, and slides its expiry to
+ * [ApiCrypto.TOKEN_IDLE_LIFETIME_DAYS] from now (MCO-556). This is why there is no separate
  * heartbeat endpoint: a reporter with nothing to report pushes an empty payload, and that is the
- * heartbeat. Best-effort — a failed stamp must not fail the push.
+ * heartbeat. A server that stops pushing therefore runs out a quarter later, and world settings
+ * warns before it does. Best-effort — a failed stamp must not fail the push.
+ *
+ * Only a live token slides, so this cannot resurrect one revoked or expired since the push began.
  */
 object TouchReporterTokenStep : Step<TouchReporterTokenInput, AppFailure.DatabaseError, Int> {
     override suspend fun process(input: TouchReporterTokenInput) =
@@ -62,14 +66,16 @@ object TouchReporterTokenStep : Step<TouchReporterTokenInput, AppFailure.Databas
                 """
                 UPDATE reporter_token
                 SET last_used_at = CURRENT_TIMESTAMP,
+                    expires_at = CURRENT_TIMESTAMP + make_interval(days => ?),
                     reporter_version = COALESCE(?, reporter_version)
-                WHERE id = ?
+                WHERE id = ? AND revoked_at IS NULL AND expires_at > CURRENT_TIMESTAMP
                 """.trimIndent()
             ),
             parameterSetter = { st, i ->
-                if (i.reporterVersion != null) st.setString(1, i.reporterVersion)
-                else st.setNull(1, java.sql.Types.VARCHAR)
-                st.setLong(2, i.tokenId)
+                st.setInt(1, ApiCrypto.TOKEN_IDLE_LIFETIME_DAYS)
+                if (i.reporterVersion != null) st.setString(2, i.reporterVersion)
+                else st.setNull(2, java.sql.Types.VARCHAR)
+                st.setLong(3, i.tokenId)
             },
         ).process(input)
 }

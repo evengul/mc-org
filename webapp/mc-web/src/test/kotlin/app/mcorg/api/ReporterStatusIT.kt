@@ -156,7 +156,7 @@ class ReporterStatusIT : WithUser() {
 
     private fun issueToken(owner: app.mcorg.domain.model.user.TokenProfile = user): String = runBlocking {
         val token = ApiCrypto.newToken()
-        CreateApiTokenStep.process(CreateApiTokenInput(owner.id, ApiCrypto.sha256Hex(token), "test", null))
+        CreateApiTokenStep.process(CreateApiTokenInput(owner.id, ApiCrypto.sha256Hex(token), "test"))
         token
     }
 
