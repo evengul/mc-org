@@ -9,6 +9,7 @@ import app.mcorg.domain.model.idea.IdeaModeKind
 import app.mcorg.domain.model.minecraft.MinecraftVersionRange
 import app.mcorg.pipeline.idea.form.DesignFormData
 import app.mcorg.pipeline.idea.form.DesignFormProductionMode
+import app.mcorg.presentation.hxInclude
 import app.mcorg.presentation.hxPost
 import app.mcorg.presentation.hxSwap
 import app.mcorg.presentation.hxTarget
@@ -281,23 +282,28 @@ private fun FlowContent.productionModeBlock(
                     // Named, and named the same as the base list's input. A control with no `name`
                     // is not submitted at all, so HTMX posted an empty multipart and the endpoint
                     // answered 422 — caught in a browser, invisible to a render test asserting the
-                    // hx-post URL. Sharing the name is safe because these are separate requests:
-                    // this input posts only itself, on change, and never rides the outer form.
+                    // hx-post URL. Sharing the name is safe because the endpoint reads only the
+                    // list its `?mode=` names, whatever else the request carries.
                     name = "litematicFile"
                     accept = ".litematic"
                     // Several, for the same reason the base list takes several: a design that
                     // spans dimensions is more than one file (MCO-414), and every one of them is
                     // part of what *this* variant costs.
                     multiple = true
-                    hxPost("/designs/create/litematic?mode=$index")
+                    hxPost(MaterialListScope(index).uploadUrl)
+                    hxInclude("#mode-materials-$index")
+                    // Emptied once sent: an unchanged selection fires no change event, so after a Cancel the
+                    // same files could not be picked again, and the bytes would ride along with every later post.
+                    attributes["hx-on::after:request"] = "this.value = ''"
                     hxTarget("#mode-materials-$index")
-                    hxSwap("beforeend")
+                    hxSwap("outerHTML")
                     hxTrigger("change")
                     attributes["hx-encoding"] = "multipart/form-data"
                 }
                 // Its own slot: an upload's message goes to the nearest slot above the input
                 // (form-errors.js), which would otherwise be the base list's.
                 fieldError("litematicFile")
+                litematicReviewSlot(MaterialListScope(index))
 
                 // Collapsed by default, and it has to be: four variants of a large farm is four
                 // three-hundred-row lists, and the comparison worth seeing — 400 cobblestone
@@ -309,27 +315,7 @@ private fun FlowContent.productionModeBlock(
                             +materialsSummary(mode.requirements)
                         }
                     }
-                    ul("wizard-item-list production-mode__materials-list") {
-                        id = "mode-materials-$index"
-                        mode.requirements.entries
-                            .sortedByDescending { it.value }
-                            .forEach { (itemId, quantity) ->
-                                li("item-req") {
-                                    id = "item-req-$index-$itemId"
-                                    attributes["data-item-id"] = itemId
-                                    +"${itemDisplayName(itemId, itemNames[itemId])} × $quantity"
-                                    hiddenInput {
-                                        name = "modeRequirements[$index][$itemId]"
-                                        value = quantity.toString()
-                                    }
-                                    ghostButton(small = true) {
-                                        type = ButtonType.button
-                                        attributes["onclick"] = "this.closest('li').remove()"
-                                        +"Remove"
-                                    }
-                                }
-                            }
-                    }
+                    draftMaterialList(MaterialListScope(index), mode.requirements, itemNames)
                 }
             }
         }
