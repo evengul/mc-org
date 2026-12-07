@@ -451,8 +451,11 @@ private fun FlowContent.makesNothingNotice() {
  */
 private fun FlowContent.builtMaterialsLine(requirements: Map<Item, Int>) {
     div("import-review__built-materials") {
-        div("import-review__supplies-head") { sectionHeading("Materials", note = requirements.size.toString()) }
-        p("import-review__built-materials-line") { +"Nothing to gather: it's built" }
+        // One line, as the board draws it: "Materials 63 · Nothing to gather: it's built".
+        div("import-review__supplies-head") {
+            sectionHeading("Materials", note = requirements.size.toString())
+            span("import-review__built-materials-line") { +"· Nothing to gather: it's built" }
+        }
     }
 }
 

@@ -93,7 +93,6 @@
 .import-review__warning {
     font-family: var(--font-body);
     font-size: var(--text-sm);
-    color: var(--text-muted);
     max-width: 80ch;
 }
 
@@ -155,6 +154,20 @@
 
 .import-review__region-summary::-webkit-details-marker {
     display: none;
+}
+
+.import-review__region-summary:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+/* The one control that takes a whole section in or out: the row boxes' size and accent. */
+.import-review__region-include {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+    accent-color: var(--accent);
+    cursor: pointer;
 }
 
 /* The chevron, drawn: down when closed, up when open. */
@@ -375,7 +388,6 @@
 }
 
 .import-review__built-materials-line {
-    margin: var(--space-1) 0 0;
     font-family: var(--font-body);
     font-size: var(--text-sm);
     color: var(--text-muted);
