@@ -99,7 +99,7 @@ sealed interface AppFailure {
     data class FileError(val source: Class<Step<*, *, *>>, val filename: String? = null) : AppFailure {
         // MCO-423. `filename` exists to hold an uploaded schematic's name — user-authored content,
         // which documentation/logging.md keeps out of the log stream. The step is what debugs it.
-        override fun toString() = "FileError(source=${source.simpleName}, filename=${redacted(filename)})"
+        override fun toString() = "FileError(source=${source.name}, filename=${redacted(filename)})"
     }
 
     companion object {

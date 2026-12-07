@@ -15,10 +15,12 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 
 /**
- * MCO-340. Every type carrying a token, a signing secret, or a verbatim upstream body must have a
- * `toString()` that omits it, so that a future `logger.debug("$thing")` is safe by construction.
+ * MCO-340, MCO-423. Every type carrying a token, a signing secret, a verbatim upstream body or
+ * user-authored content must have a `toString()` that omits it, so that a future
+ * `logger.debug("$thing")` is safe by construction.
  *
- * Each case seeds a distinctive value and asserts it does not survive rendering.
+ * Each case seeds a distinctive value and asserts it does not survive rendering. The few cases that
+ * assert a value *does* survive pin a deliberate decision not to redact, with the reason beside them.
  */
 class RedactionTest {
 
