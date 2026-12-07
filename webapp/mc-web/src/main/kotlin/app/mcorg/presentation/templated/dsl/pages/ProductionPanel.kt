@@ -8,6 +8,7 @@ import app.mcorg.presentation.templated.dsl.ghostButton
 import app.mcorg.domain.model.project.Project
 import app.mcorg.domain.model.project.ProjectProduction
 import app.mcorg.domain.model.project.ProjectProductionMode
+import app.mcorg.domain.model.project.ProjectProductionUse
 import app.mcorg.presentation.templated.dsl.BadgeVariant
 import app.mcorg.presentation.templated.dsl.badge
 import kotlinx.html.*
@@ -30,6 +31,11 @@ data class ProductionsView(
     val productions: List<ProjectProduction>,
     val modes: List<ProjectProductionMode> = emptyList(),
     val lastModeId: Int? = null,
+    /**
+     * What the farm uses while it runs (MCO-452). Loaded only for a built project's page, and kept
+     * apart from [productions] so [suppliedItems] — what Feeds says the farm makes — never counts it.
+     */
+    val uses: List<ProjectProductionUse> = emptyList(),
 ) {
     fun productionsOf(mode: ProjectProductionMode): List<ProjectProduction> =
         productions.filter { it.modeId == mode.id }

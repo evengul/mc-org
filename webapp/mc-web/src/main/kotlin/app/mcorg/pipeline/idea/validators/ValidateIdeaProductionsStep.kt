@@ -52,10 +52,12 @@ data class ValidateIdeaProductionsStep(
             .associate { key ->
                 key.removePrefix("productionMode[").removeSuffix("][name]") to (params[key] ?: "")
             }
+        // What a mode uses comes from the same item search as what it makes (MCO-452), so its ids
+        // are checked the same way.
         val itemsByMode = params.names()
-            .filter { it.startsWith("productionRate[") }
+            .filter { it.startsWith("productionRate[") || it.startsWith("productionUse[") }
             .mapNotNull { key ->
-                val body = key.removePrefix("productionRate[")
+                val body = key.substringAfter("[")
                 val index = body.substringBefore("]", missingDelimiterValue = "")
                 val itemId = body.substringAfter("][", missingDelimiterValue = "").removeSuffix("]")
                 if (index.isBlank() || itemId.isBlank()) null else index to itemId
@@ -116,11 +118,14 @@ data class ValidateIdeaProductionsStep(
 
         return submitted.filterNot { it in known }.map { itemId ->
             val index = modes.entries.first { itemId in it.value.second }.key
+            // A use is checked like a rate (MCO-452) and named as one, on its own field.
+            val makes = params.contains("productionRate[$index][$itemId]")
             ValidationFailure.CustomValidation(
-                "productionRate[$index][$itemId]",
+                if (makes) "productionRate[$index][$itemId]" else "productionUse[$index][$itemId]",
                 // Player copy (MCO-645): the id is what is wrong, but the id is not something the
                 // author ever typed or saw.
-                "One of the items it makes isn't in the versions it works in. Remove it, or pick it again from the search.",
+                "One of the items it ${if (makes) "makes" else "uses"} isn't in the versions it works in. " +
+                    "Remove it, or pick it again from the search.",
             )
         }
     }

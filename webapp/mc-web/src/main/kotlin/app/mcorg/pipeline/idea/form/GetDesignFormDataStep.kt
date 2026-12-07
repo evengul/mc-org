@@ -41,7 +41,7 @@ val GetDesignFormDataStep = DatabaseSteps.query<Int, DesignFormData?>(
                 '{}'
             )::text AS item_requirements,
             COALESCE(
-                -- kind and requirements ride along for the same reason rates do: saving the
+                -- kind, requirements and uses ride along for the same reason rates do: saving the
                 -- form replaces the design's modes wholesale, so a key missing here is
                 -- deleted rather than left alone. Editing a four-variant farm would
                 -- otherwise flatten it back to one nameless mode.
@@ -50,7 +50,8 @@ val GetDesignFormDataStep = DatabaseSteps.query<Int, DesignFormData?>(
                                 'name', m.name,
                                 'kind', m.kind,
                                 'rates', COALESCE(m.rates, '{}'::json),
-                                'requirements', COALESCE(m.requirements, '{}'::json)
+                                'requirements', COALESCE(m.requirements, '{}'::json),
+                                'uses', COALESCE(m.uses, '{}'::json)
                             )
                             ORDER BY m.position, m.id
                         )
@@ -60,6 +61,9 @@ val GetDesignFormDataStep = DatabaseSteps.query<Int, DesignFormData?>(
                              FROM idea_production_rates r WHERE r.mode_id = pm.id) AS rates,
                             (SELECT json_object_agg(mr.item_id, mr.quantity)
                              FROM idea_item_requirements mr WHERE mr.mode_id = pm.id) AS requirements
+                            ,
+                            (SELECT json_object_agg(u.item_id, u.rate_per_hour)
+                             FROM idea_production_uses u WHERE u.mode_id = pm.id) AS uses
                      FROM idea_production_modes pm
                      WHERE pm.idea_id = i.id
                  ) m),

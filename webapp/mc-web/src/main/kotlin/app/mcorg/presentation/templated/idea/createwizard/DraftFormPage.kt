@@ -10,6 +10,7 @@ import app.mcorg.domain.model.user.TokenProfile
 import app.mcorg.pipeline.failure.ValidationFailure
 import app.mcorg.pipeline.idea.form.DesignFormData
 import app.mcorg.pipeline.idea.form.SHARING_PARAM
+import app.mcorg.presentation.templated.idea.itemDisplayName
 import app.mcorg.pipeline.idea.validators.CreditAnswer
 import app.mcorg.domain.model.minecraft.MinecraftVersionRange
 import app.mcorg.presentation.templated.idea.creditPhrase
@@ -153,7 +154,13 @@ private fun FlowContent.designFormContent(
         // A shared design refused for what sharing needs (MCO-640) opens the sections those answers live in.
         val sharingRefused = errors.any { it.parameterName == SHARING_PARAM }
 
-        whatItMakesSection(data, itemNames, open = refused("productionMode", "productionRate"))
+        whatItMakesSection(
+            data, itemNames,
+            // Also when a shared design was refused for using more than it makes (MCO-452): the
+            // two rates to check are in here.
+            open = refused("productionMode", "productionRate", "productionUse") ||
+                (sharingRefused && data.itemUsedFasterThanMade != null),
+        )
         aboutItSection(form, messages, open = form.openImages || refused("description", "difficulty", "categoryData"))
         optionalSection("Versions and credit", versionsAndCreditSummary(data), open = refused(*VERSIONS_AND_CREDIT_PARAMS.toTypedArray()) || sharingRefused) {
             draftVersionFields(data, supportedVersions)
@@ -170,6 +177,8 @@ private fun FlowContent.designFormContent(
             }
             // What sharing will need, as a sentence, never an error (board F4).
             p("form-help-text") { +saveHint(data) }
+            // Using more than it makes never stops a save (MCO-640's rule); sharing will ask (U1).
+            usesMoreHint(data, itemNames)?.let { p("form-help-text") { +it } }
         }
 
         // One definition for every item-search combo in this form — requirements and one per
@@ -183,11 +192,11 @@ private fun FlowContent.designFormContent(
 }
 
 /**
- * "What it makes" (board F2). Its own function so the next issues that grow it (MCO-454, MCO-484,
- * MCO-452: uses, duping) add their rows here without touching the form's frame.
+ * "What it makes and uses" (boards F2, U1). Its own function so the next issues that grow it
+ * (MCO-454, MCO-484: duping) add their rows here without touching the form's frame.
  */
 private fun FlowContent.whatItMakesSection(data: DesignFormData, itemNames: Map<String, String>, open: Boolean) {
-    optionalSection("What it makes", whatItMakesSummary(data.productionModes.orEmpty(), itemNames), open = open) {
+    optionalSection("What it makes and uses", whatItMakesSummary(data.productionModes.orEmpty(), itemNames), open = open) {
         draftProductionFields(data, itemNames)
     }
 }
@@ -232,6 +241,15 @@ internal fun saveHint(data: DesignFormData): String {
     return if (missing.isEmpty()) "A saved design is private until you share it."
     else "To share it later, it needs ${missing.joinToString(" and ")}."
 }
+
+/**
+ * Board U1's sentence under Save: "To share it later, it can't use more Bone Meal than it makes.
+ * Check the two rates." Null when no mode uses more of an item than it makes.
+ */
+internal fun usesMoreHint(data: DesignFormData, itemNames: Map<String, String>): String? =
+    data.itemUsedFasterThanMade?.let { itemId ->
+        "To share it later, it can't use more ${itemDisplayName(itemId, itemNames[itemId])} than it makes. Check the two rates."
+    }
 
 /**
  * A collapsed `<details>` block. Native disclosure rather than scripted accordions: it keeps the

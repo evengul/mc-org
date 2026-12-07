@@ -62,7 +62,8 @@ suspend fun ApplicationCall.handleGetProject() {
 
     val resources = GetAllResourceGatheringItemsStep.process(projectId).getOrNull() ?: emptyList()
 
-    val productions = GetProductionsViewStep.process(projectId).getOrNull() ?: ProductionsView(emptyList())
+    val productions = (GetProductionsViewStep.process(projectId).getOrNull() ?: ProductionsView(emptyList()))
+        .withUsesIfBuilt(project)
 
     val tasks = when (val result = GetActionTasksForProjectStep.process(projectId)) {
         is Result.Success -> result.value

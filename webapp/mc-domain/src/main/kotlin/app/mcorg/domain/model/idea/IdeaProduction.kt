@@ -79,6 +79,15 @@ data class IdeaProductionMode(
      * "this read did not fetch requirements". Callers that need the distinction have [kind].
      */
     val requirements: Map<String, Int> = emptyMap(),
+    /**
+     * What this mode eats per hour while it runs (MCO-452), item id -> rate, or null where the
+     * author knows it uses the item but has not measured how much. Not the stock it needs to
+     * start, which is a build material.
+     *
+     * Information for the player only: nothing that plans reads it. A farm as a source of demand
+     * is a graph change, and not this one.
+     */
+    val uses: Map<String, Int?> = emptyMap(),
 ) {
     val isImplicit: Boolean get() = name == DEFAULT_MODE_NAME
 

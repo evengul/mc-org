@@ -138,7 +138,10 @@ class DraftProductionFieldsTest {
 
         assertContains(html, "item-search-results-production-0")
         assertContains(html, "item-search-results-production-1")
-        assertEquals(2, html.split("hx-get=\"/items/search\"").size - 1, "one search per mode")
+        // And one for what each mode uses (MCO-452), scoped apart from the Makes one.
+        assertContains(html, "item-search-results-use-0")
+        assertContains(html, "item-search-results-use-1")
+        assertEquals(4, html.split("hx-get=\"/items/search\"").size - 1, "two searches per mode: makes and uses")
     }
 
     @Test

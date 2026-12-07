@@ -110,6 +110,31 @@ class ValidateIdeaProductionsStepTest {
     }
 
     @Test
+    fun `an item it uses outside the catalog is refused on its own field, as a use (MCO-452)`() {
+        val errors = validate(
+            "productionMode[0][name]" to "",
+            "productionRate[0][minecraft:ice]" to "3000",
+            "productionUse[0][minecraft:retired_meal]" to "",
+        )
+
+        val error = errors.single() as ValidationFailure.CustomValidation
+        assertEquals("productionUse[0][minecraft:retired_meal]", error.parameterName)
+        assertTrue(error.message.startsWith("One of the items it uses"), error.message)
+    }
+
+    @Test
+    fun `a mode that only says what it uses can still collide on name (MCO-452)`() {
+        val errors = validate(
+            "productionMode[0][name]" to "Idle",
+            "productionRate[0][minecraft:ice]" to "3000",
+            "productionMode[1][name]" to "Idle",
+            "productionUse[1][minecraft:bamboo]" to "10",
+        )
+
+        assertEquals(listOf("productionMode[0][name]"), errors.map { it.parameterName })
+    }
+
+    @Test
     fun `an unmeasured rate is still checked for a real item`() {
         // A blank rate is legitimate (MCO-412), but the item it names still has to exist.
         val errors = validate(

@@ -211,4 +211,14 @@ class IdeaModeRequirementsOwnershipTest {
 
         assertFalse(modes.replaceBaseRequirements())
     }
+
+    @Test
+    fun `uses merge as rates do, a measured rate beating an unmeasured one (MCO-452)`() {
+        val merged = listOf(
+            IdeaProductionModeInput("Oak", emptyMap(), uses = mapOf("minecraft:bone_meal" to null, "minecraft:water_bucket" to 2)),
+            IdeaProductionModeInput("Oak", emptyMap(), uses = mapOf("minecraft:bone_meal" to 1800, "minecraft:water_bucket" to 1)),
+        ).mergeByResolvedName()
+
+        assertEquals(mapOf("minecraft:bone_meal" to 1800, "minecraft:water_bucket" to 2), merged.single().uses)
+    }
 }

@@ -28,6 +28,8 @@ data class IdeaProductionModeInput(
      * (see [requirementsToStore]).
      */
     val requirements: Map<String, Int> = emptyMap(),
+    /** What this mode eats per hour while it runs (MCO-452); null where it is not measured. */
+    val uses: Map<String, Int?> = emptyMap(),
 ) {
     /**
      * The requirements this mode should actually own, which is none unless it is build-time.
@@ -63,7 +65,8 @@ fun List<IdeaProductionModeInput>.replaceBaseRequirements(): Boolean =
  * Modes with nothing in them are dropped: a named way of running a farm that produces nothing is a
  * form artefact, not a fact about the farm. Since MCO-463 "nothing" means neither rates *nor*
  * requirements — a build-time variant whose output nobody timed is still a real variant, because
- * it still says what building it costs.
+ * it still says what building it costs. A mode that only says what it uses is kept for the same
+ * reason (MCO-452).
  *
  * Modes that resolve to the *same* name are merged rather than inserted twice, which would violate
  * `UNIQUE (idea_id, name)` and roll the whole publish back. The form rejects this case with a
@@ -86,7 +89,7 @@ suspend fun replaceIdeaProductionModes(
     if (cleared is Result.Failure) return cleared
 
     val populated = modes
-        .filter { it.rates.isNotEmpty() || it.requirementsToStore.isNotEmpty() }
+        .filter { it.rates.isNotEmpty() || it.requirementsToStore.isNotEmpty() || it.uses.isNotEmpty() }
         .mergeByResolvedName()
     if (populated.isEmpty()) return Result.success(Unit)
 
@@ -123,6 +126,23 @@ suspend fun replaceIdeaProductionModes(
             transactionConnection = connection,
         ).process(mode.rates.toList())
         if (rates is Result.Failure) return rates
+
+        // What it eats while it runs, in its own table so no producer lookup can read it as
+        // something the farm makes (V2_100_0).
+        if (mode.uses.isNotEmpty()) {
+            val uses = DatabaseSteps.batchUpdate<Pair<String, Int?>>(
+                SafeSQL.insert(
+                    "INSERT INTO idea_production_uses (mode_id, item_id, rate_per_hour) VALUES (?, ?, ?)"
+                ),
+                parameterSetter = { statement, (itemId, rate) ->
+                    statement.setInt(1, modeId)
+                    statement.setString(2, itemId)
+                    if (rate == null) statement.setNull(3, java.sql.Types.INTEGER) else statement.setInt(3, rate)
+                },
+                transactionConnection = connection,
+            ).process(mode.uses.toList())
+            if (uses is Result.Failure) return uses
+        }
 
         // A build-time mode's own material list, replacing the idea's base list rather than adding
         // to it (V2_61_0). Runtime modes never reach here — requirementsToStore is empty for them.
@@ -164,6 +184,8 @@ suspend fun replaceIdeaProductionModes(
  *  - **requirements** — the larger quantity wins, per item. Same argument as rates: two modes
  *    claiming one name claim to be one variant, and under-stating what it costs to build is the
  *    more expensive way to be wrong.
+ *  - **uses** (MCO-452) — the rates rule exactly: a measured rate beats an unmeasured one, and the
+ *    higher of two wins, for the same under-stating reason.
  */
 internal fun List<IdeaProductionModeInput>.mergeByResolvedName(): List<IdeaProductionModeInput> =
     fold(LinkedHashMap<String, IdeaProductionModeInput>()) { acc, mode ->
@@ -172,16 +194,8 @@ internal fun List<IdeaProductionModeInput>.mergeByResolvedName(): List<IdeaProdu
         acc[name] = if (existing == null) {
             mode.copy(name = name)
         } else {
-            val rates = existing.rates.toMutableMap()
-            mode.rates.forEach { (itemId, rate) ->
-                val current = rates[itemId]
-                rates[itemId] = when {
-                    !rates.containsKey(itemId) -> rate
-                    current == null -> rate
-                    rate == null -> current
-                    else -> maxOf(current, rate)
-                }
-            }
+            val rates = existing.rates.mergeRates(mode.rates)
+            val uses = existing.uses.mergeRates(mode.uses)
             val requirements = existing.requirements.toMutableMap()
             mode.requirements.forEach { (itemId, quantity) ->
                 requirements[itemId] = maxOf(requirements[itemId] ?: 0, quantity)
@@ -191,10 +205,25 @@ internal fun List<IdeaProductionModeInput>.mergeByResolvedName(): List<IdeaProdu
             } else {
                 existing.kind
             }
-            existing.copy(rates = rates, requirements = requirements, kind = kind)
+            existing.copy(rates = rates, requirements = requirements, kind = kind, uses = uses)
         }
         acc
     }.values.toList()
+
+/** Per item, the higher rate, where a measured rate always beats an unmeasured (null) one. */
+private fun Map<String, Int?>.mergeRates(other: Map<String, Int?>): Map<String, Int?> {
+    val merged = toMutableMap()
+    other.forEach { (itemId, rate) ->
+        val current = merged[itemId]
+        merged[itemId] = when {
+            !merged.containsKey(itemId) -> rate
+            current == null -> rate
+            rate == null -> current
+            else -> maxOf(current, rate)
+        }
+    }
+    return merged
+}
 
 /**
  * An idea's production modes, in the author's order, each with its rates, kind and — for build-time
@@ -216,9 +245,20 @@ data class GetIdeaProductionModesStep(val ideaId: Int) :
             is Result.Success -> ratesResult.value
             is Result.Failure -> return ratesResult
         }
+        if (modes.isEmpty()) return Result.success(modes)
+
+        // A third query for the same reason as the second: a join onto uses would multiply every
+        // rate by every use. Before the build-time early return below, which every design without
+        // variants takes.
+        val usesResult = usesQuery.process(Unit)
+        val withUses = when (usesResult) {
+            is Result.Success -> modes.map { mode -> usesResult.value[mode.id]?.let { mode.copy(uses = it) } ?: mode }
+            is Result.Failure -> return usesResult
+        }
+
         // Only build-time modes can own a material list, so an idea with none — every idea in the
-        // bank before MCO-463 — costs exactly the one query it always did.
-        if (modes.none { it.isBuildTime }) return Result.success(modes)
+        // bank before MCO-463 — needs no requirements query.
+        if (withUses.none { it.isBuildTime }) return Result.success(withUses)
 
         val requirementsResult = requirementsQuery.process(Unit)
         val requirements = when (requirementsResult) {
@@ -226,7 +266,7 @@ data class GetIdeaProductionModesStep(val ideaId: Int) :
             is Result.Failure -> return requirementsResult
         }
         return Result.success(
-            modes.map { mode ->
+            withUses.map { mode ->
                 val own = requirements[mode.id]
                 if (own == null) mode else mode.copy(requirements = own)
             }
@@ -270,6 +310,28 @@ data class GetIdeaProductionModesStep(val ideaId: Int) :
                 }
             }
             byId.values.toList()
+        }
+    )
+
+    /** Mode id -> what that mode uses per hour, null where unmeasured. */
+    private val usesQuery = DatabaseSteps.query<Unit, Map<Int, Map<String, Int?>>>(
+        sql = SafeSQL.select(
+            """
+            SELECT u.mode_id, u.item_id, u.rate_per_hour
+            FROM idea_production_uses u
+            JOIN idea_production_modes m ON m.id = u.mode_id
+            WHERE m.idea_id = ?
+            ORDER BY u.item_id
+            """.trimIndent()
+        ),
+        parameterSetter = { statement, _ -> statement.setInt(1, ideaId) },
+        resultMapper = { rs ->
+            val byMode = mutableMapOf<Int, MutableMap<String, Int?>>()
+            while (rs.next()) {
+                val rate = rs.getInt("rate_per_hour").takeUnless { rs.wasNull() }
+                byMode.getOrPut(rs.getInt("mode_id")) { linkedMapOf() }[rs.getString("item_id")] = rate
+            }
+            byMode
         }
     )
 

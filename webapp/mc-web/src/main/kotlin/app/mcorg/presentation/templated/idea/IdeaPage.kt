@@ -19,6 +19,7 @@ import app.mcorg.presentation.hxPost
 import app.mcorg.presentation.templated.dsl.ButtonVariant
 import app.mcorg.presentation.templated.dsl.linkButton
 import app.mcorg.domain.idea.SharingNeed
+import app.mcorg.domain.idea.firstItemUsedFasterThanMade
 import app.mcorg.domain.idea.sharingNeeds
 import app.mcorg.presentation.hxSwap
 import app.mcorg.presentation.hxTarget
@@ -80,6 +81,7 @@ fun ideaPage(
                     div("design-page__main") {
                         designHeadpiece(page.images)
                         designMakes(page.productionModes, page.items)
+                        designUses(page.productionModes, page.items)
                         designMaterials(page.materials, page.productionModes, page.items)
                         designGallery(page.images)
                         designComments(user, idea, page.comments, signInHref)
@@ -383,6 +385,7 @@ internal fun DesignPageData.sharingNeeds(): List<SharingNeed> = sharingNeeds(
     hasMaterials = materials.isNotEmpty() || productionModes.any { it.isBuildTime && it.requirements.isNotEmpty() },
     hasVersionRange = idea.worksInVersionRange != null,
     hasCredit = idea.author != null,
+    usesMoreThanItMakes = firstItemUsedFasterThanMade(productionModes.map { it.rates to it.uses }) != null,
 )
 
 // --- Comments ---------------------------------------------------------------------------------
