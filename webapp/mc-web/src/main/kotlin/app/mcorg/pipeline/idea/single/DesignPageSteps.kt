@@ -26,7 +26,10 @@ internal val GetImportWorldsStep = DatabaseSteps.query<Int, List<ImportWorld>>(
     resultMapper = { rs ->
         buildList {
             while (rs.next()) {
-                add(ImportWorld(rs.getInt("id"), rs.getString("name"), MinecraftVersion.fromString(rs.getString("version"))))
+                // A version the parser can't read leaves that world out of the select rather than
+                // failing every design page for its owner.
+                val version = runCatching { MinecraftVersion.fromString(rs.getString("version")) }.getOrNull() ?: continue
+                add(ImportWorld(rs.getInt("id"), rs.getString("name"), version))
             }
         }
     },
@@ -35,6 +38,13 @@ internal val GetImportWorldsStep = DatabaseSteps.query<Int, List<ImportWorld>>(
 /** Projects imported from a design, for Delete design's sentence. They stay when it goes. */
 internal val CountImportedProjectsStep = DatabaseSteps.query<Int, Int>(
     sql = SafeSQL.select("SELECT COUNT(*) FROM projects WHERE project_idea_id = ?"),
+    parameterSetter = { statement, ideaId -> statement.setInt(1, ideaId) },
+    resultMapper = { rs -> if (rs.next()) rs.getInt(1) else 0 },
+)
+
+/** Comments on a design, for the Comments summary after one is posted or deleted. */
+internal val CountIdeaCommentsStep = DatabaseSteps.query<Int, Int>(
+    sql = SafeSQL.select("SELECT COUNT(*) FROM idea_comments WHERE idea_id = ?"),
     parameterSetter = { statement, ideaId -> statement.setInt(1, ideaId) },
     resultMapper = { rs -> if (rs.next()) rs.getInt(1) else 0 },
 )

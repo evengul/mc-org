@@ -62,7 +62,7 @@ fun ideaPage(user: TokenProfile, page: DesignPageData): String = pageShell(
                 div("design-page__cols") {
                     div("design-page__aside") {
                         designFacts(idea, canManage)
-                        designImport(idea, page.importWorlds)
+                        designImport(idea, page.importWorlds, page.runsAnyWorld)
                         designReferences(idea)
                         if (canManage) designSharing(idea, user, page.sharingNeeds())
                     }
@@ -133,13 +133,17 @@ private fun FlowOrPhrasingContent.visibilityValue(idea: Idea) {
  * primary action. A plain GET to the import review, so it works without a script and the review
  * stays reloadable (MCO-306).
  */
-private fun FlowContent.designImport(idea: Idea, worlds: List<ImportWorld>) {
+private fun FlowContent.designImport(idea: Idea, worlds: List<ImportWorld>, runsAnyWorld: Boolean) {
     section("design-page__block design-page__block--import design-import") {
         id = "design-import"
         sectionHeading("Import into a world")
         if (worlds.isEmpty()) {
             p("design-import__none") {
-                +"None of the worlds you run is on a version it works in. It works in ${worksInText(idea.worksInVersionRange).replaceFirstChar(Char::lowercase)}."
+                +if (runsAnyWorld) {
+                    "None of the worlds you run is on a version it works in. It works in ${worksInText(idea.worksInVersionRange).replaceFirstChar(Char::lowercase)}."
+                } else {
+                    "You don't run a world yet. Once you do, it can go in from here."
+                }
             }
             return@section
         }
@@ -281,13 +285,7 @@ private fun FlowContent.designComments(user: TokenProfile, idea: Idea, comments:
         summary("design-disclosure__summary") {
             span("design-disclosure__text") {
                 sectionHeading("Comments", classes = "design-page__heading")
-                span("design-disclosure__line") {
-                    +when (comments.size) {
-                        0 -> "None yet"
-                        1 -> "1 comment"
-                        else -> "${comments.size} comments"
-                    }
-                }
+                commentCountLine(comments.size)
             }
         }
         div("design-disclosure__body") {
@@ -358,6 +356,28 @@ private fun FlowContent.ideaCommentForm(ideaId: Int) {
             }
         }
     }
+}
+
+private const val COMMENT_COUNT_ID = "design-comments-count"
+
+private fun commentCountText(count: Int) = when (count) {
+    0 -> "None yet"
+    1 -> "1 comment"
+    else -> "$count comments"
+}
+
+private fun FlowContent.commentCountLine(count: Int) {
+    span("design-disclosure__line") {
+        id = COMMENT_COUNT_ID
+        +commentCountText(count)
+    }
+}
+
+/** The Comments summary's count, for the responses to posting and deleting a comment. */
+fun designCommentCountOob(count: Int): String = createHTML().span("design-disclosure__line") {
+    id = COMMENT_COUNT_ID
+    hxOutOfBands("outerHTML")
+    +commentCountText(count)
 }
 
 fun ideaCommentFormOob(ideaId: Int): String =

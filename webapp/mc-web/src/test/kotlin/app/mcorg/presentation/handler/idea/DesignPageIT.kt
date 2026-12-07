@@ -19,6 +19,10 @@ import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.patch
+import io.ktor.client.request.post
+import io.ktor.client.request.setBody
+import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.testing.ApplicationTestBuilder
@@ -134,6 +138,36 @@ class DesignPageIT : WithUser() {
         val body = app().get("/designs/$ideaId") { addAuthCookie(this) }.bodyAsText()
 
         assertFalse(body.contains("<option value=\"$tooOld\""), "a 1.20.1 world cannot take a 1.21+ design")
+    }
+
+    @Test
+    fun `a player who runs no world is told so, not that the versions are wrong`() = testApplication {
+        val ideaId = createIdea(user)
+        val newcomer = createExtraUser()
+
+        val body = app().get("/designs/$ideaId") { addAuthCookie(this, newcomer) }.bodyAsText()
+
+        assertContains(body, "You don't run a world yet.")
+        assertFalse(body.contains("None of the worlds you run"))
+    }
+
+    // --- Comments -------------------------------------------------------------------------------
+
+    @Test
+    fun `posting a comment updates the Comments count beside it`() = testApplication {
+        val ideaId = createIdea(user)
+
+        val response = app().post("/designs/$ideaId/comments") {
+            addAuthCookie(this, createExtraUser())
+            htmx()
+            header(HttpHeaders.ContentType, ContentType.Application.FormUrlEncoded.toString())
+            setBody("content=Built+it&rating=4")
+        }
+
+        assertEquals(HttpStatusCode.OK, response.status)
+        val body = response.bodyAsText()
+        assertContains(body, "id=\"design-comments-count\"")
+        assertContains(body, ">1 comment<")
     }
 
     // --- Makes and materials --------------------------------------------------------------------

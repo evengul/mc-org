@@ -57,10 +57,11 @@ suspend fun ApplicationCall.handleGetIdea(
         // signed-out page (MCO-691) can drop these two steps and keep the rest.
         // A range not chosen yet (MCO-640) claims no limit, as the import review reads it.
         val range = idea.worksInVersionRange ?: MinecraftVersionRange.Unbounded
-        val importWorlds = GetImportWorldsStep.run(user.id).filter { range.contains(it.version) }
+        val runWorlds = GetImportWorldsStep.run(user.id)
+        val importWorlds = runWorlds.filter { range.contains(it.version) }
         val importedProjects = if (idea.createdBy == user.id) CountImportedProjectsStep.run(ideaId) else 0
 
-        DesignPageData(idea, comments, materials, productionModes, items, importWorlds, importedProjects)
+        DesignPageData(idea, comments, materials, productionModes, items, importWorlds, runWorlds.isNotEmpty(), importedProjects)
     }
 }
 
@@ -71,7 +72,10 @@ data class DesignPageData(
     val materials: List<IdeaMaterial>,
     val productionModes: List<IdeaProductionMode>,
     val items: Map<String, ItemFacts>,
+    /** Worlds the reader runs on a version the design works in. */
     val importWorlds: List<ImportWorld>,
+    /** Whether the reader runs any world at all, so an empty select can say which reason it is. */
+    val runsAnyWorld: Boolean,
     val importedProjects: Int,
 )
 
