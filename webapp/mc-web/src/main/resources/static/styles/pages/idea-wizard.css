@@ -255,8 +255,32 @@
     color: var(--text-primary);
 }
 
-.litematic-review__section:has(.litematic-review__section-include:not(:checked)) .litematic-review__rows {
-    opacity: 0.5;
+/* Say on hover that the whole header opens the section: the worded toggle takes no clicks itself. */
+.litematic-review__section-summary:hover .litematic-review__toggle {
+    border-color: var(--accent);
+    color: var(--accent);
+}
+
+.litematic-review__section-include,
+.litematic-review__row-include {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+    accent-color: var(--accent);
+    cursor: pointer;
+}
+
+/* Left out reads as left out at a glance: dimmed and struck, as on the project's import review.
+   A section's counts dim too, since a collapsed section shows nothing else. */
+.litematic-review__section:has(.litematic-review__section-include:not(:checked)) .litematic-review__rows,
+.litematic-review__section:has(.litematic-review__section-include:not(:checked)) .litematic-review__section-name,
+.litematic-review__section:has(.litematic-review__section-include:not(:checked)) .litematic-review__section-meta,
+.litematic-review__row:has(.litematic-review__row-include:not(:checked)) {
+    opacity: 0.45;
+}
+
+.litematic-review__row:has(.litematic-review__row-include:not(:checked)) label {
+    text-decoration: line-through;
 }
 
 .litematic-review__actions {
@@ -410,6 +434,24 @@
 /* --- Mobile --- */
 
 @media (max-width: 767px) {
+    /* Checkbox + name, then counts + toggle on a second line: four items in a row at 375px
+       overflow the card and squeeze the name, the one part that has to read. */
+    .litematic-review__section-summary {
+        flex-wrap: wrap;
+    }
+
+    .litematic-review__section-meta {
+        margin-left: 0;
+    }
+
+    .litematic-review__toggle {
+        margin-left: auto;
+    }
+
+    .litematic-review__actions {
+        flex-direction: column;
+    }
+
     .review-row {
         flex-direction: column;
         gap: var(--space-1);
