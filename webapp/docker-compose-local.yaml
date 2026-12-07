@@ -6,3 +6,24 @@ services:
       - 5432:5432
     environment:
       POSTGRES_PASSWORD: supersecret
+
+  # Object storage for uploaded files (MCO-776): the stand-in for production's R2 bucket. Shared
+  # by the main checkout and every worktree; keys are random UUIDs, so they never collide. The
+  # keys and bucket are ConfigLoader's LOCAL defaults (LOCAL_FILE_STORAGE): throwaway constants
+  # for a container only this machine reaches.
+  garage:
+    container_name: mcorg-garage
+    image: dxflrs/garage:v2.6.0
+    command: ["/garage", "server", "--single-node", "--default-bucket"]
+    ports:
+      - 3900:3900
+    environment:
+      GARAGE_DEFAULT_ACCESS_KEY: GK5ea10ca15ea10ca15ea10ca1
+      GARAGE_DEFAULT_SECRET_KEY: 5ea10ca15ea10ca15ea10ca15ea10ca15ea10ca15ea10ca15ea10ca15ea10ca1
+      GARAGE_DEFAULT_BUCKET: seam-local
+    volumes:
+      - ./scripts/garage/garage-local.toml:/etc/garage.toml:ro
+      - mcorg-garage-data:/var/lib/garage
+
+volumes:
+  mcorg-garage-data:

@@ -4,6 +4,7 @@ import app.mcorg.api.MintedReporterToken
 import app.mcorg.api.ReporterTokenRow
 import app.mcorg.logging.redacted
 import app.mcorg.pipeline.failure.AppFailure
+import app.mcorg.storage.FileStorageConfig
 import app.mcorg.webhook.CreateWebhookSubscriptionInput
 import app.mcorg.webhook.DueDelivery
 import app.mcorg.webhook.WebhookSubscription
@@ -36,6 +37,20 @@ class RedactionTest {
         assertEquals("<redacted:5>", redacted("abcde"))
         assertEquals("<redacted:empty>", redacted(""))
         assertEquals("<redacted:null>", redacted(null))
+    }
+
+    @Test
+    fun `FileStorageConfig hides both keys`() {
+        val rendered = FileStorageConfig(
+            endpoint = "https://account.r2.cloudflarestorage.com",
+            bucket = "seam-files",
+            region = "auto",
+            accessKeyId = "SEEDED-ACCESS-KEY-ID",
+            secretAccessKey = secret,
+        ).toString()
+
+        assertRedacted(rendered, "SEEDED-ACCESS-KEY-ID")
+        assertContains(rendered, "seam-files")
     }
 
     @Test

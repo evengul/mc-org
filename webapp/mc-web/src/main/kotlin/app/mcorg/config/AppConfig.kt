@@ -2,6 +2,7 @@ package app.mcorg.config
 
 import app.mcorg.domain.Env
 import app.mcorg.domain.Local
+import app.mcorg.storage.FileStorageConfig
 import org.slf4j.LoggerFactory
 import kotlin.system.exitProcess
 
@@ -92,6 +93,9 @@ object AppConfig {
     // considers at all. Unset in production. Read by SelectIngestVersionsStep.
     var ingestVersions: String? = null
 
+    // The bucket uploaded files live in (MCO-776). See ConfigLoader and documentation/file-storage.md.
+    var fileStorage: FileStorageConfig = LOCAL_FILE_STORAGE
+
     /** Problems found while reading the environment. Empty once configuration is valid. */
     private var fatalProblems: List<String> = emptyList()
     private var problems: List<String> = emptyList()
@@ -131,6 +135,7 @@ object AppConfig {
         webhookSharedSecret = config.webhookSharedSecret
         forceReingest = config.forceReingest
         ingestVersions = config.ingestVersions
+        fileStorage = config.fileStorage
     }
 
     /**

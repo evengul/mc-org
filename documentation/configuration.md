@@ -53,6 +53,11 @@ Legend: **S** = secret (never in a committed file; Fly secret or GitHub secret).
 | `LAUNCHER_META_BASE_URL` | | optional | optional | optional | `https://launchermeta.mojang.com` | nowhere — default is the intended value |
 | `FORCE_REINGEST` | | optional | optional | optional | — | ad hoc, per ingestion run; in production, `FORCE_REINGEST=all ingest-machine.sh --once` (the script refuses it for the daily machine) |
 | `INGEST_VERSIONS` | | optional | optional | optional | all supported versions | ad hoc: `latest` or a version list, for a fresh DB (cloud sessions); never in `fly.toml` |
+| `FILE_STORAGE_ENDPOINT` | | optional¹² | required | required | local Garage `http://localhost:3900` | Fly secret; `test.env`; `dev.yml` from GitHub secret `PREVIEW_FILE_STORAGE_ENDPOINT` |
+| `FILE_STORAGE_BUCKET` | | optional¹² | required | required | `seam-local` | Fly secret (`seam-files`); `test.env`; `dev.yml` (`seam-files-preview`) |
+| `FILE_STORAGE_REGION` | | optional¹² | optional | optional | `garage` in LOCAL, `auto` (R2) elsewhere | `test.env` |
+| `FILE_STORAGE_ACCESS_KEY_ID` | S | optional¹² | required | required | local Garage key | Fly secret; `test.env`; `dev.yml` from GitHub secret `PREVIEW_FILE_STORAGE_ACCESS_KEY_ID` |
+| `FILE_STORAGE_SECRET_ACCESS_KEY` | S | optional¹² | required | required | local Garage key | Fly secret; `test.env`; `dev.yml` from GitHub secret `PREVIEW_FILE_STORAGE_SECRET_ACCESS_KEY` |
 | `LOG_LEVEL` | | optional | optional | optional | `INFO` | nowhere — set ad hoc for a verbose local run⁸ |
 | `APP_LOG_LEVEL` | | optional | optional | optional | `INFO` | nowhere — set ad hoc for a verbose local run⁸ |
 
@@ -135,6 +140,15 @@ serves the app to anyone who skips Cloudflare, and the rate limits could be dodg
 exercise the gate. The Fly secret and the Cloudflare rule must hold the same value, and the rule
 must exist **before** the secret is deployed, or every visitor is refused. Setup and rotation:
 [rate-limiting.md](rate-limiting.md).
+
+¹² The bucket uploaded files live in (MCO-776, [file-storage.md](file-storage.md)). LOCAL defaults
+to the Garage container `start-db.sh` runs, whose keys are throwaway constants; outside LOCAL
+there is no default, so nothing can fall back onto another environment's bucket. All four
+production values are **Fly secrets, endpoint and bucket included**, though neither is secret: the
+ingest machines (`ingest-machine.sh`, `prod.yml`'s scheduler) inherit app secrets but not
+`fly.toml`'s `[env]`, and they run with `ENV=PRODUCTION`, so a value only in `[env]` would stop the
+nightly ingest at startup. Previews use their own bucket, `seam-files-preview`, with an R2 token
+scoped to it.
 
 ## Production database URLs: pooler vs direct
 

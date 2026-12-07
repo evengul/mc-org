@@ -173,8 +173,9 @@ if ! docker info >/dev/null 2>&1; then
     for _ in $(seq 1 30); do docker info >/dev/null 2>&1 && break; sleep 1; done
     docker info >/dev/null 2>&1 || { echo "cloud-setup: Docker did not start (log: /var/log/dockerd-cloud-setup.log)" >&2; exit 1; }
 fi
-if [[ "$(docker inspect -f '{{.State.Running}}' mcorg-db 2>/dev/null)" != "true" ]]; then
-    step "starting the local postgres container"
+if [[ "$(docker inspect -f '{{.State.Running}}' mcorg-db 2>/dev/null)" != "true" ]] \
+    || [[ "$(docker inspect -f '{{.State.Running}}' mcorg-garage 2>/dev/null)" != "true" ]]; then
+    step "starting the local postgres and garage containers"
     run "$WEBAPP_DIR/scripts/start-db.sh"
 fi
 for _ in $(seq 1 30); do psql -h localhost -U postgres -tAc 'select 1' >/dev/null 2>&1 && break; sleep 1; done

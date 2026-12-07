@@ -36,6 +36,10 @@ class ConfigLoaderTest {
         "RSA_PRIVATE_KEY" to "private",
         "RSA_PUBLIC_KEY" to "public",
         "EDGE_ORIGIN_SECRET" to "edge-secret",
+        "FILE_STORAGE_ENDPOINT" to "https://account.r2.cloudflarestorage.com",
+        "FILE_STORAGE_BUCKET" to "seam-files",
+        "FILE_STORAGE_ACCESS_KEY_ID" to "key-id",
+        "FILE_STORAGE_SECRET_ACCESS_KEY" to "secret",
     )
 
     private fun productionEnvWithout(vararg names: String) =
@@ -125,8 +129,8 @@ class ConfigLoaderTest {
         @JUnitTest
         fun `problems accumulate rather than short-circuiting on the first one`() {
             val load = readConfig(envOf("ENV" to "PRODUCTION"))
-            // DB x3, Microsoft x2, RSA x2, edge origin secret
-            assertEquals(8, load.errors.size, "got ${load.errors}")
+            // DB x3, Microsoft x2, RSA x2, edge origin secret, file storage x4
+            assertEquals(12, load.errors.size, "got ${load.errors}")
         }
 
         @JUnitTest
@@ -358,6 +362,43 @@ class ConfigLoaderTest {
         @JUnitTest
         fun `getOrThrow on a failed load throws rather than returning defaults`() {
             assertThrows<IllegalStateException> { loadConfig(envOf("ENV" to "PRODUCTION")).getOrThrow() }
+        }
+    }
+
+    @Nested
+    inner class FileStorage {
+
+        @JUnitTest
+        fun `production reads the bucket from the environment, with R2's region by default`() {
+            val config = readConfig(envOf(*productionEnv)).config.fileStorage
+            assertEquals("https://account.r2.cloudflarestorage.com", config.endpoint)
+            assertEquals("seam-files", config.bucket)
+            assertEquals("auto", config.region)
+            assertEquals("key-id", config.accessKeyId)
+            assertEquals("secret", config.secretAccessKey)
+        }
+
+        @JUnitTest
+        fun `outside LOCAL every bucket variable is required, never defaulted to the local Garage`() {
+            for (name in listOf(
+                "FILE_STORAGE_ENDPOINT",
+                "FILE_STORAGE_BUCKET",
+                "FILE_STORAGE_ACCESS_KEY_ID",
+                "FILE_STORAGE_SECRET_ACCESS_KEY",
+            )) {
+                val load = readConfig(productionEnvWithout(name))
+                assertContains(load.errors, "$name is not set")
+            }
+            val test = readConfig(envOf("ENV" to "TEST"))
+            assertContains(test.errors, "FILE_STORAGE_BUCKET is not set")
+            assertFalse(test.config.fileStorage.endpoint == LOCAL_FILE_STORAGE.endpoint)
+        }
+
+        @JUnitTest
+        fun `LOCAL defaults to the local Garage and records no problem`() {
+            val load = readConfig(envOf())
+            assertEquals(LOCAL_FILE_STORAGE, load.config.fileStorage)
+            assertFalse(load.errors.any { it.startsWith("FILE_STORAGE") }, "got ${load.errors}")
         }
     }
 }

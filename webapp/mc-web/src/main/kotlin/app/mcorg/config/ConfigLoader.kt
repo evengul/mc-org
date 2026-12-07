@@ -5,9 +5,23 @@ import app.mcorg.domain.Local
 import app.mcorg.domain.Production
 import app.mcorg.domain.Test
 import app.mcorg.pipeline.Result
+import app.mcorg.storage.FileStorageConfig
 
 /** Port Netty binds when `PORT` is unset. Matches Dockerfile `EXPOSE` and fly.toml `internal_port`. */
 const val DEFAULT_PORT = 8080
+
+/**
+ * The Garage `webapp/scripts/start-db.sh` runs next to the local database. Its keys are constants
+ * because the container is throwaway and reachable only from this machine; they match the
+ * `garage` service in `webapp/docker-compose-local.yaml`.
+ */
+val LOCAL_FILE_STORAGE = FileStorageConfig(
+    endpoint = "http://localhost:3900",
+    bucket = "seam-local",
+    region = "garage",
+    accessKeyId = "GK5ea10ca15ea10ca15ea10ca1",
+    secretAccessKey = "5ea10ca15ea10ca15ea10ca15ea10ca15ea10ca15ea10ca15ea10ca15ea10ca1",
+)
 
 /**
  * The application's configuration, resolved once from the environment (MCO-332).
@@ -42,6 +56,7 @@ data class Config(
     val webhookSharedSecret: String?,
     val forceReingest: String?,
     val ingestVersions: String?,
+    val fileStorage: FileStorageConfig,
 )
 
 /**
@@ -181,6 +196,28 @@ internal fun readConfig(getenv: (String) -> String? = System::getenv): ConfigLoa
 
     fun optional(name: String, default: String): String = getenv(name)?.takeIf { it.isNotBlank() } ?: default
 
+    // Where uploaded files' bytes live (MCO-776, documentation/file-storage.md). Required outside
+    // LOCAL: production's is R2's `seam-files`, a preview's is `seam-files-preview`, and nothing
+    // may fall back to a default that could be another environment's bucket. LOCAL defaults to
+    // the Garage that start-db.sh runs on localhost, whose keys are throwaway constants.
+    val fileStorage = if (env == Local) {
+        FileStorageConfig(
+            endpoint = optional("FILE_STORAGE_ENDPOINT", LOCAL_FILE_STORAGE.endpoint),
+            bucket = optional("FILE_STORAGE_BUCKET", LOCAL_FILE_STORAGE.bucket),
+            region = optional("FILE_STORAGE_REGION", LOCAL_FILE_STORAGE.region),
+            accessKeyId = optional("FILE_STORAGE_ACCESS_KEY_ID", LOCAL_FILE_STORAGE.accessKeyId),
+            secretAccessKey = optional("FILE_STORAGE_SECRET_ACCESS_KEY", LOCAL_FILE_STORAGE.secretAccessKey),
+        )
+    } else {
+        FileStorageConfig(
+            endpoint = required("FILE_STORAGE_ENDPOINT", ""),
+            bucket = required("FILE_STORAGE_BUCKET", ""),
+            region = optional("FILE_STORAGE_REGION", "auto"),
+            accessKeyId = required("FILE_STORAGE_ACCESS_KEY_ID", ""),
+            secretAccessKey = required("FILE_STORAGE_SECRET_ACCESS_KEY", ""),
+        )
+    }
+
     return ConfigLoad(
         config = Config(
             dbUrl = dbUrl,
@@ -210,6 +247,7 @@ internal fun readConfig(getenv: (String) -> String? = System::getenv): ConfigLoa
             webhookSharedSecret = getenv("SEAM_WEBHOOK_SHARED_SECRET"),
             forceReingest = getenv("FORCE_REINGEST"),
             ingestVersions = getenv("INGEST_VERSIONS"),
+            fileStorage = fileStorage,
         ),
         fatal = fatal,
         errors = errors,
