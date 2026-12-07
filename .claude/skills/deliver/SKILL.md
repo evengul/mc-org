@@ -139,6 +139,11 @@ You are notified when it finishes, so don't poll in a loop. Confirm with
 `gh pr checks <n>` that `compile / Compile`, `Unit Tests` and
 `Integration Tests` are `pass`.
 
+This is the path in every desktop session, not a fallback. A session started
+from a suggestion card (`spawn_task`, one card per issue) can't attach its PR
+to the session (`bind_pr`), so Auto-fix and CI-monitor events never come.
+Don't try to bind it, and don't wait for them.
+
 `gh pr checks <n> --watch` doesn't work right after a push. Before GitHub has
 registered checks for the new commit it exits immediately with "no checks
 reported", and in the background that looks like CI finished. A watch
