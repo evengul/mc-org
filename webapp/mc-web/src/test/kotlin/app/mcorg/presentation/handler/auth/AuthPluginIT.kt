@@ -226,7 +226,12 @@ class AuthPluginIT : WithUser() {
                 event.formattedMessage + (event.throwableProxy?.let { "\n" + ThrowableProxyUtil.asString(it) } ?: "")
             }
             assertFalse(rendered.contains(sentinel), "the decoded token reached the log: $rendered")
-            assertTrue(appender.list.none { it.level.isGreaterOrEqual(Level.WARN) }, "logged: $rendered")
+            // A garbled cookie is the client's problem: nothing on the auth path above INFO. Scoped to
+            // our own loggers so an unrelated library WARN cannot fail this.
+            assertTrue(
+                appender.list.none { it.loggerName.startsWith("app.mcorg") && it.level.isGreaterOrEqual(Level.WARN) },
+                "logged: $rendered",
+            )
         } finally {
             root.detachAppender(appender)
         }
