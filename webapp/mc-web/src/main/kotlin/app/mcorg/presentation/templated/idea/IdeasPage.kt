@@ -1,6 +1,7 @@
 package app.mcorg.presentation.templated.idea
 
 import app.mcorg.domain.model.user.TokenProfile
+import app.mcorg.pipeline.idea.CategoryCount
 import app.mcorg.pipeline.idea.DesignFilters
 import app.mcorg.pipeline.idea.DesignLibraryView
 import app.mcorg.presentation.hxGet
@@ -100,7 +101,13 @@ private fun FlowContent.designsToolbar(view: DesignLibraryView, filters: DesignF
         fieldSet("designs-category") {
             legend("visually-hidden") { +"Category" }
             categoryOption(value = "", text = "All", count = view.total, checked = filters.category == null)
-            view.categories.forEach { (category, count) ->
+            // A link can name a category no design has any more; it still gets its pressed button,
+            // at 0, so the page shows what it is filtered by and All is one click away.
+            val shown = view.categories + listOfNotNull(
+                filters.category?.takeIf { selected -> view.categories.none { it.category == selected } }
+                    ?.let { CategoryCount(it, 0) }
+            )
+            shown.forEach { (category, count) ->
                 categoryOption(category.name, category.label(), count, filters.category == category)
             }
         }

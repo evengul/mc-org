@@ -58,8 +58,8 @@ data class DesignLibraryInput(
  *
  * The whole visible library, not a page of it. The shelves, the category counts and search by
  * output all read the same set, and splitting them into SQL each would be three queries that have
- * to agree on visibility. Production holds 12 designs (2026-12-04); this is the place to page when
- * the community shelf grows past what one read should carry.
+ * to agree on visibility. This is the place to page when the community shelf grows past what one
+ * read should carry.
  */
 object GetDesignSummariesStep : Step<DesignLibraryInput, AppFailure.DatabaseError, List<DesignSummary>> {
 

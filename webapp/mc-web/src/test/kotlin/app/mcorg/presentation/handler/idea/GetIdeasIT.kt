@@ -230,6 +230,18 @@ class GetIdeasIT : WithUser() {
     }
 
     @Test
+    fun `a category no design has any more still shows as pressed, at 0`() = testApplication {
+        design("Iron Farm", createdBy = user.id)
+        design("Gold Farm", createdBy = user.id)
+        designsRoute()
+
+        val body = client.page("/designs?category=STORAGE").flat()
+
+        assertContains(body, Regex("""value="STORAGE" checked[^>]*> ?Storage <span class="designs-category__count">0</span>"""))
+        assertContains(shelf(body, "Yours"), "None of yours in Storage.")
+    }
+
+    @Test
     fun `the form swaps the results out of the page it fetches, and they are where it looks`() = testApplication {
         design("Iron Farm", createdBy = user.id)
         design("Gold Farm", createdBy = user.id)
