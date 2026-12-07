@@ -5,6 +5,9 @@ import io.ktor.server.application.*
 import io.ktor.server.plugins.callid.*
 import io.ktor.server.plugins.calllogging.*
 import io.ktor.server.request.*
+import io.ktor.server.routing.Route
+import io.ktor.server.routing.RoutingRoot
+import io.ktor.util.AttributeKey
 import org.slf4j.event.*
 import java.util.UUID
 
@@ -48,14 +51,60 @@ internal fun isAcceptableCallId(callId: String): Boolean =
  */
 val ALLOWED_MDC_KEYS: Set<String> = setOf("call-id")
 
+/** The matched route's template, stashed when routing picks it so the log line can name it. */
+private val ROUTE_TEMPLATE = AttributeKey<String>("SeamRouteTemplate")
+
+/**
+ * A route as its template, `/worlds/{worldId}/projects/{projectId}`, so one line per endpoint
+ * aggregates across ids. Ktor renders selectors that match no path text as path segments in
+ * parentheses — `(method:GET)`, `(header:HX-Request=true)` — and those are dropped.
+ */
+internal fun routeTemplate(route: Route): String =
+    route.toString()
+        .split('/')
+        .filterNot { it.startsWith("(") && it.endsWith(")") }
+        .joinToString("/")
+        .ifEmpty { "/" }
+
+/**
+ * True for a speculative fetch: `Sec-Purpose: prefetch` (or `prefetch;prerender`), and the
+ * legacy `Purpose: prefetch`. Only the verdict is logged, never the header's text (logging.md
+ * rule 9: caller input does not land in a log field).
+ */
+internal fun isPrefetch(request: ApplicationRequest): Boolean =
+    listOf("Sec-Purpose", "Purpose").any { name ->
+        request.headers[name]?.contains("prefetch", ignoreCase = true) == true
+    }
+
+/**
+ * The one line every inbound request leaves (MCO-637), in `key=value` form so APL's `parse-kv`
+ * splits it in Axiom without a JSON encoder:
+ *
+ * `inbound method=GET path=/worlds/7 route=/worlds/{worldId} status=200 ms=41 call=<id>`
+ *
+ * `path()`, never `uri`: the query string stays out (logging.md rule 2). No header, no body and no
+ * response header either — Ktor's default format appends `-> <Location>` to a redirect, which put
+ * the sign-in redirect's `state` query parameter in every sign-in's log line.
+ */
+internal fun inboundLogLine(call: ApplicationCall): String = buildString {
+    append("inbound method=").append(call.request.httpMethod.value)
+    append(" path=").append(call.request.path())
+    append(" route=").append(call.attributes.getOrNull(ROUTE_TEMPLATE) ?: "-")
+    append(" status=").append(call.response.status()?.value ?: "-")
+    append(" ms=").append(call.processingTimeMillis())
+    append(" call=").append(call.callId ?: "-")
+    if (isPrefetch(call.request)) append(" prefetch=1")
+}
+
 fun Application.configureMonitoring() {
     install(CallLogging) {
         level = Level.INFO
         filter { call -> call.request.path().startsWith("/") }
         callIdMdc("call-id")
-        // Ktor's defaultFormat wraps status and method in jansi colour codes. Fine on a TTY,
-        // just escape-sequence noise in a structured log platform (MCO-341).
-        disableDefaultColors()
+        format { call -> inboundLogLine(call) }
+    }
+    monitor.subscribe(RoutingRoot.RoutingCallStarted) { call ->
+        call.attributes.put(ROUTE_TEMPLATE, routeTemplate(call.route))
     }
     install(CallId) {
         header(HttpHeaders.XRequestId)
