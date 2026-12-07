@@ -3,6 +3,7 @@ package app.mcorg.api
 import app.mcorg.config.AppConfig
 import app.mcorg.domain.Production
 import app.mcorg.pipeline.Result
+import app.mcorg.pipeline.auth.commonsteps.IsUserBannedStep
 import app.mcorg.presentation.plugins.onUnansweredCall
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
@@ -46,10 +47,7 @@ val ApiBearerAuthPlugin = createRouteScopedPlugin("ApiBearerAuthPlugin") {
                 val userId = lookup.value
                 // Ban gate: the API is mounted outside the HTML app's BannedPlugin, so enforce the
                 // same global ban here (shared lookup + cache). Banned accounts get 403, not 401.
-                if ((IsUserBannedStep.process(userId) as? Result.Success)?.value == true) {
-                    call.respondApiError(HttpStatusCode.Forbidden, "forbidden", "This account is banned")
-                    return@onUnansweredCall
-                }
+                if (call.refusedByBanGate(userId)) return@onUnansweredCall
                 call.attributes.put(API_USER_ID_KEY, userId)
                 call.attributes.put(API_TOKEN_HASH_KEY, hash)
                 // Best-effort; a failed touch must not reject an otherwise valid request.
@@ -61,6 +59,28 @@ val ApiBearerAuthPlugin = createRouteScopedPlugin("ApiBearerAuthPlugin") {
         }
     }
 }
+
+/**
+ * The ban gate both bearer plugins share. Answers the call and returns true when the user is
+ * banned (403), or when the lookup could not say (503).
+ *
+ * Fails closed (MCO-275): a lookup that errors refuses the request rather than letting a possibly
+ * banned user through. The refusal is a 503 `unavailable`, never the 403 `forbidden` a ban gets,
+ * because the failure is ours and the mod should retry rather than tell the player they are
+ * banned. Same posture and wording as [ApiDemoWriteBlockPlugin]; the HTML app's `BannedPlugin`
+ * applies the same policy, with the same 503.
+ */
+private suspend fun ApplicationCall.refusedByBanGate(userId: Int): Boolean =
+    when (val banned = IsUserBannedStep.process(userId)) {
+        is Result.Success -> {
+            if (banned.value) respondApiError(HttpStatusCode.Forbidden, "forbidden", "This account is banned")
+            banned.value
+        }
+        is Result.Failure -> {
+            respondApiError(HttpStatusCode.ServiceUnavailable, "unavailable", "Could not verify account status; try again")
+            true
+        }
+    }
 
 private val REPORTER_WORLD_ID_KEY = AttributeKey<Int>("reporterWorldId")
 private val REPORTER_TOKEN_ID_KEY = AttributeKey<Long>("reporterTokenId")
@@ -115,10 +135,7 @@ val ApiReporterAuthPlugin = createRouteScopedPlugin("ApiReporterAuthPlugin") {
         when (val lookup = LookupApiTokenUserStep.process(hash)) {
             is Result.Success -> {
                 val userId = lookup.value
-                if ((IsUserBannedStep.process(userId) as? Result.Success)?.value == true) {
-                    call.respondApiError(HttpStatusCode.Forbidden, "forbidden", "This account is banned")
-                    return@onUnansweredCall
-                }
+                if (call.refusedByBanGate(userId)) return@onUnansweredCall
                 call.attributes.put(API_USER_ID_KEY, userId)
                 call.attributes.put(API_TOKEN_HASH_KEY, hash)
                 TouchApiTokenStep.process(hash)

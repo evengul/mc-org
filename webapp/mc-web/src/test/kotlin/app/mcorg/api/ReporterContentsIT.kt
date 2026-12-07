@@ -17,6 +17,7 @@ import app.mcorg.pipeline.world.CreateWorldStep
 import app.mcorg.presentation.plugins.AuthPlugin
 import app.mcorg.test.WithUser
 import app.mcorg.test.postgres.DatabaseTestExtension
+import app.mcorg.test.postgres.withBrokenBanLookup
 import io.ktor.client.request.delete
 import io.ktor.client.request.get
 import io.ktor.client.request.header
@@ -489,6 +490,26 @@ class ReporterContentsIT : WithUser() {
             setBody("""{"world_id":$worldId,"containers":[]}""")
         }
         assertEquals(HttpStatusCode.Forbidden, denied.status)
+    }
+
+    // MCO-275: the player-token path through the reporter gate fails closed like the player gate.
+    @Test
+    fun `a player token whose ban lookup fails cannot report`() = testApplication {
+        routing { install(AuthPlugin); apiV1Routes() }
+        val worldId = createWorld("sp-ban-lookup")
+        val playerToken = issueToken()
+
+        val response = withBrokenBanLookup(user.id) {
+            client.post("/api/v1/reporter/contents") {
+                header("Authorization", "Bearer $playerToken")
+                contentType(ContentType.Application.Json)
+                setBody("""{"world_id":$worldId,"containers":[]}""")
+            }
+        }
+
+        val body = response.bodyAsText()
+        assertEquals(HttpStatusCode.ServiceUnavailable, response.status, body)
+        assertTrue(body.contains("\"unavailable\""), body)
     }
 
     @Test
