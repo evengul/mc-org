@@ -551,6 +551,12 @@ class ImportReviewPageTest {
     }
 
     @Test
+    fun `the count line is singular for one item, and counts a section in while any row is`() {
+        assertEquals("1 of 1 item", countLine(1, 1, null))
+        assertEquals("1,716 of 2,336 items · 1 of 2 sections", countLine(1716, 2336, 1 to 2))
+    }
+
+    @Test
     fun `a section can say it is left out`() {
         val html = render(
             requirements = mapOf(item("glass") to 4000, item("oak_planks") to 700, item("hopper") to 40),

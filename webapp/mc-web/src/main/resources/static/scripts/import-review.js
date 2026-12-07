@@ -52,7 +52,7 @@
             total += amount;
             if (boxes[i].checked) kept += amount;
         }
-        var text = format(kept) + ' of ' + format(total) + ' items';
+        var text = format(kept) + ' of ' + format(total) + (total === 1 ? ' item' : ' items');
         var regions = form.querySelectorAll('.import-review__region-include');
         if (regions.length > 1) {
             var in_ = 0;

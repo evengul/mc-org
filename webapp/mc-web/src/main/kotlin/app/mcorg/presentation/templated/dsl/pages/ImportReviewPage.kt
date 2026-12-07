@@ -815,19 +815,25 @@ private fun FlowContent.materialsSummary(
     if (allRows.isEmpty()) return
     val total = allRows.sumOf { it.second.toLong() }
     val kept = allRows.filter { it.first.id !in excluded }.sumOf { it.second.toLong() }
-    val sections = groups.size.takeIf { it > 1 }
+    // A section is in while any of its rows is, as the script counts a partly ticked one.
+    val sections = if (groups.size > 1) {
+        groups.count { group -> group.rows.any { it.first.id !in excluded } } to groups.size
+    } else {
+        null
+    }
     p("import-review__count") {
         id = COUNT_ID
-        +countLine(kept, total, sections, sections)
+        +countLine(kept, total, sections)
     }
 }
 
 private const val COUNT_ID = "import-review-count"
 
 /** "2,951 of 3,081 items · 2 of 3 sections"; no sections part for an ungrouped list. */
-internal fun countLine(kept: Long, total: Long, sectionsKept: Int?, sections: Int?): String = buildString {
-    append(formatPlainCount(kept)).append(" of ").append(formatPlainCount(total)).append(" items")
-    if (sections != null) append(" · ").append(sectionsKept).append(" of ").append(sections).append(" sections")
+internal fun countLine(kept: Long, total: Long, sections: Pair<Int, Int>?): String = buildString {
+    append(formatPlainCount(kept)).append(" of ").append(formatPlainCount(total))
+    append(if (total == 1L) " item" else " items")
+    if (sections != null) append(" · ").append(sections.first).append(" of ").append(sections.second).append(" sections")
 }
 
 /**
