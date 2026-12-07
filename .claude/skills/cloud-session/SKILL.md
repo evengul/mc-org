@@ -76,6 +76,7 @@ Run it in the background while you read code; it is 7 s per version plus the bui
 | `service docker start` returns but no daemon | its init script cannot raise ulimit in the sandbox | don't use it; the script starts `dockerd` directly |
 | dockerd refuses with "pid file found" | a stale `/var/run/docker.pid` | the script removes it when the pid is not `dockerd` |
 | Docker fails anyway | | `/var/log/dockerd-cloud-setup.log` |
+| `start-db: Garage (mcorg-garage) did not come up on localhost:3900` | Garage exited on start; the lines under it are its own panic/ERROR lines | read them. `Address family not supported` means a bind on `[::]`: the kernel has no IPv6, so both Garage TOMLs bind `0.0.0.0` (MCO-792) |
 | Any other step fails | | the script names the step; its log is `/tmp/seam-cloud-setup.log`, one dated section per run (the SessionStart run is the first) |
 
 ## Looking at the app
