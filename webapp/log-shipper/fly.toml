@@ -1,0 +1,22 @@
+# Ships the mcorg app's logs to Axiom. Deployed by hand, not by CI:
+#
+#   flyctl deploy -c webapp/log-shipper/fly.toml
+#
+# Secrets (flyctl secrets set -a mcorg-log-shipper ...):
+#   ORG           the Fly org slug, mc-org
+#   ACCESS_TOKEN  a read-only org token: flyctl tokens create readonly -o mc-org -x 8760h
+#                 (the whole "FlyV1 ..." string; the current one expires 2027-12-07)
+#   AXIOM_TOKEN   an Axiom API token with ingest on the `mcorg` dataset only (expires 2027-12-07)
+#
+# No [http_service]: nothing connects to it, and without one the machine is never auto-stopped.
+# Deploy with --no-public-ips on first launch for the same reason.
+app = 'mcorg-log-shipper'
+primary_region = 'arn'
+
+[build]
+  dockerfile = 'Dockerfile'
+
+[[vm]]
+  memory = '256mb'
+  cpu_kind = 'shared'
+  cpus = 1

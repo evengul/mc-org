@@ -1,0 +1,45 @@
+# Reads the mcorg app's logs from Fly's NATS log stream and ships them to the Axiom
+# dataset `mcorg`. See documentation/logging.md → "Where the logs go".
+#
+# Derived from superfly/fly-log-shipper's vector-configs, cut down to the one source and the one
+# sink Seam uses. Its Vector API and Prometheus exporter are left out: nothing reads them, and
+# each is a listener on the private network that would only add surface.
+
+[sources.fly_logs]
+  type = "nats"
+  url = "nats://[fdaa::3]:4223"
+  # Only the web app. The nightly ingest machine (`ingest-scheduler`) runs inside the same app,
+  # so it is covered too, which is what MCO-344's "no success line in 26 hours" monitor needs.
+  # `logs.>` would ship every app in the org.
+  subject = "logs.mcorg.>"
+  connection_name = "Seam log shipper"
+  auth.strategy = "user_password"
+  auth.user_password.user = "${ORG}"
+  auth.user_password.password = "${ACCESS_TOKEN}"
+
+# Fly wraps each stdout line in a JSON envelope (app, instance, region, level, timestamp) and
+# puts the line itself in `message`. Unwrapping it is what makes those fields queryable.
+# `_time` is Axiom's event time; without it Axiom stamps the moment the batch arrived, a second
+# or more after the line was written.
+[transforms.fly_envelope]
+  type = "remap"
+  inputs = ["fly_logs"]
+  source = '''
+  . = parse_json!(.message)
+  ._time = .timestamp
+  '''
+
+# A plain HTTP sink against Axiom's ingest API rather than Vector's `axiom` sink. The org lives
+# in Axiom's EU edge, and the `axiom` sink only learned to address an edge (`region`) in Vector
+# releases whose NATS client Fly's log stream refuses (see the Dockerfile).
+[sinks.axiom]
+  type = "http"
+  inputs = ["fly_envelope"]
+  uri = "https://eu-central-1.aws.edge.axiom.co/v1/ingest/mcorg"
+  method = "post"
+  compression = "gzip"
+  encoding.codec = "json"
+  framing.method = "newline_delimited"
+  auth.strategy = "bearer"
+  auth.token = "${AXIOM_TOKEN}"
+  request.headers.Content-Type = "application/x-ndjson"

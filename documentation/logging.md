@@ -99,8 +99,41 @@ Side effects removed with the column: the admin user table no longer shows a pla
 `actorDisplayName()` no longer attributes events to `<uuid>@minecraft.temp` for a bare `Profile`
 actor — it returns `null`, which `actorName` already permits.
 
+## Where the logs go
+
+The app writes plain text to stdout (`logback.xml`, no JSON encoder). A separate Fly app,
+`mcorg-log-shipper` (`webapp/log-shipper/`), reads the `mcorg` app's lines from Fly's NATS log
+stream and sends them to the Axiom dataset **`mcorg`**, in the Axiom org `mcorg`, EU edge
+(`eu-central-1`). The nightly ingest machine runs inside the `mcorg` app, so its lines arrive too.
+Set up in MCO-343.
+
+Each event is Fly's envelope: the log line itself in `message`, plus `fly.app.name`,
+`fly.app.instance`, `fly.app.process_group`, `fly.region`, `host`, `log.level` and `timestamp`,
+which the shipper copies into `_time`. `log.level` is Fly's, not logback's: Fly derives it from the
+stream, and logback writes every level to stdout, so filter on `message` for the real level. A starter query:
+
+```
+['mcorg'] | where message has_cs "ERROR" | project _time, message
+```
+
+The shipper is deployed by hand (`flyctl deploy -c webapp/log-shipper/fly.toml`); its secrets are
+listed in that file. Two choices in it were measured, not assumed (2026-12-07):
+
+- **Vector stays at 0.29.1**, the version `flyio/log-shipper` ships. From 0.33 Vector's NATS source
+  uses the `async_nats` client, and Fly's log stream answers it with `authorization violation` for
+  the same org and token 0.29.1 connects with (0.63 tried; subject and sink ruled out).
+- **An `http` sink, not the `axiom` sink.** The org is in Axiom's EU edge, and the `axiom` sink
+  only gained `region` in late 2025, long after that client change. The `http` sink posts NDJSON
+  to `https://eu-central-1.aws.edge.axiom.co/v1/ingest/mcorg` with the token as a bearer.
+
+A line written by the app was queryable in Axiom about one second later.
+
+When Axiom is unreachable or its MCP token has expired, `flyctl logs -a mcorg --no-tail` still
+reads the last lines from Fly directly.
+
 ## Retention
 
-Retention is set when the Axiom dataset is created (MCO-343). It must match this posture: with
-usernames and UUIDs in the stream, the dataset is pseudonymous personal data, so pick a bounded
-window rather than indefinite retention and record the number here when it is chosen.
+**30 days**, set on the Axiom dataset when it was created (MCO-343). With usernames and UUIDs in
+the stream the dataset is pseudonymous personal data, so the window is bounded. The privacy page
+states the same number (`LOG_RETENTION_DAYS` in `PrivacyPage.kt`); change the dataset and the
+constant together.
