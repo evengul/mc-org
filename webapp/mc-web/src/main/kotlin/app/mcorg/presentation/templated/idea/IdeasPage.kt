@@ -68,7 +68,7 @@ fun ideasPage(
                             +"Close"
                         }
                     }
-                    ideaFilter()
+                    ideaFilter(unknownAuthorOnly = filters.unknownAuthorOnly)
                 }
 
                 // Card grid + pagination wrapped in #ideas-list-container

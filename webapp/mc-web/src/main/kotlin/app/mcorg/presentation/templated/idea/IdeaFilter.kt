@@ -17,7 +17,7 @@ fun DIV.emptyCategoryFilters() {
  * Main filter sidebar component.
  * HTMX target is #ideas-list-container (wraps both cards and pagination).
  */
-fun ASIDE.ideaFilter(selectedCategory: IdeaCategory? = null) {
+fun ASIDE.ideaFilter(selectedCategory: IdeaCategory? = null, unknownAuthorOnly: Boolean = false) {
     div("ideas-filter__header") {
         h2("ideas-filter__title") { +"Filters" }
         linkButton(ButtonVariant.GHOST, small = true) {
@@ -32,6 +32,12 @@ fun ASIDE.ideaFilter(selectedCategory: IdeaCategory? = null) {
         attributes["hx-target"] = "#ideas-list-container"
         attributes["hx-trigger"] = "change delay:400ms from:#idea-filter-form, submit"
         attributes["hx-swap"] = "outerHTML"
+
+        // `?credit=unknown` has no control of its own; carried here so searching or filtering
+        // inside it keeps to designs whose author is unknown (MCO-453).
+        if (unknownAuthorOnly) {
+            input(type = InputType.hidden, name = "credit") { value = "unknown" }
+        }
 
         filterSearchInput()
         filterCategoryRadios(selectedCategory)

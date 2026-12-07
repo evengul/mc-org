@@ -212,7 +212,83 @@ class GetIdeasIT : WithUser() {
         assertFalse(body1 == body2)
     }
 
+    @Test
+    fun `GET ideas search with credit=unknown lists only designs whose author is unknown (MCO-453)`() = testApplication {
+        createIdea("Iron Farm", IdeaCategory.FARM)
+        createIdea("Piglin Bartering Farm", IdeaCategory.FARM, UNKNOWN_AUTHOR)
+        // Someone actually called "Unknown" is a name, and not what the filter is for.
+        createIdea("Named Unknown Farm", IdeaCategory.FARM, """{"name": "Unknown", "type": "app.mcorg.domain.model.idea.Author.SingleAuthor"}""")
+
+        routing {
+            install(AuthPlugin)
+            route("/designs") {
+                get("/search") { call.handleSearchIdeas() }
+            }
+        }
+
+        val body = client.get("/designs/search?credit=unknown") { addAuthCookie(this) }.bodyAsText()
+
+        assertContains(body, "Piglin Bartering Farm")
+        assertFalse(body.contains("Iron Farm"), "a credited design is not waiting for a credit")
+        assertFalse(body.contains("Named Unknown Farm"), "a name that reads Unknown is still a name")
+    }
+
+    @Test
+    fun `GET ideas with credit=unknown keeps the filter when the filter form searches (MCO-453)`() = testApplication {
+        createIdea("Piglin Bartering Farm", IdeaCategory.FARM, UNKNOWN_AUTHOR)
+
+        routing {
+            install(AuthPlugin)
+            route("/designs") {
+                get { call.handleGetIdeas() }
+            }
+        }
+
+        val filtered = client.get("/designs?credit=unknown") { addAuthCookie(this) }.bodyAsText()
+        val plain = client.get("/designs") { addAuthCookie(this) }.bodyAsText()
+
+        val form = Regex("""<form[^>]*id="idea-filter-form".*?</form>""", RegexOption.DOT_MATCHES_ALL)
+        assertContains(form.find(filtered)!!.value, """name="credit" value="unknown"""")
+        assertFalse(form.find(plain)!!.value.contains("""name="credit""""))
+    }
+
+    @Test
+    fun `a card with an unknown author reads author unknown, never by Unknown (MCO-453)`() = testApplication {
+        createIdea("Piglin Bartering Farm", IdeaCategory.FARM, UNKNOWN_AUTHOR)
+
+        routing {
+            install(AuthPlugin)
+            route("/designs") {
+                get("/search") { call.handleSearchIdeas() }
+            }
+        }
+
+        val body = client.get("/designs/search") { addAuthCookie(this) }.bodyAsText()
+
+        assertContains(body, "Author unknown ·")
+        assertFalse(body.contains("by Unknown", ignoreCase = true))
+    }
+
     // --- GET /designs/:ideaId ---
+
+    @Test
+    fun `a design with an unknown author says so in its meta line (MCO-453)`() = testApplication {
+        val ideaId = createIdea("Piglin Bartering Farm", IdeaCategory.FARM, UNKNOWN_AUTHOR)
+
+        routing {
+            install(AuthPlugin)
+            route("/designs/{ideaId}") {
+                install(IdeaParamPlugin)
+                get { call.handleGetIdea() }
+            }
+        }
+
+        val body = client.get("/designs/$ideaId") { addAuthCookie(this) }.bodyAsText()
+
+        assertContains(body, "Author unknown ·")
+        assertFalse(Regex("""Author unknown · [^<]*·\s*<""").containsMatchIn(body), "an unrated design ends on its date")
+        assertFalse(body.contains("by Unknown", ignoreCase = true))
+    }
 
     @Test
     fun `GET idea detail returns 200 with idea content`() = testApplication {
@@ -241,7 +317,11 @@ class GetIdeasIT : WithUser() {
 
     // These tests exercise the hub listing, so fixtures are public. Visibility filtering has its
     // own coverage in GetIdeasByCategoryStepTest; the production default is PRIVATE.
-    private fun createIdea(name: String, category: IdeaCategory): Int = runBlocking {
+    private fun createIdea(
+        name: String,
+        category: IdeaCategory,
+        authorJson: String = """{"name": "evegul", "type": "app.mcorg.domain.model.idea.Author.SingleAuthor"}""",
+    ): Int = runBlocking {
         val result = DatabaseSteps.update<Unit>(
             sql = SafeSQL.insert(
                 """
@@ -257,10 +337,7 @@ class GetIdeasIT : WithUser() {
                 stmt.setString(1, name)
                 stmt.setString(2, "Test description for $name")
                 stmt.setString(3, category.name)
-                stmt.setString(
-                    4,
-                    """{"name": "evegul", "type": "app.mcorg.domain.model.idea.Author.SingleAuthor"}"""
-                )
+                stmt.setString(4, authorJson)
                 stmt.setString(5, IdeaDifficulty.MID_GAME.name)
                 stmt.setString(
                     6,
@@ -270,5 +347,9 @@ class GetIdeasIT : WithUser() {
             }
         ).process(Unit)
         (result as Result.Success).value
+    }
+
+    private companion object {
+        const val UNKNOWN_AUTHOR = """{"type": "app.mcorg.domain.model.idea.Author.Unknown"}"""
     }
 }

@@ -46,7 +46,7 @@ fun FlowContent.ideaCard(idea: Idea) {
             span("badge") { +idea.category.label() }
         }
         p("idea-card__meta") {
-            +"by ${idea.author.name} · ${idea.createdAt.formatAsRelative()}"
+            +"${idea.author.creditAtLineStart()} · ${idea.createdAt.formatAsRelative()}"
         }
         p("idea-card__description") {
             val maxLen = 150
@@ -83,7 +83,7 @@ fun FlowContent.ideaPaginationControls(result: PaginatedResult<Idea>, filters: I
             val prevPage = result.page - 1
             linkButton(ButtonVariant.GHOST, small = true) {
                 href = "/designs/search?${filtersToQueryString(filters, prevPage)}"
-                hxGet("/designs/search?page=$prevPage")
+                hxGet("/designs/search?page=$prevPage${creditSuffix(filters)}")
                 hxTarget("#ideas-list-container")
                 hxSwap("outerHTML")
                 hxInclude("#idea-filter-form")
@@ -97,7 +97,7 @@ fun FlowContent.ideaPaginationControls(result: PaginatedResult<Idea>, filters: I
             } else {
                 a(classes = "ideas-pagination__page") {
                     href = "/designs/search?${filtersToQueryString(filters, pageNum)}"
-                    hxGet("/designs/search?page=$pageNum")
+                    hxGet("/designs/search?page=$pageNum${creditSuffix(filters)}")
                     hxTarget("#ideas-list-container")
                     hxSwap("outerHTML")
                     hxInclude("#idea-filter-form")
@@ -110,7 +110,7 @@ fun FlowContent.ideaPaginationControls(result: PaginatedResult<Idea>, filters: I
             val nextPage = result.page + 1
             linkButton(ButtonVariant.GHOST, small = true) {
                 href = "/designs/search?${filtersToQueryString(filters, nextPage)}"
-                hxGet("/designs/search?page=$nextPage")
+                hxGet("/designs/search?page=$nextPage${creditSuffix(filters)}")
                 hxTarget("#ideas-list-container")
                 hxSwap("outerHTML")
                 hxInclude("#idea-filter-form")
@@ -119,6 +119,10 @@ fun FlowContent.ideaPaginationControls(result: PaginatedResult<Idea>, filters: I
         }
     }
 }
+
+/** `credit` has no control in the filter form, so the htmx page links carry it themselves. */
+private fun creditSuffix(filters: IdeaSearchFilters): String =
+    if (filters.unknownAuthorOnly) "&credit=unknown" else ""
 
 private fun encode(value: String): String = URLEncoder.encode(value, "UTF-8")
 
@@ -129,6 +133,7 @@ fun filtersToQueryString(filters: IdeaSearchFilters, page: Int): String {
     filters.difficulties.forEach { params.add("difficulty[]=${it.name}") }
     filters.minRating?.let { params.add("minRating=$it") }
     filters.minecraftVersion?.let { params.add("minecraftVersion=${encode(it)}") }
+    if (filters.unknownAuthorOnly) params.add("credit=unknown")
     params.add("page=$page")
     return params.joinToString("&")
 }

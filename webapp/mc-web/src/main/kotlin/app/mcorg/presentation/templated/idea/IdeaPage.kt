@@ -68,7 +68,12 @@ private fun FlowContent.ideaDetailHeader(user: TokenProfile, idea: Idea) {
         val canManage = user.id == idea.createdBy || user.isSuperAdmin
         pageHeading(
             idea.name,
-            "by ${idea.author.name} · ${idea.createdAt.formatAsRelative()} · ${"★".repeat(min(idea.rating.average.toInt().coerceAtLeast(0), 5))}",
+            // An unrated design has no stars, and so no separator for them.
+            listOf(
+                idea.author.creditAtLineStart(),
+                idea.createdAt.formatAsRelative(),
+                "★".repeat(min(idea.rating.average.toInt().coerceAtLeast(0), 5)),
+            ).filter { it.isNotEmpty() }.joinToString(" · "),
             actions = if (!canManage) null else {
                 {
                 ghostButton(small = true) {

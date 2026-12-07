@@ -8,6 +8,11 @@ import app.mcorg.domain.model.minecraft.MinecraftVersion
 import app.mcorg.domain.model.user.TokenProfile
 import app.mcorg.pipeline.failure.ValidationFailure
 import app.mcorg.pipeline.idea.draft.name
+import app.mcorg.pipeline.idea.draft.DraftData
+import app.mcorg.pipeline.idea.validators.CreditAnswer
+import app.mcorg.domain.model.minecraft.MinecraftVersionRange
+import app.mcorg.presentation.templated.idea.creditPhrase
+import kotlinx.serialization.json.Json
 import app.mcorg.pipeline.failure.userMessage
 import app.mcorg.presentation.hxPost
 import app.mcorg.presentation.hxSwap
@@ -133,7 +138,10 @@ private fun FlowContent.draftFormContent(
             draftProductionFields(draft, itemNames)
         }
 
-        optionalSection("Versions and credit", "Defaults to all versions, credited to you") {
+        // Opened when its answer is what stopped the save, so the message is not left inside a
+        // closed section (MCO-453).
+        val creditRefused = errors.any { it.parameterName in CREDIT_PARAMS }
+        optionalSection("Versions and credit", versionsAndCreditSummary(draft), open = creditRefused) {
             draftVersionFields(draft, supportedVersions)
             draftAuthorFields(draft, defaultAuthorName)
         }
@@ -169,9 +177,11 @@ private fun FlowContent.draftFormContent(
 private fun FlowContent.optionalSection(
     title: String,
     hint: String,
+    open: Boolean = false,
     block: FlowContent.() -> Unit,
 ) {
     details("idea-form__section") {
+        if (open) attributes["open"] = ""
         summary("idea-form__section-summary") {
             h2("idea-form__section-title") { +title }
             span("idea-form__section-hint") { +hint }
@@ -179,3 +189,29 @@ private fun FlowContent.optionalSection(
         div("idea-form__section-body") { block() }
     }
 }
+
+private val CREDIT_PARAMS = setOf(CreditAnswer.PARAM, CreditAnswer.NAMES_PARAM)
+
+private val summaryJson = Json { ignoreUnknownKeys = true; isLenient = true }
+
+/**
+ * What the "Versions and credit" section holds, readable while it is collapsed: "1.21 and later ·
+ * author unknown". A credit nobody has answered yet is left out rather than guessed (MCO-453).
+ */
+internal fun versionsAndCreditSummary(draft: IdeaDraft): String {
+    val data = runCatching { summaryJson.decodeFromString(DraftData.serializer(), draft.data) }.getOrDefault(DraftData())
+    return listOfNotNull(
+        (data.versionRange ?: MinecraftVersionRange.Unbounded).summaryText(),
+        data.author?.creditPhrase(),
+    ).joinToString(" · ")
+}
+
+private fun MinecraftVersionRange.summaryText(): String = when (this) {
+    MinecraftVersionRange.Unbounded -> "All versions"
+    is MinecraftVersionRange.LowerBounded -> "${from.short()} and later"
+    is MinecraftVersionRange.UpperBounded -> "${to.short()} and earlier"
+    is MinecraftVersionRange.Bounded -> "${from.short()} to ${to.short()}"
+}
+
+/** "1.21" rather than "1.21.0", as versions are written everywhere else a player reads them. */
+private fun MinecraftVersion.short(): String = toString().removeSuffix(".0")

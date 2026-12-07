@@ -14,6 +14,12 @@ data class IdeaSearchFilters(
     val minRating: Double? = null,
     val minecraftVersion: String? = null,           // Will check compatibility
 
+    /**
+     * Only designs whose author is unknown (`?credit=unknown`, MCO-453), so the ones still
+     * waiting for a credit can be found. It is reached by address; the page has no control for it.
+     */
+    val unknownAuthorOnly: Boolean = false,
+
     // Category-specific filters (JSONB field queries)
     val categoryFilters: Map<String, FilterValue> = emptyMap(),
 

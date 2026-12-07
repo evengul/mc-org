@@ -15,7 +15,8 @@ import app.mcorg.pipeline.idea.validators.ValidateIdeaProductionsStep
 import app.mcorg.presentation.templated.idea.createwizard.DraftWizardStage
 import io.ktor.http.Parameters
 
-data class ValidateStageInput(val stage: DraftWizardStage, val params: Parameters)
+/** [selfName] is who "I did" credits: the signed-in player's Minecraft name. */
+data class ValidateStageInput(val stage: DraftWizardStage, val params: Parameters, val selfName: String)
 
 /**
  * Validates the form parameters for a given wizard stage.
@@ -31,7 +32,7 @@ object ValidateStageStep : Step<ValidateStageInput, AppFailure, List<ValidationF
                 (ValidateIdeaDifficultyStep.process(input.params) as? Result.Failure)?.let { add(it.error) }
             }
             DraftWizardStage.AUTHOR_INFO -> buildList {
-                (ValidateIdeaAuthorStep.process(input.params) as? Result.Failure)?.let { add(it.error) }
+                (ValidateIdeaAuthorStep(input.selfName).process(input.params) as? Result.Failure)?.let { add(it.error) }
             }
             DraftWizardStage.VERSION_COMPATIBILITY ->
                 (ValidateIdeaMinecraftVersionStep.process(input.params) as? Result.Failure)?.error ?: emptyList()
