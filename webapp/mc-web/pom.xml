@@ -410,6 +410,12 @@
             <artifactId>ktor-server-test-host-jvm</artifactId>
             <scope>test</scope>
         </dependency>
+        <!-- MCO-637: drives OutboundHttp's real client configuration without a network. -->
+        <dependency>
+            <groupId>io.ktor</groupId>
+            <artifactId>ktor-client-mock-jvm</artifactId>
+            <scope>test</scope>
+        </dependency>
         <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter-params</artifactId>
