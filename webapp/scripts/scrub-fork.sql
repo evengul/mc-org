@@ -61,6 +61,9 @@ DELETE FROM notifications;
 --   Each delivery's payload carries the acting player's name. A fork never delivers them
 --   (MCO-592), so they are nothing but copies.
 DELETE FROM webhook_deliveries;
+--   A file report may carry a stranger's way to reach them (MCO-780). A report from someone
+--   without an account, or from an account deleted above, has no reporter left: drop those.
+DELETE FROM file_report WHERE reporter_user_id IS NULL;
 
 COMMIT;
 

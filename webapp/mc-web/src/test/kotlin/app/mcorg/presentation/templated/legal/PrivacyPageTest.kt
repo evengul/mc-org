@@ -65,6 +65,14 @@ class PrivacyPageTest {
     }
 
     @Test
+    fun `The privacy page says how to report a file and what a report keeps`() {
+        val body = privacyPage()
+        assertContains(body, "id=\"uploads\"")
+        assertContains(body, "Report this file")
+        assertContains(body, "deleted as soon as the report is dealt with")
+    }
+
+    @Test
     fun `The privacy page is readable signed out`() = testApplication {
         val client = createClient { followRedirects = false }
         routing {

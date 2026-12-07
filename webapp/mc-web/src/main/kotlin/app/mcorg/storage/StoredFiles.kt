@@ -26,6 +26,11 @@ data class StoredFile(
     val sizeBytes: Long,
     val sha256: String,
     val createdAt: Instant,
+    /**
+     * Whether the file may be offered at all. No default on purpose: every query that builds a
+     * [StoredFile] has to read it, so a reported file cannot slip through a mapper that forgot.
+     */
+    val status: FileStatus,
 ) {
     /** Where the bytes are. Derived from [id] alone, so no user input ever reaches a key. */
     val key: String get() = keyFor(id)
@@ -33,6 +38,16 @@ data class StoredFile(
     companion object {
         fun keyFor(id: UUID): String = "files/$id"
     }
+}
+
+/**
+ * Whether a file is offered (MCO-780). A report hides a file at once; the operator then restores
+ * it or removes it, which deletes the bytes and keeps the row.
+ */
+enum class FileStatus {
+    OFFERED,
+    HIDDEN,
+    REMOVED,
 }
 
 /**
@@ -52,12 +67,25 @@ object FileStorage {
     }
 
     /**
-     * The URL a page puts in its HTML for [file]. Call it only from a route that has already
-     * decided the viewer may see what the file belongs to: the URL itself checks nothing but its
-     * signature and its expiry.
+     * The URL a page puts in its HTML for [file], or null when the file is not offered: it was
+     * reported, or removed. Every page shows a file through here, so a report takes the file off
+     * every page without any of them knowing about reports. A null is drawn as no image, or as a
+     * download that says the file was removed.
+     *
+     * Call it only from a route that has already decided the viewer may see what the file belongs
+     * to: the URL itself checks nothing but its signature and its expiry. A URL handed out before
+     * a report stays valid until it expires (documentation/file-storage.md).
      */
-    fun signedUrl(file: StoredFile, now: Instant = Instant.now(), downloadAs: String? = null): String =
-        store.signedUrl(file.key, now, downloadAs)
+    fun signedUrl(file: StoredFile, now: Instant = Instant.now(), downloadAs: String? = null): String? =
+        if (file.status == FileStatus.OFFERED) store.signedUrl(file.key, now, downloadAs) else null
+
+    /**
+     * The URL for a hidden file, so the operator can judge a report. The admin's report queue is
+     * its only caller: anywhere else, a reported file must stay hidden. Null once the bytes are
+     * removed.
+     */
+    fun signedUrlForReview(file: StoredFile, now: Instant = Instant.now()): String? =
+        if (file.status == FileStatus.REMOVED) null else store.signedUrl(file.key, now, null)
 }
 
 /**
@@ -97,6 +125,7 @@ class StoreFileStep(
             sha256 = sha256(input),
             // Postgres keeps microseconds; the returned file must equal the row read back later.
             createdAt = Instant.now().truncatedTo(ChronoUnit.MICROS),
+            status = FileStatus.OFFERED,
         )
 
         try {
@@ -147,7 +176,7 @@ object GetStoredFileStep : Step<UUID, AppFailure.DatabaseError, StoredFile> {
     private val select = DatabaseSteps.query<UUID, StoredFile?>(
         SafeSQL.select(
             """
-            SELECT id, owner_id, kind, content_type, size_bytes, sha256, created_at
+            SELECT id, owner_id, kind, content_type, size_bytes, sha256, created_at, status
             FROM stored_file WHERE id = ?
             """
         ),
@@ -189,7 +218,11 @@ class DeleteStoredFileStep(
     }
 }
 
-private fun ResultSet.toStoredFile() = StoredFile(
+/**
+ * Maps a `stored_file` row. Public so that a feature joining its own table to `stored_file` builds
+ * the file the same way, `status` included; select every column [StoredFile] has.
+ */
+fun ResultSet.toStoredFile() = StoredFile(
     id = getObject("id", UUID::class.java),
     ownerId = getInt("owner_id").takeUnless { wasNull() },
     kind = FileKind.valueOf(getString("kind")),
@@ -197,6 +230,7 @@ private fun ResultSet.toStoredFile() = StoredFile(
     sizeBytes = getLong("size_bytes"),
     sha256 = getString("sha256"),
     createdAt = getTimestamp("created_at").toInstant(),
+    status = FileStatus.valueOf(getString("status")),
 )
 
 private suspend fun deleteQuietly(store: FileStore, key: String) {

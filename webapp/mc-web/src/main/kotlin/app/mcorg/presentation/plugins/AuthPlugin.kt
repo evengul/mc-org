@@ -54,6 +54,11 @@ private val AUTH_EXEMPT_PATHS = setOf(
     "/test/ready",
     // Read before anyone signs in, which is the point of it (MCO-662).
     "/privacy",
+    // Reporting a stored file (MCO-780). A shared design is readable signed out (MCO-691), so its
+    // files must be reportable signed out, and the report is a POST, which `readableSignedOut`
+    // cannot mark. Exact path, the file id in the query or form: the handler reads the player
+    // with `currentUserOrNull()`, and the route is rate limited and same-origin gated.
+    "/files/report",
 )
 
 /** Set only by [readableSignedOut], on the GET node it creates. */

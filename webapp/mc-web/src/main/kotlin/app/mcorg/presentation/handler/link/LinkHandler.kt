@@ -3,16 +3,13 @@ package app.mcorg.presentation.handler.link
 import app.mcorg.api.ApproveDeviceCodeInput
 import app.mcorg.api.ApproveDeviceCodeStep
 import app.mcorg.api.GetDeviceCodeByUserCodeStep
-import app.mcorg.config.AppConfig
 import app.mcorg.pipeline.Result
+import app.mcorg.presentation.security.isCrossOriginPost
 import app.mcorg.presentation.templated.link.linkPage
 import app.mcorg.presentation.utils.getUser
 import app.mcorg.presentation.utils.respondHtml
 import io.ktor.http.HttpStatusCode
-import io.ktor.http.Url
 import io.ktor.server.application.ApplicationCall
-import io.ktor.server.request.header
-import io.ktor.server.request.host
 import io.ktor.server.request.receiveParameters
 import java.time.Instant
 
@@ -29,22 +26,6 @@ private fun normalizeUserCode(raw: String): String {
  * (browsers intersect multiple CSPs, so it would not even be stricter). Removed rather than left
  * as a no-op.
  */
-
-/**
- * CSRF gate for the state-changing POST (there is no CSRF-token infra). When an `Origin` (or, as a
- * fallback, `Referer`) header is present, its host must match the request host or the configured
- * APP_HOST; otherwise the request is treated as cross-origin. A malformed header is treated as
- * cross-origin (fail closed). When neither header is present, allow (don't break legit same-origin).
- */
-private fun ApplicationCall.isCrossOriginPost(): Boolean {
-    val header = request.header("Origin") ?: request.header("Referer") ?: return false
-    val originHost = runCatching { Url(header).host }.getOrNull()?.takeIf { it.isNotBlank() } ?: return true
-    val allowed = buildSet {
-        add(request.host())
-        AppConfig.appHost?.takeIf { it.isNotBlank() }?.let { add(it) }
-    }
-    return originHost !in allowed
-}
 
 suspend fun ApplicationCall.handleGetLinkPage() {
     val user = getUser()

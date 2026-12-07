@@ -76,6 +76,16 @@ enum class SeamRateLimit(
      * reaches it, because AuthPlugin has already redirected it.
      */
     DESIGN_READ_SIGNED_OUT(limit = 60, period = 1.minutes, signedOutOnly = true),
+
+    /**
+     * Reporting a stored file (MCO-780), signed in or not: every report is a write, and it hides
+     * the file until the operator looks. A person reports the odd file, so a few a minute is
+     * plenty; the hourly cap bounds one address hiding a whole catalog before anyone notices.
+     * Counts signed-in reporters too, unlike the read limit above, because a report costs the
+     * same either way.
+     */
+    FILE_REPORT_BURST(limit = 5, period = 1.minutes),
+    FILE_REPORT_SUSTAINED(limit = 20, period = 1.hours),
 }
 
 /**
