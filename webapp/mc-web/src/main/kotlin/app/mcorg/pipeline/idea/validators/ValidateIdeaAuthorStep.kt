@@ -49,24 +49,21 @@ private fun credit(names: List<String>): Author? = when (names.size) {
 }
 
 /**
- * What a design needs before it is saved as one: a credit, which is a name or "unknown" as a
- * deliberate answer. A draft can be kept without it.
+ * Refuses a "Who made it" answer that is half given: "Someone else" with no name. An unanswered
+ * question passes as null — a private design may be saved without credit, and sharing is what
+ * needs it (MCO-640) — and so does "unknown", which is an answer (MCO-453).
  */
-class ValidateIdeaAuthorStep(private val selfName: String) : Step<Parameters, ValidationFailure, Author> {
-    override suspend fun process(input: Parameters): Result<ValidationFailure, Author> {
-        parseCredit(input, selfName)?.let { return Result.success(it) }
-        return Result.failure(
-            if (CreditAnswer.of(input[CreditAnswer.PARAM]) == CreditAnswer.OTHER) {
+class ValidateIdeaAuthorStep(private val selfName: String) : Step<Parameters, ValidationFailure, Author?> {
+    override suspend fun process(input: Parameters): Result<ValidationFailure, Author?> {
+        val credit = parseCredit(input, selfName)
+        if (credit == null && CreditAnswer.of(input[CreditAnswer.PARAM]) == CreditAnswer.OTHER) {
+            return Result.failure(
                 ValidationFailure.CustomValidation(
                     CreditAnswer.NAMES_PARAM,
                     "Give their name, or pick \"I don't know who made it\"."
                 )
-            } else {
-                ValidationFailure.CustomValidation(
-                    CreditAnswer.PARAM,
-                    "Say who made it, or that you don't know."
-                )
-            }
-        )
+            )
+        }
+        return Result.success(credit)
     }
 }

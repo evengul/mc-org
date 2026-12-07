@@ -6,12 +6,16 @@ import app.mcorg.pipeline.Step
 import app.mcorg.pipeline.failure.ValidationFailure
 import io.ktor.http.*
 
-object ValidateIdeaDifficultyStep : Step<Parameters, ValidationFailure, IdeaDifficulty> {
-    override suspend fun process(input: Parameters): Result<ValidationFailure, IdeaDifficulty> {
+/**
+ * Difficulty is optional, for saving and for sharing alike (MCO-447): blank is no difficulty. Only a
+ * value that is not a difficulty is refused.
+ */
+object ValidateIdeaDifficultyStep : Step<Parameters, ValidationFailure, IdeaDifficulty?> {
+    override suspend fun process(input: Parameters): Result<ValidationFailure, IdeaDifficulty?> {
         val difficulty = input["difficulty"]
 
         if (difficulty.isNullOrBlank()) {
-            return Result.Failure(ValidationFailure.MissingParameter("difficulty"))
+            return Result.Success(null)
         }
 
         if (!IdeaDifficulty.entries.any { it.name == difficulty }) {

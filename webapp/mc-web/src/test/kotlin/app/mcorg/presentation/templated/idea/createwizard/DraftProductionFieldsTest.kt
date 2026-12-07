@@ -1,10 +1,10 @@
 package app.mcorg.presentation.templated.idea.createwizard
 
-import app.mcorg.domain.model.idea.IdeaDraft
+import app.mcorg.pipeline.idea.form.DesignFormData
+import kotlinx.serialization.json.Json
 import kotlinx.html.div
 import kotlinx.html.stream.createHTML
 import org.junit.jupiter.api.Test
-import java.time.ZonedDateTime
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -18,18 +18,12 @@ import kotlin.test.assertTrue
  */
 class DraftProductionFieldsTest {
 
-    private fun draft(data: String) = IdeaDraft(
-        id = 1,
-        userId = 1,
-        data = data,
-        currentStage = "PRODUCTIONS",
-        sourceIdeaId = null,
-        createdAt = ZonedDateTime.now(),
-        updatedAt = ZonedDateTime.now(),
-    )
+    private val json = Json { ignoreUnknownKeys = true; isLenient = true }
+
+    private fun form(data: String) = json.decodeFromString(DesignFormData.serializer(), data)
 
     private fun render(data: String, itemNames: Map<String, String> = emptyMap()) =
-        createHTML().div { draftProductionFields(draft(data), itemNames) }
+        createHTML().div { draftProductionFields(form(data), itemNames) }
 
     /**
      * The markup a reader actually sees, with two things cut out.

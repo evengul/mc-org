@@ -86,20 +86,22 @@ class DesignsRouteIT : WithUser() {
     }
 
     @Test
-    fun `the draft form answers under designs and links only to designs`() = testApplication {
+    fun `the design form answers under designs and links only to designs`() = testApplication {
         val client = app()
-        // With no drafts, /designs/create makes one and sends you to its form.
-        val create = client.get("/designs/create") { addAuthCookie(this) }
-        assertEquals(HttpStatusCode.Found, create.status)
-        val formPath = create.headers["Location"].orEmpty()
-        assertTrue(formPath.startsWith("/designs/drafts/"), "redirected to $formPath")
-
-        val form = client.get(formPath) { addAuthCookie(this) }
+        // A blank form, every time: there are no drafts to send you to (MCO-640).
+        val form = client.get("/designs/create") { addAuthCookie(this) }
 
         assertEquals(HttpStatusCode.OK, form.status)
         val body = form.bodyAsText()
+        assertContains(body, "hx-post=\"/designs/create\"")
         assertContains(body, "/designs/create/litematic")
         assertNoOldAddress(body)
+
+        val edit = client.get("/designs/$designId/edit") { addAuthCookie(this) }
+        assertEquals(HttpStatusCode.OK, edit.status)
+        val editBody = edit.bodyAsText()
+        assertContains(editBody, "hx-post=\"/designs/$designId/edit\"")
+        assertNoOldAddress(editBody)
     }
 
     // --- The old address ------------------------------------------------------------------------

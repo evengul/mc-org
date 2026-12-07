@@ -180,8 +180,8 @@ val IdeaCommentAuthorPlugin = createRouteScopedPlugin("IdeaCommentAuthorPlugin")
 }
 
 /**
- * Only the design's creator passes — superadmins included, who may revert a design to a draft
- * but not delete it (MCO-624). Must come after [IdeaParamPlugin], whose id it reads.
+ * Only the design's creator passes — superadmins included, who may edit a design (see
+ * [IdeaEditorPlugin]) but not delete it (MCO-624). Must come after [IdeaParamPlugin], whose id it reads.
  *
  * This check used to live in the delete pipeline as `.map { if (owner) success else failure }`,
  * which wraps the failure in a success: every signed-in user could delete every design they
@@ -204,6 +204,35 @@ val IdeaOwnerPlugin = createRouteScopedPlugin("IdeaOwnerPlugin") {
         // Fails closed: a database error denies rather than admits.
         if (permitted !is Result.Success || !permitted.value) {
             call.forbid("You can only delete your own designs.")
+        }
+    }
+}
+
+/**
+ * Editing a design, and changing whether it is shared: its creator, or a superadmin (MCO-640).
+ * Must come after [IdeaParamPlugin], whose id it reads.
+ *
+ * Both used to be checked inside their handlers (the revert to a draft, and the publish), against
+ * the rule that authorization lives in route plugins.
+ */
+val IdeaEditorPlugin = createRouteScopedPlugin("IdeaEditorPlugin") {
+    onUnansweredCall { call ->
+        val user = call.getUser()
+        if (user.isSuperAdmin) return@onUnansweredCall
+        val ideaId = call.getIdeaId()
+
+        val permitted = DatabaseSteps.query<Unit, Boolean>(
+            sql = SafeSQL.select("SELECT EXISTS(SELECT 1 FROM ideas WHERE id = ? AND created_by = ?)"),
+            parameterSetter = { statement, _ ->
+                statement.setInt(1, ideaId)
+                statement.setInt(2, user.id)
+            },
+            resultMapper = { rs -> rs.next() && rs.getBoolean(1) },
+        ).process(Unit)
+
+        // Fails closed: a database error denies rather than admits.
+        if (permitted !is Result.Success || !permitted.value) {
+            call.forbid("Only the person who created this design can change it.")
         }
     }
 }

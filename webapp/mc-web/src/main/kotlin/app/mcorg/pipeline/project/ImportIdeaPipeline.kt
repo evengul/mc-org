@@ -402,7 +402,10 @@ private object ValidateVersionRangeStep : Step<Pair<Int, Int>, AppFailure, Pair<
             },
             resultMapper = { resultSet ->
                 resultSet.next()
-                Json.decodeFromString(MinecraftVersionRange.serializer(), resultSet.getString("minecraft_version_range"))
+                // A range not chosen yet (MCO-640) claims no limit, as on the world picker.
+                resultSet.getString("minecraft_version_range")
+                    ?.let { Json.decodeFromString(MinecraftVersionRange.serializer(), it) }
+                    ?: MinecraftVersionRange.Unbounded
             }
         ).process(input.second)
 

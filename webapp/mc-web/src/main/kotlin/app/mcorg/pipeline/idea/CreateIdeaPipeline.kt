@@ -22,11 +22,14 @@ data class CreateIdeaInput(
     val name: String,
     val description: String,
     val category: IdeaCategory,
-    val difficulty: IdeaDifficulty,
+    /** Optional (MCO-447). */
+    val difficulty: IdeaDifficulty?,
     val labels: List<String>,
-    val author: Author,
+    /** Null until "Who made it" is answered; a private design may be saved without it (MCO-640). */
+    val author: Author?,
     val subAuthors: List<Author>,
-    val versionRange: MinecraftVersionRange,
+    /** Null until a range is chosen (MCO-640). */
+    val versionRange: MinecraftVersionRange?,
     val testData: PerformanceTestData?,
     val itemRequirements: Map<String, Int>,
     /**
@@ -45,8 +48,8 @@ data class CreateIdeaStep(val userId: Int) : Step<CreateIdeaInput, AppFailure.Da
                 object : Step<CreateIdeaInput, AppFailure.DatabaseError, Int> {
                     override suspend fun process(input: CreateIdeaInput): Result<AppFailure.DatabaseError, Int> {
                         // Serialize complex fields to JSON
-                        val authorJson = Json.encodeToString(Author.serializer(), input.author)
-                        val versionRangeJson = Json.encodeToString(MinecraftVersionRange.serializer(), input.versionRange)
+                        val authorJson = input.author?.let { Json.encodeToString(Author.serializer(), it) }
+                        val versionRangeJson = input.versionRange?.let { Json.encodeToString(MinecraftVersionRange.serializer(), it) }
                         val categoryDataJson = Json.encodeToString(MapSerializer(String.serializer(), CategoryValue.serializer()), input.categoryData)
 
                         // Insert idea
@@ -74,7 +77,7 @@ data class CreateIdeaStep(val userId: Int) : Step<CreateIdeaInput, AppFailure.Da
                                 val labelsArray = statement.connection.createArrayOf("text", emptyArray())
                                 statement.setArray(6, labelsArray)
 
-                                statement.setString(7, input.difficulty.name)
+                                statement.setString(7, input.difficulty?.name)
                                 statement.setString(8, versionRangeJson)
                                 statement.setString(9, categoryDataJson)
                                 statement.setInt(10, userId)

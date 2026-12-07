@@ -1,0 +1,143 @@
+package app.mcorg.pipeline.idea.form
+
+import app.mcorg.config.CacheManager
+import app.mcorg.domain.idea.ideaVisibilityOf
+import app.mcorg.domain.idea.needsSentence
+import app.mcorg.domain.idea.sharingNeeds
+import app.mcorg.domain.model.idea.IdeaVisibility
+import app.mcorg.pipeline.DatabaseSteps
+import app.mcorg.pipeline.Result
+import app.mcorg.pipeline.SafeSQL
+import app.mcorg.pipeline.failure.AppFailure
+import app.mcorg.pipeline.failure.ValidationFailure
+import app.mcorg.pipeline.idea.CreateIdeaStep
+import app.mcorg.pipeline.idea.commonsteps.GetItemDisplayNamesStep
+import app.mcorg.pipeline.minecraftfiles.GetSupportedVersionsStep
+import app.mcorg.presentation.handler.defaultHandleError
+import app.mcorg.presentation.handler.handlePipeline
+import app.mcorg.presentation.handler.respondInPlace
+import app.mcorg.presentation.templated.idea.createwizard.DESIGN_FORM_ID
+import app.mcorg.presentation.templated.idea.createwizard.DesignForm
+import app.mcorg.presentation.templated.idea.createwizard.designFormFragment
+import app.mcorg.presentation.templated.idea.createwizard.designFormPage
+import app.mcorg.presentation.utils.clientRedirect
+import app.mcorg.presentation.utils.getIdeaId
+import app.mcorg.presentation.utils.getUser
+import app.mcorg.presentation.utils.respondHtml
+import io.ktor.server.application.ApplicationCall
+import io.ktor.server.request.receiveParameters
+
+/**
+ * GET /designs/create — a blank form, every time (MCO-640). There are no drafts to return to: a
+ * design that is not finished is saved as a private one.
+ */
+suspend fun ApplicationCall.handleGetNewDesignForm() {
+    val user = getUser()
+    respondHtml(designFormPage(user, DesignForm(ideaId = null, data = DesignFormData()), GetSupportedVersionsStep.getSupportedVersions(), emptyMap()))
+}
+
+/**
+ * GET /designs/{ideaId}/edit — the design's own form, filled from what it holds. Editing never
+ * hides the design: it stays as it is, for everyone who could see it, until a save replaces it.
+ *
+ * The route carries IdeaEditorPlugin, so the caller may edit this design.
+ */
+suspend fun ApplicationCall.handleGetEditDesignForm() {
+    val user = getUser()
+    val ideaId = getIdeaId()
+
+    val data = when (val result = GetDesignFormDataStep.process(ideaId)) {
+        is Result.Failure -> { defaultHandleError(result.error); return }
+        is Result.Success -> result.value ?: run { defaultHandleError(AppFailure.DatabaseError.NotFound); return }
+    }
+    respondHtml(
+        designFormPage(user, DesignForm(ideaId, data), GetSupportedVersionsStep.getSupportedVersions(), formItemNames(data))
+    )
+}
+
+/** POST /designs/create — saves a new design, private, and opens it. */
+suspend fun ApplicationCall.handleCreateDesign() = saveDesign(ideaId = null)
+
+/** POST /designs/{ideaId}/edit — saves the design in place. The route carries IdeaEditorPlugin. */
+suspend fun ApplicationCall.handleUpdateDesign() = saveDesign(ideaId = getIdeaId())
+
+/**
+ * One Save for new and existing designs (MCO-640). It succeeds once the form has a name and a
+ * category and nothing malformed in it — see [ValidateDesignFormStep].
+ *
+ * The one further rule is for a design that is already shared: the save must keep what sharing
+ * needs, or it is refused with what is missing. Its author's way out is to make it private first.
+ *
+ * A refused save re-renders the form in place with the reasons and the author's own input.
+ */
+private suspend fun ApplicationCall.saveDesign(ideaId: Int?) {
+    val user = getUser()
+    val params = receiveParameters()
+    val data = parseDesignForm(params, user.minecraftUsername)
+
+    val errors = ValidateDesignFormStep.process(ValidateDesignFormInput(params, user.minecraftUsername)).getOrNull().orEmpty().toMutableList()
+    if (errors.isEmpty() && ideaId != null) {
+        val visibility = when (val result = GetDesignVisibilityStep.process(ideaId)) {
+            is Result.Failure -> { defaultHandleError(result.error); return }
+            is Result.Success -> result.value
+        }
+        val needs = sharingNeeds(data.hasMaterials, hasVersionRange = data.versionRange != null, hasCredit = data.author != null)
+        if (visibility == IdeaVisibility.PUBLIC && needs.isNotEmpty()) {
+            errors += ValidationFailure.CustomValidation(
+                SHARING_PARAM,
+                "This design is shared, so it can't be saved without everything sharing needs. " +
+                    "${needs.needsSentence()}. To save it without them, make it private first.",
+            )
+        }
+    }
+
+    if (errors.isNotEmpty()) {
+        respondInPlace(
+            designFormFragment(
+                form = DesignForm(ideaId, data),
+                supportedVersions = GetSupportedVersionsStep.getSupportedVersions(),
+                itemNames = formItemNames(data),
+                errors = errors,
+                defaultAuthorName = user.minecraftUsername,
+            ),
+            target = "#$DESIGN_FORM_ID",
+        )
+        return
+    }
+
+    handlePipeline(
+        onSuccess = { savedId ->
+            CacheManager.onIdeaCreated(savedId)
+            clientRedirect("/designs/$savedId")
+        }
+    ) {
+        if (ideaId == null) CreateIdeaStep(user.id).run(data.toCreateInput())
+        else UpdateDesignStep.run(UpdateDesignInput(ideaId, data.toCreateInput()))
+    }
+}
+
+/** The parameter a refused shared save is reported against; no field has it. */
+const val SHARING_PARAM = "sharing"
+
+private val GetDesignVisibilityStep = DatabaseSteps.query<Int, IdeaVisibility>(
+    sql = SafeSQL.select("SELECT visibility FROM ideas WHERE id = ?"),
+    parameterSetter = { statement, id -> statement.setInt(1, id) },
+    resultMapper = { rs -> ideaVisibilityOf(if (rs.next()) rs.getString("visibility") else "") },
+)
+
+/**
+ * Catalog names for every item id the form's rows show — materials, production rates and each
+ * build-time variant's materials (MCO-445). The form model keeps ids only.
+ *
+ * Display only, so a failed lookup degrades to tidied ids rather than failing the page.
+ */
+private suspend fun formItemNames(data: DesignFormData): Map<String, String> {
+    val ids = buildSet {
+        data.itemRequirements?.keys?.let(::addAll)
+        data.productionModes.orEmpty().forEach { mode ->
+            addAll(mode.rates.keys)
+            addAll(mode.requirements.keys)
+        }
+    }
+    return GetItemDisplayNamesStep.process(ids).getOrNull().orEmpty()
+}

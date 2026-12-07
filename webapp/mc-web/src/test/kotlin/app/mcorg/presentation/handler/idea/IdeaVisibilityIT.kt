@@ -11,6 +11,7 @@ import app.mcorg.pipeline.idea.commonsteps.GetIdeaStep
 import app.mcorg.pipeline.idea.single.handleGetIdea
 import app.mcorg.pipeline.idea.single.handlePublishIdeaToHub
 import app.mcorg.presentation.plugins.AuthPlugin
+import app.mcorg.presentation.plugins.IdeaEditorPlugin
 import app.mcorg.presentation.plugins.IdeaParamPlugin
 import app.mcorg.presentation.plugins.IdeaPublisherPlugin
 import app.mcorg.presentation.plugins.IdeaVisibilityPlugin
@@ -62,6 +63,7 @@ class IdeaVisibilityIT : WithUser() {
                 install(IdeaVisibilityPlugin)
                 get { call.handleGetIdea() }
                 route("/public") {
+                    install(IdeaEditorPlugin)
                     install(IdeaPublisherPlugin)
                     patch { call.handlePublishIdeaToHub() }
                 }
@@ -211,6 +213,13 @@ class IdeaVisibilityIT : WithUser() {
                 stmt.setString(7, visibility.name)
             }
         ).process(Unit)
-        (result as Result.Success).value
+        val ideaId = (result as Result.Success).value
+        // A material, so the design meets what sharing needs (MCO-640) and these tests isolate
+        // the role, ownership and visibility rules.
+        DatabaseSteps.update<Int>(
+            sql = SafeSQL.insert("INSERT INTO idea_item_requirements (idea_id, item_id, quantity) VALUES (?, 'minecraft:stone', 64)"),
+            parameterSetter = { stmt, id -> stmt.setInt(1, id) },
+        ).process(ideaId)
+        ideaId
     }
 }

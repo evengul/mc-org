@@ -69,8 +69,10 @@ private val GetIdeaVersionRangeStep = DatabaseSteps.query<Int, MinecraftVersionR
     parameterSetter = { statement, ideaId -> statement.setInt(1, ideaId) },
     resultMapper = {
         if (it.next()) {
-            val rangeString = it.getString("minecraft_version_range")
-            Json.decodeFromString(MinecraftVersionRange.serializer(), rangeString)
+            // A range not chosen yet (MCO-640) claims no limit: every world is offered.
+            it.getString("minecraft_version_range")
+                ?.let { range -> Json.decodeFromString(MinecraftVersionRange.serializer(), range) }
+                ?: MinecraftVersionRange.Unbounded
         } else {
             MinecraftVersionRange.Unbounded
         }

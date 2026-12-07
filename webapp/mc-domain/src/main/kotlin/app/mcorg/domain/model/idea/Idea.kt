@@ -9,13 +9,16 @@ data class Idea(
     val name: String,
     val description: String,
     val category: IdeaCategory,
-    val author: Author,
+    /** Null until its author answers "Who made it" — a private design may not have yet (MCO-640). */
+    val author: Author?,
     val subAuthors: List<Author>,
     val labels: List<String>,
     val favouritesCount: Int,
     val rating: RatingSummary,
-    val difficulty: IdeaDifficulty,
-    val worksInVersionRange: MinecraftVersionRange,
+    /** Optional, also for sharing (MCO-447). */
+    val difficulty: IdeaDifficulty?,
+    /** Null until its author chooses one; "all versions" is a choice, not a default (MCO-640). */
+    val worksInVersionRange: MinecraftVersionRange?,
     val testData: List<PerformanceTestData>,
     val categoryData: Map<String, CategoryValue>,
     val createdBy: Int,

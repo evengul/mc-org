@@ -5,11 +5,10 @@ import app.mcorg.presentation.templated.dsl.ButtonVariant
 import app.mcorg.presentation.templated.dsl.secondaryButton
 import app.mcorg.presentation.templated.dsl.ghostButton
 import app.mcorg.domain.model.idea.IdeaCategory
-import app.mcorg.domain.model.idea.IdeaDraft
 import app.mcorg.domain.model.idea.IdeaModeKind
 import app.mcorg.domain.model.minecraft.MinecraftVersionRange
-import app.mcorg.pipeline.idea.draft.DraftData
-import app.mcorg.pipeline.idea.draft.DraftProductionMode
+import app.mcorg.pipeline.idea.form.DesignFormData
+import app.mcorg.pipeline.idea.form.DesignFormProductionMode
 import app.mcorg.presentation.hxPost
 import app.mcorg.presentation.hxSwap
 import app.mcorg.presentation.hxTarget
@@ -36,9 +35,7 @@ import kotlinx.html.span
 import kotlinx.html.stream.createHTML
 import kotlinx.html.ul
 import kotlinx.html.unsafe
-import kotlinx.serialization.json.Json
 
-private val productionJson = Json { ignoreUnknownKeys = true; isLenient = true }
 
 /**
  * Stands in for the mode index inside `#production-mode-template`, replaced when a mode is added.
@@ -64,10 +61,8 @@ private const val MODE_INDEX_TOKEN = "__MODE_INDEX__"
  * names show up at all — including on the first block, which has to be nameable once there is
  * something to distinguish it from.
  */
-fun FlowContent.draftProductionFields(draft: IdeaDraft, itemNames: Map<String, String>) {
-    val data = runCatching { productionJson.decodeFromString(DraftData.serializer(), draft.data) }
-        .getOrDefault(DraftData())
-    val modes = data.productionModes.orEmpty().ifEmpty { listOf(DraftProductionMode()) }
+fun FlowContent.draftProductionFields(data: DesignFormData, itemNames: Map<String, String>) {
+    val modes = data.productionModes.orEmpty().ifEmpty { listOf(DesignFormProductionMode()) }
     val versionRange = data.versionRange ?: MinecraftVersionRange.Unbounded
 
     val isFarm = data.category == IdeaCategory.FARM
@@ -128,7 +123,7 @@ fun FlowContent.draftProductionFields(draft: IdeaDraft, itemNames: Map<String, S
                         createHTML().div {
                             productionModeBlock(
                                 index = MODE_INDEX_TOKEN,
-                                mode = DraftProductionMode(kind = kind),
+                                mode = DesignFormProductionMode(kind = kind),
                                 showName = true,
                                 versionRange = versionRange,
                                 itemNames = emptyMap(),
@@ -175,7 +170,7 @@ fun FlowContent.draftProductionFields(draft: IdeaDraft, itemNames: Map<String, S
  */
 private fun FlowContent.productionModeBlock(
     index: String,
-    mode: DraftProductionMode,
+    mode: DesignFormProductionMode,
     showName: Boolean,
     versionRange: MinecraftVersionRange,
     /** Catalog names for the draft's ids — see [draftItemRequirementFields] (MCO-445). */

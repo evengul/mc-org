@@ -1,0 +1,260 @@
+package app.mcorg.pipeline.idea.form
+
+import app.mcorg.domain.model.idea.Author
+import app.mcorg.domain.model.idea.IdeaCategory
+import app.mcorg.domain.model.idea.IdeaModeKind
+import app.mcorg.domain.model.idea.schema.CategoryField
+import app.mcorg.domain.model.idea.schema.CategoryValue
+import app.mcorg.domain.model.idea.schema.IdeaCategorySchemas
+import app.mcorg.domain.model.minecraft.MinecraftVersion
+import app.mcorg.domain.model.minecraft.MinecraftVersionRange
+import app.mcorg.pipeline.idea.validators.parseCredit
+import io.ktor.http.Parameters
+import kotlinx.serialization.builtins.MapSerializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.addJsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.encodeToJsonElement
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
+import kotlinx.serialization.json.putJsonObject
+
+/**
+ * Parses the whole design form into [DesignFormData] (MCO-640).
+ *
+ * The fields come in groups — basic info, credit, versions, materials, productions, category data —
+ * each built as a JSON object and merged, because the form model is the JSON shape drafts were
+ * stored in and the nested values (author, version range, category data) are polymorphic
+ * serializables. A group whose question is unanswered leaves its key out, so the value stays null.
+ *
+ * [selfName] is who "I did" credits: the signed-in player's Minecraft name.
+ */
+fun parseDesignForm(params: Parameters, selfName: String = ""): DesignFormData {
+    val merged = FormGroup.entries
+        .map { it.build(params, selfName) }
+        .fold(mutableMapOf<String, JsonElement>()) { acc, obj -> acc.apply { putAll(obj) } }
+    return formJson.decodeFromJsonElement(DesignFormData.serializer(), JsonObject(merged))
+}
+
+private val formJson = Json { ignoreUnknownKeys = true; isLenient = true }
+
+private enum class FormGroup { BASIC_INFO, CREDIT, VERSIONS, MATERIALS, PRODUCTIONS, CATEGORY;
+    fun build(params: Parameters, selfName: String): JsonObject = buildGroup(this, params, selfName)
+}
+
+private fun buildGroup(group: FormGroup, params: Parameters, selfName: String): JsonObject {
+    return when (group) {
+        FormGroup.BASIC_INFO -> buildJsonObject {
+            params["name"]?.let { put("name", it) }
+            params["description"]?.let { put("description", it) }
+            // Blank is "no difficulty" (MCO-447), not a value to decode.
+            params["difficulty"]?.takeIf { it.isNotBlank() }?.let { put("difficulty", it) }
+        }
+
+        // An unanswered "Who made it" leaves the key out, so the design keeps no credit rather than
+        // one guessed for it (MCO-453).
+        FormGroup.CREDIT -> buildJsonObject {
+            parseCredit(params, selfName)?.let { put("author", Json.encodeToJsonElement(Author.serializer(), it)) }
+        }
+
+        // No range type is no answer, and it stays null rather than becoming "All versions":
+        // a range the author chose is one of the things sharing needs (MCO-640).
+        FormGroup.VERSIONS -> {
+            val rangeType = params["versionRangeType"]?.takeIf { it.isNotBlank() }
+                ?: return JsonObject(emptyMap())
+            val versionFrom = params["versionFrom"]?.let { runCatching { MinecraftVersion.Release.fromString(it) }.getOrNull() }
+            val versionTo = params["versionTo"]?.let { runCatching { MinecraftVersion.Release.fromString(it) }.getOrNull() }
+            val versionRange: MinecraftVersionRange = when (rangeType) {
+                "lowerBounded" -> versionFrom?.let { MinecraftVersionRange.LowerBounded(it) } ?: MinecraftVersionRange.Unbounded
+                "upperBounded" -> versionTo?.let { MinecraftVersionRange.UpperBounded(it) } ?: MinecraftVersionRange.Unbounded
+                "bounded" -> if (versionFrom != null && versionTo != null) MinecraftVersionRange.Bounded(versionFrom, versionTo) else MinecraftVersionRange.Unbounded
+                else -> MinecraftVersionRange.Unbounded
+            }
+            buildJsonObject {
+                put("versionRange", Json.encodeToJsonElement(MinecraftVersionRange.serializer(), versionRange))
+            }
+        }
+
+        FormGroup.MATERIALS -> buildJsonObject {
+            val items = params.names()
+                .filter { it.startsWith("itemRequirements[") }
+                .associate { key ->
+                    val itemId = key.removePrefix("itemRequirements[").removeSuffix("]")
+                    itemId to (params[key]?.toIntOrNull() ?: 0)
+                }
+            if (items.isNotEmpty()) {
+                putJsonObject("itemRequirements") {
+                    items.forEach { (k, v) -> put(k, v) }
+                }
+            }
+        }
+
+        // productionMode[i][name] names a mode; productionRate[i][<item id>] is one of its rates.
+        // The index groups them and is positional only — it is the order the author added them in,
+        // and it is re-assigned on every save, so nothing may reference it.
+        FormGroup.PRODUCTIONS -> buildJsonObject {
+            val names = params.names()
+                .filter { it.startsWith("productionMode[") && it.endsWith("][name]") }
+                .associate { key ->
+                    key.removePrefix("productionMode[").removeSuffix("][name]") to (params[key] ?: "")
+                }
+            val ratesByMode = params.names()
+                .filter { it.startsWith("productionRate[") }
+                .mapNotNull { key ->
+                    val body = key.removePrefix("productionRate[")
+                    val index = body.substringBefore("]", missingDelimiterValue = "")
+                    val itemId = body.substringAfter("][", missingDelimiterValue = "").removeSuffix("]")
+                    val raw = params[key]?.trim().orEmpty()
+                    // Blank is "produces this, never measured how fast" — a small private bamboo
+                    // farm still tells you it makes bamboo. Only a *malformed* rate is discarded,
+                    // and the item with it, since there is nothing to trust in the row.
+                    val rate = if (raw.isEmpty()) null else raw.toIntOrNull()
+                    val malformed = raw.isNotEmpty() && (rate == null || rate < 0)
+                    if (index.isBlank() || itemId.isBlank() || malformed) null
+                    else Triple(index, itemId, rate)
+                }
+                .groupBy({ it.first }, { it.second to it.third })
+
+            // modeRequirements[i][<item id>] is one line of a *build-time* variant's own material
+            // list, parsed from that variant's own .litematic upload (MCO-463). Same index space as
+            // the rates above — one mode block owns both.
+            val requirementsByMode = params.names()
+                .filter { it.startsWith("modeRequirements[") }
+                .mapNotNull { key ->
+                    val body = key.removePrefix("modeRequirements[")
+                    val index = body.substringBefore("]", missingDelimiterValue = "")
+                    val itemId = body.substringAfter("][", missingDelimiterValue = "").removeSuffix("]")
+                    val quantity = params[key]?.trim()?.toIntOrNull()
+                    // Unlike a rate, a blank or malformed *quantity* carries no reading: "some
+                    // cobblestone" is not a material list. Drop the row rather than storing a zero.
+                    if (index.isBlank() || itemId.isBlank() || quantity == null || quantity <= 0) null
+                    else Triple(index, itemId, quantity)
+                }
+                .groupBy({ it.first }, { it.second to it.third })
+
+            val kinds = params.names()
+                .filter { it.startsWith("productionMode[") && it.endsWith("][kind]") }
+                .associate { key ->
+                    key.removePrefix("productionMode[").removeSuffix("][kind]") to
+                        IdeaModeKind.fromOrDefault(params[key])
+                }
+
+            // A mode with no rates says nothing about the farm, so it does not survive the form —
+            // unless it is a build-time variant carrying a material list, which says what building
+            // it costs even when nobody timed what it makes (MCO-463).
+            val modes = (ratesByMode.keys + requirementsByMode.keys)
+                .sortedBy { it.toIntOrNull() ?: Int.MAX_VALUE }
+            // Written even when empty (MCO-418). Saving replaces the design's modes wholesale, and an
+            // author correcting a rate they got wrong has to be able to remove the last one.
+            putJsonArray("productionModes") {
+                modes.forEach { index ->
+                    val kind = kinds[index] ?: IdeaModeKind.Default
+                    addJsonObject {
+                        put("name", names[index] ?: "")
+                        put("kind", kind.name)
+                        putJsonObject("rates") {
+                            ratesByMode[index].orEmpty().forEach { (itemId, rate) ->
+                                if (rate == null) put(itemId, JsonNull) else put(itemId, rate)
+                            }
+                        }
+                        // Only a build-time mode owns a list. Dropping a runtime mode's stray rows
+                        // here as well as at the write path keeps the form honest: a mode switched
+                        // from build-time back to runtime should not keep materials it no longer
+                        // claims, and reloading the form would otherwise show them again.
+                        val requirements = requirementsByMode[index].orEmpty()
+                        if (kind == IdeaModeKind.BUILD_TIME && requirements.isNotEmpty()) {
+                            putJsonObject("requirements") {
+                                requirements.forEach { (itemId, quantity) -> put(itemId, quantity) }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        FormGroup.CATEGORY -> {
+            val categoryStr = params["category"]
+            val category = categoryStr?.let { runCatching { IdeaCategory.valueOf(it) }.getOrNull() }
+            val schema = category?.let { IdeaCategorySchemas.getSchema(it) }
+            buildJsonObject {
+                // Only a category that exists: an unknown one is ValidateDesignFormStep's to refuse.
+                category?.let { put("category", it.name) }
+                if (schema != null) {
+                    val categoryData = buildCategoryData(schema.fields, params)
+                    if (categoryData.isNotEmpty()) {
+                        put("categoryData", Json.encodeToJsonElement(
+                            MapSerializer(String.serializer(), CategoryValue.serializer()),
+                            categoryData
+                        ))
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun buildCategoryData(fields: List<CategoryField>, params: Parameters): Map<String, CategoryValue> {
+    val result = mutableMapOf<String, CategoryValue>()
+    fields.forEach { field ->
+        extractCategoryValue(field, params, "categoryData.${field.key}")?.let {
+            result[field.key] = it
+        }
+    }
+    return result
+}
+
+private fun extractCategoryValue(field: CategoryField, params: Parameters, paramPrefix: String): CategoryValue? = when (field) {
+    is CategoryField.Text, is CategoryField.Select ->
+        params[paramPrefix]?.takeIf { it.isNotBlank() }?.let { CategoryValue.TextValue(it) }
+    is CategoryField.Number, is CategoryField.Rate, is CategoryField.Percentage ->
+        params[paramPrefix]?.toIntOrNull()?.let { CategoryValue.IntValue(it) }
+    // Only record a ticked box. An unticked one posts nothing, and storing that as an explicit
+    // "No" put three rows the author never asserted onto every minimally-filled idea's detail
+    // page. Absence already means false, since category data is rebuilt from the form on save.
+    is CategoryField.BooleanField ->
+        CategoryValue.BooleanValue(true).takeIf { params[paramPrefix] == "true" }
+    is CategoryField.MultiSelect ->
+        params.getAll("$paramPrefix[]")?.toSet()?.takeIf { it.isNotEmpty() }
+            ?.let { CategoryValue.MultiSelectValue(it) }
+    is CategoryField.ListField ->
+        params[paramPrefix]?.split(",")?.map { it.trim() }?.filter { it.isNotBlank() }
+            ?.toSet()?.takeIf { it.isNotEmpty() }?.let { CategoryValue.MultiSelectValue(it) }
+    is CategoryField.StructField -> {
+        val subMap = mutableMapOf<String, CategoryValue>()
+        field.fields.forEach { subField ->
+            extractCategoryValue(subField, params, "$paramPrefix.${subField.key}")
+                ?.let { subMap[subField.key] = it }
+        }
+        if (subMap.isNotEmpty()) CategoryValue.MapValue(subMap) else null
+    }
+    /**
+     * Rows arrive as parallel `key[]` / `value[]` arrays, matching the names
+     * [CategoryField.getCompleteKey] renders. A row is kept only when both sides are filled —
+     * the form always carries one blank row, and half a row is not an entry.
+     *
+     * Nested typed maps (a map whose value is itself a map) submit no `value[]` at this level,
+     * so they fall out as empty. No schema uses one today; reintroducing one means recursing here.
+     */
+    is CategoryField.TypedMapField -> {
+        val keys = params.getAll("$paramPrefix.key[]").orEmpty()
+        val values = params.getAll("$paramPrefix.value[]").orEmpty()
+        val entries = mutableMapOf<String, CategoryValue>()
+        keys.forEachIndexed { index, key ->
+            val raw = values.getOrNull(index)
+            if (key.isNotBlank() && !raw.isNullOrBlank()) {
+                val value = when (field.valueType) {
+                    is CategoryField.Number, is CategoryField.Rate, is CategoryField.Percentage ->
+                        raw.toIntOrNull()?.let { CategoryValue.IntValue(it) }
+                    else -> CategoryValue.TextValue(raw)
+                }
+                value?.let { entries[key] = it }
+            }
+        }
+        if (entries.isNotEmpty()) CategoryValue.MapValue(entries) else null
+    }
+}
+
