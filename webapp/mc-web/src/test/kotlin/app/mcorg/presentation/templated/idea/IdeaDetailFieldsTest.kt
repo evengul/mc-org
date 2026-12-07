@@ -18,7 +18,7 @@ import kotlin.test.assertTrue
 /**
  * Covers MCO-309: the detail page renders `categoryData` against the category schema.
  * The interesting behaviour is what gets *skipped* — unknown keys and empty values —
- * and the map-valued fields (`specs`, `size`) that carry the detail. Production moved out of
+ * and the map-valued `specs` block that carries the detail. Production moved out of
  * category data entirely in MCO-412 — see IdeaProductionModesTest.
  */
 class IdeaDetailFieldsTest {
@@ -97,40 +97,6 @@ class IdeaDetailFieldsTest {
     }
 
     @Test
-    fun `a complete size renders as dimensions`() {
-        val html = render {
-            ideaDetailFields(
-                idea(
-                    categoryData = mapOf(
-                        "size" to CategoryValue.MapValue(
-                            mapOf(
-                                "x" to CategoryValue.IntValue(12),
-                                "y" to CategoryValue.IntValue(4),
-                                "z" to CategoryValue.IntValue(9),
-                            )
-                        )
-                    )
-                )
-            )
-        }
-
-        assertTrue(html.contains("12 × 4 × 9"))
-    }
-
-    @Test
-    fun `a partial size falls back to labelled pairs`() {
-        val html = render {
-            ideaDetailFields(
-                idea(categoryData = mapOf("size" to CategoryValue.MapValue(mapOf("x" to CategoryValue.IntValue(12)))))
-            )
-        }
-
-        assertFalse(html.contains("12 ×"))
-        assertTrue(html.contains("X dimension"))
-        assertTrue(html.contains("12"))
-    }
-
-    @Test
     fun `reference urls become links and non-urls stay text`() {
         val html = render {
             ideaDetailFields(
@@ -150,25 +116,6 @@ class IdeaDetailFieldsTest {
     }
 
     @Test
-    fun `booleans render as yes and no`() {
-        val html = render {
-            ideaDetailFields(
-                idea(
-                    categoryData = mapOf(
-                        "afkable" to CategoryValue.BooleanValue(true),
-                        "tileable" to CategoryValue.BooleanValue(false),
-                    )
-                )
-            )
-        }
-
-        assertTrue(html.contains("AFK-able"))
-        assertTrue(html.contains("Yes"))
-        assertTrue(html.contains("Tileable"))
-        assertTrue(html.contains("No"))
-    }
-
-    @Test
     fun `keys the schema no longer defines are skipped`() {
         val html = render {
             ideaDetailFields(
@@ -176,14 +123,28 @@ class IdeaDetailFieldsTest {
                     categoryData = mapOf(
                         // A pre-MCO-204 field, left behind in an older row's JSONB.
                         "witherSkeletonSkullsPerHour" to CategoryValue.IntValue(3),
+                        // The fields MCO-440 demoted, still in rows saved before it.
+                        "size" to CategoryValue.MapValue(
+                            mapOf(
+                                "x" to CategoryValue.IntValue(12),
+                                "y" to CategoryValue.IntValue(4),
+                                "z" to CategoryValue.IntValue(9),
+                            )
+                        ),
+                        "tileable" to CategoryValue.BooleanValue(true),
+                        "directional" to CategoryValue.BooleanValue(false),
                         "afkable" to CategoryValue.BooleanValue(true),
+                        "references" to CategoryValue.MultiSelectValue(setOf("https://youtu.be/abc")),
                     )
                 )
             )
         }
 
         assertFalse(html.contains("witherSkeletonSkullsPerHour"))
-        assertTrue(html.contains("AFK-able"))
+        listOf("Size", "12 × 4 × 9", "Tileable", "Directional", "AFK-able").forEach {
+            assertFalse(html.contains(it), "Rendered the demoted field '$it'")
+        }
+        assertTrue(html.contains("https://youtu.be/abc"))
     }
 
     @Test
@@ -208,21 +169,16 @@ class IdeaDetailFieldsTest {
         val html = render {
             ideaDetailFields(
                 idea(
+                    category = IdeaCategory.BUILD,
                     categoryData = mapOf(
-                        "afkable" to CategoryValue.BooleanValue(true),
-                        "size" to CategoryValue.MapValue(
-                            mapOf(
-                                "x" to CategoryValue.IntValue(1),
-                                "y" to CategoryValue.IntValue(2),
-                                "z" to CategoryValue.IntValue(3),
-                            )
-                        ),
+                        "materials" to CategoryValue.MultiSelectValue(setOf("Stone")),
+                        "buildStyle" to CategoryValue.TextValue("modern"),
                     )
                 )
             )
         }
 
-        // FARM declares size before afkable.
-        assertTrue(html.indexOf("Size") < html.indexOf("AFK-able"))
+        // BUILD declares build style before materials.
+        assertTrue(html.indexOf("Build style") in 0 until html.indexOf("Primary materials"))
     }
 }
