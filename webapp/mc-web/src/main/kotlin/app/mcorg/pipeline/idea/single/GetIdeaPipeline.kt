@@ -1,6 +1,8 @@
 package app.mcorg.pipeline.idea.single
 
 import app.mcorg.domain.model.idea.Comment
+import app.mcorg.domain.model.idea.IdeaProductionMode
+import app.mcorg.pipeline.Step
 import app.mcorg.pipeline.idea.commonsteps.GetIdeaProductionModesStep
 import app.mcorg.pipeline.Result
 import app.mcorg.pipeline.DatabaseSteps
@@ -20,21 +22,30 @@ data class GetCommentsInput(
     val userId: Int
 )
 
-suspend fun ApplicationCall.handleGetIdea() {
+/**
+ * [loadProductionModes] is a test seam: a production-mode read that fails is otherwise
+ * impossible to provoke through a real database, and that failure is the case MCO-420 is about.
+ */
+suspend fun ApplicationCall.handleGetIdea(
+    loadProductionModes: (Int) -> Step<Unit, AppFailure.DatabaseError, List<IdeaProductionMode>> =
+        ::GetIdeaProductionModesStep,
+) {
     val ideaId = this.getIdeaId()
     val user = this.getUser()
 
     handlePipeline(
-        onSuccess = { (idea, comments, materials) ->
-            val productionModes = GetIdeaProductionModesStep(idea.id).process(Unit).getOrNull().orEmpty()
-
+        onSuccess = { (idea, comments, materials, productionModes) ->
             respondHtml(ideaPage(user, idea, comments, materials, productionModes))
         }
     ) {
+        // What a design makes is read like the rest of the page, failure included. Most designs
+        // make nothing, so a swallowed failure would render as an empty section that reads as
+        // "your rates were never saved" (MCO-420).
         parallel(
             { GetIdeaStep.run(ideaId) },
             { GetIdeaCommentsStep.run(GetCommentsInput(ideaId, user.id)) },
             { GetIdeaMaterialsStep.run(ideaId) },
+            { loadProductionModes(ideaId).run(Unit) },
         )
     }
 }
