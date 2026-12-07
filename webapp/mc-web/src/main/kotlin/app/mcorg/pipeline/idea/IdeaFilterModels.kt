@@ -16,7 +16,7 @@ data class IdeaSearchFilters(
 
     /**
      * Only designs whose author is unknown (`?credit=unknown`, MCO-453), so the ones still
-     * waiting for a credit can be found. No control on the page sets it yet.
+     * waiting for a credit can be found. It is reached by address; the page has no control for it.
      */
     val unknownAuthorOnly: Boolean = false,
 

@@ -234,6 +234,25 @@ class GetIdeasIT : WithUser() {
     }
 
     @Test
+    fun `GET ideas with credit=unknown keeps the filter when the filter form searches (MCO-453)`() = testApplication {
+        createIdea("Piglin Bartering Farm", IdeaCategory.FARM, UNKNOWN_AUTHOR)
+
+        routing {
+            install(AuthPlugin)
+            route("/designs") {
+                get { call.handleGetIdeas() }
+            }
+        }
+
+        val filtered = client.get("/designs?credit=unknown") { addAuthCookie(this) }.bodyAsText()
+        val plain = client.get("/designs") { addAuthCookie(this) }.bodyAsText()
+
+        val form = Regex("""<form[^>]*id="idea-filter-form".*?</form>""", RegexOption.DOT_MATCHES_ALL)
+        assertContains(form.find(filtered)!!.value, """name="credit" value="unknown"""")
+        assertFalse(form.find(plain)!!.value.contains("""name="credit""""))
+    }
+
+    @Test
     fun `a card with an unknown author reads author unknown, never by Unknown (MCO-453)`() = testApplication {
         createIdea("Piglin Bartering Farm", IdeaCategory.FARM, UNKNOWN_AUTHOR)
 
