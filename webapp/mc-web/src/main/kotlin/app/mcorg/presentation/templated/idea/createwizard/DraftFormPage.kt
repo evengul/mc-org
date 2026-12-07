@@ -60,7 +60,7 @@ fun designFormPage(
     itemNames: Map<String, String>,
     errors: List<ValidationFailure> = emptyList(),
 ): String = pageShell(
-    pageTitle = form.data.name ?: "New design",
+    pageTitle = form.data.name?.let { "Edit $it" }?.takeIf { form.ideaId != null } ?: "New design",
     user = user,
 ) {
     val title = form.data.name ?: "New design"

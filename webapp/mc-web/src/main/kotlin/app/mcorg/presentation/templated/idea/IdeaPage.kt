@@ -7,11 +7,11 @@ import app.mcorg.presentation.templated.dsl.ghostButton
 import app.mcorg.presentation.templated.dsl.dangerButton
 import app.mcorg.presentation.templated.dsl.ButtonVariant
 import app.mcorg.presentation.templated.dsl.buttonClasses
+import app.mcorg.presentation.templated.dsl.linkButton
 import app.mcorg.domain.idea.SharingNeed
 import app.mcorg.domain.idea.sharingNeeds
 import app.mcorg.domain.model.idea.Comment
 import app.mcorg.domain.model.idea.Idea
-import app.mcorg.domain.model.idea.IdeaVisibility
 import app.mcorg.domain.model.idea.IdeaProductionMode
 import app.mcorg.domain.model.user.TokenProfile
 import app.mcorg.pipeline.idea.single.IdeaMaterial
@@ -94,7 +94,7 @@ private fun FlowContent.ideaDetailHeader(user: TokenProfile, idea: Idea, needs: 
                 {
                 // A plain link, with no confirm: editing changes nothing until Save, and the design
                 // stays visible to everyone throughout (MCO-640).
-                a(href = Link.Ideas.single(idea.id) + "/edit", classes = buttonClasses(ButtonVariant.GHOST, small = true)) {
+                linkButton(ButtonVariant.GHOST, href = Link.Ideas.single(idea.id) + "/edit", small = true) {
                     +"Edit"
                 }
                 // Only the creator may delete (IdeaOwnerPlugin); a superadmin may edit
@@ -117,10 +117,9 @@ private fun FlowContent.ideaDetailHeader(user: TokenProfile, idea: Idea, needs: 
             },
         )
 
+        // No Private badge here: whether the design is shared is the visibility control's to say,
+        // and Share / Make private swap only that control — a badge beside it went stale (MCO-640).
         div("idea-detail__badges") {
-            if (idea.visibility == IdeaVisibility.PRIVATE) {
-                span("badge badge--status") { +"Private" }
-            }
             span("badge") { +idea.category.label() }
             // Unanswered is no badge, rather than a default nobody chose (MCO-447, MCO-640).
             idea.difficulty?.let { span("badge") { +it.toPrettyEnumName() } }

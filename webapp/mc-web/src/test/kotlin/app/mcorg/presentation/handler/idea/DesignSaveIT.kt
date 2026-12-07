@@ -280,6 +280,9 @@ class DesignSaveIT : WithUser() {
         val page = client.get("/designs/$ideaId") { addAuthCookie(this, owner) }.bodyAsText()
         assertContains(page, "hx-patch=\"/designs/$ideaId/public\"")
         assertFalse(page.contains("Needs:"))
+        // Share swaps only the control, so the page states privacy there and nowhere else: a
+        // "Private" badge beside it stayed after sharing (MCO-640 UX review).
+        assertFalse(page.contains("badge--status"), "no second privacy state outside the control")
 
         val shared = client.patch("/designs/$ideaId/public") { addAuthCookie(this, owner); htmx() }
         assertEquals(HttpStatusCode.OK, shared.status)

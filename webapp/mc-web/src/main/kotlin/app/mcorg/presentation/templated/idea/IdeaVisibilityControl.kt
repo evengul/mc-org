@@ -63,13 +63,13 @@ private fun DIV.visibilityContent(idea: Idea, user: TokenProfile, needs: List<Sh
         }
 
         !user.isIdeaCreator -> span("idea-visibility__state") {
-            +"Private — you don't have permission to share with the community"
+            +"Private · you don't have permission to share with the community"
         }
 
         // "Private · Needs: a material list, a version range" — what is missing, in place of a
         // Share button that would refuse.
         needs.isNotEmpty() -> {
-            span("idea-visibility__state") { +"Private" }
+            span("idea-visibility__state") { +"Private · " }
             span("idea-visibility__needs") { +needs.needsSentence() }
         }
 
