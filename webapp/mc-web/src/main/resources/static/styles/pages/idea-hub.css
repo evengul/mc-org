@@ -169,6 +169,11 @@
     flex: 0 0 auto;
 }
 
+/* World shares (MCO-774): its own line under the name, wrapping anywhere. */
+.design-row__vis--worlds {
+    overflow-wrap: anywhere;
+}
+
 .design-row__makes {
     display: flex;
     align-items: baseline;

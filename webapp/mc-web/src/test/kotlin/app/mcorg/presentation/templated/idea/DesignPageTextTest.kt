@@ -26,6 +26,15 @@ class DesignPageTextTest {
         assertEquals("Worlds you run.", importHintText(MinecraftVersionRange.Unbounded))
     }
 
+    /** MCO-774: a reader of a world-shared design is offered only the worlds it is shared with. */
+    @Test
+    fun `the import hint says when the list is narrowed to the worlds a design is shared with`() {
+        assertEquals(
+            "Worlds it is shared with that you run, on 1.21 or later.",
+            importHintText(MinecraftVersionRange.LowerBounded(v("1.21")), limitedToShares = true),
+        )
+    }
+
     @Test
     fun `the delete sentence counts what goes and leaves out zeros`() {
         assertEquals(

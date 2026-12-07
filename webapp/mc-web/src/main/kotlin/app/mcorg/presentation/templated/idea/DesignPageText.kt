@@ -24,13 +24,17 @@ internal fun worksInText(range: MinecraftVersionRange?): String = when (range) {
 }
 
 /** The hint under the world select: which worlds it lists, and why. */
-internal fun importHintText(range: MinecraftVersionRange?): String = when (range) {
-    null, is MinecraftVersionRange.Unbounded -> "Worlds you run."
-    is MinecraftVersionRange.LowerBounded -> "Worlds you run, on ${range.from.short()} or later."
-    is MinecraftVersionRange.UpperBounded -> "Worlds you run, on ${range.to.short()} or earlier."
-    is MinecraftVersionRange.Bounded ->
-        if (range.from == range.to) "Worlds you run, on ${range.from.short()}."
-        else "Worlds you run, on ${range.from.short()} to ${range.to.short()}."
+internal fun importHintText(range: MinecraftVersionRange?, limitedToShares: Boolean = false): String {
+    // A design shared with a world, read by someone else, goes only into those worlds (MCO-774).
+    val worlds = if (limitedToShares) "Worlds it is shared with that you run" else "Worlds you run"
+    return when (range) {
+        null, is MinecraftVersionRange.Unbounded -> "$worlds."
+        is MinecraftVersionRange.LowerBounded -> "$worlds, on ${range.from.short()} or later."
+        is MinecraftVersionRange.UpperBounded -> "$worlds, on ${range.to.short()} or earlier."
+        is MinecraftVersionRange.Bounded ->
+            if (range.from == range.to) "$worlds, on ${range.from.short()}."
+            else "$worlds, on ${range.from.short()} to ${range.to.short()}."
+    }
 }
 
 private fun count(n: Int, one: String, many: String = one + "s") = "$n ${if (n == 1) one else many}"

@@ -151,7 +151,7 @@ private fun FlowContent.designImport(idea: Idea, worlds: List<ImportWorld>, runs
         if (worlds.isEmpty()) {
             p("design-import__none") {
                 +if (runsAnyWorld && limitedToShares) {
-                    "It goes only into a world it is shared with, which you run, on a version it works in. None of yours is one."
+                    "It can go into a world it is shared with, if you run that world and it is on a version this works in. None of yours is."
                 } else if (runsAnyWorld) {
                     "None of the worlds you run is on a version it works in, ${worksInText(idea.worksInVersionRange).replaceFirstChar(Char::lowercase)}."
                 } else {
@@ -180,7 +180,7 @@ private fun FlowContent.designImport(idea: Idea, worlds: List<ImportWorld>, runs
                 type = ButtonType.submit
                 +"Review import"
             }
-            p("form-help-text") { +importHintText(idea.worksInVersionRange) }
+            p("form-help-text") { +importHintText(idea.worksInVersionRange, limitedToShares) }
         }
     }
 }
@@ -261,7 +261,7 @@ private fun SharingState.sharedWorldNames(): List<String> = worlds.filter { it.s
 
 /** The facts row's one word or phrase: everyone, the worlds it is shared with, or nobody. */
 internal fun visibilityText(idea: Idea, sharedWith: List<String>): String = when {
-    idea.visibility == IdeaVisibility.PUBLIC -> "Shared"
+    idea.visibility == IdeaVisibility.PUBLIC -> "Shared with the community"
     sharedWith.isNotEmpty() -> "Shared with ${sharedWith.joinToString(", ")}"
     else -> "Private"
 }
@@ -330,7 +330,7 @@ private fun SECTION.communitySharing(idea: Idea, user: TokenProfile, needs: List
 private fun SECTION.worldSharing(idea: Idea, worlds: List<WorldShare>) {
     div("design-sharing__worlds") {
         id = "design-world-shares"
-        h3("design-sharing__subheading") { +"Your worlds" }
+        sectionHeading("Your worlds", level = 3)
         if (worlds.isEmpty()) {
             p("design-sharing__note") { +"Join or create a world to share this design with the people you play with." }
             return@div

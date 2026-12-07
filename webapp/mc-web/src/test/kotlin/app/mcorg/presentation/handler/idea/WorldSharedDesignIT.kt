@@ -182,7 +182,7 @@ class WorldSharedDesignIT : WithUser() {
     fun `its creator's own shelf says which worlds it is shared with`() = testApplication {
         val body = app().get("/designs") { addAuthCookie(this, owner) }.bodyAsText()
 
-        assertContains(body, "Shared with Shared $tag")
+        assertContains(body, "design-row__vis--worlds\">Shared with Shared $tag")
         assertFalse(body.contains("Shared with your worlds"), "the creator's own design on the worlds shelf")
     }
 
@@ -283,6 +283,7 @@ class WorldSharedDesignIT : WithUser() {
 
         assertContains(body, "value=\"$shared\"")
         assertFalse(body.contains("value=\"$theirs\""), "a world the import would refuse is offered")
+        assertContains(body, "Worlds it is shared with that you run")
     }
 
     @Test

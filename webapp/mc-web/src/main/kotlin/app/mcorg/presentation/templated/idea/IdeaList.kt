@@ -122,14 +122,17 @@ private fun FlowContent.designRow(design: DesignSummary, madeItem: DesignOutput?
     a(href = Link.Ideas.single(design.id), classes = "design-row") {
         span("design-row__head") {
             span("design-row__name") { +design.name }
-            // Who else can see a design that is not public: nobody ("Private", on the owner's own
-            // shelf), or the worlds it is shared with (MCO-774) — all of them for its owner, the
-            // reader's own for anyone else. Muted text, not a badge (MCO-659 rule 2).
-            if (design.visibility == IdeaVisibility.PRIVATE) {
-                span("design-row__vis") {
-                    +if (design.sharedWith.isEmpty()) "Private" else "Shared with ${design.sharedWith.joinToString(", ")}"
-                }
+            // Only the owner is ever shown an unshared private design (MCO-291), so this says which
+            // of theirs nobody else can see. Muted text, not a badge (MCO-659 rule 2).
+            if (design.visibility == IdeaVisibility.PRIVATE && design.sharedWith.isEmpty()) {
+                span("design-row__vis") { +"Private" }
             }
+        }
+        // The worlds it is shared with (MCO-774): all of them for its owner, the reader's own for
+        // anyone else. A line of its own, since world names have no length limit and beside the
+        // name they squeeze it to a sliver on a phone.
+        if (design.visibility == IdeaVisibility.PRIVATE && design.sharedWith.isNotEmpty()) {
+            span("design-row__vis design-row__vis--worlds") { +"Shared with ${design.sharedWith.joinToString(", ")}" }
         }
         span("design-row__meta") {
             // A version range or a credit nobody has given yet is left out, not guessed (MCO-640).
