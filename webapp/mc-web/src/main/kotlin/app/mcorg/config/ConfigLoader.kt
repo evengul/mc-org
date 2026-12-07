@@ -4,6 +4,7 @@ import app.mcorg.domain.Env
 import app.mcorg.domain.Local
 import app.mcorg.domain.Production
 import app.mcorg.domain.Test
+import app.mcorg.logging.redacted
 import app.mcorg.pipeline.Result
 import app.mcorg.storage.FileStorageConfig
 
@@ -70,7 +71,21 @@ data class Config(
     val forceReingest: String?,
     val ingestVersions: String?,
     val fileStorage: FileStorageConfig,
-)
+) {
+    // Seven of these are secrets (mc-web/CLAUDE.md → Secret-bearing types). A test failure message
+    // that interpolates a ConfigLoad would otherwise print them all.
+    override fun toString(): String =
+        "Config(dbUrl=$dbUrl, dbUsername=$dbUsername, dbPassword=${redacted(dbPassword)}, env=$env, " +
+            "port=$port, microsoftClientId=$microsoftClientId, " +
+            "microsoftClientSecret=${redacted(microsoftClientSecret)}, skipMicrosoftSignIn=$skipMicrosoftSignIn, " +
+            "jwtSecret=${redacted(jwtSecret)}, appHost=$appHost, microsoftLoginBaseUrl=$microsoftLoginBaseUrl, " +
+            "xboxAuthBaseUrl=$xboxAuthBaseUrl, xstsAuthBaseUrl=$xstsAuthBaseUrl, " +
+            "minecraftBaseUrl=$minecraftBaseUrl, launcherMetaBaseUrl=$launcherMetaBaseUrl, demoUser=$demoUser, " +
+            "previewPassword=${redacted(previewPassword)}, webhookAdminSecret=${redacted(webhookAdminSecret)}, " +
+            "edgeOriginSecret=${redacted(edgeOriginSecret)}, seamDiscordUrl=$seamDiscordUrl, " +
+            "webhookSharedSecret=${redacted(webhookSharedSecret)}, forceReingest=$forceReingest, " +
+            "ingestVersions=$ingestVersions, fileStorage=$fileStorage)"
+}
 
 /**
  * The outcome of reading the environment: a best-effort [Config] plus whatever was wrong with it.
