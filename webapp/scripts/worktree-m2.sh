@@ -100,7 +100,7 @@ setup_worktree() {
 
   # Point Maven at it, and shorten the Kotlin daemon's idle life. maven.config is
   # read for any `mvn` whose project root is webapp/, which every documented
-  # command uses. NOTE: Maven 3.8 feeds this file straight to the CLI parser — a
+  # command uses. NOTE: Maven 3.8 fed this file straight to the CLI parser — a
   # `#` comment line makes it exit 1, so this file holds nothing but the flags.
   #
   # kotlin.daemon.options only works as a system property (a pom <properties>

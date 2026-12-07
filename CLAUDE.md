@@ -57,6 +57,29 @@ Module-scoped builds:
 cd webapp && mvn compile -pl mc-engine   # Single module
 ```
 
+### Maven 3.9
+
+**The build needs Maven 3.9 or newer.** exec-maven-plugin 3.7+ requires it, and `run.sh`,
+the ingest and `cost-diagnostics` all go through `exec:java`. `webapp/pom.xml` enforces it
+(`maven-enforcer-plugin`, `require-maven-3.9`) on every lifecycle build, so an older Maven
+fails `compile`/`test`/`install` with a message naming this section. A bare `mvn exec:java`
+skips the lifecycle and gets the plugin's own "requires Maven version 3.9.0" instead.
+
+Ubuntu's apt Maven is 3.8.7, so the WSL box installs it by hand, into `~/.local` (which is
+ahead of `/usr/bin` on `PATH`):
+
+```bash
+v=3.9.16 && u=https://repo1.maven.org/maven2/org/apache/maven/apache-maven/$v/apache-maven-$v-bin.tar.gz \
+  && curl -fsSL "$u" -o /tmp/maven.tgz \
+  && echo "$(curl -fsSL "$u.sha512" | cut -c1-128)  /tmp/maven.tgz" | sha512sum -c - \
+  && mkdir -p ~/.local/opt ~/.local/bin && tar -xzf /tmp/maven.tgz -C ~/.local/opt \
+  && ln -sfn ~/.local/opt/apache-maven-$v/bin/mvn ~/.local/bin/mvn && hash -r && mvn -v
+```
+
+CI uses the runner image's Maven (3.9+), and `cloud-setup.sh` installs 3.9 into `/opt/maven39`
+when the cloud image's own is older. *(Maven 3.8.7 was enough until exec-maven-plugin 3.8.0
+arrived in the Dependabot group of #568.)*
+
 ### Running Tests
 
 **Use `webapp/scripts/test.sh`. Do NOT reach for bare `mvn test`** — it runs the unit

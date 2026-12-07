@@ -171,6 +171,35 @@
                     </dependency>
                 </dependencies>
             </plugin>
+            <!--
+              Maven 3.9 is the floor because exec-maven-plugin 3.7+ requires it (run.sh, the
+              ingest and the cost-diagnostics CLI all go through exec:java). Ubuntu's apt ships
+              3.8.7, which fails on the first exec:java with a bare "requires Maven version
+              3.9.0"; this turns the same mismatch into a clear message on any lifecycle build
+              (compile, test, install). A bare `mvn exec:java` skips the lifecycle, so there the
+              plugin's own prerequisite check is the guard. No upper bound: CI's runner Maven moves.
+            -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-enforcer-plugin</artifactId>
+                <version>3.7.0</version>
+                <executions>
+                    <execution>
+                        <id>require-maven-3.9</id>
+                        <goals>
+                            <goal>enforce</goal>
+                        </goals>
+                        <configuration>
+                            <rules>
+                                <requireMavenVersion>
+                                    <version>[3.9.0,)</version>
+                                    <message>Seam needs Maven 3.9+ (exec-maven-plugin 3.7+ requires it; Ubuntu's apt Maven is 3.8.7). See "Maven 3.9" in CLAUDE.md for the install.</message>
+                                </requireMavenVersion>
+                            </rules>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
             <plugin>
                 <groupId>org.codehaus.mojo</groupId>
                 <artifactId>exec-maven-plugin</artifactId>
