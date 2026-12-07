@@ -21,6 +21,16 @@ class ItemQuantityTest {
     }
 
     @Test
+    fun `prose spells the units out, singular and plural`() {
+        assertEquals("172 shulker boxes", Quantity(296_800, 64).rounded().toProse())
+        assertEquals("1 shulker box", Quantity(1_700, 64).rounded().toProse())
+        assertEquals("21 stacks", Quantity(1_281, 64).rounded().toProse())
+        assertEquals("1 stack", Quantity(64, 64).rounded().toProse())
+        assertEquals("57", Quantity(57, 64).rounded().toProse())
+        assertEquals("1,234", Quantity(1_234, 1).rounded().toProse())
+    }
+
+    @Test
     fun `below one stack the exact count shows`() {
         assertEquals("57", rounded(57, 64))
         assertEquals("0", rounded(0, 64))

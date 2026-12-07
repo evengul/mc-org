@@ -244,7 +244,7 @@ class NextUpPickTest {
         assertEquals("Task 1", first.task.name)
         assertTrue(first.isFirst)
         assertEquals("Sand", first.gatherAfter?.item?.name)
-        assertEquals("The first open task. Gathering comes after it, starting with 11 sb of Sand.", NextUpPick.reasonFor(first, "11 sb of Sand"))
+        assertEquals("The first open task. Gathering comes after it, starting with 11 shulker boxes of Sand.", NextUpPick.reasonFor(first, "11 shulker boxes of Sand"))
     }
 
     @Test
