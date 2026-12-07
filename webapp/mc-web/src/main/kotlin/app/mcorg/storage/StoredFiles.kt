@@ -105,16 +105,8 @@ class StoreFileStep(
 ) : Step<ByteArray, AppFailure, StoredFile> {
 
     override suspend fun process(input: ByteArray): Result<AppFailure, StoredFile> {
-        if (input.isEmpty()) {
-            return Result.failure(AppFailure.customValidationError(field, "The file is empty."))
-        }
-        if (input.size > kind.maxBytes) {
-            return Result.failure(
-                AppFailure.customValidationError(field, "That file is too large. The limit is ${kind.maxBytes / (1024 * 1024)} MB.")
-            )
-        }
-        val contentType = kind.detect(input)
-            ?: return Result.failure(AppFailure.customValidationError(field, kind.wrongTypeMessage()))
+        kind.refusalFor(input, field)?.let { return Result.failure(it) }
+        val contentType = kind.detect(input) ?: error("refusalFor admits only bytes detect() recognises")
 
         val file = StoredFile(
             id = UUID.randomUUID(),
@@ -164,11 +156,25 @@ class StoreFileStep(
             },
         )
 
-        fun FileKind.wrongTypeMessage(): String = when (this) {
-            FileKind.IMAGE -> "That file is not an image Seam can show. Use PNG, JPEG or WebP."
-            FileKind.LITEMATIC -> "That file is not a Litematica schematic."
-        }
     }
+}
+
+/**
+ * Why an upload of this kind is refused, or null when it is acceptable: empty, over [FileKind.maxBytes],
+ * or bytes that are not this kind. [StoreFileStep] applies it; a caller that transforms the bytes
+ * before storing them (design images are scaled first, MCO-645) applies it to the original, so the
+ * check is the same one either way.
+ */
+fun FileKind.refusalFor(bytes: ByteArray, field: String): AppFailure? = when {
+    bytes.isEmpty() -> AppFailure.customValidationError(field, "The file is empty.")
+    bytes.size > maxBytes -> AppFailure.customValidationError(field, "That file is too large. The limit is ${maxBytes / (1024 * 1024)} MB.")
+    detect(bytes) == null -> AppFailure.customValidationError(field, wrongTypeMessage())
+    else -> null
+}
+
+private fun FileKind.wrongTypeMessage(): String = when (this) {
+    FileKind.IMAGE -> "That file is not an image Seam can show. Use PNG, JPEG or WebP."
+    FileKind.LITEMATIC -> "That file is not a Litematica schematic."
 }
 
 /** The row for a file, or [AppFailure.DatabaseError.NotFound]. */

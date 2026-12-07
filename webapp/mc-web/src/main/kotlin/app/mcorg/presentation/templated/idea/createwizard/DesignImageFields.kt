@@ -1,0 +1,185 @@
+package app.mcorg.presentation.templated.idea.createwizard
+
+import app.mcorg.pipeline.idea.images.DESIGN_IMAGE_FIELD
+import app.mcorg.pipeline.idea.images.DesignImage
+import app.mcorg.pipeline.idea.images.MAX_DESIGN_IMAGES
+import app.mcorg.presentation.hxPost
+import app.mcorg.presentation.hxSwap
+import app.mcorg.presentation.hxTarget
+import app.mcorg.presentation.hxTrigger
+import app.mcorg.presentation.templated.dsl.ButtonVariant
+import app.mcorg.presentation.templated.dsl.buttonClasses
+import app.mcorg.presentation.templated.dsl.fieldError
+import app.mcorg.presentation.templated.dsl.ghostButton
+import app.mcorg.presentation.templated.dsl.secondaryButton
+import kotlinx.html.ButtonType
+import kotlinx.html.FlowContent
+import kotlinx.html.InputType
+import kotlinx.html.div
+import kotlinx.html.hr
+import kotlinx.html.id
+import kotlinx.html.img
+import kotlinx.html.input
+import kotlinx.html.label
+import kotlinx.html.li
+import kotlinx.html.p
+import kotlinx.html.span
+import kotlinx.html.stream.createHTML
+import kotlinx.html.ul
+
+const val DESIGN_IMAGES_ID = "design-images"
+
+/** The submit button's name and value that ask the save to come back to the image field. */
+const val SAVE_THEN_PARAM = "then"
+const val SAVE_THEN_IMAGES = "images"
+
+/**
+ * The Image field, first under "About it" (board F7), and the gallery under it (MCO-645).
+ *
+ * Every change here takes effect at once, through its own route, rather than with the form's Save:
+ * an upload has to be stored to be shown, and a design that does not exist yet has nowhere to put
+ * it, so a new design says images come after its first Save.
+ *
+ * Signed URLs: the caller has already passed the edit route's owner check, so the viewer is the
+ * design's editor. A reported image is not shown even to them (MCO-780).
+ *
+ * The inputs sit inside the design's `<form>` and post multipart straight from themselves, never
+ * from a nested form, which would close the outer one early (see `draftItemRequirementFields`).
+ */
+fun FlowContent.designImageFields(ideaId: Int?, images: List<DesignImage>) {
+    div("design-images") {
+        id = DESIGN_IMAGES_ID
+        designImagesContent(ideaId, images)
+    }
+}
+
+/** The fields alone, for the image routes to answer with. */
+fun designImageFieldsHtml(ideaId: Int, images: List<DesignImage>): String =
+    createHTML().div("design-images") {
+        id = DESIGN_IMAGES_ID
+        designImagesContent(ideaId, images)
+    }
+
+private fun FlowContent.designImagesContent(ideaId: Int?, images: List<DesignImage>) {
+    if (ideaId == null) {
+        div("form-group") {
+            span("form-label") { +"Image" }
+            // Saves the whole form and comes straight back here (owner, 2026-12-07), rather than
+            // Save, then Edit, then find the field again. A save that is refused stays on the form
+            // like any other.
+            secondaryButton(classes = "design-images__save-first") {
+                type = ButtonType.submit
+                name = SAVE_THEN_PARAM
+                value = SAVE_THEN_IMAGES
+                +"Save and add images"
+            }
+            p("form-help-text") { +"An image is stored with the design, so it is saved first, then opened here again." }
+        }
+        return
+    }
+    headpieceField(ideaId, images.firstOrNull())
+    if (images.isNotEmpty()) galleryField(ideaId, images.drop(1), atCap = images.size >= MAX_DESIGN_IMAGES)
+}
+
+private fun FlowContent.headpieceField(ideaId: Int, headpiece: DesignImage?) {
+    div("form-group") {
+        span("form-label") { +"Image" }
+        if (headpiece == null) {
+            uploadButton(ideaId, "Add an image")
+        } else {
+            val url = headpiece.pageUrl()
+            if (url == null) {
+                hiddenNote()
+            } else {
+                img(classes = "design-images__headpiece") {
+                    src = url
+                    alt = "The design's image"
+                    attributes["width"] = headpiece.pageWidth.toString()
+                    attributes["height"] = headpiece.pageHeight.toString()
+                }
+            }
+            div("design-images__actions") {
+                uploadButton(ideaId, "Replace", replacing = headpiece.id)
+                imageAction(ideaId, headpiece.id, "remove", "Remove")
+            }
+        }
+        p("form-help-text") { +"Shown on the card and at the top of the design's page." }
+        fieldError(DESIGN_IMAGE_FIELD)
+    }
+}
+
+private fun FlowContent.galleryField(ideaId: Int, gallery: List<DesignImage>, atCap: Boolean) {
+    hr("design-images__rule")
+    div("form-group") {
+        span("form-label") { +"More images" }
+        if (gallery.isNotEmpty()) {
+            ul("design-images__gallery") {
+                gallery.forEachIndexed { i, image ->
+                    li("design-images__item") {
+                        val url = image.cardUrl()
+                        if (url == null) {
+                            span("design-images__thumb design-images__thumb--hidden") { +"Hidden" }
+                        } else {
+                            img(classes = "design-images__thumb") {
+                                src = url
+                                alt = "Image ${i + 2}"
+                                attributes["width"] = "88"
+                                attributes["height"] = "88"
+                            }
+                        }
+                        div("design-images__actions") {
+                            // Positions in the whole order: the headpiece is 0, this image is i + 1.
+                            imageAction(ideaId, image.id, "place?index=0", "Use as headpiece")
+                            if (i > 0) imageAction(ideaId, image.id, "place?index=$i", "Earlier")
+                            if (i < gallery.lastIndex) imageAction(ideaId, image.id, "place?index=${i + 2}", "Later")
+                            imageAction(ideaId, image.id, "remove", "Remove")
+                        }
+                    }
+                }
+            }
+        }
+        if (!atCap) uploadButton(ideaId, "Add another image")
+        p("form-help-text") {
+            +"A nether side, the inside, a redstone layer. Up to $MAX_DESIGN_IMAGES images in all."
+        }
+    }
+}
+
+/**
+ * In place of an image someone reported (MCO-780). The owner can still remove or replace it; only
+ * the operator can bring it back.
+ */
+private fun FlowContent.hiddenNote() {
+    p("design-images__hidden") { +"Someone reported this image, so it is hidden until it is reviewed. You can replace or remove it." }
+}
+
+/**
+ * A file input drawn as a button: the label is what is seen and clicked, the input inside it is
+ * what is focused and what posts. Choosing a file sends it.
+ */
+private fun FlowContent.uploadButton(ideaId: Int, text: String, replacing: Int? = null) {
+    label(buttonClasses(ButtonVariant.SECONDARY, classes = "design-images__upload")) {
+        input(type = InputType.file, classes = "visually-hidden") {
+            name = DESIGN_IMAGE_FIELD
+            accept = "image/png,image/jpeg,image/webp"
+            hxPost("/designs/$ideaId/images" + (replacing?.let { "?replace=$it" } ?: ""))
+            attributes["hx-encoding"] = "multipart/form-data"
+            hxTrigger("change")
+            hxTarget("#$DESIGN_IMAGES_ID")
+            hxSwap("outerHTML")
+            // Emptied once sent, so choosing the same file again still fires a change.
+            attributes["hx-on::after:request"] = "this.value = ''"
+        }
+        +text
+    }
+}
+
+private fun FlowContent.imageAction(ideaId: Int, imageId: Int, path: String, text: String) {
+    ghostButton {
+        type = ButtonType.button
+        hxPost("/designs/$ideaId/images/$imageId/$path")
+        hxTarget("#$DESIGN_IMAGES_ID")
+        hxSwap("outerHTML")
+        +text
+    }
+}

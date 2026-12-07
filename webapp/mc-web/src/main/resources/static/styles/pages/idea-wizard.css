@@ -6,74 +6,233 @@
    SINGLE-PAGE CREATE FORM (MCO-310)
    ========================================================================== */
 
-.idea-form-head {
-    margin-top: var(--space-5);
-    margin-bottom: var(--space-5);
-}
-
-
-.idea-form__subtitle {
-    font-family: var(--font-body);
-    font-size: var(--text-sm);
-    color: var(--text-muted);
-    max-width: 60ch;
-    margin: 0;
-}
-
-/* The only fields visible before any disclosure is opened. */
-.idea-form__required {
+/* The form is one column of fields, then three disclosures set off by rules, then Save (board F1).
+   No boxes: only the import review and the drop zone are drawn with an edge. */
+.idea-form {
     display: flex;
     flex-direction: column;
     gap: var(--space-5);
-    background: var(--bg-surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    padding: var(--space-5);
+    max-width: 640px;
 }
 
-.idea-form__required > div {
+.idea-form .form-group {
     display: flex;
     flex-direction: column;
+    gap: 6px;
 }
 
-/* --- Optional sections --- */
+.idea-form .form-label {
+    color: var(--text-primary);
+    margin-bottom: 0;
+}
 
-.idea-form__section {
-    background: var(--bg-surface);
+/* --- Category: radios drawn as buttons with --radius, never pills --- */
+
+.design-category {
+    border: 0;
+    padding: 0;
+    margin: 0;
+    min-width: 0;
+}
+
+.design-category__options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
+.design-category__option {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 var(--space-3);
     border: 1px solid var(--border);
     border-radius: var(--radius);
-    margin-top: var(--space-4);
+    background: var(--bg-surface);
+    font-family: var(--font-ui);
+    font-size: var(--text-sm);
+    color: var(--text-primary);
+    cursor: pointer;
+}
+
+.design-category__option input {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    margin: 0;
+    cursor: pointer;
+}
+
+.design-category__option:has(input:checked) {
+    border-color: var(--text-primary);
+    background: var(--bg-raised);
+    font-weight: 600;
+}
+
+.design-category__option:has(input:focus-visible) {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+/* --- Materials (boards F1, F2) --- */
+
+.material-drop {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-2);
+    padding: 20px var(--space-4);
+    border: 1px dashed var(--border-strong);
+    border-radius: var(--radius);
+    background: var(--bg-surface);
+    text-align: center;
+}
+
+/* The input is the zone: a file dropped anywhere on it lands in the input natively. */
+.material-drop__input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: pointer;
+}
+
+.material-drop:has(.material-drop__input:focus-visible) {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+.material-drop__title {
+    font-family: var(--font-ui);
+    font-size: var(--text-sm);
+    font-weight: 600;
+}
+
+.material-drop__hint {
+    font-size: var(--text-xs);
+    color: var(--text-muted);
+}
+
+.material-drop__choose,
+.material-drop__again {
+    pointer-events: none;
+}
+
+.material-drop__again,
+.material-by-hand__more {
+    display: none;
+}
+
+/* Once there are rows the zone shrinks to its button, and the list folds behind the summary. */
+.design-materials:has(#draft-item-list li) .material-drop {
+    align-items: flex-start;
+    padding: 0;
+    border: 0;
+    background: none;
+}
+
+.design-materials:has(#draft-item-list li) .material-drop__title,
+.design-materials:has(#draft-item-list li) .material-drop__hint,
+.design-materials:has(#draft-item-list li) .material-drop__choose,
+.design-materials:has(#draft-item-list li) .material-by-hand__empty {
+    display: none;
+}
+
+.design-materials:has(#draft-item-list li) .material-drop__again,
+.design-materials:has(#draft-item-list li) .material-by-hand__more {
+    display: inline-flex;
+}
+
+.design-materials:has(#draft-item-list li):not(.design-materials--open) #draft-item-list {
+    display: none;
+}
+
+.material-actions {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+.material-by-hand__open {
+    align-self: flex-start;
+}
+
+.design-materials:has(#draft-item-list li) .material-actions {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+}
+
+.materials-summary:empty {
+    display: none;
+}
+
+.materials-summary {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    padding-top: var(--space-4);
+    border-top: 1px solid var(--border);
+}
+
+.materials-summary__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+}
+
+.materials-summary__count {
+    font-family: var(--font-ui);
+    font-size: var(--text-sm);
+    font-weight: 600;
+}
+
+.materials-summary__most {
+    font-size: var(--text-xs);
+    color: var(--text-muted);
+}
+
+/* --- Disclosures: set off by rules, not boxed (board F1) --- */
+
+.idea-form__section {
+    border-top: 1px solid var(--border);
 }
 
 .idea-form__section-summary {
     display: flex;
     flex-direction: column;
+    justify-content: center;
     gap: var(--space-1);
-    padding: var(--space-4) var(--space-5);
+    min-height: 56px;
+    padding: var(--space-3) var(--space-6) var(--space-3) 0;
     cursor: pointer;
     list-style: none;
     position: relative;
 }
 
-/* Replace the default triangle with a rotating chevron of our own. */
 .idea-form__section-summary::-webkit-details-marker {
     display: none;
 }
 
 .idea-form__section-summary::after {
-    content: "›";
+    content: "";
     position: absolute;
-    right: var(--space-5);
+    right: 4px;
     top: 50%;
-    transform: translateY(-50%);
-    font-family: var(--font-ui);
-    font-size: var(--text-base);
-    color: var(--text-muted);
+    width: 8px;
+    height: 8px;
+    border-right: 2px solid var(--text-muted);
+    border-bottom: 2px solid var(--text-muted);
+    transform: translateY(-75%) rotate(45deg);
     transition: transform var(--transition-base);
 }
 
 .idea-form__section[open] .idea-form__section-summary::after {
-    transform: translateY(-50%) rotate(90deg);
+    transform: translateY(-25%) rotate(-135deg);
 }
 
 .idea-form__section-summary:hover .idea-form__section-title {
@@ -93,21 +252,90 @@
     font-family: var(--font-body);
     font-size: var(--text-sm);
     color: var(--text-muted);
-    padding-right: var(--space-5);
 }
 
 .idea-form__section-body {
     display: flex;
     flex-direction: column;
-    gap: var(--space-5);
-    padding: 0 var(--space-5) var(--space-5);
-    border-top: 1px solid var(--border);
-    padding-top: var(--space-5);
+    gap: var(--space-4);
+    padding: 0 0 var(--space-4);
 }
 
 .idea-form__section-body > div {
     display: flex;
     flex-direction: column;
+}
+
+.idea-form__rule {
+    border: 0;
+    border-top: 1px solid var(--border);
+    margin: 0;
+    width: 100%;
+}
+
+/* --- Images, first under About it (board F7) --- */
+
+.design-images {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+}
+
+.design-images__headpiece {
+    display: block;
+    width: 100%;
+    height: 180px;
+    object-fit: cover;
+    border-radius: var(--radius);
+    background: var(--bg-raised);
+}
+
+.design-images__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.design-images__upload {
+    position: relative;
+    align-self: flex-start;
+    cursor: pointer;
+}
+
+.design-images__upload:has(input:focus-visible) {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+.design-images__rule {
+    border: 0;
+    border-top: 1px solid var(--border);
+    margin: 0;
+}
+
+.design-images__gallery {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+.design-images__item {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-3);
+}
+
+.design-images__thumb {
+    flex: 0 0 88px;
+    width: 88px;
+    height: 88px;
+    object-fit: cover;
+    border-radius: var(--radius);
+    background: var(--bg-raised);
 }
 
 /* Struct sub-fields (X / Y / Z) on one line — one measurement, not three questions. */
@@ -128,9 +356,20 @@
 
 .idea-form__actions {
     display: flex;
-    gap: var(--space-3);
-    align-items: center;
-    margin-top: var(--space-5);
+    flex-direction: column;
+    gap: var(--space-2);
+    padding-top: var(--space-4);
+    border-top: 1px solid var(--border);
+}
+
+.idea-form__save {
+    align-self: stretch;
+}
+
+@media (min-width: 768px) {
+    .idea-form__save {
+        align-self: flex-start;
+    }
 }
 
 /* Field stack inside the form */
@@ -488,10 +727,62 @@
     min-width: 0;
 }
 
-.production-mode__add .production-item-rate {
-    /* Wide enough for the "Per hour (optional)" placeholder — the word "optional" is the point of
-       it, and clipping it back to "Per hour (op" loses that. */
-    flex: 0 0 165px;
+/* Picking an item makes its row (MCO-442); once a mode has rows the search folds behind
+   "+ Add another item", which reopens it. */
+.production-mode:has(.production-mode__rates li):not(.production-mode--adding) .production-mode__add {
+    display: none;
+}
+
+.production-mode__another {
+    display: none;
+    align-self: flex-start;
+}
+
+.production-mode:has(.production-mode__rates li):not(.production-mode--adding) .production-mode__another {
+    display: inline-flex;
+}
+
+.production-mode__rates:empty {
+    display: none;
+}
+
+/* One output: its name, and its rate typed in place. A ruled row, not a box. */
+.production-mode__rates li.production-rate {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 120px auto;
+    grid-template-areas:
+        "name label ."
+        "name input remove";
+    align-items: end;
+    column-gap: var(--space-2);
+    row-gap: 6px;
+    padding: var(--space-2) 0;
+    background: none;
+    border: 0;
+    border-bottom: 1px solid var(--border);
+    border-radius: 0;
+}
+
+.production-rate__name {
+    grid-area: name;
+    align-self: center;
+    font-size: var(--text-base);
+    overflow-wrap: anywhere;
+}
+
+.production-rate__label {
+    grid-area: label;
+    font-family: var(--font-ui);
+    font-size: var(--text-sm);
+    font-weight: 500;
+}
+
+.production-rate__input {
+    grid-area: input;
+}
+
+.production-rate__remove {
+    grid-area: remove;
 }
 
 .production-mode__name {
@@ -542,8 +833,19 @@
 
 .production-mode-actions {
     display: flex;
-    gap: var(--space-2);
-    flex-wrap: wrap;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+.production-mode-action {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-1);
+}
+
+.production-mode-action .form-help-text {
+    margin-top: 0;
 }
 
 /* --- "Who made it" (MCO-453) ---
@@ -612,4 +914,27 @@
 
 .credit:not(:has(input[name="credit"][value="self"]:checked)) .credit__with {
     display: none;
+}
+
+/* "Add materials by hand" reveals the line; `hidden` must win over the line's own display. */
+.item-add-line[hidden] {
+    display: none;
+}
+
+/* A reported image in the form (MCO-780): said in words, in the space the image would take. */
+.design-images__hidden {
+    margin: 0;
+    padding: var(--space-3) 0;
+    font-size: var(--text-sm);
+    color: var(--text-muted);
+}
+
+.design-images__thumb--hidden {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px dashed var(--border-strong);
+    font-family: var(--font-ui);
+    font-size: var(--text-xs);
+    color: var(--text-muted);
 }

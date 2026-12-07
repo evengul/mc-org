@@ -12,6 +12,8 @@ import app.mcorg.pipeline.failure.AppFailure
 import kotlinx.serialization.json.Json
 import java.time.ZoneId
 import java.time.ZonedDateTime
+import app.mcorg.pipeline.idea.images.DesignImage
+import app.mcorg.pipeline.idea.images.GetDesignsImagesStep
 
 /**
  * A design as a row on the designs page says it (MCO-643): who made it, what it makes and how big
@@ -41,6 +43,8 @@ data class DesignSummary(
     /** The base material list's rows. A design with only build-time variants has no base list, and 0. */
     val materialCount: Int,
     val itemCount: Long,
+    /** The first image (MCO-645), or null for a design with none. Its card size is what a row shows. */
+    val headpiece: DesignImage? = null,
 )
 
 /** One item one mode makes. [name] is the catalog's, suffix and all; [ratePerHour] is null when unmeasured. */
@@ -189,8 +193,10 @@ object GetDesignSummariesStep : Step<DesignLibraryInput, AppFailure.DatabaseErro
             is Result.Failure -> return r
         }
         if (found.isEmpty()) return Result.success(found)
+        // Display only: a failed image read draws the rows without images rather than failing the page.
+        val images = GetDesignsImagesStep.process(found.map { it.id }).getOrNull().orEmpty()
         return outputs.process(found.map { it.id }).map { byIdea ->
-            found.map { it.copy(outputs = byIdea[it.id].orEmpty()) }
+            found.map { it.copy(outputs = byIdea[it.id].orEmpty(), headpiece = images[it.id]?.firstOrNull()) }
         }
     }
 

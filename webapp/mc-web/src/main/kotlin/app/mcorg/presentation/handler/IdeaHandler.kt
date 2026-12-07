@@ -1,5 +1,11 @@
 package app.mcorg.presentation.handler
 
+import app.mcorg.pipeline.idea.form.handleGetMaterialsSummary
+import app.mcorg.pipeline.idea.images.handleAddDesignImage
+import app.mcorg.pipeline.idea.images.handlePlaceDesignImage
+import app.mcorg.pipeline.idea.images.handleRemoveDesignImage
+import app.mcorg.presentation.plugins.limitFileUploads
+import app.mcorg.storage.FileKind
 import app.mcorg.pipeline.idea.createfragments.handleGetCreateCategoryFields
 import app.mcorg.pipeline.idea.createfragments.handleGetItemRequirementFields
 import app.mcorg.pipeline.idea.createfragments.handleGetCreditNameField
@@ -84,6 +90,10 @@ class IdeaHandler {
                     get("/item-requirement-field") {
                         call.handleGetItemRequirementFields()
                     }
+                    // The Materials summary, re-rendered as the list changes (MCO-645).
+                    post("/materials-summary") {
+                        call.handleGetMaterialsSummary()
+                    }
                     route("/litematic") {
                         limitSchematicUploads()
                         post {
@@ -118,6 +128,26 @@ class IdeaHandler {
                         }
                         post {
                             call.handleUpdateDesign()
+                        }
+                    }
+                    // A design's images (MCO-645). Changed at once, not with the form's Save. The
+                    // editor check is installed ahead of the body limit's read, so nobody but the
+                    // editor gets a file buffered.
+                    route("/images") {
+                        install(IdeaEditorPlugin)
+                        route("") {
+                            limitFileUploads(FileKind.IMAGE)
+                            post {
+                                call.handleAddDesignImage()
+                            }
+                        }
+                        route("/{imageId}") {
+                            post("/remove") {
+                                call.handleRemoveDesignImage()
+                            }
+                            post("/place") {
+                                call.handlePlaceDesignImage()
+                            }
                         }
                     }
                     route("/public") {

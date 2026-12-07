@@ -140,6 +140,31 @@
     border-bottom: 1px solid var(--border);
 }
 
+/* A design with a headpiece (MCO-645): the 88 px thumbnail beside the text, as board 4 draws it.
+   The image is stored as a 176 px square, so cover crops nothing. */
+.design-row--image {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: var(--space-3);
+}
+
+.design-row__thumb {
+    flex: 0 0 88px;
+    width: 88px;
+    height: 88px;
+    object-fit: cover;
+    border-radius: var(--radius);
+    background: var(--bg-raised);
+}
+
+.design-row__body {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    flex: 1;
+    min-width: 0;
+}
+
 .design-row:hover .design-row__name {
     color: var(--accent);
 }

@@ -105,4 +105,14 @@ class SecurityHeadersIT {
             assertTrue(hsts != null && "max-age=31536000" in hsts, "was: $hsts")
         }
     }
+
+    @Test
+    fun `the CSP lets images load from the file bucket and nowhere else off-site (MCO-645)`() {
+        val csp = contentSecurityPolicy("https://acct.r2.cloudflarestorage.com/")
+        val imgSrc = csp.split("; ").single { it.startsWith("img-src") }
+        assertEquals("img-src 'self' data: https://acct.r2.cloudflarestorage.com", imgSrc)
+        assertEquals("http://localhost:3900", storageOrigin("http://localhost:3900"))
+        assertEquals("", storageOrigin("not a url"))
+        assertTrue(contentSecurityPolicy("").contains("img-src 'self' data:;"))
+    }
 }

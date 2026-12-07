@@ -147,7 +147,9 @@ class DesignItemNamesIT : WithUser() {
     private fun assertRowsNamed(body: String, buildTime: Boolean = true) {
         val rows = rowTexts(body)
         assertTrue(rows.any { it.startsWith("Redstone Dust × 64") }, "material row by name: $rows")
-        assertTrue(rows.any { it.startsWith("Ice × 2400/h") }, "production row by name: $rows")
+        // A production row is the name with its rate in an input on the row (MCO-442).
+        assertTrue(rows.any { it.startsWith("IcePer hour") }, "production row by name: $rows")
+        assertTrue(Regex("""name="productionRate\[0]\[minecraft:ice]"[^>]*value="2400"""").containsMatchIn(body), "the rate is on the row")
         if (buildTime) assertTrue(rows.any { it.startsWith("Cobblestone × 1600") }, "build-time row by name: $rows")
         // Not in the catalog any more: still a row, readable, rather than a blank.
         assertTrue(rows.any { it.startsWith("Retired Thing × 3") }, "unknown id falls back: $rows")
@@ -167,7 +169,7 @@ class DesignItemNamesIT : WithUser() {
 
     /** The visible text of each item row, tags removed — a row's hidden input carries no text. */
     private fun rowTexts(body: String): List<String> =
-        Regex("""<li class="item-req"[^>]*>([\s\S]*?)</li>""").findAll(body)
+        Regex("""<li class="item-req[^"]*"[^>]*>([\s\S]*?)</li>""").findAll(body)
             .map { it.groupValues[1].replace(Regex("<[^>]+>"), "").replace("&times;", "×").trim() }
             .toList()
 

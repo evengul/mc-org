@@ -78,8 +78,10 @@ fun ideaPage(
                         if (canManage) designSharing(SharingState(idea, page.sharingNeeds(), page.worldShares), user)
                     }
                     div("design-page__main") {
+                        designHeadpiece(page.images)
                         designMakes(page.productionModes, page.items)
                         designMaterials(page.materials, page.productionModes, page.items)
+                        designGallery(page.images)
                         designComments(user, idea, page.comments, signInHref)
                         // Only the creator may delete (IdeaOwnerPlugin); a superadmin may Edit.
                         if (user != null && user.id == idea.createdBy) designDelete(page)

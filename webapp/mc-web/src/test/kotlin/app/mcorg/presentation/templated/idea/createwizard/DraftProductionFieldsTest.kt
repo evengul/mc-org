@@ -85,9 +85,11 @@ class DraftProductionFieldsTest {
             itemNames = mapOf("minecraft:redstone" to "Redstone Dust (Item)"),
         )
 
-        assertContains(html, "<span>Redstone Dust × 2400/h</span>")
-        // Not in the catalog any more: still readable, not blank.
-        assertContains(html, "<span>Retired Thing — rate unmeasured</span>")
+        // The name, with the rate typed in place on its row (MCO-442).
+        assertContains(html, "<span class=\"production-rate__name\">Redstone Dust</span>")
+        assertContains(html, "value=\"2400\"")
+        // Not in the catalog any more: still readable, not blank, and an unmeasured rate is empty.
+        assertContains(html, "<span class=\"production-rate__name\">Retired Thing</span>")
         assertFalse(html.contains("(Item)"))
         assertContains(html, "name=\"productionRate[0][minecraft:redstone]\"")
     }
@@ -253,8 +255,8 @@ class DraftProductionFieldsTest {
     fun `both ways of adding a mode are offered`() {
         val html = markup("""{"productionModes":[{"name":"","rates":{"minecraft:ice":71000}}]}""")
 
-        assertContains(html, "This farm can be run another way")
-        assertContains(html, "\u2026or built another way")
+        assertContains(html, "It can be run another way")
+        assertContains(html, "It can be built another way")
     }
 
     @Test
@@ -294,5 +296,16 @@ class DraftProductionFieldsTest {
     @Test
     fun `no category chosen yet means no advice about farms`() {
         assertFalse(isRecommendationVisible(render("{}")))
+    }
+
+    @Test
+    fun `a way can be removed once there are two, never the only one`() {
+        val one = markup("""{"productionModes":[{"name":"","rates":{"minecraft:ice":71000}}]}""")
+        val two = markup("""{"productionModes":[{"name":"Fast","rates":{"minecraft:ice":71000}},{"name":"Slow","rates":{"minecraft:ice":9000}}]}""")
+
+        // The templates a new way is cloned from always carry one, so count outside them.
+        fun removes(html: String) = html.substringBefore("<template").split("Remove this way").size - 1
+        assertEquals(0, removes(one))
+        assertEquals(2, removes(two))
     }
 }

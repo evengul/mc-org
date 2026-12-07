@@ -2,25 +2,44 @@ package app.mcorg.pipeline.idea.single
 
 import app.mcorg.config.CacheManager
 import app.mcorg.pipeline.DatabaseSteps
+import app.mcorg.pipeline.Result
 import app.mcorg.pipeline.SafeSQL
+import app.mcorg.pipeline.idea.images.GetDesignImageFilesStep
+import app.mcorg.pipeline.idea.images.deleteFiles
 import app.mcorg.presentation.handler.handlePipeline
 import app.mcorg.presentation.templated.dsl.Link
 import app.mcorg.presentation.utils.clientRedirect
 import app.mcorg.presentation.utils.getIdeaId
 import app.mcorg.presentation.utils.getUser
 import io.ktor.server.application.*
+import org.slf4j.LoggerFactory
 
 suspend fun ApplicationCall.handleDeleteIdea() {
     val ideaId = this.getIdeaId()
     val userId = this.getUser().id
 
     handlePipeline(
-        onSuccess = { clientRedirect(Link.Ideas.to) }
+        onSuccess = { imageFiles ->
+            // The design is gone whatever happens here; a file left behind is one nothing shows
+            // any more, and the stored_file row is still there for a cleanup to find.
+            if (deleteFiles(imageFiles) is Result.Failure) {
+                logger.error("Could not delete every image file of deleted design {}", ideaId)
+            }
+            clientRedirect(Link.Ideas.to)
+        }
     ) {
-        DeleteIdeaStep.run(ideaId to userId)
+        // Read before the delete: it cascades to the image rows, which are the only record of
+        // which stored files were this design's (MCO-645).
+        val imageFiles = GetDesignImageFilesStep.run(ideaId)
+        val deleted = DeleteIdeaStep.run(ideaId to userId)
         CacheManager.onIdeaDeleted(ideaId)
+        // Only a design that is gone gives up its files: deleting them under a design that is still
+        // there would leave it with broken images.
+        if (deleted > 0) imageFiles else emptyList()
     }
 }
+
+private val logger = LoggerFactory.getLogger("DeleteIdeaPipeline")
 
 /**
  * Scoped by `created_by` as well as `id`. [app.mcorg.presentation.plugins.IdeaOwnerPlugin] on the

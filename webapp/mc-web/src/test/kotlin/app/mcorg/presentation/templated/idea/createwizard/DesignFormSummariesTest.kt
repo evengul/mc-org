@@ -1,0 +1,81 @@
+package app.mcorg.presentation.templated.idea.createwizard
+
+import app.mcorg.domain.model.idea.Author
+import app.mcorg.domain.model.idea.IdeaDifficulty
+import app.mcorg.domain.model.idea.schema.CategoryValue
+import app.mcorg.domain.model.minecraft.MinecraftVersionRange
+import app.mcorg.pipeline.failure.ValidationFailure
+import app.mcorg.pipeline.idea.form.DesignFormData
+import app.mcorg.pipeline.idea.form.DesignFormProductionMode
+import app.mcorg.pipeline.idea.images.DesignImage
+import org.junit.jupiter.api.Test
+import app.mcorg.storage.FileKind
+import app.mcorg.storage.FileStatus
+import app.mcorg.storage.StoredFile
+import java.time.Instant
+import java.util.UUID
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+
+/** MCO-645 — what the design form's collapsed sections, its Save hint and its refusals say (boards F1–F7). */
+class DesignFormSummariesTest {
+
+    @Test
+    fun `What it makes says nothing is listed, or leads with the fastest output`() {
+        assertEquals("Nothing listed", whatItMakesSummary(emptyList(), emptyMap()))
+        assertEquals(
+            "Ice 72,000 / hour",
+            whatItMakesSummary(listOf(DesignFormProductionMode(rates = mapOf("minecraft:ice" to 72000))), mapOf("minecraft:ice" to "Ice"))
+        )
+        val two = listOf(
+            DesignFormProductionMode(rates = mapOf("minecraft:gravel" to 82901, "minecraft:flint" to null)),
+        )
+        assertEquals("Gravel 82,901 / hour, and 1 more", whatItMakesSummary(two, emptyMap()))
+    }
+
+    @Test
+    fun `About it lists what it holds, or what it asks for`() {
+        assertEquals("Image, description, difficulty, links", aboutItSummary(DesignForm(null, DesignFormData())))
+        val image = DesignImage(1, 0, file(), 10, 10, file())
+        val filled = DesignForm(
+            ideaId = 1,
+            data = DesignFormData(
+                difficulty = IdeaDifficulty.MID_GAME,
+                categoryData = mapOf("references" to CategoryValue.MultiSelectValue(setOf("https://youtu.be/x"))),
+            ),
+            images = listOf(image, image.copy(id = 2, position = 1)),
+        )
+        assertEquals("2 images · difficulty · 1 link", aboutItSummary(filled))
+    }
+
+    @Test
+    fun `the hint under Save says what sharing will need, in words`() {
+        assertEquals(
+            "To share it later, it needs the versions it was built for and who made it, or that you don't know.",
+            saveHint(DesignFormData())
+        )
+        assertEquals(
+            "A saved design is private until you share it.",
+            saveHint(DesignFormData(versionRange = MinecraftVersionRange.Unbounded, author = Author.Unknown))
+        )
+    }
+
+    @Test
+    fun `a refusal reads as player copy at the field and in the callout`() {
+        val short = ValidationFailure.InvalidLength("name", 3, 100).designFormMessage()
+        assertEquals("At least 3 characters.", short.atField)
+        assertEquals("The name is too short.", short.inCallout)
+
+        val category = ValidationFailure.InvalidValue("category", listOf("FARM", "STORAGE")).designFormMessage()
+        assertEquals("Pick a category.", category.atField)
+        assertFalse(category.inCallout.contains("FARM"))
+
+        val storage = ValidationFailure.InvalidValue("categoryData.storageType", listOf("CHEST_HALL")).designFormMessage()
+        assertEquals("Storage type isn't one of the options.", storage.inCallout)
+
+        assertEquals("draft-name", designFormAnchor("name"))
+        assertEquals(DESIGN_FORM_ID, designFormAnchor("productionRate[0][minecraft:ice]"))
+    }
+
+    private fun file() = StoredFile(UUID.randomUUID(), 1, FileKind.IMAGE, "image/jpeg", 10, "0".repeat(64), Instant.EPOCH, FileStatus.OFFERED)
+}

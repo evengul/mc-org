@@ -73,8 +73,29 @@ class DesignSaveIT : WithUser() {
         assertFalse(body.contains("/drafts"), "no draft routes are linked")
         assertEquals(1, Regex("<form").findAll(body).count(), "a nested form orphans the submit button")
         // Nothing is answered for the author: no difficulty and no version range are picked.
-        assertTrue(Regex("""name="difficulty" value=""[^>]*checked""").containsMatchIn(body), "difficulty starts as Not set")
+        assertTrue(Regex("""<option value="" selected[^>]*>Not set</option>""").containsMatchIn(body), "difficulty starts as Not set")
         assertTrue(Regex("""<option value=""[^>]*selected[^>]*>Not chosen yet""").containsMatchIn(body), "no version range is chosen")
+    }
+
+    @Test
+    fun `Save and add images saves, then opens the form at the image field (MCO-645)`() = testApplication {
+        val author = createExtraUser()
+        val client = app()
+        val response = client.submitForm(
+            url = "/designs/create",
+            formParameters = form("name" to "Pictured farm", "category" to "FARM", "then" to "images"),
+        ) { addAuthCookie(this, author); htmx() }
+
+        assertEquals(HttpStatusCode.OK, response.status)
+        val redirect = response.headers["HX-Redirect"].orEmpty()
+        val ideaId = Regex("""^/designs/(\d+)/edit\?then=images#design-images$""").find(redirect)?.groupValues?.get(1)?.toInt()
+        assertNotNull(ideaId, "back to the form at the image field: $redirect")
+        assertEquals("Pictured farm", idea(ideaId).name)
+
+        // About it opens on arrival, and the image field is there to use.
+        val form = client.get("/designs/$ideaId/edit?then=images") { addAuthCookie(this, author) }.bodyAsText()
+        assertTrue(Regex("""<details class="idea-form__section" open[^>]*>\s*<summary[^>]*>\s*<h2[^>]*>About it""").containsMatchIn(form), "About it is open")
+        assertContains(form, "Add an image")
     }
 
     @Test
@@ -109,9 +130,30 @@ class DesignSaveIT : WithUser() {
         assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
         val body = response.bodyAsText()
         assertContains(body, "hx-target=\"#idea-form\"")
-        assertContains(body, "Couldn't save the design.")
+        assertContains(body, "Couldn't save.")
         assertContains(body, "Nothing else yet", message = "the author's input stays in the form")
         assertEquals(0, designCount(author.id))
+    }
+
+    @Test
+    fun `a refused save says why at the field, links to it, and names nothing internal (board F4)`() = testApplication {
+        val author = createExtraUser()
+        val response = app().submitForm(
+            url = "/designs/create",
+            formParameters = form("name" to "Ic"),
+        ) { addAuthCookie(this, author); htmx() }
+
+        assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
+        val body = response.bodyAsText()
+        // At the field, in words.
+        assertContains(body, "At least 3 characters.")
+        assertContains(body, "Pick a category.")
+        // In the callout, linking to each field.
+        assertContains(body, "<a href=\"#draft-name\">The name is too short.</a>")
+        assertContains(body, "<a href=\"#draft-category\">The category is missing.</a>")
+        listOf("FARM, STORAGE", "must be one of", "storageType", "minecraft:").forEach {
+            assertFalse(body.contains(it), "the refusal shows \"$it\"")
+        }
     }
 
     @Test

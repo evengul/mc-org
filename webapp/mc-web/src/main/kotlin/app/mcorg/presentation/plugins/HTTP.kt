@@ -30,7 +30,7 @@ import io.ktor.server.request.path
  * `cdn.jsdelivr.net` is here for the SRI-pinned htmx script in `Layout.kt`. Everything else
  * is served from this origin, including fonts and icons — icons are inline SVG, not fetched.
  */
-private val CONTENT_SECURITY_POLICY = listOf(
+internal fun contentSecurityPolicy(fileStorageEndpoint: String): String = listOf(
     "default-src 'self'",
     // 'unsafe-eval' is here for htmx, not for us. Its `hx-on:` handlers and `hx-vals="js:..."`
     // expressions are compiled with the Function constructor, so a policy without it does not
@@ -39,7 +39,9 @@ private val CONTENT_SECURITY_POLICY = listOf(
     // the Function constructor with nonce-bearing script elements.
     "script-src 'self' https://cdn.jsdelivr.net 'unsafe-inline' 'unsafe-eval'",
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data:",
+    // Uploaded images are read by the browser straight from the bucket, through signed URLs the
+    // page renders (MCO-776, MCO-645): the bucket's origin, and only that, is an image source.
+    "img-src 'self' data: ${storageOrigin(fileStorageEndpoint)}".trimEnd(),
     "font-src 'self'",
     "connect-src 'self'",
     // The modern spelling of X-Frame-Options; both are sent, since neither covers every browser
@@ -49,6 +51,22 @@ private val CONTENT_SECURITY_POLICY = listOf(
     "form-action 'self'",
     "object-src 'none'",
 ).joinToString("; ")
+
+/**
+ * `scheme://host[:port]` of the bucket endpoint, the part a CSP source names; empty when the
+ * endpoint is not a URL, which leaves images to this origin alone.
+ */
+internal fun storageOrigin(endpoint: String): String = try {
+    val url = java.net.URI(endpoint.trim())
+    if (url.scheme in setOf("http", "https") && !url.host.isNullOrBlank()) {
+        "${url.scheme}://${url.host}" + (if (url.port != -1) ":${url.port}" else "")
+    } else ""
+} catch (_: Exception) {
+    ""
+}
+
+/** Built once, after startup has read the configuration (main() reads it before any route). */
+private val CONTENT_SECURITY_POLICY: String by lazy { contentSecurityPolicy(AppConfig.fileStorage.endpoint) }
 
 /**
  * A year, with subdomains, and preload-eligible. Production only: sending HSTS from a local
