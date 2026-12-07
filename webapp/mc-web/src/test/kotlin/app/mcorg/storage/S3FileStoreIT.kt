@@ -12,6 +12,7 @@ import java.time.Instant
 import java.util.UUID
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -59,7 +60,7 @@ class S3FileStoreIT {
         val b = store.signedUrl(key, Instant.parse("2026-12-07T10:55:00Z"))
         val c = store.signedUrl(key, Instant.parse("2026-12-07T11:00:00Z"))
         assertEquals(a, b)
-        assert(a != c)
+        assertNotEquals(a, c)
     }
 
     @Test

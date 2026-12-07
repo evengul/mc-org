@@ -26,6 +26,10 @@ enum class FileKind(val maxBytes: Long) {
      * A Litematica schematic (MCO-455): gzipped NBT whose root is a compound tag. Only the first
      * decompressed byte is read here, so a gzip bomb costs nothing at this step. The cap matches
      * the schematic upload routes' (`MAX_SCHEMATIC_UPLOAD_BYTES`).
+     *
+     * This is a shape check, not proof: a vanilla structure `.nbt` or a Sponge `.schem` passes it
+     * too. A caller storing a schematic stores only bytes `LitematicaReader` has already parsed,
+     * which every import path does anyway before it has anything to show.
      */
     LITEMATIC(maxBytes = 8L * 1024 * 1024) {
         override fun detect(bytes: ByteArray): String? {

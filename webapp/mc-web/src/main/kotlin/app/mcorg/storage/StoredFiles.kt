@@ -28,7 +28,11 @@ data class StoredFile(
     val createdAt: Instant,
 ) {
     /** Where the bytes are. Derived from [id] alone, so no user input ever reaches a key. */
-    val key: String get() = "files/$id"
+    val key: String get() = keyFor(id)
+
+    companion object {
+        fun keyFor(id: UUID): String = "files/$id"
+    }
 }
 
 /**
@@ -165,7 +169,7 @@ class DeleteStoredFileStep(
 ) : Step<UUID, AppFailure, Unit> {
 
     override suspend fun process(input: UUID): Result<AppFailure, Unit> {
-        val key = "files/$input"
+        val key = StoredFile.keyFor(input)
         try {
             store().delete(key)
         } catch (e: CancellationException) {

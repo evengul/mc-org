@@ -56,7 +56,10 @@ interface FileStore {
     companion object {
         val SIGNED_URL_LIFETIME: Duration = Duration.ofHours(2)
 
-        /** How long a browser keeps a file. Below the lifetime, so a cached copy never outlives its URL. */
+        /**
+         * How long a browser keeps a file. A cached copy can outlast the URL it came from by up to
+         * an hour; it holds bytes the viewer was already allowed to see, so that is harmless.
+         */
         const val CACHE_CONTROL = "private, max-age=3600"
     }
 }

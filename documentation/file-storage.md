@@ -16,7 +16,18 @@ never serves a file's bytes.
 | `database` test tier | Garage `seam-test` | Testcontainers (`GarageContainer`) |
 
 Every environment uses the same S3 client (`S3FileStore`), so the code a test runs is the code
-production runs. Garage rather than MinIO because MinIO's open-source edition is no longer
+production runs.
+
+**Forked databases point at bytes they do not have.** A preview's and a worktree's Neon branch is a
+fork of production, so it carries production's `stored_file` rows, while their bytes are in
+`seam-files` only. In a preview or worktree those files read as missing (a broken image, a 404
+download). That is deliberate: neither environment holds production's keys. A feature that shows
+files must render a missing one gracefully. Deleting such a row there removes nothing from
+production.
+
+**The preview bucket is cleaned by R2, not by `cleanup-dev.yml`.** A lifecycle rule on
+`seam-files-preview` expires objects after 30 days, so preview uploads cannot grow into the free
+tier the production bucket shares. Garage rather than MinIO because MinIO's open-source edition is no longer
 maintained.
 
 ### Why the app never serves the bytes
