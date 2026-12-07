@@ -93,8 +93,9 @@ fun FlowContent.creditFields(author: Author?, selfName: String) {
             fieldError(CreditAnswer.NAMES_PARAM)
         }
 
-        creditChoice(CreditAnswer.UNKNOWN, answer) { span { +"I don't know who made it" } }
+        creditChoice(CreditAnswer.UNKNOWN, answer, describedBy = UNKNOWN_HINT_ID) { span { +"I don't know who made it" } }
         p("form-help-text credit__unknown-hint") {
+            id = UNKNOWN_HINT_ID
             +"It shows as author unknown. A reference link under About it says where it came from, and the credit can be added later."
         }
 
@@ -104,6 +105,7 @@ fun FlowContent.creditFields(author: Author?, selfName: String) {
 
 const val CREDIT_NAME_LIST_ID = "credit-name-list"
 const val CREDIT_WITH_LIST_ID = "credit-with-list"
+private const val UNKNOWN_HINT_ID = "credit-unknown-hint"
 
 private val CREDITED_TO_SCRIPT = """
     const line = this.querySelector('[data-credited-to]');
@@ -145,6 +147,7 @@ private fun kotlinx.html.INPUT.creditNameAttributes(name: String, param: String,
 private fun FlowContent.creditChoice(
     choice: CreditAnswer,
     picked: CreditAnswer?,
+    describedBy: String? = null,
     text: FlowContent.() -> Unit,
 ) {
     label("filter-radio-label credit__choice") {
@@ -153,6 +156,7 @@ private fun FlowContent.creditChoice(
             name = CreditAnswer.PARAM
             value = choice.value
             checked = choice == picked
+            describedBy?.let { attributes["aria-describedby"] = it }
         }
         span("credit__choice-text") { text() }
     }

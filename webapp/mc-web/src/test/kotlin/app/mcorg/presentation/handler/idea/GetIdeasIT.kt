@@ -286,6 +286,7 @@ class GetIdeasIT : WithUser() {
         val body = client.get("/designs/$ideaId") { addAuthCookie(this) }.bodyAsText()
 
         assertContains(body, "Author unknown ·")
+        assertFalse(Regex("""Author unknown · [^<]*·\s*<""").containsMatchIn(body), "an unrated design ends on its date")
         assertFalse(body.contains("by Unknown", ignoreCase = true))
     }
 

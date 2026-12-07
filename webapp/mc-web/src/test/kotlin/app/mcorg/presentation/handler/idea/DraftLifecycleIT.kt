@@ -580,7 +580,10 @@ class DraftLifecycleIT : WithUser() {
         }
 
         assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
-        assertContains(response.bodyAsText(), "Say who made it, or that you don")
+        val body = response.bodyAsText()
+        assertContains(body, "Say who made it, or that you don")
+        // The section holding the question opens, so its message is not left out of sight.
+        assertContains(body, Regex("""<details class="idea-form__section" open[^>]*>\s*<summary[^>]*>\s*<h2[^>]*>Versions and credit"""))
     }
 
     @Test
