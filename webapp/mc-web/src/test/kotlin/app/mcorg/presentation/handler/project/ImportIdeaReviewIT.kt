@@ -1026,7 +1026,7 @@ class ImportIdeaReviewIT : WithUser() {
             SafeSQL.insert(
                 """
                 INSERT INTO ideas (name, description, category, author, difficulty, minecraft_version_range, category_data, created_by)
-                VALUES (?, 'test idea', 'FARM', '{"type":"single","name":"tester"}'::jsonb, 'EASY',
+                VALUES (?, 'test idea', 'FARM', '{"type":"app.mcorg.domain.model.idea.Author.SingleAuthor","name":"tester"}'::jsonb, 'EASY',
                         '{"type":"app.mcorg.domain.model.minecraft.MinecraftVersionRange.Unbounded"}'::jsonb, '{}'::jsonb, ?)
                 RETURNING id
                 """.trimIndent()
