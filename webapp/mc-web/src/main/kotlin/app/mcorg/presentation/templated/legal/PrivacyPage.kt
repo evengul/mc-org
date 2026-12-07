@@ -29,7 +29,10 @@ import kotlinx.html.ul
  * cookie names are read from their constants; `DeleteAccountIT` pins what deleting an account
  * removes. The rest is prose, so the comment above each section names the code it describes.
  */
-const val PRIVACY_LAST_UPDATED = "26 November 2026"
+const val PRIVACY_LAST_UPDATED = "7 December 2026"
+
+/** The Axiom `mcorg` dataset's retention. Set in Axiom, not here: change both together (documentation/logging.md). */
+const val LOG_RETENTION_DAYS = 30
 
 /**
  * Built once for a signed-out visitor, the page being a constant and `/privacy` public and
@@ -146,13 +149,14 @@ private fun FlowContent.whoSees() = legalSection("Who can see what") {
     p { +"Nothing in Seam is visible to someone who is not signed in, apart from this page." }
 }
 
-// fly.toml (region arn), Neon project region aws-eu-central-1, configuration.md, rate-limiting.md, WebhookDeliveryPoller.kt, Layout.kt (htmx).
+// fly.toml (region arn), Neon project region aws-eu-central-1, Axiom org mcorg (cloud.eu-central-1.aws), configuration.md, rate-limiting.md, WebhookDeliveryPoller.kt, Layout.kt (htmx).
 // seam.gg is the seam-landing repo on GitHub Pages, not proxied by Cloudflare (no cf-ray; server: GitHub.com).
 private fun FlowContent.whereItLives() = legalSection("Who else handles it") {
     p { +"Seam runs on a few services that hold or pass on data for it:" }
     ul {
         li { +"Fly.io runs the app, in Stockholm." }
         li { +"Neon hosts the database, in Frankfurt." }
+        li { +"Axiom keeps the app's logs, in Frankfurt (see Logs below)." }
         li { +"Cloudflare sits in front of app.seam.gg, and runs the small service that posts to Discord." }
         li { +"GitHub Pages serves seam.gg, the site that describes Seam." }
         li { +"Discord, only for a world whose admin has connected a channel." }
@@ -177,11 +181,12 @@ private fun FlowContent.cookies() = legalSection("Cookies") {
     }
 }
 
-// documentation/logging.md, Monitoring.kt, EdgeOriginGate.kt, WebhookStore.kt (prune).
+// documentation/logging.md (incl. Retention: the Axiom dataset's retention), Monitoring.kt, EdgeOriginGate.kt, WebhookStore.kt (prune).
 private fun FlowContent.logs() = legalSection("Logs") {
     p {
         +"The app's logs record which pages were requested and, around sign-in, your Minecraft username and UUID. "
-        +"They do not record your email address, what you type into Seam, or your IP address."
+        +"They do not record your email address, what you type into Seam, or your IP address. "
+        +"They are kept for $LOG_RETENTION_DAYS days, then deleted."
     }
     p {
         +"Your IP address is used, in memory only, to stop one address from flooding the service. It is not written to the database."
@@ -205,7 +210,8 @@ private fun FlowContent.deleting() = legalSection("Deleting your data") {
         +"A world that has other members is kept for them, with what you made in it: projects, tasks and tagged containers. "
         +"Your account is no longer linked to any of it. Some things already sent to other people keep your username: "
         +"a notification such as an invitation from you, copies of Discord updates (see Logs above), and updates "
-        +"already posted to a Discord channel."
+        +"already posted to a Discord channel. Log lines written before you deleted your account keep your username "
+        +"until they are deleted, at most $LOG_RETENTION_DAYS days later."
     }
     p {
         +"Deleting a world (world settings, owner only) removes everything in it: projects, tasks, tagged containers and their readings, "

@@ -40,6 +40,14 @@ class PrivacyPageTest {
     }
 
     @Test
+    fun `The privacy page names where the logs go and how long they are kept`() {
+        val body = privacyPage()
+        assertContains(body, "Axiom keeps the app's logs, in Frankfurt")
+        assertContains(body, "They are kept for 30 days, then deleted.")
+        assertContains(body, "at most 30 days later")
+    }
+
+    @Test
     fun `The privacy page is readable signed out`() = testApplication {
         val client = createClient { followRedirects = false }
         routing {
