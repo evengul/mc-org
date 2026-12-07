@@ -11,6 +11,7 @@ import app.mcorg.presentation.templated.dsl.ButtonVariant
 import app.mcorg.presentation.templated.dsl.buttonClasses
 import app.mcorg.presentation.templated.dsl.fieldError
 import app.mcorg.presentation.templated.dsl.ghostButton
+import app.mcorg.presentation.templated.dsl.secondaryButton
 import app.mcorg.storage.FileStorage
 import kotlinx.html.ButtonType
 import kotlinx.html.FlowContent
@@ -28,6 +29,10 @@ import kotlinx.html.stream.createHTML
 import kotlinx.html.ul
 
 const val DESIGN_IMAGES_ID = "design-images"
+
+/** The submit button's name and value that ask the save to come back to the image field. */
+const val SAVE_THEN_PARAM = "then"
+const val SAVE_THEN_IMAGES = "images"
 
 /**
  * The Image field, first under "About it" (board F7), and the gallery under it (MCO-645).
@@ -60,7 +65,16 @@ private fun FlowContent.designImagesContent(ideaId: Int?, images: List<DesignIma
     if (ideaId == null) {
         div("form-group") {
             span("form-label") { +"Image" }
-            p("form-help-text") { +"Images can be added once the design is saved." }
+            // Saves the whole form and comes straight back here (owner, 2026-12-07), rather than
+            // Save, then Edit, then find the field again. A save that is refused stays on the form
+            // like any other.
+            secondaryButton(classes = "design-images__save-first") {
+                type = ButtonType.submit
+                name = SAVE_THEN_PARAM
+                value = SAVE_THEN_IMAGES
+                +"Save and add images"
+            }
+            p("form-help-text") { +"An image is stored with the design, so it is saved first, then opened here again." }
         }
         return
     }

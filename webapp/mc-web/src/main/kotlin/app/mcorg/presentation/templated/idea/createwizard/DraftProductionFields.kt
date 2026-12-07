@@ -196,6 +196,13 @@ private fun FlowContent.productionModeBlock(
         }
 
         if (showName) {
+            // A way that was added can be taken out again (owner, 2026-12-07). The form parses
+            // whatever indices are left, so a gap is harmless.
+            ghostButton(classes = "production-mode__remove") {
+                type = ButtonType.button
+                attributes["onclick"] = "removeProductionMode(this)"
+                +"Remove this way"
+            }
             input(type = InputType.text, classes = "form-control production-mode__name") {
                 name = "productionMode[$index][name]"
                 value = mode.name
@@ -487,6 +494,20 @@ private fun productionScript() = """
         // After the row is actually gone, not before.
         setTimeout(function () { refreshModeMaterials(block.dataset.modeIndex); }, 0);
     });
+
+    /**
+     * Takes a way out, with its outputs and materials. The last one left loses its Remove: a design
+     * with one way has no ways to speak of, which is how the server draws it too.
+     */
+    function removeProductionMode(button) {
+        button.closest('.production-mode').remove();
+        var left = document.querySelectorAll('#production-modes .production-mode');
+        if (left.length === 1) {
+            var lone = left[0].querySelector('.production-mode__remove');
+            if (lone) lone.remove();
+        }
+        refreshProductionRecommendation();
+    }
 
     function addProductionMode(kind) {
         var container = document.getElementById('production-modes');

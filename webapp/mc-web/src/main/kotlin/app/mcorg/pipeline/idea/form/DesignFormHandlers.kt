@@ -1,5 +1,8 @@
 package app.mcorg.pipeline.idea.form
 
+import app.mcorg.presentation.templated.idea.createwizard.DESIGN_IMAGES_ID
+import app.mcorg.presentation.templated.idea.createwizard.SAVE_THEN_IMAGES
+import app.mcorg.presentation.templated.idea.createwizard.SAVE_THEN_PARAM
 import app.mcorg.pipeline.idea.images.GetDesignImagesStep
 import app.mcorg.config.CacheManager
 import app.mcorg.domain.idea.ideaVisibilityOf
@@ -52,7 +55,12 @@ suspend fun ApplicationCall.handleGetEditDesignForm() {
         is Result.Success -> result.value ?: run { defaultHandleError(AppFailure.DatabaseError.NotFound); return }
     }
     respondHtml(
-        designFormPage(user, editForm(ideaId, data), GetSupportedVersionsStep.getSupportedVersions(), formItemNames(data))
+        designFormPage(
+            user,
+            editForm(ideaId, data).copy(openImages = request.queryParameters[SAVE_THEN_PARAM] == SAVE_THEN_IMAGES),
+            GetSupportedVersionsStep.getSupportedVersions(),
+            formItemNames(data),
+        )
     )
 }
 
@@ -109,7 +117,12 @@ private suspend fun ApplicationCall.saveDesign(ideaId: Int?) {
     handlePipeline(
         onSuccess = { savedId ->
             CacheManager.onIdeaCreated(savedId)
-            clientRedirect("/designs/$savedId")
+            // "Save and add images" comes back to the form, at the image field (MCO-645).
+            if (params[SAVE_THEN_PARAM] == SAVE_THEN_IMAGES) {
+                clientRedirect("/designs/$savedId/edit?$SAVE_THEN_PARAM=$SAVE_THEN_IMAGES#$DESIGN_IMAGES_ID")
+            } else {
+                clientRedirect("/designs/$savedId")
+            }
         }
     ) {
         if (ideaId == null) CreateIdeaStep(user.id).run(data.toCreateInput())

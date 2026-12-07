@@ -297,4 +297,15 @@ class DraftProductionFieldsTest {
     fun `no category chosen yet means no advice about farms`() {
         assertFalse(isRecommendationVisible(render("{}")))
     }
+
+    @Test
+    fun `a way can be removed once there are two, never the only one`() {
+        val one = markup("""{"productionModes":[{"name":"","rates":{"minecraft:ice":71000}}]}""")
+        val two = markup("""{"productionModes":[{"name":"Fast","rates":{"minecraft:ice":71000}},{"name":"Slow","rates":{"minecraft:ice":9000}}]}""")
+
+        // The templates a new way is cloned from always carry one, so count outside them.
+        fun removes(html: String) = html.substringBefore("<template").split("Remove this way").size - 1
+        assertEquals(0, removes(one))
+        assertEquals(2, removes(two))
+    }
 }

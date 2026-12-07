@@ -78,6 +78,27 @@ class DesignSaveIT : WithUser() {
     }
 
     @Test
+    fun `Save and add images saves, then opens the form at the image field (MCO-645)`() = testApplication {
+        val author = createExtraUser()
+        val client = app()
+        val response = client.submitForm(
+            url = "/designs/create",
+            formParameters = form("name" to "Pictured farm", "category" to "FARM", "then" to "images"),
+        ) { addAuthCookie(this, author); htmx() }
+
+        assertEquals(HttpStatusCode.OK, response.status)
+        val redirect = response.headers["HX-Redirect"].orEmpty()
+        val ideaId = Regex("""^/designs/(\d+)/edit\?then=images#design-images$""").find(redirect)?.groupValues?.get(1)?.toInt()
+        assertNotNull(ideaId, "back to the form at the image field: $redirect")
+        assertEquals("Pictured farm", idea(ideaId).name)
+
+        // About it opens on arrival, and the image field is there to use.
+        val form = client.get("/designs/$ideaId/edit?then=images") { addAuthCookie(this, author) }.bodyAsText()
+        assertTrue(Regex("""<details class="idea-form__section" open[^>]*>\s*<summary[^>]*>\s*<h2[^>]*>About it""").containsMatchIn(form), "About it is open")
+        assertContains(form, "Add an image")
+    }
+
+    @Test
     fun `a name and a category save a private design, and nothing is answered for its author`() = testApplication {
         val author = createExtraUser()
         val response = app().submitForm(

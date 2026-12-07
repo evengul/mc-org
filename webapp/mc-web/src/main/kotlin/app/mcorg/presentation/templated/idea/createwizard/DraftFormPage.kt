@@ -50,6 +50,8 @@ data class DesignForm(
     val images: List<DesignImage> = emptyList(),
     /** The Materials summary for [data]'s list as it stands. */
     val materials: MaterialsSummary = MaterialsSummary.EMPTY,
+    /** Opens "About it" on arrival: the form was reached through "Save and add images". */
+    val openImages: Boolean = false,
 ) {
     /** Where Save posts: one route for a new design, the design's own for an existing one. */
     val action: String get() = if (ideaId == null) "/designs/create" else "/designs/$ideaId/edit"
@@ -152,7 +154,7 @@ private fun FlowContent.designFormContent(
         val sharingRefused = errors.any { it.parameterName == SHARING_PARAM }
 
         whatItMakesSection(data, itemNames, open = refused("productionMode", "productionRate"))
-        aboutItSection(form, messages, open = refused("description", "difficulty", "categoryData"))
+        aboutItSection(form, messages, open = form.openImages || refused("description", "difficulty", "categoryData"))
         optionalSection("Versions and credit", versionsAndCreditSummary(data), open = refused(*VERSIONS_AND_CREDIT_PARAMS.toTypedArray()) || sharingRefused) {
             draftVersionFields(data, supportedVersions)
             hr("idea-form__rule")
