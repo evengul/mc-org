@@ -16,14 +16,24 @@ on:
       - webapp/fly.toml
 permissions:
   contents: read
+# Retry Central's 429s longer than the default; resolve.yml says why.
+env:
+  MAVEN_OPTS: -Daether.transport.http.retryHandler.count=8
 
 jobs:
+  # Also the run that saves the Maven cache from master, which every pull request can read.
+  resolve:
+    uses: ./.github/workflows/resolve.yml
+
   compile:
+    needs: resolve
     uses: ./.github/workflows/compile.yml
+    with:
+      maven-cache-key: ${{ needs.resolve.outputs.key }}
 
   deploy:
     name: Deploy app
-    needs: compile
+    needs: [resolve, compile]
     runs-on: ubuntu-latest
     concurrency: deploy-group
     defaults:
@@ -35,11 +45,11 @@ jobs:
       packages: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Cache Maven packages
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - name: Restore Maven packages
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.m2/repository
-          key: maven-${{ runner.os }}-${{ hashFiles('**/pom.xml') }}
+          key: ${{ needs.resolve.outputs.key }}
           restore-keys: |
             maven-${{ runner.os }}-
       - name: Restore local Maven artifacts

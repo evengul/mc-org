@@ -1,0 +1,88 @@
+# Fills the Maven cache that the rest of the run reads, so one job per run talks to Maven Central.
+#
+# GitHub-hosted runners share addresses and Central rate-limits per address (429). When every job
+# restored a stale ~/.m2 and fetched the difference itself, a pom change sent three or four jobs to
+# Central in the same second, and one of them would lose (MCO-779). Now this job is the only writer
+# of the Maven cache: on an exact hit it does nothing, on a miss it resolves everything the other
+# jobs need and saves it. compile, the test jobs and deploy-dev restore that exact key; the ones
+# that only build or test run with -o.
+#
+# The key hashes this file as well as the poms. What "everything the other jobs need" means is the
+# steps below, so changing them must not leave an older, smaller entry under the same key: offline
+# builds against it would fail on whatever it lacks.
+name: Resolve Maven dependencies
+
+on:
+  workflow_call:
+    outputs:
+      key:
+        description: The exact Maven cache key this run saved or found
+        value: ${{ jobs.resolve.outputs.key }}
+
+# Central's 429 is already retried by default, but only 3 times, 5/10/15s apart, and a job then
+# fails 30s in. Eight retries, the pause growing by 5s each time, give up after 3 minutes.
+# Set here and in every workflow that runs mvn — an env does not cross into a reusable workflow —
+# and not in webapp/.mvn/maven.config, which worktree-m2.sh writes per worktree.
+env:
+  MAVEN_OPTS: -Daether.transport.http.retryHandler.count=8
+
+jobs:
+  resolve:
+    name: Resolve dependencies
+    runs-on: ubuntu-latest
+    outputs:
+      key: ${{ steps.key.outputs.key }}
+    defaults:
+      run:
+        working-directory: ./webapp
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Compute cache key
+        id: key
+        run: echo "key=maven-${{ runner.os }}-${{ hashFiles('**/pom.xml', '.github/workflows/resolve.yml') }}" >> "$GITHUB_OUTPUT"
+      - name: Look up the cache
+        id: lookup
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.m2/repository
+          key: ${{ steps.key.outputs.key }}
+          lookup-only: true
+      # Everything below runs only on a miss. Starting from the newest older entry keeps the
+      # download to what the pom change added.
+      - name: Restore the previous cache
+        if: steps.lookup.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.m2/repository
+          key: ${{ steps.key.outputs.key }}
+          restore-keys: |
+            maven-${{ runner.os }}-
+      - name: Set up JDK 25
+        if: steps.lookup.outputs.cache-hit != 'true'
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: 'temurin'
+          java-version: '25'
+      # dependency:go-offline cannot do this: in a reactor it tries to download the sibling modules
+      # from Central and fails. A real build resolves what a real build needs. Two things a build
+      # with -DskipTests leaves out: surefire fetches its JUnit Platform provider only when a test
+      # runs (hence one small one), and plugins are fetched only when they execute (hence
+      # resolve-plugins, for flyway in deploy-dev). deploy-dev still runs flyway online: offline,
+      # the plugin refuses jars that were recorded as downloaded under another repository id.
+      - name: Resolve by building
+        if: steps.lookup.outputs.cache-hit != 'true'
+        run: |
+          mvn -v
+          mvn install -B -Dtest=StepTest -Dsurefire.failIfNoSpecifiedTests=false
+          mvn -B -pl mc-web org.apache.maven.plugins:maven-dependency-plugin:3.11.0:resolve-plugins
+      # This run's own modules travel as the maven-local-modules artifact; a cached copy would be
+      # last run's build.
+      - name: Leave this project's modules out of the cache
+        if: steps.lookup.outputs.cache-hit != 'true'
+        run: rm -rf ~/.m2/repository/app/mcorg
+      - name: Save the cache
+        if: steps.lookup.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.m2/repository
+          key: ${{ steps.key.outputs.key }}
