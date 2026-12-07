@@ -190,7 +190,7 @@ private suspend fun ApplicationCall.mintTokenForApprovedCode(deviceCode: String,
     }
     val token = ApiCrypto.newToken()
     val hash = ApiCrypto.sha256Hex(token)
-    when (CreateApiTokenStep.process(CreateApiTokenInput(userId, hash, "Seam Companion Mod", null))) {
+    when (CreateApiTokenStep.process(CreateApiTokenInput(userId, hash, "Seam Companion Mod"))) {
         is Result.Success -> {
             val username = (GetUsernameByIdStep.process(userId) as? Result.Success)?.value ?: ""
             respondJson(HttpStatusCode.OK, PollSuccessResponse(accessToken = token, username = username))

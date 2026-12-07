@@ -2,6 +2,7 @@ package app.mcorg.presentation.templated.settings
 
 import app.mcorg.presentation.templated.utils.formatAsRelative
 import app.mcorg.presentation.templated.utils.formatAsDate
+import app.mcorg.presentation.templated.utils.formatAsExpiry
 import app.mcorg.presentation.templated.dsl.sectionHeading
 import app.mcorg.presentation.templated.dsl.primaryButton
 import app.mcorg.presentation.templated.dsl.ghostButton
@@ -15,6 +16,9 @@ import app.mcorg.presentation.templated.dsl.badge
 import app.mcorg.presentation.templated.dsl.settingsSection
 import kotlinx.html.*
 import kotlinx.html.stream.createHTML
+import java.time.Duration
+import java.time.Instant
+import java.time.ZoneOffset
 
 /**
  * World settings → connected server (MCO-531).
@@ -203,7 +207,14 @@ private fun FlowContent.reporterTokenList(worldId: Int, tokens: List<ReporterTok
     }
 }
 
-private fun UL.reporterTokenRow(worldId: Int, token: ReporterTokenRow) {
+/**
+ * How far ahead a token's expiry turns into a warning. A server that pushes slides its expiry on
+ * every sweep and never comes near this; a token inside it belongs to a server that has stopped
+ * reporting for over ten weeks, or one that never connected.
+ */
+internal val REPORTER_EXPIRY_WARNING: Duration = Duration.ofDays(14)
+
+private fun UL.reporterTokenRow(worldId: Int, token: ReporterTokenRow, now: Instant = Instant.now()) {
     li("person-row") {
         id = "reporter-token-${token.id}"
         div("person-row__start") {
@@ -215,6 +226,10 @@ private fun UL.reporterTokenRow(worldId: Int, token: ReporterTokenRow) {
                 p("subtle") {
                     +"Added ${token.createdAt.formatAsDate()}"
                     token.createdByName?.takeIf { it.isNotBlank() }?.let { +" by $it" }
+                    // Every token has a lifetime (MCO-556), and it slides with use. Saying when it
+                    // ends is what lets an owner tell a live server from a forgotten one without
+                    // knowing who still works here.
+                    +" · expires ${token.expiresAt.formatAsDate()}"
                 }
                 div("row") {
                     val lastSweep = token.lastUsedAt
@@ -225,6 +240,12 @@ private fun UL.reporterTokenRow(worldId: Int, token: ReporterTokenRow) {
                     }
                     token.reporterVersion?.takeIf { it.isNotBlank() }?.let {
                         badge(it, BadgeVariant.NEUTRAL)
+                    }
+                    if (Duration.between(now, token.expiresAt) <= REPORTER_EXPIRY_WARNING) {
+                        badge(
+                            "Expires ${token.expiresAt.atZone(ZoneOffset.UTC).formatAsExpiry(now.atZone(ZoneOffset.UTC))}",
+                            BadgeVariant.DANGER,
+                        )
                     }
                 }
             }

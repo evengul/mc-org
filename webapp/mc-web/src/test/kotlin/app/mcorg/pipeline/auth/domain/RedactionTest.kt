@@ -212,6 +212,7 @@ class RedactionTest {
                 createdAt = Instant.parse("2026-09-08T07:30:00Z"),
                 lastUsedAt = null,
                 reporterVersion = null,
+                expiresAt = Instant.parse("2026-12-07T07:30:00Z"),
             ),
             token = secret,
         ).toString()

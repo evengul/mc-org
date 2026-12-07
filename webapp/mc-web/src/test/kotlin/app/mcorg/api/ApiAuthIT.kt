@@ -203,7 +203,7 @@ class ApiAuthIT : WithUser() {
         }
         val token = ApiCrypto.newToken()
         val hash = ApiCrypto.sha256Hex(token)
-        runCatchingBlocking { CreateApiTokenStep.process(CreateApiTokenInput(user.id, hash, "test", null)) }
+        runCatchingBlocking { CreateApiTokenStep.process(CreateApiTokenInput(user.id, hash, "test")) }
 
         // Works before revocation.
         assertEquals(HttpStatusCode.OK, client.get("/api/v1/worlds") { header("Authorization", "Bearer $token") }.status)

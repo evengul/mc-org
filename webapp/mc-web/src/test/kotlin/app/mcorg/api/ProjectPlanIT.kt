@@ -202,7 +202,7 @@ class ProjectPlanIT : WithUser() {
 
     private fun issueToken(user: TokenProfile = this.user): String = runBlocking {
         val token = ApiCrypto.newToken()
-        CreateApiTokenStep.process(CreateApiTokenInput(user.id, ApiCrypto.sha256Hex(token), "test", null))
+        CreateApiTokenStep.process(CreateApiTokenInput(user.id, ApiCrypto.sha256Hex(token), "test"))
         token
     }
 

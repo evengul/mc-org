@@ -567,7 +567,7 @@ class StorageTrackedIT : WithUser() {
 
     private fun issueApiToken(): String = runBlocking {
         val token = ApiCrypto.newToken()
-        CreateApiTokenStep.process(CreateApiTokenInput(user.id, ApiCrypto.sha256Hex(token), "test", null))
+        CreateApiTokenStep.process(CreateApiTokenInput(user.id, ApiCrypto.sha256Hex(token), "test"))
         token
     }
 
