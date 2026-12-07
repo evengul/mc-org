@@ -8,6 +8,7 @@ import app.mcorg.presentation.templated.dsl.fieldError
 import app.mcorg.presentation.templated.idea.itemDisplayName
 import app.mcorg.domain.model.minecraft.MinecraftVersionRange
 import app.mcorg.pipeline.idea.form.DesignFormData
+import app.mcorg.presentation.hxInclude
 import app.mcorg.presentation.hxPost
 import app.mcorg.presentation.hxSwap
 import app.mcorg.presentation.hxTarget
@@ -83,8 +84,10 @@ fun FlowContent.draftItemRequirementFields(data: DesignFormData, itemNames: Map<
             // are summed into one list here.
             multiple = true
             hxPost("/designs/create/litematic")
+            // The list is posted with the file and comes back whole, merged (MCO-448).
+            hxInclude("#draft-item-list")
             hxTarget("#draft-item-list")
-            hxSwap("beforeend")
+            hxSwap("outerHTML")
             hxTrigger("change")
             attributes["hx-encoding"] = "multipart/form-data"
         }
@@ -92,26 +95,7 @@ fun FlowContent.draftItemRequirementFields(data: DesignFormData, itemNames: Map<
     }
 
     // --- Item list ---
-    ul("wizard-item-list") {
-        id = "draft-item-list"
-        data.itemRequirements?.entries
-            ?.sortedByDescending { it.value }
-            ?.forEach { (itemId, qty) ->
-                li("item-req") {
-                    id = "item-req-$itemId"
-                    +"${itemDisplayName(itemId, itemNames[itemId])} \u00d7 $qty"
-                    hiddenInput {
-                        name = "itemRequirements[$itemId]"
-                        value = qty.toString()
-                    }
-                    ghostButton(small = true) {
-                        type = ButtonType.button
-                        attributes["onclick"] = "this.closest('li').remove()"
-                        +"Remove"
-                    }
-                }
-            }
-    }
+    draftMaterialList(MaterialListScope(null), data.itemRequirements.orEmpty(), itemNames)
 
     // selectSearchedItem is no longer defined here — the productions section renders combos of its
     // own into this same <form>, and two definitions of one global mean the later render wins.

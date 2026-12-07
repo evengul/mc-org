@@ -9,6 +9,7 @@ import app.mcorg.domain.model.idea.IdeaModeKind
 import app.mcorg.domain.model.minecraft.MinecraftVersionRange
 import app.mcorg.pipeline.idea.form.DesignFormData
 import app.mcorg.pipeline.idea.form.DesignFormProductionMode
+import app.mcorg.presentation.hxInclude
 import app.mcorg.presentation.hxPost
 import app.mcorg.presentation.hxSwap
 import app.mcorg.presentation.hxTarget
@@ -281,8 +282,8 @@ private fun FlowContent.productionModeBlock(
                     // Named, and named the same as the base list's input. A control with no `name`
                     // is not submitted at all, so HTMX posted an empty multipart and the endpoint
                     // answered 422 — caught in a browser, invisible to a render test asserting the
-                    // hx-post URL. Sharing the name is safe because these are separate requests:
-                    // this input posts only itself, on change, and never rides the outer form.
+                    // hx-post URL. Sharing the name is safe because the endpoint reads only the
+                    // list its `?mode=` names, whatever else the request carries.
                     name = "litematicFile"
                     accept = ".litematic"
                     // Several, for the same reason the base list takes several: a design that
@@ -290,8 +291,9 @@ private fun FlowContent.productionModeBlock(
                     // part of what *this* variant costs.
                     multiple = true
                     hxPost("/designs/create/litematic?mode=$index")
+                    hxInclude("#mode-materials-$index")
                     hxTarget("#mode-materials-$index")
-                    hxSwap("beforeend")
+                    hxSwap("outerHTML")
                     hxTrigger("change")
                     attributes["hx-encoding"] = "multipart/form-data"
                 }
@@ -309,27 +311,7 @@ private fun FlowContent.productionModeBlock(
                             +materialsSummary(mode.requirements)
                         }
                     }
-                    ul("wizard-item-list production-mode__materials-list") {
-                        id = "mode-materials-$index"
-                        mode.requirements.entries
-                            .sortedByDescending { it.value }
-                            .forEach { (itemId, quantity) ->
-                                li("item-req") {
-                                    id = "item-req-$index-$itemId"
-                                    attributes["data-item-id"] = itemId
-                                    +"${itemDisplayName(itemId, itemNames[itemId])} × $quantity"
-                                    hiddenInput {
-                                        name = "modeRequirements[$index][$itemId]"
-                                        value = quantity.toString()
-                                    }
-                                    ghostButton(small = true) {
-                                        type = ButtonType.button
-                                        attributes["onclick"] = "this.closest('li').remove()"
-                                        +"Remove"
-                                    }
-                                }
-                            }
-                    }
+                    draftMaterialList(MaterialListScope(index), mode.requirements, itemNames)
                 }
             }
         }
@@ -343,7 +325,7 @@ private fun FlowContent.productionModeBlock(
  * "400 cobblestone" is the check that catches the likely mistake here, which is dropping the same
  * file into two variants when four downloads have near-identical names.
  */
-private fun materialsSummary(requirements: Map<String, Int>): String {
+internal fun materialsSummary(requirements: Map<String, Int>): String {
     if (requirements.isEmpty()) return "No materials yet"
     val largest = requirements.maxByOrNull { it.value }!!
     val name = largest.key.substringAfter(':').replace('_', ' ')
