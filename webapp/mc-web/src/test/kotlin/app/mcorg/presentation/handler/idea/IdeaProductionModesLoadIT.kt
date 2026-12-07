@@ -76,8 +76,9 @@ class IdeaProductionModesLoadIT : WithUser() {
         val response = client.get("/designs/$ideaId") { addAuthCookie(this) }
 
         assertEquals(HttpStatusCode.InternalServerError, response.status)
+        val body = response.bodyAsText()
         assertFalse(
-            "A design" in response.bodyAsText(),
+            "Bamboo farm" in body || "A design" in body,
             "the page must not render as if the design made nothing",
         )
     }
