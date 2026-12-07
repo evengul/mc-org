@@ -28,6 +28,8 @@ import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.extension.ExtendWith
 import java.time.Duration
 import java.time.Instant
+import java.time.OffsetDateTime
+import java.time.ZoneOffset
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
@@ -50,7 +52,7 @@ class TokenExpiryIT : WithUser() {
     @Test
     fun `a player token is minted with the idle lifetime`() {
         val token = issuePlayerToken()
-        assertAboutLifetimeFromNow(expiresAt("api_token", token))
+        assertAboutLifetimeFromNow(expiresAt(TokenTable.API, token))
     }
 
     @Test
@@ -59,7 +61,7 @@ class TokenExpiryIT : WithUser() {
         val token = issuePlayerToken()
         assertEquals(HttpStatusCode.OK, worlds(token).status, "live before it is aged")
 
-        setExpiresAt("api_token", token, Instant.now().minusSeconds(60))
+        setExpiresAt(TokenTable.API, token, Instant.now().minusSeconds(60))
 
         val response = worlds(token)
         assertEquals(HttpStatusCode.Unauthorized, response.status)
@@ -70,22 +72,22 @@ class TokenExpiryIT : WithUser() {
     fun `using a player token slides its expiry`() = testApplication {
         routing { install(AuthPlugin); apiV1Routes() }
         val token = issuePlayerToken()
-        setExpiresAt("api_token", token, Instant.now().plus(Duration.ofDays(1)))
+        setExpiresAt(TokenTable.API, token, Instant.now().plus(Duration.ofDays(1)))
 
         assertEquals(HttpStatusCode.OK, worlds(token).status)
 
-        assertAboutLifetimeFromNow(expiresAt("api_token", token))
+        assertAboutLifetimeFromNow(expiresAt(TokenTable.API, token))
     }
 
     @Test
     fun `the bump does not resurrect an expired player token`() {
         val token = issuePlayerToken()
         val past = Instant.now().minusSeconds(60)
-        setExpiresAt("api_token", token, past)
+        setExpiresAt(TokenTable.API, token, past)
 
         runBlocking { TouchApiTokenStep.process(ApiCrypto.sha256Hex(token)) }
 
-        assertTrue(expiresAt("api_token", token) < Instant.now(), "an expired token stays expired")
+        assertTrue(expiresAt(TokenTable.API, token) < Instant.now(), "an expired token stays expired")
     }
 
     // ── Reporter tokens (MCO-556) ──────────────────────────────────────────────
@@ -102,6 +104,26 @@ class TokenExpiryIT : WithUser() {
     }
 
     @Test
+    fun `a reporter mint from the previous build still works during the deploy window`() {
+        // prod.yml migrates before it releases the image, and the previous build's mint leaves
+        // expires_at out. The column's DEFAULT is what keeps "Generate token" working meanwhile.
+        val worldId = createWorld("expiry-reporter-old-mint")
+        val token = ApiCrypto.newToken()
+        Database.getConnection().use { conn ->
+            conn.prepareStatement(
+                "INSERT INTO reporter_token (world_id, token_hash, name, created_by) VALUES (?, ?, ?, ?)"
+            ).use { st ->
+                st.setInt(1, worldId)
+                st.setString(2, ApiCrypto.sha256Hex(token))
+                st.setString(3, "old build")
+                st.setInt(4, user.id)
+                assertEquals(1, st.executeUpdate())
+            }
+        }
+        assertAboutLifetimeFromNow(expiresAt(TokenTable.REPORTER, token))
+    }
+
+    @Test
     fun `a reporter token past its lifetime opens neither reporter endpoint`() = testApplication {
         routing { install(AuthPlugin); apiV1Routes() }
         val worldId = createWorld("expiry-reporter-dead")
@@ -109,7 +131,7 @@ class TokenExpiryIT : WithUser() {
         assertEquals(HttpStatusCode.OK, reporterTags(token).status, "live before it is aged")
         assertEquals(HttpStatusCode.OK, emptyPush(token).status, "live before it is aged")
 
-        setExpiresAt("reporter_token", token, Instant.now().minusSeconds(60))
+        setExpiresAt(TokenTable.REPORTER, token, Instant.now().minusSeconds(60))
 
         assertEquals(HttpStatusCode.Unauthorized, reporterTags(token).status)
         assertEquals(HttpStatusCode.Unauthorized, emptyPush(token).status)
@@ -120,12 +142,12 @@ class TokenExpiryIT : WithUser() {
         routing { install(AuthPlugin); apiV1Routes() }
         val worldId = createWorld("expiry-reporter-slide")
         val token = mintReporterToken(worldId)
-        setExpiresAt("reporter_token", token, Instant.now().plus(Duration.ofDays(1)))
+        setExpiresAt(TokenTable.REPORTER, token, Instant.now().plus(Duration.ofDays(1)))
 
         // An empty push is the reporter's heartbeat; that is what keeps a quiet server alive.
         assertEquals(HttpStatusCode.OK, emptyPush(token).status)
 
-        assertAboutLifetimeFromNow(expiresAt("reporter_token", token))
+        assertAboutLifetimeFromNow(expiresAt(TokenTable.REPORTER, token))
     }
 
     @Test
@@ -136,11 +158,11 @@ class TokenExpiryIT : WithUser() {
         val worldId = createWorld("expiry-reporter-read")
         val token = mintReporterToken(worldId)
         val soon = Instant.now().plus(Duration.ofDays(1))
-        setExpiresAt("reporter_token", token, soon)
+        setExpiresAt(TokenTable.REPORTER, token, soon)
 
         assertEquals(HttpStatusCode.OK, reporterTags(token).status)
 
-        assertTrue(expiresAt("reporter_token", token) < Instant.now().plus(Duration.ofDays(2)))
+        assertTrue(expiresAt(TokenTable.REPORTER, token) < Instant.now().plus(Duration.ofDays(2)))
     }
 
     @Test
@@ -148,12 +170,12 @@ class TokenExpiryIT : WithUser() {
         val worldId = createWorld("expiry-reporter-list")
         val live = mintReporterToken(worldId)
         val dead = mintReporterToken(worldId)
-        setExpiresAt("reporter_token", dead, Instant.now().minusSeconds(60))
+        setExpiresAt(TokenTable.REPORTER, dead, Instant.now().minusSeconds(60))
 
         val listed = runBlocking { ListReporterTokensStep.process(worldId) as Result.Success }.value
 
         assertEquals(1, listed.size, "only the live token is listed")
-        assertEquals(expiresAt("reporter_token", live).epochSecond, listed.single().expiresAt.epochSecond)
+        assertEquals(expiresAt(TokenTable.REPORTER, live).epochSecond, listed.single().expiresAt.epochSecond)
     }
 
     // ── Helpers ────────────────────────────────────────────────────────────────
@@ -197,23 +219,33 @@ class TokenExpiryIT : WithUser() {
         ) as Result.Success).value
     }
 
-    /** [table] is one of two literals in this file, never input; the scan test only reads src/main. */
-    private fun setExpiresAt(table: String, token: String, at: Instant) {
+    private enum class TokenTable(val update: String, val select: String) {
+        API(
+            "UPDATE api_token SET expires_at = ? WHERE token_hash = ?",
+            "SELECT expires_at FROM api_token WHERE token_hash = ?",
+        ),
+        REPORTER(
+            "UPDATE reporter_token SET expires_at = ? WHERE token_hash = ?",
+            "SELECT expires_at FROM reporter_token WHERE token_hash = ?",
+        ),
+    }
+
+    private fun setExpiresAt(table: TokenTable, token: String, at: Instant) {
         Database.getConnection().use { conn ->
-            conn.prepareStatement("UPDATE $table SET expires_at = ? WHERE token_hash = ?").use { st ->
-                st.setObject(1, java.time.OffsetDateTime.ofInstant(at, java.time.ZoneOffset.UTC))
+            conn.prepareStatement(table.update).use { st ->
+                st.setObject(1, OffsetDateTime.ofInstant(at, ZoneOffset.UTC))
                 st.setString(2, ApiCrypto.sha256Hex(token))
                 assertEquals(1, st.executeUpdate())
             }
         }
     }
 
-    private fun expiresAt(table: String, token: String): Instant =
+    private fun expiresAt(table: TokenTable, token: String): Instant =
         Database.getConnection().use { conn ->
-            conn.prepareStatement("SELECT expires_at FROM $table WHERE token_hash = ?").use { st ->
+            conn.prepareStatement(table.select).use { st ->
                 st.setString(1, ApiCrypto.sha256Hex(token))
                 st.executeQuery().use { rs ->
-                    check(rs.next()) { "no $table row" }
+                    check(rs.next()) { "no ${table.name} token row" }
                     rs.getTimestamp("expires_at").toInstant()
                 }
             }

@@ -16,8 +16,18 @@
 -- NOT NULL afterwards: "NULL = never expires" was the hole, so the schema no longer has a way to
 -- say it. Both tables are small (one row per linked install / connected server), so the full-table
 -- UPDATE and the SET NOT NULL scan are momentary.
+--
+-- DEPLOY WINDOW: prod.yml migrates before it builds and releases the image, so for a few minutes
+-- the previous build runs against this schema.
+--   * reporter_token: the old mint leaves expires_at out, so the DEFAULT below fills it and minting
+--     keeps working. The application never relies on the DEFAULT (it binds the lifetime itself).
+--   * api_token: the old mint binds NULL explicitly, which no DEFAULT can catch. A player who
+--     finishes linking inside the window gets "Could not mint token" and links again. Accepted:
+--     deferring NOT NULL to a second migration would leave the same player with a token the new
+--     lookup rejects instead, which is the same re-link, later and less visibly.
 
-ALTER TABLE reporter_token ADD COLUMN expires_at TIMESTAMP WITH TIME ZONE;
+ALTER TABLE reporter_token
+    ADD COLUMN expires_at TIMESTAMP WITH TIME ZONE DEFAULT (CURRENT_TIMESTAMP + INTERVAL '90 days');
 UPDATE reporter_token SET expires_at = CURRENT_TIMESTAMP + INTERVAL '90 days';
 ALTER TABLE reporter_token ALTER COLUMN expires_at SET NOT NULL;
 

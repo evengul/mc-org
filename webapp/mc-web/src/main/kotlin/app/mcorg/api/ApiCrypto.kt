@@ -19,8 +19,10 @@ object ApiCrypto {
      * heartbeat). An active install never notices; a token in an abandoned `config.json`, a
      * stale admin's copy, or recorded traffic dies within a quarter.
      *
-     * Mint and bump both bind this as `make_interval(days => ?)`, so the lifetime lives here and
-     * nowhere else. The mod already treats a 401 as "re-link" (`SeamDataStore` → `Unlinked`).
+     * Every mint and bump binds this as `make_interval(days => ?)`; no runtime code carries its own
+     * copy. The number is also written in `V2_102_0__token_expiry.sql`'s one-off backfill, in
+     * `mc-web/CLAUDE.md`, and in the rationale for `REPORTER_EXPIRY_WARNING` — update those with it.
+     * The mod already treats a 401 as "re-link" (`SeamDataStore` → `Unlinked`).
      */
     const val TOKEN_IDLE_LIFETIME_DAYS: Int = 90
 
