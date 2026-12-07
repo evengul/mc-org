@@ -6,6 +6,8 @@ env:
   FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
   GH_TOKEN: ${{ secrets.GH_TOKEN }}
   DB_USERNAME: mcorg_owner
+  # Retry Central's 429s longer than the default; resolve.yml says why.
+  MAVEN_OPTS: -Daether.connector.http.retryHandler.count=8 -Daether.transport.http.retryHandler.count=8
 on:
   pull_request:
     types: [ opened, synchronize, reopened, labeled ]
@@ -24,27 +26,40 @@ on:
       # runs its own updated workflow, so a broken action bump fails CI before merge.
       - .github/workflows/**
 jobs:
+  # The one job that downloads from Maven Central (MCO-779): seconds on an exact cache hit,
+  # a full build only when a pom or resolve.yml changed. Everything below restores its key.
+  resolve:
+    uses: ./.github/workflows/resolve.yml
+
   compile:
+    needs: resolve
     uses: ./.github/workflows/compile.yml
+    with:
+      maven-cache-key: ${{ needs.resolve.outputs.key }}
 
   # The test jobs do not wait for `compile`. kotlin-maven-plugin has no skip switch and no
   # up-to-date check with incremental compilation off (MCO-378), so each job recompiled every
   # module anyway, `-Dmaven.main.skip=true` notwithstanding: waiting for compile's artifact only
-  # put ~105s in front of them. They now build in-reactor from the checkout and start at once;
-  # `compile` still gates deploy-dev and remains the only job that packages the jar.
+  # put ~105s in front of them. They now build in-reactor from the checkout and start once
+  # `resolve` has; `compile` still gates deploy-dev and remains the only job that packages the jar.
+  #
+  # Their Maven cache is restore-only and they run offline on an exact hit; a miss (two runs
+  # racing to save the same key) falls back to online, with the retry in webapp/.mvn/maven.config.
   unit-tests:
     name: Unit Tests
+    needs: resolve
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: ./webapp
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Cache Maven packages
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - name: Restore Maven packages
+        id: m2
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.m2/repository
-          key: maven-${{ runner.os }}-${{ hashFiles('**/pom.xml') }}
+          key: ${{ needs.resolve.outputs.key }}
           restore-keys: |
             maven-${{ runner.os }}-
       - name: Set up JDK 25
@@ -67,21 +82,23 @@ jobs:
         working-directory: ./webapp/mc-web
         run: bash create-keys.sh
       - name: Run unit tests
-        run: mvn test -B
+        run: mvn test -B ${{ steps.m2.outputs.cache-hit == 'true' && '-o' || '' }}
 
   integration-tests:
     name: Integration Tests
+    needs: resolve
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: ./webapp
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Cache Maven packages
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - name: Restore Maven packages
+        id: m2
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.m2/repository
-          key: maven-${{ runner.os }}-${{ hashFiles('**/pom.xml') }}
+          key: ${{ needs.resolve.outputs.key }}
           restore-keys: |
             maven-${{ runner.os }}-
       - name: Set up JDK 25
@@ -93,13 +110,13 @@ jobs:
         working-directory: ./webapp/mc-web
         run: bash create-keys.sh
       - name: Run database tests
-        run: mvn test -pl mc-web -am -Dsurefire.excludedGroups= -Dgroups=database -B
+        run: mvn test -pl mc-web -am -Dsurefire.excludedGroups= -Dgroups=database -B ${{ steps.m2.outputs.cache-hit == 'true' && '-o' || '' }}
 
   deploy-dev:
     if: >-
       github.actor != 'dependabot[bot]'
       && contains(github.event.pull_request.labels.*.name, 'preview')
-    needs: [compile, unit-tests, integration-tests]
+    needs: [resolve, compile, unit-tests, integration-tests]
     environment: dev
     runs-on: ubuntu-latest
     permissions:
@@ -113,11 +130,12 @@ jobs:
         working-directory: ./webapp
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Cache Maven packages
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - name: Restore Maven packages
+        id: m2
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.m2/repository
-          key: maven-${{ runner.os }}-${{ hashFiles('**/pom.xml') }}
+          key: ${{ needs.resolve.outputs.key }}
           restore-keys: |
             maven-${{ runner.os }}-
       - name: Restore local Maven artifacts

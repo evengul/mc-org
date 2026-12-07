@@ -17,6 +17,9 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+# Retry Central's 429s longer than the default; resolve.yml says why.
+env:
+  MAVEN_OPTS: -Daether.connector.http.retryHandler.count=8 -Daether.transport.http.retryHandler.count=8
 
 jobs:
   warm:
@@ -28,11 +31,13 @@ jobs:
     # env would run before the checkout and hash nothing.
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Cache Maven packages
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # Restore only: resolve.yml is the one writer of the Maven cache. A copy saved here would hold
+      # less than the offline jobs need, under the key they look for.
+      - name: Restore Maven packages
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.m2/repository
-          key: maven-${{ runner.os }}-${{ hashFiles('**/pom.xml') }}
+          key: maven-${{ runner.os }}-${{ hashFiles('**/pom.xml', '.github/workflows/resolve.yml') }}
           restore-keys: |
             maven-${{ runner.os }}-
       - name: Set up JDK 25

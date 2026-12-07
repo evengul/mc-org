@@ -2,6 +2,16 @@ name: Compile
 
 on:
   workflow_call:
+    inputs:
+      maven-cache-key:
+        description: The key resolve.yml saved the Maven cache under. Without it, the same formula.
+        required: false
+        type: string
+        default: ''
+
+# Retry Central's 429s longer than the default; resolve.yml says why.
+env:
+  MAVEN_OPTS: -Daether.connector.http.retryHandler.count=8 -Daether.transport.http.retryHandler.count=8
 
 jobs:
   compile:
@@ -12,11 +22,14 @@ jobs:
         working-directory: ./webapp
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Cache Maven packages
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # Restore only, and offline on an exact hit: resolve.yml is the one job that downloads.
+      # A miss (two runs racing to save the same key) falls back to online, with retry.
+      - name: Restore Maven packages
+        id: m2
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.m2/repository
-          key: maven-${{ runner.os }}-${{ hashFiles('**/pom.xml') }}
+          key: ${{ inputs.maven-cache-key || format('maven-{0}-{1}', runner.os, hashFiles('**/pom.xml', '.github/workflows/resolve.yml')) }}
           restore-keys: |
             maven-${{ runner.os }}-
       - name: Set up JDK 25
@@ -31,7 +44,7 @@ jobs:
       - name: Test the dev scripts' build library
         run: bash scripts/tests/build-lib.test.sh
       - name: Compile and install modules
-        run: mvn install -DskipTests -B
+        run: mvn install -DskipTests -B ${{ steps.m2.outputs.cache-hit == 'true' && '-o' || '' }}
       # The jar uploaded below is the one that ships — prod.yml downloads this artifact and
       # Dockerfile.ci copies it straight in, so nothing rebuilds it later. Packaging bugs are
       # therefore invisible to every other job: the test tiers run on a normal classpath, not on
