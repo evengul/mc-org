@@ -12,7 +12,9 @@ import com.github.tomakehurst.wiremock.junit5.WireMockTest
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.cookie
 import io.ktor.client.request.get
+import io.ktor.client.request.header
 import io.ktor.client.statement.bodyAsText
+import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.Url
 import io.ktor.http.setCookie
@@ -241,6 +243,26 @@ class MicrosoftSignInIT {
         assertEquals("/consumers/oauth2/v2.0/authorize", location.encodedPath)
         // The same value has to reach Microsoft in `state`, or the callback can never match it.
         assertEquals("${nonceCookie.value}:/worlds/4", location.parameters["state"])
+    }
+
+    @Test
+    fun `a prefetch of the start route mints no nonce, and nothing caches the redirect`() = testApplication {
+        // Code review of MCO-437: a speculative load of the button's target — hover preloading,
+        // a link preview — would otherwise replace the cookie of a sign-in under way in another tab.
+        val client = createClient { followRedirects = false }
+
+        routing { route("/auth") { authRouter() } }
+
+        listOf("Sec-Purpose" to "prefetch", "Sec-Purpose" to "prefetch;prerender", "Purpose" to "prefetch").forEach { (name, value) ->
+            val prefetch = client.get("/auth/sign-in/microsoft") { header(name, value) }
+            assertEquals(HttpStatusCode.NoContent, prefetch.status, "$name: $value")
+            assertNull(prefetch.setCookie().find { it.name == OAUTH_STATE_COOKIE }, "$name: $value")
+            assertEquals("no-store", prefetch.headers[HttpHeaders.CacheControl], "$name: $value")
+        }
+
+        // The real click's redirect carries a one-off nonce, so it must not be cached either.
+        val click = client.get("/auth/sign-in/microsoft")
+        assertEquals("no-store", click.headers[HttpHeaders.CacheControl])
     }
 
     @Test

@@ -7,7 +7,7 @@ import app.mcorg.domain.Local
  * The Microsoft OAuth `redirect_uri`, built in exactly one place (MCO-476).
  *
  * Microsoft compares this string byte-for-byte between the authorization request and the token
- * exchange, so the two call sites — [GetSignInPipeline]'s `getMicrosoftSignInUrl` and
+ * exchange, so the two call sites — `microsoftAuthorizeUrl` in GetSignInPipeline.kt and
  * [GetMicrosoftTokenStep] — must agree. They were two independent string literals until the port
  * became configurable, at which point "both say localhost:8080" stopped being a safe assumption.
  *

@@ -1,6 +1,7 @@
 package app.mcorg.presentation.handler.auth
 
 import app.mcorg.config.AppConfig
+import app.mcorg.domain.Local
 import app.mcorg.domain.Test as TestEnv
 import app.mcorg.pipeline.auth.commonsteps.CreateTokenStep
 import app.mcorg.pipeline.failure.SignInError
@@ -12,6 +13,7 @@ import app.mcorg.test.postgres.DatabaseTestExtension
 import io.ktor.client.request.cookie
 import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsText
+import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.routing.route
 import io.ktor.server.testing.testApplication
@@ -165,14 +167,65 @@ class GetSignInIT : WithUser() {
         }
     }
 
-    @Test
-    fun `Starting a Microsoft sign-in is not limited either`() = testApplication {
-        // No database, no outbound call: a random value, a cookie and a redirect.
-        val client = createClient { followRedirects = false }
-        routing { route("/auth") { authRouter() } }
+    /** Runs [block] with Microsoft sign-in on, restoring the shared config after (MCO-379). */
+    private fun withMicrosoftSignIn(skip: Boolean = false, block: () -> Unit) {
+        val (savedEnv, savedSkip) = AppConfig.env to AppConfig.skipMicrosoftSignIn
+        AppConfig.env = Local
+        AppConfig.skipMicrosoftSignIn = skip
+        try {
+            block()
+        } finally {
+            AppConfig.env = savedEnv
+            AppConfig.skipMicrosoftSignIn = savedSkip
+        }
+    }
 
-        val statuses = (1..SeamRateLimit.SIGN_IN.limit + 5).map { client.get("/auth/sign-in/microsoft").status }
-        assertTrue(statuses.all { it == HttpStatusCode.Found }, "got $statuses")
+    @Test
+    fun `Starting a Microsoft sign-in is not limited either`() = withMicrosoftSignIn {
+        // No database, no outbound call: a random value, a cookie and a redirect.
+        testApplication {
+            val client = createClient { followRedirects = false }
+            routing { route("/auth") { authRouter() } }
+
+            val responses = (1..SeamRateLimit.SIGN_IN.limit + 5).map { client.get("/auth/sign-in/microsoft") }
+            assertTrue(responses.all { it.status == HttpStatusCode.Found }, "got ${responses.map { it.status }}")
+            assertTrue(
+                responses.all { it.headers["Location"]!!.contains("/oauth2/v2.0/authorize") },
+                "every one should have gone on to Microsoft",
+            )
+        }
+    }
+
+    @Test
+    fun `Starting a Microsoft sign-in where it is switched off goes back to the sign-in page`() =
+        withMicrosoftSignIn(skip = true) {
+            testApplication {
+                val client = createClient { followRedirects = false }
+                routing { route("/auth") { authRouter() } }
+
+                val response = client.get("/auth/sign-in/microsoft?redirect_to=//evil.example")
+
+                assertEquals(HttpStatusCode.Found, response.status)
+                assertEquals("/auth/sign-in?redirect_to=%2F", response.headers["Location"])
+                assertTrue(response.headers.getAll(HttpHeaders.SetCookie).orEmpty().none { "seam_oauth_state" in it })
+            }
+        }
+
+    @Test
+    fun `Starting a Microsoft sign-in when already signed in goes straight to redirect_to`() = withMicrosoftSignIn {
+        // A stale tab's button should not send a signed-in player through Microsoft again.
+        testApplication {
+            val client = createClient { followRedirects = false }
+            routing { route("/auth") { authRouter() } }
+
+            val response = client.get("/auth/sign-in/microsoft?redirect_to=/worlds/4") {
+                cookie(AUTH_COOKIE, CreateTokenStep.process(user).getOrNull()!!)
+            }
+
+            assertEquals(HttpStatusCode.Found, response.status)
+            assertEquals("/worlds/4", response.headers["Location"])
+            assertTrue(response.headers.getAll(HttpHeaders.SetCookie).orEmpty().none { "seam_oauth_state" in it })
+        }
     }
 
     @Test
