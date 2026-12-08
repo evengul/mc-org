@@ -251,6 +251,137 @@ class DesignImagesIT : WithUser() {
         assertGone(image.cardFileId)
     }
 
+    // --- The focal point (MCO-782) -------------------------------------------------------------
+
+    @Test
+    fun `setting the focal point cuts the card again from that part and the page band keeps it`() = testApplication {
+        val design = createDesign(IdeaVisibility.PRIVATE)
+        addTallImage(design)
+        val before = images(design).single()
+        assertEquals(Color.GREEN, middleOfCard(before.cardFileId), "an upload's card is cut from the middle")
+        val client = app()
+
+        val response = client.post("/designs/$design/images/${before.id}/focus?y=100") { addAuthCookie(this) }
+
+        assertEquals(HttpStatusCode.OK, response.status)
+        val after = images(design).single()
+        assertEquals(100, after.focalY)
+        assertEquals(before.pageFileId, after.pageFileId, "the page size is kept; only the card is cut again")
+        // A new file, so its URL is new and no browser shows the old crop from its cache.
+        assertTrue(after.cardFileId != before.cardFileId)
+        assertEquals(Color.BLUE, middleOfCard(after.cardFileId))
+        assertGone(before.cardFileId)
+        assertEquals(user.id, stored(after.cardFileId).ownerId)
+
+        assertContains(response.bodyAsText(), "--focus-y: 100%")
+        val page = client.get("/designs/$design") { addAuthCookie(this) }.bodyAsText()
+        assertContains(page, "--focus-y: 100%")
+        val list = client.get("/designs?query=$tag") { addAuthCookie(this) }.bodyAsText()
+        assertContains(list, StoredFile.keyFor(after.cardFileId))
+    }
+
+    @Test
+    fun `an image with no focal point is drawn as before, with no point on it`() = testApplication {
+        val design = createDesign(IdeaVisibility.PRIVATE)
+        addTallImage(design)
+        val client = app()
+
+        val page = client.get("/designs/$design") { addAuthCookie(this) }.bodyAsText()
+        val form = client.get("/designs/$design/edit") { addAuthCookie(this) }.bodyAsText()
+
+        assertNull(images(design).single().focalY)
+        assertFalse("--focus-y" in page, "the page placed an image nobody gave a point")
+        assertFalse("--focus-y" in form, "the form placed an image nobody gave a point")
+        assertFalse("Back to the middle" in form)
+    }
+
+    @Test
+    fun `back to the middle forgets the point and cuts the card from the middle again`() = testApplication {
+        val design = createDesign(IdeaVisibility.PRIVATE)
+        addTallImage(design)
+        val image = images(design).single()
+        val client = app()
+        client.post("/designs/$design/images/${image.id}/focus?y=0") { addAuthCookie(this) }
+        val set = images(design).single()
+        assertEquals(Color.RED, middleOfCard(set.cardFileId))
+        assertContains(client.get("/designs/$design/edit") { addAuthCookie(this) }.bodyAsText(), "Back to the middle")
+
+        val response = client.post("/designs/$design/images/${image.id}/focus") { addAuthCookie(this) }
+
+        assertEquals(HttpStatusCode.OK, response.status)
+        val after = images(design).single()
+        assertNull(after.focalY)
+        assertEquals(Color.GREEN, middleOfCard(after.cardFileId))
+        assertGone(set.cardFileId)
+        assertFalse("--focus-y" in client.get("/designs/$design") { addAuthCookie(this) }.bodyAsText())
+    }
+
+    @Test
+    fun `a point outside the image is held to its edge`() = testApplication {
+        val design = createDesign(IdeaVisibility.PRIVATE)
+        addTallImage(design)
+        val image = images(design).single()
+
+        val response = app().post("/designs/$design/images/${image.id}/focus?y=140") { addAuthCookie(this) }
+
+        assertEquals(HttpStatusCode.OK, response.status)
+        assertEquals(100, images(design).single().focalY)
+    }
+
+    @Test
+    fun `a point that is not a number finds nothing and changes nothing`() = testApplication {
+        val design = createDesign(IdeaVisibility.PRIVATE)
+        addTallImage(design)
+        val image = images(design).single()
+
+        val response = app().post("/designs/$design/images/${image.id}/focus?y=top") { addAuthCookie(this) }
+
+        assertEquals(HttpStatusCode.NotFound, response.status)
+        assertEquals(image, images(design).single())
+    }
+
+    @Test
+    fun `someone else cannot move the point of a design they can see, nor can a visitor`() = testApplication {
+        val design = createDesign(IdeaVisibility.PUBLIC)
+        addTallImage(design)
+        val image = images(design).single()
+        val client = app()
+
+        val stranger = client.post("/designs/$design/images/${image.id}/focus?y=0") { addAuthCookie(this, stranger) }
+        val visitor = client.post("/designs/$design/images/${image.id}/focus?y=0")
+
+        assertEquals(HttpStatusCode.Forbidden, stranger.status)
+        assertTrue(visitor.status.value in 300..499, "a visitor's focus was answered ${visitor.status}")
+        assertEquals(image, images(design).single())
+    }
+
+    @Test
+    fun `the point of an image from another design cannot be moved through this one`() = testApplication {
+        val mine = createDesign(IdeaVisibility.PRIVATE)
+        val other = createDesign(IdeaVisibility.PRIVATE)
+        addTallImage(other)
+        val image = images(other).single()
+
+        val response = app().post("/designs/$mine/images/${image.id}/focus?y=0") { addAuthCookie(this) }
+
+        assertEquals(HttpStatusCode.NotFound, response.status)
+        assertEquals(image, images(other).single())
+    }
+
+    @Test
+    fun `a reported image's point cannot be moved, so its card is never cut again`() = testApplication {
+        val design = createDesign(IdeaVisibility.PRIVATE)
+        addTallImage(design)
+        val image = images(design).single()
+        hide(image.pageFileId)
+
+        val response = app().post("/designs/$design/images/${image.id}/focus?y=0") { addAuthCookie(this) }
+
+        assertEquals(HttpStatusCode.NotFound, response.status)
+        val after = images(design).single()
+        assertEquals(image.cardFileId to null, after.cardFileId to after.focalY)
+    }
+
     // --- Who sees it ----------------------------------------------------------------------------
 
     @Test
@@ -364,6 +495,34 @@ class DesignImagesIT : WithUser() {
         when (val added = AddDesignImageStep(design, user.id).process(png(400, 300))) {
             is Result.Success -> added.value
             is Result.Failure -> fail("could not add an image: ${added.error}")
+        }
+    }
+
+    /**
+     * A 200 x 600 portrait in three bands, red, green and blue, top to bottom. Its card is a 200 px
+     * square cut from it, so the band in the card's middle says where it was cut.
+     */
+    private fun addTallImage(design: Int): Int = runBlocking {
+        val image = BufferedImage(200, 600, BufferedImage.TYPE_INT_RGB)
+        val g = image.createGraphics()
+        listOf(Color.RED, Color.GREEN, Color.BLUE).forEachIndexed { i, color ->
+            g.color = color
+            g.fillRect(0, i * 200, 200, 200)
+        }
+        g.dispose()
+        val bytes = ByteArrayOutputStream().also { ImageIO.write(image, "png", it) }.toByteArray()
+        when (val added = AddDesignImageStep(design, user.id).process(bytes)) {
+            is Result.Success -> added.value
+            is Result.Failure -> fail("could not add an image: ${added.error}")
+        }
+    }
+
+    /** The band in the middle of a stored card, rounded to red, green or blue (JPEG moves it a little). */
+    private fun middleOfCard(card: UUID): Color {
+        val decoded = decode(card)
+        val rgb = Color(decoded.getRGB(decoded.width / 2, decoded.height / 2))
+        return listOf(Color.RED, Color.GREEN, Color.BLUE).maxBy { band ->
+            band.red * rgb.red + band.green * rgb.green + band.blue * rgb.blue
         }
     }
 

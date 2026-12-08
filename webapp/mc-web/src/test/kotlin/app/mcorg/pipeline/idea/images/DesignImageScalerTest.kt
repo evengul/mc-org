@@ -126,14 +126,16 @@ class DesignImageScalerTest {
         return image.bytes("png")
     }
 
-    /** The colour in the middle of a card, rounded to the band it came from (JPEG moves it a little). */
-    private fun middleOf(card: Rendition): Color {
-        val rgb = Color(read(card).getRGB(card.width / 2, card.height / 2))
+    /** The colour [down] the card's height, rounded to the band it came from (JPEG moves it a little). */
+    private fun bandAt(card: Rendition, down: Double): Color {
+        val rgb = Color(read(card).getRGB(card.width / 2, (card.height * down).toInt()))
         return listOf(Color.RED, Color.YELLOW, Color.GREEN, Color.CYAN, Color.BLUE).minBy { band ->
             val dr = band.red - rgb.red; val dg = band.green - rgb.green; val db = band.blue - rgb.blue
             dr * dr + dg * dg + db * db
         }
     }
+
+    private fun middleOf(card: Rendition): Color = bandAt(card, 0.5)
 
     private fun recut(bytes: ByteArray, focalY: Int?): Rendition =
         assertNotNull(DesignImageScaler.recutCard(bytes, focalY))
@@ -157,10 +159,13 @@ class DesignImageScalerTest {
     @Test
     fun `a focal point places the card's cut the way object-position places the page's band`() {
         // object-position 25% lines the image's 25% line up with the square's 25% line: the cut
-        // starts at 25% of the 800 px to spare, row 200, the yellow band. Centring the square on
-        // the 25% line instead would start it at row 50 and keep mostly red.
-        assertEquals(Color.YELLOW, middleOf(recut(banded(), 25)))
-        assertEquals(Color.CYAN, middleOf(recut(banded(), 75)))
+        // starts at 25% of the 800 px to spare, row 200, and holds the yellow band edge to edge.
+        // Centring the square on the 25% line instead would cut rows 150-350, red at the top.
+        val quarter = recut(banded(), 25)
+        assertEquals(Color.YELLOW to Color.YELLOW, bandAt(quarter, 0.1) to bandAt(quarter, 0.9))
+        // And at 75%, rows 600-800, all cyan; centred, rows 650-850, blue at the bottom.
+        val threeQuarters = recut(banded(), 75)
+        assertEquals(Color.CYAN to Color.CYAN, bandAt(threeQuarters, 0.1) to bandAt(threeQuarters, 0.9))
     }
 
     @Test
