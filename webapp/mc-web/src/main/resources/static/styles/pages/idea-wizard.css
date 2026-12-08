@@ -227,9 +227,21 @@
     color: var(--text-muted);
 }
 
-/* An empty slot (a message, a review) takes no gap until it holds something. */
-.matway > div:empty {
+/* An empty slot (a message, a review, a list with no rows yet) takes no room until it holds
+   something. */
+.matway > div:empty,
+.matway > .form-error:empty,
+.matway > .wizard-item-list:not(:has(li)) {
     display: none;
+}
+
+/* At phone width the count and Show materials share a line only while they fit. */
+.matway .materials-summary__head {
+    flex-wrap: wrap;
+}
+
+.matway .materials-summary__count {
+    white-space: nowrap;
 }
 
 /* The row is ruled already; its summary is not set off again. */

@@ -63,7 +63,8 @@ suspend fun ApplicationCall.handleParseLitematica() {
             val listed = upload.listed
             // The files themselves join the form's list of kept files (MCO-455), whichever list
             // their materials went into.
-            val keptPartial = designFilesAddedPartial(kept, scope.modeIndex)
+            // Tagged with the way they were dropped on, as a saved file is listed (MCO-804).
+            val keptPartial = designFilesAddedPartial(kept.map { it.copy(variant = upload.wayName) }, scope.modeIndex)
             if (files.size == 1) {
                 val merged = mergeMaterialRows(listed, files.single().litematica.items)
                 respondHtml(listResponse(scope, merged) + keptPartial)

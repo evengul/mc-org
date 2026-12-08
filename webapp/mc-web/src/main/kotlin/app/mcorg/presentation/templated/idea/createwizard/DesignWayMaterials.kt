@@ -159,5 +159,17 @@ private fun FlowContent.wayMaterialsRow(
     }
 }
 
-/** "Drop 1 module's .litematic files", or "this way's" while it has no name (boards WA3, WA4). design-ways.js says the same. */
-internal fun dropTitle(wayName: String) = "Drop ${wayName.trim().ifEmpty { "this way" }}'s .litematic files"
+/**
+ * "Drop 1 module's .litematic files", "Drop 4 modules' …", or "this way's" while it has no name
+ * (boards WA3, WA4). design-ways.js says the same.
+ */
+internal fun dropTitle(wayName: String) = "Drop ${wayPossessive(wayName)} .litematic files"
+
+private fun wayPossessive(wayName: String): String {
+    val name = wayName.trim()
+    return when {
+        name.isEmpty() -> "this way's"
+        name.endsWith("s") -> "$name'"
+        else -> "$name's"
+    }
+}

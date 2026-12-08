@@ -65,9 +65,23 @@ function materialsLine(way) {
     (items === 1 ? '1 item' : items.toLocaleString('en-US') + ' items');
 }
 
-// Same words as DesignWayMaterials.kt's dropTitle.
+// Same words as DesignWayMaterials.kt's dropTitle and wayPossessive.
+function possessive(name) {
+  if (!name) return "this way's";
+  return /s$/.test(name) ? name + "'" : name + "'s";
+}
+
 function dropTitle(name) {
-  return 'Drop ' + (name || 'this way') + "'s .litematic files";
+  return 'Drop ' + possessive(name) + ' .litematic files';
+}
+
+// Show/Hide materials says what the row is doing.
+function syncToggle(row) {
+  const toggle = row.querySelector('[data-way-materials-toggle]');
+  if (!toggle) return;
+  const open = row.classList.contains('matway--open');
+  toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+  toggle.textContent = open ? 'Hide materials' : 'Show materials';
 }
 
 // The Materials rows in the ways' order, named as they are, and none for a way that is gone.
@@ -95,6 +109,8 @@ function refreshMaterialRows(names) {
     }
     const drop = row.querySelector('.material-drop__title');
     if (drop && name) drop.textContent = dropTitle(name.typed);
+    const input = row.querySelector('.material-drop__input');
+    if (input && name) input.setAttribute('aria-label', 'Choose .litematic files for ' + (name.typed || 'this way'));
   });
 }
 
@@ -121,10 +137,23 @@ function refreshWays() {
   refreshMaterialRows(names);
 }
 
-// A way's Materials summary, re-rendered by the server from the rows its list holds now.
+// A way's Materials summary, re-rendered by the server from the rows its list holds now. Asked a
+// moment later, once: an upload swaps the list and then appends its files, and the summary names
+// the files ("From x.litematic."), but a second request while the first is out is dropped.
+const pendingSummaries = new Set();
+
+function refreshSummary(summary) {
+  if (!summary || !window.htmx || pendingSummaries.has(summary.id)) return;
+  pendingSummaries.add(summary.id);
+  setTimeout(function () {
+    pendingSummaries.delete(summary.id);
+    const current = document.getElementById(summary.id);
+    if (current) htmx.trigger(current, 'materials-changed');
+  }, 50);
+}
+
 function refreshWaySummary(row) {
-  const summary = row && document.getElementById('draft-materials-summary-' + row.dataset.modeIndex);
-  if (summary && window.htmx) htmx.trigger(summary, 'materials-changed');
+  if (row) refreshSummary(document.getElementById('draft-materials-summary-' + row.dataset.modeIndex));
 }
 
 // Add by hand on a way's row: the picked item, with its quantity, as a row of that way's list. The
@@ -185,16 +214,15 @@ document.addEventListener('click', function (e) {
 
   const row = target.closest('#design-materials .matway');
   if (row) {
-    const toggle = target.closest('[data-way-materials-toggle]');
-    if (toggle) {
-      const open = row.classList.toggle('matway--open');
-      toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-      toggle.textContent = open ? 'Hide materials' : 'Show materials';
+    if (target.closest('[data-way-materials-toggle]')) {
+      row.classList.toggle('matway--open');
+      syncToggle(row);
     }
     if (target.closest('[data-way-materials-by-hand]')) {
       const line = row.querySelector('.item-add-line');
       line.hidden = false;
       row.classList.add('matway--open');
+      syncToggle(row);
       const input = line.querySelector('.item-search-input');
       if (input) input.focus();
     }
@@ -233,11 +261,11 @@ document.addEventListener('htmx:after:settle', function (e) {
   if (el.closest('#draft-productions, #design-materials')) refreshWays();
   if (el.id && el.id.indexOf('mode-materials-') === 0) refreshWaySummary(el.closest('.matway'));
   // A summary comes back with its toggle reading "Show materials"; say what the row is doing.
-  const toggle = el.matches('.materials-summary') && el.closest('.matway') && el.querySelector('[data-way-materials-toggle]');
-  if (toggle) {
-    const open = el.closest('.matway').classList.contains('matway--open');
-    toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-    toggle.textContent = open ? 'Hide materials' : 'Show materials';
+  if (el.matches('.materials-summary') && el.closest('.matway')) syncToggle(el.closest('.matway'));
+  // An upload's files join the list after its materials do, and the summaries name them ("From
+  // x.litematic."), so they are asked again once the files are in.
+  if (el.id === 'design-files-list' && window.htmx) {
+    document.querySelectorAll('.matway .materials-summary[id^="draft-materials-summary"]').forEach(refreshSummary);
   }
 });
 
