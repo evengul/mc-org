@@ -61,14 +61,12 @@ import app.mcorg.presentation.hxTrigger
 import app.mcorg.presentation.templated.dsl.Link
 import app.mcorg.pipeline.resources.MeasuredStock
 import app.mcorg.pipeline.resources.ProjectMeasurements
-import app.mcorg.presentation.templated.dsl.TabItem
 import app.mcorg.presentation.templated.dsl.addTaskInline
 import app.mcorg.presentation.templated.dsl.HeaderBack
 import app.mcorg.presentation.templated.dsl.appHeader
 import app.mcorg.presentation.templated.dsl.container
 import app.mcorg.presentation.templated.dsl.pageShell
 import app.mcorg.presentation.templated.dsl.progressBar
-import app.mcorg.presentation.templated.dsl.tabStrip
 import java.util.Locale
 import kotlinx.html.summary
 import kotlinx.html.details
@@ -379,7 +377,6 @@ private fun FlowContent.nextUpWidget(
         }
         cards.forEachIndexed { index, card ->
             div(if (index == 0) "next-up__card" else "next-up__card next-up__card--hidden") {
-                attributes["data-next-up-index"] = index.toString()
                 when (card) {
                     is NextUpCard.Gather -> {
                         val activity = card.activity
@@ -1919,7 +1916,7 @@ fun FlowContent.resourceSchematicModal(worldId: Int, projectId: Int, existingRes
                 }
                 ghostButton {
                     type = ButtonType.button
-                    attributes["onclick"] = "this.closest('dialog')?.close()"
+                    attributes["data-close-dialog"] = ""
                     +"Cancel"
                 }
             }

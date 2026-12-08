@@ -267,12 +267,11 @@
     // -------------------------------------------------------------------------
     // "Replace item" search selection (MCO-246)
     //
-    // The /items/search results reused in the panel's "Replace item" section carry a
-    // hardcoded inline onclick="selectSearchedItem(this)" — but the page-global
-    // selectSearchedItem (item-search.js) targets the ADD-resource form's fields, which is
-    // wrong here. We intercept clicks on options inside #resource-panel-variant-results in
-    // the CAPTURE phase and stopPropagation, which prevents the event from reaching the
-    // option's own inline onclick, then perform the swap PATCH ourselves. The swap URL is
+    // The /items/search results reused in the panel's "Replace item" section are picked by
+    // item-search.js's document click listener — but its selectSearchedItem fills the
+    // ADD-resource form's fields, which is wrong here. We intercept clicks on options inside
+    // #resource-panel-variant-results in the CAPTURE phase and stopPropagation, which keeps the
+    // event from bubbling to that listener, then perform the swap PATCH ourselves. The swap URL is
     // read from the results container's data-swap-url (rendered by resourcePanelVariantSection).
     // -------------------------------------------------------------------------
 
@@ -288,7 +287,7 @@
             var option = e.target.closest('.item-search-option');
             if (!option) return;
 
-            // Stop the option's inline onclick (item-search.js's selectSearchedItem) from firing.
+            // Keep item-search.js's document listener (selectSearchedItem) from picking it.
             e.stopPropagation();
             e.preventDefault();
 
@@ -302,7 +301,7 @@
                 swap: 'innerHTML',
                 values: { itemId: itemId }
             });
-        }, true); // capture phase — runs before the option's own inline handler
+        }, true); // capture phase — runs before item-search.js's bubble-phase listener
     }
 
     // -------------------------------------------------------------------------

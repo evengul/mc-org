@@ -6,7 +6,8 @@ const val CONFIRM_MODAL_ID = "confirm-modal"
 
 /**
  * Every dialog in the app: a `dialog.modal-backdrop` holding a heading and a body
- * (`components/modal.css`). Open it with `document.getElementById(id).showModal()`.
+ * (`components/modal.css`). A button opens it with `data-open-dialog="<id>"`, and one inside it
+ * closes it with `data-close-dialog` (`scripts/dom-actions.js`).
  *
  * A dialog that submits writes its own `form` inside [body]. An htmx form closes the dialog in
  * `hxOnSuccess("this.reset(); this.closest('dialog')?.close()")`: closing only on success is what
@@ -15,14 +16,14 @@ const val CONFIRM_MODAL_ID = "confirm-modal"
  * @param title the heading's text. Null leaves the heading empty, for a dialog whose script
  *   fills it in when it opens.
  * @param headingId an id on the heading, for `aria-labelledby` or a script that writes it.
- * @param onClose when given, a × button before the heading that runs this script.
+ * @param closeButton a × button before the heading that closes the dialog.
  * @param dialog extra attributes on the `dialog` element itself (role, aria, a backdrop click).
  */
 fun FlowContent.modal(
     id: String,
     title: String? = null,
     headingId: String? = null,
-    onClose: String? = null,
+    closeButton: Boolean = false,
     dialog: DIALOG.() -> Unit = {},
     body: DIV.() -> Unit,
 ) {
@@ -31,10 +32,11 @@ fun FlowContent.modal(
         classes = setOf("modal-backdrop")
         dialog()
         div("modal") {
-            if (onClose != null) {
+            if (closeButton) {
                 button(classes = "modal__close-btn") {
                     type = ButtonType.button
-                    attributes["onclick"] = onClose
+                    attributes["aria-label"] = "Close"
+                    attributes["data-close-dialog"] = ""
                     +"×"
                 }
             }
@@ -65,12 +67,12 @@ fun BODY.confirmModal() {
     modal(
         id = CONFIRM_MODAL_ID,
         headingId = "$CONFIRM_MODAL_ID-title",
-        onClose = "window.closeConfirmModal()",
+        closeButton = true,
         dialog = {
             attributes["role"] = "dialog"
             attributes["aria-labelledby"] = "$CONFIRM_MODAL_ID-title"
             attributes["aria-describedby"] = "$CONFIRM_MODAL_ID-description"
-            attributes["onclick"] = "if(event.target===this)this.close()"
+            attributes["data-close-on-backdrop"] = ""
         },
     ) {
         p {
@@ -98,7 +100,6 @@ fun BODY.confirmModal() {
                 type = InputType.text
                 id = "$CONFIRM_MODAL_ID-input"
                 attributes["autocomplete"] = "off"
-                attributes["oninput"] = "window.validateConfirmation()"
             }
 
             p {
@@ -112,13 +113,12 @@ fun BODY.confirmModal() {
             secondaryButton {
                 id = "$CONFIRM_MODAL_ID-cancel-btn"
                 type = ButtonType.button
-                attributes["onclick"] = "window.closeConfirmModal()"
+                attributes["data-close-dialog"] = ""
             }
             dangerButton {
                 id = "$CONFIRM_MODAL_ID-confirm-btn"
                 type = ButtonType.button
                 disabled = true
-                attributes["onclick"] = "window.executeConfirmation()"
             }
         }
     }

@@ -71,6 +71,59 @@ class ScriptBundleTest {
         assertEquals(setOf("item-search"), definedIn["selectSearchedItem"]?.toSet(), "selectSearchedItem is item-search.js's alone")
     }
 
+    /**
+     * The design form is MCO-549's and still carries its inline scripts; this exemption goes with
+     * it. `hxOnSuccess`, `hx-on` and `js:` values are MCO-790's and are not matched here at all.
+     */
+    private fun templates(): List<Pair<String, String>> = sourceRoot.walkTopDown()
+        .filter { it.isFile && it.extension == "kt" }
+        .map { it.relativeTo(sourceRoot).invariantSeparatorsPath to it.readText() }
+        .filterNot { (path, _) -> "/createwizard/" in path }
+        .toList()
+
+    /**
+     * MCO-789, for MCO-415's CSP: without 'unsafe-inline' the browser runs none of these, and
+     * nothing on the server or in CI would notice. A behaviour is a `data-` hook and a listener.
+     */
+    @Test
+    fun `no template carries inline JavaScript`() {
+        val inline = mapOf(
+            "an on* attribute" to Regex("""attributes\["on[a-z]+"]"""),
+            "a kotlinx on* property" to Regex("""\bon[A-Z]\w*\s*=\s*""""),
+            // A `script { src = … }` is fine; a body (`unsafe { }` or `+"…"`) is not, with or without arguments.
+            "an inline script body" to Regex("""\bscript\s*(\([^)]*\))?\s*\{\s*(unsafe\b|\+)"""),
+        )
+        val offenders = templates().flatMap { (path, text) ->
+            inline.filterValues { it.containsMatchIn(text) }.keys.map { "  $path: $it" }
+        }
+        assertTrue(offenders.isEmpty(), "Inline JavaScript does not run under the CSP; use a data- hook and a listener in the bundle (dom-actions.js):\n" + offenders.joinToString("\n"))
+    }
+
+    /**
+     * Every `data-` hook a template emits is read by something: a script in the bundle (by name, or
+     * through `dataset`), or a stylesheet. A hook nothing reads is a behaviour that silently does
+     * nothing — the state an inline handler moved into the bundle is in if its listener is missed.
+     */
+    @Test
+    fun `every data- hook a template emits is read by the bundle`() {
+        // Comments name hooks too (dom-actions.js's vocabulary lists them), and naming is not reading.
+        val blockComment = Regex("""/\*[\s\S]*?\*/""")
+        val lineComment = Regex("""(?m)^\s*//.*$""")
+        val scripts = ScriptBundle.files.joinToString("\n") { File(scriptsDir, "$it.js").readText() }
+            .replace(blockComment, "").replace(lineComment, "")
+        val styles = StylesheetBundle.build().content.replace(blockComment, "")
+        val emitted = templates()
+            .flatMap { (path, text) -> Regex(""""(data-[a-z0-9]+(?:-[a-z0-9]+)*)"""").findAll(text).map { it.groupValues[1] to path } }
+            .groupBy({ it.first }, { it.second })
+        assertTrue(emitted.keys.containsAll(listOf("data-open-dialog", "data-close-dialog", "data-close-after")), "the scan found none of the shared hooks: ${emitted.keys}")
+        val unread = emitted.filterKeys { name ->
+            val camel = name.removePrefix("data-").replace(Regex("-([a-z0-9])")) { it.groupValues[1].uppercase() }
+            name !in scripts && "dataset.$camel" !in scripts && name !in styles
+        }
+        assertTrue(unread.isEmpty(), "data- hooks no script or stylesheet reads:\n" +
+            unread.entries.joinToString("\n") { (name, paths) -> "  $name (${paths.distinct().joinToString()})" })
+    }
+
     /** The regression path itself: a template linking a script by hand, beside the bundle. */
     @Test
     fun `no template links a script by hand`() {

@@ -11,10 +11,8 @@ import kotlinx.html.classes
 import kotlinx.html.id
 import kotlinx.html.p
 import kotlinx.html.li
-import kotlinx.html.script
 import kotlinx.html.stream.createHTML
 import kotlinx.html.ul
-import kotlinx.html.unsafe
 
 const val ALERT_CONTAINER_ID = "alert-container"
 
@@ -50,18 +48,13 @@ fun LI.createAlert(
         false -> emptySet()
     }
 
-    if (autoClose) {
-        script {
-            unsafe {
-                +"setTimeout(() => { document.getElementById('$id')?.remove() }, $closeAfterMs);"
-            }
-        }
-    }
+    // alert-container.js removes it after that long, however it arrived (in the page or swapped in).
+    if (autoClose) attributes["data-close-after"] = closeAfterMs.toString()
     // A plain glyph button, like .modal__close-btn. iconButton would draw its 48px SVG in an
     // unstyled button, the largest thing in the toast.
     button(type = ButtonType.button, classes = "alert-dialog__close-button") {
         attributes["aria-label"] = "Dismiss"
-        attributes["onclick"] = "document.getElementById('$id')?.remove()"
+        attributes["data-remove-closest"] = ".alert-dialog"
         +"×"
     }
     p {

@@ -67,8 +67,17 @@ test-enforced:
   page's own markup (`.idea-detail__badges .badge { }`) or change the component.
 - **A script runs on every page**, so it delegates from the document or looks its element up and
   returns when it is missing. It exposes behaviour only by assigning to `window.<name>`, and each
-  such name is defined in exactly one file. Item-search results call `selectSearchedItem`, which
-  is `item-search.js`'s; a new combo renders the `.item-search-combo` class hooks, not a handler.
+  such name is defined in exactly one file. Item-search results are picked by `item-search.js`'s
+  click listener; a new combo renders the `.item-search-combo` class hooks, not a handler.
+- **No inline JavaScript in a template** (MCO-789, for MCO-415's CSP): no `attributes["on…"]`, no
+  kotlinx `onClick =`, no `script { unsafe { } }`. Put a `data-` attribute on the element and one
+  delegated listener per behaviour in the bundle. Reuse the shared verbs in `dom-actions.js` before
+  inventing one: `data-open-dialog="<id>"`, `data-close-dialog`, `data-close-on-backdrop` (on the
+  dialog), `data-remove-closest="<selector>"`, `data-submit-progress="<id>"` (on a form). A
+  behaviour of one feature gets a namespaced hook in its own file (`data-task-add-toggle`,
+  `data-project-edit`). Every `data-` name a template emits must be read by some bundle script or
+  stylesheet. *(`createwizard/` is exempt until MCO-549, and `hxOnSuccess`/`hx-on`/`js:` values
+  until MCO-790.)*
 
 GET handlers return a full `pageShell { }`. Mutating handlers (POST/PUT/PATCH/DELETE) return HTML
 **fragments**, never a full page.
@@ -258,7 +267,7 @@ modal(id = "create-project-modal", title = "Create Project") {
   validation message visible (MCO-591).
 - A plain or multipart POST (the schematic uploads) is a `form` with `method`/`encType` like any other.
 - `modalActions { }` belongs inside the body: `.modal__actions` has no padding of its own.
-- `title = null` leaves the heading empty for a script to fill, `headingId` names it, `onClose`
+- `title = null` leaves the heading empty for a script to fill, `headingId` names it, `closeButton`
   draws a × button, and `dialog = { … }` sets attributes on the `dialog` element. The shared
   `confirmModal()` uses all four; it is what `hxConfirm(...)` (docs-htmx) opens, and its buttons
   are empty until the trigger names them.
@@ -266,13 +275,8 @@ modal(id = "create-project-modal", title = "Create Project") {
   panel (bottom sheet on a phone), styled by `resource-panel.css`, opened with `showModal()`, so the
   rest of the page is inert while it is open.
 
-Open and close via the `<dialog>` element (`showModal()` / `close()`).
-
-## Tabs (`Tabs.kt`)
-
-`tabStrip(tabs = listOf(TabItem(...)), activeValue, hxTarget)`.
-Its only caller is the invitations filter on world settings (`settings/InvitationsTab.kt`). Settings pages are one stacked page with the danger zone last, not tabs (docs-ia, "Settings
-Pages"). The world's own sections are `worldTabs`, not this.
+Open one with a button carrying `data-open-dialog="<id>"`; a button inside closes it with
+`data-close-dialog` (both `dom-actions.js`). A script calls `showModal()` / `close()` itself.
 
 ## Task list (`TaskList.kt`)
 

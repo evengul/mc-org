@@ -40,8 +40,7 @@ fun FlowContent.newProjectMenu(worldId: Int) {
             }
             button(classes = "np-menu__door") {
                 type = ButtonType.button
-                attributes["onclick"] =
-                    "document.getElementById('new-project-menu')?.removeAttribute('open'); document.getElementById('schematic-project-modal')?.showModal()"
+                attributes["data-open-dialog"] = "schematic-project-modal"
                 span("np-menu__door-text") {
                     span("np-menu__door-title") { +"From a schematic" }
                     span("np-menu__door-sub") { +".litematic" }
@@ -56,8 +55,7 @@ fun FlowContent.newProjectMenu(worldId: Int) {
             }
             button(classes = "np-menu__door") {
                 type = ButtonType.button
-                attributes["onclick"] =
-                    "document.getElementById('new-project-menu')?.removeAttribute('open'); document.getElementById('create-project-modal')?.showModal()"
+                attributes["data-open-dialog"] = "create-project-modal"
                 span("np-menu__door-glyph") { +"+" }
                 span("np-menu__door-text") {
                     span("np-menu__door-title") { +"Blank project" }
@@ -68,8 +66,7 @@ fun FlowContent.newProjectMenu(worldId: Int) {
             // separate door because it creates the project Done, not pending.
             button(classes = "np-menu__door") {
                 type = ButtonType.button
-                attributes["onclick"] =
-                    "document.getElementById('new-project-menu')?.removeAttribute('open'); document.getElementById('record-farm-modal')?.showModal()"
+                attributes["data-open-dialog"] = "record-farm-modal"
                 span("np-menu__door-text") {
                     span("np-menu__door-title") { +"Record an existing farm" }
                     doorNote(always = "already built", wideAfter = ", already producing")

@@ -13,7 +13,7 @@
         return document.getElementById(id);
     }
 
-    window.addFarmProduction = function () {
+    function addFarmProduction() {
         var idField = el('record-farm-selected-item-id');
         var label = el('record-farm-selected-item-label');
         var rateField = el('record-farm-rate');
@@ -69,11 +69,16 @@
         var input = el('record-farm-item-input');
         if (input) input.value = '';
         if (rateField) rateField.value = '';
-    };
+    }
+
+    document.addEventListener('click', function (e) {
+        if (e.target instanceof Element && e.target.closest('[data-farm-add-production]')) addFarmProduction();
+    });
 
     /**
      * form.reset() does not remove the staged rows (they are not form defaults), so the
-     * next farm would inherit the previous one's items.
+     * next farm would inherit the previous one's items. On `window` because the form's
+     * hxOnSuccess calls it; Cancel reaches it through `data-farm-cancel`.
      */
     window.resetFarmModal = function (form) {
         if (form) form.reset();
@@ -91,4 +96,10 @@
         var dialog = el('record-farm-modal');
         if (dialog && dialog.open) dialog.close();
     };
+
+    document.addEventListener('click', function (e) {
+        if (e.target instanceof Element && e.target.closest('[data-farm-cancel]')) {
+            window.resetFarmModal(el('record-farm-form'));
+        }
+    });
 })();
