@@ -25,6 +25,7 @@ import kotlinx.html.InputType
 import kotlinx.html.button
 import kotlinx.html.classes
 import kotlinx.html.div
+import kotlinx.html.h3
 import kotlinx.html.hiddenInput
 import kotlinx.html.id
 import kotlinx.html.input
@@ -93,12 +94,35 @@ fun FlowContent.draftProductionFields(data: DesignFormData, itemNames: Map<Strin
             }
         }
 
-        div {
+        // Once there are two, each way is a ruled row headed by its kind in words (MCO-803, boards
+        // WA1–WA3): closed, it is the comparison (what it makes and how fast, and for a way to
+        // build it, how much its list holds); open, it is the block it always was. Rows are
+        // `details` sharing one name, so opening one closes the other without a script.
+        //
+        // Ways to run it come first, then ways to build it, each in the author's order. The index
+        // keeps the order the ways were added in, because their fields, search and upload hang off
+        // it. `[position]` carries the order shown, and it is what is saved.
+        val lone = modes.size == 1
+        val indexed = modes.withIndex().toList()
+        val shown = WAY_KINDS.flatMap { kind -> indexed.filter { it.value.kind == kind } }
+        div("production-ways-groups") {
             id = "production-modes"
-            modes.forEachIndexed { index, mode ->
-                productionModeBlock(
-                    index.toString(), mode, showName = modes.size > 1, versionRange = versionRange, itemNames = itemNames,
-                )
+            if (lone) classes = classes + "production-ways-groups--alone"
+            WAY_KINDS.forEach { kind ->
+                div("production-ways") {
+                    h3("production-ways__heading") { +kind.waysHeading() }
+                    div("production-ways__rows") {
+                        id = "production-ways-${kind.name}"
+                        shown.filter { it.value.kind == kind }.forEach { (index, mode) ->
+                            productionModeBlock(
+                                index.toString(), mode,
+                                showName = !lone,
+                                position = shown.indexOfFirst { it.index == index },
+                                versionRange = versionRange, itemNames = itemNames,
+                            )
+                        }
+                    }
+                }
             }
         }
 
@@ -122,6 +146,8 @@ fun FlowContent.draftProductionFields(data: DesignFormData, itemNames: Map<Strin
                                 index = MODE_INDEX_TOKEN,
                                 mode = DesignFormProductionMode(kind = kind),
                                 showName = true,
+                                position = 0,
+                                open = true,
                                 versionRange = versionRange,
                                 itemNames = emptyMap(),
                             )
@@ -164,149 +190,179 @@ fun FlowContent.draftProductionFields(data: DesignFormData, itemNames: Map<Strin
 }
 
 /**
- * One mode: an optional name and its item/rate rows.
+ * One way: a row whose summary compares it with the others, and the block it opens to.
  *
- * [showName] is false while there is only one mode — the name is stored as blank and becomes
- * "Default" on save, because an author who was never asked about modes has not chosen one.
+ * [showName] is false while there is only one way. The row is then drawn as a plain block (its
+ * summary hidden, always open) and the name is carried unseen: it is stored as blank and becomes
+ * "Default" on save, because an author who was never asked about ways has not chosen one.
  */
 private fun FlowContent.productionModeBlock(
     index: String,
     mode: DesignFormProductionMode,
     showName: Boolean,
+    /** Where it is shown among all the ways, and the order it is saved in (MCO-803). */
+    position: Int,
     versionRange: MinecraftVersionRange,
     /** Catalog names for the draft's ids — see [draftItemRequirementFields] (MCO-445). */
     itemNames: Map<String, String>,
+    open: Boolean = !showName,
 ) {
     val isBuildTime = mode.kind == IdeaModeKind.BUILD_TIME
-    div("production-mode") {
+    details("production-mode") {
+        attributes["name"] = WAYS_GROUP
         attributes["data-mode-index"] = index
-        attributes["data-mode-kind"] = mode.kind.name
+        if (!showName) classes = classes + "production-mode--alone"
+        if (open) attributes["open"] = ""
 
-        // Which kind this is, carried explicitly rather than inferred from whether a material list
-        // happens to be present. A build-time variant whose .litematic has not been dropped yet is
-        // still build-time, and inferring would silently demote it on save.
-        hiddenInput {
-            name = "productionMode[$index][kind]"
-            value = mode.kind.name
+        // The comparison, recomputed from the fields below on change (design-ways.js). No badge and
+        // no side bar for its kind (MCO-659): the heading above the rows says it in words.
+        summary("production-mode__summary") {
+            span("production-mode__title") {
+                if (mode.name.isBlank()) classes = classes + "production-mode__title--unset"
+                +mode.name.ifBlank { unnamedWay(position) }
+            }
+            span("production-mode__line production-mode__makes-line") { +wayMakesLine(mode, itemNames) }
+            if (isBuildTime) {
+                span("production-mode__line production-mode__materials-line") { +wayMaterialsLine(mode.requirements) }
+            }
         }
 
-        if (isBuildTime) {
-            // Only ever shown on build-time blocks. Runtime is the unmarked default — labelling
-            // both would put mode vocabulary in front of the single-mode author that MCO-204
-            // removed the form's nesting to protect.
-            span("badge badge--neutral production-mode__kind") { +"Built this way" }
-        }
-
-        if (showName) {
-            // A way that was added can be taken out again (owner, 2026-12-07). The form parses
-            // whatever indices are left, so a gap is harmless.
-            ghostButton(classes = "production-mode__remove") {
-                type = ButtonType.button
-                attributes["onclick"] = "removeProductionMode(this)"
-                +"Remove this way"
-            }
-            input(type = InputType.text, classes = "form-control production-mode__name") {
-                name = "productionMode[$index][name]"
-                value = mode.name
-                placeholder = if (isBuildTime) {
-                    "How it is built — \"4 modules\", \"With storage\""
-                } else {
-                    "How it is run — \"Max speed\", \"Skeletons only\""
-                }
-            }
-        } else {
-            // Carries the existing name rather than blanking it. A mode can be named and then
-            // become the only one — delete the rates from "Slowed" and "Max speed" is alone — and
-            // writing "" here would rename it to Default on the next save, silently discarding a
-            // name the author chose.
+        div("production-mode__body") {
+            // Which kind this is, carried explicitly rather than inferred from whether a material list
+            // happens to be present. A build-time variant whose .litematic has not been dropped yet is
+            // still build-time, and inferring would silently demote it on save.
             hiddenInput {
-                name = "productionMode[$index][name]"
-                value = mode.name
+                name = "productionMode[$index][kind]"
+                value = mode.kind.name
             }
-        }
+            hiddenInput(classes = "production-mode__position") {
+                name = "productionMode[$index][position]"
+                value = position.toString()
+            }
 
-        span("production-mode__label") { +"Makes" }
-        ul("wizard-item-list production-mode__rates") {
-            id = "production-rates-$index"
-            mode.rates.entries
-                .sortedWith(compareByDescending<Map.Entry<String, Int?>> { it.value ?: -1 }.thenBy { it.key })
-                .forEach { (itemId, rate) ->
-                    productionRateRow(index, itemId, itemDisplayName(itemId, itemNames[itemId]), rate)
-                }
-        }
-
-        // Picking an item makes its row, and the rate is typed on the row (MCO-442): a one-item farm
-        // needs no Add click. Once a mode has a row the search folds behind "+ Add another item".
-        div("production-mode__add") {
-            // A real catalog search, one per mode, scoped by the mode index (MCO-417). Before this
-            // the field took a raw id and the script prepended "minecraft:" to it, so "Blue Ice"
-            // became minecraft:Blue Ice — accepted here, matched nothing in MCO-294, and failed the
-            // whole import of the idea into every world.
-            draftItemSearchCombo(
-                scope = "production-$index",
-                versionRange = versionRange,
-                placeholder = "Search items by name...",
-                labelText = "Item",
-            )
-        }
-        ghostButton(classes = "production-mode__another") {
-            type = ButtonType.button
-            attributes["onclick"] = "showProductionSearch(this)"
-            +"+ Add another item"
-        }
-
-        productionUses(index, mode, versionRange, itemNames)
-
-        // A build-time variant costs different materials from its siblings, which is the whole
-        // reason it is a separate mode (MCO-463). Its list comes from its own `.litematic` — the
-        // 4-module farm is its own download — so the upload is per block rather than one batch at
-        // submit: each request stays inside ReceiveSchematicStep's whole-upload file and byte
-        // budget instead of multiplying it by the number of variants, and one unparseable file
-        // costs that variant rather than the whole design.
-        if (isBuildTime) {
-            div("production-mode__materials") {
-                p("form-help-text") { +"What building it this way costs — drop this variant's .litematic:" }
-                input(type = InputType.file, classes = "form-control") {
-                    // Named, and named the same as the base list's input. A control with no `name`
-                    // is not submitted at all, so HTMX posted an empty multipart and the endpoint
-                    // answered 422 — caught in a browser, invisible to a render test asserting the
-                    // hx-post URL. Sharing the name is safe because the endpoint reads only the
-                    // list its `?mode=` names, whatever else the request carries.
-                    name = "litematicFile"
-                    accept = ".litematic"
-                    // Several, for the same reason the base list takes several: a design that
-                    // spans dimensions is more than one file (MCO-414), and every one of them is
-                    // part of what *this* variant costs.
-                    multiple = true
-                    hxPost(MaterialListScope(index).uploadUrl)
-                    hxInclude("#mode-materials-$index")
-                    // Emptied once sent: an unchanged selection fires no change event, so after a Cancel the
-                    // same files could not be picked again, and the bytes would ride along with every later post.
-                    attributes["hx-on::after:request"] = "this.value = ''"
-                    hxTarget("#mode-materials-$index")
-                    hxSwap("outerHTML")
-                    hxTrigger("change")
-                    attributes["hx-encoding"] = "multipart/form-data"
-                }
-                // Its own slot: an upload's message goes to the nearest slot above the input
-                // (form-errors.js), which would otherwise be the base list's.
-                fieldError("litematicFile")
-                litematicReviewSlot(MaterialListScope(index))
-
-                // Collapsed by default, and it has to be: four variants of a large farm is four
-                // three-hundred-row lists, and the comparison worth seeing — 400 cobblestone
-                // against 1,600 — is in the summary rather than the rows.
-                details("production-mode__materials-disclosure") {
-                    summary {
-                        span("production-mode__materials-count") {
-                            id = "mode-materials-summary-$index"
-                            +materialsSummary(mode.requirements)
-                        }
+            if (showName) {
+                label("production-mode__name-field") {
+                    span("form-label") { +"Name" }
+                    input(type = InputType.text, classes = "form-control production-mode__name") {
+                        name = "productionMode[$index][name]"
+                        value = mode.name
+                        placeholder = mode.kind.namePlaceholder()
                     }
-                    draftMaterialList(MaterialListScope(index), mode.requirements, itemNames)
+                }
+            } else {
+                // Carries the existing name rather than blanking it. A mode can be named and then
+                // become the only one — delete the rates from "Slowed" and "Max speed" is alone — and
+                // writing "" here would rename it to Default on the next save, silently discarding a
+                // name the author chose.
+                hiddenInput {
+                    name = "productionMode[$index][name]"
+                    value = mode.name
                 }
             }
-        }
+
+            span("production-mode__label") { +"Makes" }
+            ul("wizard-item-list production-mode__rates") {
+                id = "production-rates-$index"
+                mode.rates.entries
+                    .sortedWith(compareByDescending<Map.Entry<String, Int?>> { it.value ?: -1 }.thenBy { it.key })
+                    .forEach { (itemId, rate) ->
+                        productionRateRow(index, itemId, itemDisplayName(itemId, itemNames[itemId]), rate)
+                    }
+            }
+
+            // Picking an item makes its row, and the rate is typed on the row (MCO-442): a one-item farm
+            // needs no Add click. Once a mode has a row the search folds behind "+ Add another item".
+            div("production-mode__add") {
+                // A real catalog search, one per mode, scoped by the mode index (MCO-417). Before this
+                // the field took a raw id and the script prepended "minecraft:" to it, so "Blue Ice"
+                // became minecraft:Blue Ice — accepted here, matched nothing in MCO-294, and failed the
+                // whole import of the idea into every world.
+                draftItemSearchCombo(
+                    scope = "production-$index",
+                    versionRange = versionRange,
+                    placeholder = "Search items by name...",
+                    labelText = "Item",
+                )
+            }
+            ghostButton(classes = "production-mode__another") {
+                type = ButtonType.button
+                attributes["onclick"] = "showProductionSearch(this)"
+                +"+ Add another item"
+            }
+
+            productionUses(index, mode, versionRange, itemNames)
+
+            // A build-time variant costs different materials from its siblings, which is the whole
+            // reason it is a separate mode (MCO-463). Its list comes from its own `.litematic` — the
+            // 4-module farm is its own download — so the upload is per block rather than one batch at
+            // submit: each request stays inside ReceiveSchematicStep's whole-upload file and byte
+            // budget instead of multiplying it by the number of variants, and one unparseable file
+            // costs that variant rather than the whole design.
+            if (isBuildTime) {
+                div("production-mode__materials") {
+                    p("form-help-text") { +"What building it this way costs — drop this variant's .litematic:" }
+                    input(type = InputType.file, classes = "form-control") {
+                        // Named, and named the same as the base list's input. A control with no `name`
+                        // is not submitted at all, so HTMX posted an empty multipart and the endpoint
+                        // answered 422 — caught in a browser, invisible to a render test asserting the
+                        // hx-post URL. Sharing the name is safe because the endpoint reads only the
+                        // list its `?mode=` names, whatever else the request carries.
+                        name = "litematicFile"
+                        accept = ".litematic"
+                        // Several, for the same reason the base list takes several: a design that
+                        // spans dimensions is more than one file (MCO-414), and every one of them is
+                        // part of what *this* variant costs.
+                        multiple = true
+                        hxPost(MaterialListScope(index).uploadUrl)
+                        hxInclude("#mode-materials-$index")
+                        // Emptied once sent: an unchanged selection fires no change event, so after a Cancel the
+                        // same files could not be picked again, and the bytes would ride along with every later post.
+                        attributes["hx-on::after:request"] = "this.value = ''"
+                        hxTarget("#mode-materials-$index")
+                        hxSwap("outerHTML")
+                        hxTrigger("change")
+                        attributes["hx-encoding"] = "multipart/form-data"
+                    }
+                    // Its own slot: an upload's message goes to the nearest slot above the input
+                    // (form-errors.js), which would otherwise be the base list's.
+                    fieldError("litematicFile")
+                    litematicReviewSlot(MaterialListScope(index))
+
+                    // Collapsed by default, and it has to be: four variants of a large farm is four
+                    // three-hundred-row lists, and the comparison worth seeing — 400 cobblestone
+                    // against 1,600 — is in the summary rather than the rows.
+                    details("production-mode__materials-disclosure") {
+                        summary {
+                            span("production-mode__materials-count") {
+                                id = "mode-materials-summary-$index"
+                                +materialsSummary(mode.requirements)
+                            }
+                        }
+                        draftMaterialList(MaterialListScope(index), mode.requirements, itemNames)
+                    }
+                }
+            }
+
+            // The way's last line (board WA2). Move up is the only way to change the order, and the
+            // first way in its list has none (CSS). Remove is offered on a way once there are two, and
+            // taken from the last one left.
+            div("production-mode__acts") {
+                secondaryButton(small = true, classes = "production-mode__up") {
+                    type = ButtonType.button
+                    attributes["data-way-up"] = ""
+                    +"Move up"
+                }
+                if (showName) {
+                    // A way that was added can be taken out again (owner, 2026-12-07). The form parses
+                    // whatever indices are left, so a gap is harmless.
+                    ghostButton(small = true, classes = "production-mode__remove") {
+                        type = ButtonType.button
+                        attributes["onclick"] = "removeProductionMode(this)"
+                        +"Remove this way"
+                    }
+                }
+            }
+            }
     }
 }
 
@@ -352,6 +408,53 @@ private fun FlowContent.productionUses(
     }
 }
 
+/** The order the kinds' rows are shown in: running it is the common case, and it comes first. */
+private val WAY_KINDS = listOf(IdeaModeKind.RUNTIME, IdeaModeKind.BUILD_TIME)
+
+/** The rows' shared `details` name, so opening one way closes the open one (MCO-803). */
+private const val WAYS_GROUP = "production-ways"
+
+private fun IdeaModeKind.waysHeading() = when (this) {
+    IdeaModeKind.RUNTIME -> "Ways to run it"
+    IdeaModeKind.BUILD_TIME -> "Ways to build it"
+}
+
+/** Examples, not instructions, and no em-dash (MCO-659). design-ways.js has the same two. */
+private fun IdeaModeKind.namePlaceholder() = when (this) {
+    IdeaModeKind.RUNTIME -> "Max speed, or Skeletons only"
+    IdeaModeKind.BUILD_TIME -> "4 modules, or With storage"
+}
+
+/** A closed row's name while it has none: what MCO-802 saves it as, and that it is not set (board WA4). */
+internal fun unnamedWay(position: Int) = "Way ${position + 1}, not named yet"
+
+private fun perHour(name: String, rate: Int?) = rate?.let { "$name ${"%,d".format(Locale.ROOT, it)} / hour" } ?: name
+
+/**
+ * A closed row's second line (board WA1): the way's fastest output and how fast, "Cherry Log
+ * 71,700 / hour", and how many more it makes. design-ways.js computes the same line in the page.
+ */
+internal fun wayMakesLine(mode: DesignFormProductionMode, itemNames: Map<String, String>): String {
+    val top = mode.rates.entries.sortedWith(compareByDescending<Map.Entry<String, Int?>> { it.value ?: -1 }.thenBy { it.key })
+        .firstOrNull() ?: return "Nothing listed"
+    val lead = perHour(itemDisplayName(top.key, itemNames[top.key]), top.value)
+    val more = mode.rates.size - 1
+    return if (more > 0) "$lead, and $more more" else lead
+}
+
+/**
+ * A way to build it's third line (board WA3): how much its list holds, "36 materials, 3,938 items".
+ * A count and a sum, unlike [materialsSummary], which names the largest line for the drop zone.
+ */
+internal fun wayMaterialsLine(requirements: Map<String, Int>): String {
+    if (requirements.isEmpty()) return "No materials yet"
+    val lines = requirements.size
+    val items = requirements.values.sum()
+    val materials = if (lines == 1) "1 material" else "$lines materials"
+    val total = if (items == 1) "1 item" else "${"%,d".format(Locale.ROOT, items)} items"
+    return "$materials, $total"
+}
+
 /** The parameter a mode's makes rows post under, and the one its uses rows do (MCO-452). */
 private const val RATE_FIELD = "productionRate"
 private const val USE_FIELD = "productionUse"
@@ -395,8 +498,9 @@ private fun UL.productionRateRow(index: String, itemId: String, name: String, ra
  * as board U1 draws it instead: "Makes 5 items · uses Bone Meal".
  */
 internal fun whatItMakesSummary(modes: List<DesignFormProductionMode>, itemNames: Map<String, String>): String {
-    // Board U1: once it uses something, "Makes 5 items · uses Bone Meal".
     val used = modes.flatMap { it.uses.keys }.distinct()
+    if (modes.size > 1) return waysSummary(modes, used, itemNames)
+    // Board U1: once it uses something, "Makes 5 items · uses Bone Meal".
     if (used.isNotEmpty()) {
         val made = modes.flatMap { it.rates.keys }.distinct().size
         val makes = when (made) {
@@ -415,6 +519,37 @@ internal fun whatItMakesSummary(modes: List<DesignFormProductionMode>, itemNames
     val lead = top.value?.let { "$name ${"%,d".format(Locale.ROOT, it)} / hour" } ?: name
     val more = rates.map { it.key }.distinct().size - 1
     return if (more > 0) "$lead, and $more more" else lead
+}
+
+/**
+ * The summary once a design has more than one way (MCO-803, boards WA1, WA3, WA4): how many ways,
+ * of which kind, and the fastest output of any of them. "And 6 more" counts the other ways that
+ * list an output, not items: the tree farm's Azalea Mode makes Oak Log too, and is still a way. A
+ * way that lists nothing yet is not one more of anything.
+ *
+ * A design with both kinds of way is not drawn yet ("mixedW"), so it reads "3 ways". One that uses
+ * something says so after, as a single way does: "· uses Bone Meal".
+ */
+private fun waysSummary(modes: List<DesignFormProductionMode>, used: List<String>, itemNames: Map<String, String>): String {
+    val kinds = modes.map { it.kind }.distinct()
+    val ways = when (kinds.singleOrNull()) {
+        IdeaModeKind.RUNTIME -> "${modes.size} ways to run it"
+        IdeaModeKind.BUILD_TIME -> "${modes.size} ways to build it"
+        null -> "${modes.size} ways"
+    }
+    val top = modes.flatMap { it.rates.entries }
+        .sortedWith(compareByDescending<Map.Entry<String, Int?>> { it.value ?: -1 }.thenBy { it.key })
+        .firstOrNull()
+    val listing = modes.count { it.rates.isNotEmpty() }
+    val makes = top?.let {
+        val lead = perHour(itemDisplayName(it.key, itemNames[it.key]), it.value)
+        if (listing > 1) ": $lead, and ${listing - 1} more" else ": $lead"
+    } ?: ""
+    val uses = used.firstOrNull()?.let { first ->
+        val name = itemDisplayName(first, itemNames[first])
+        if (used.size == 1) " · uses $name" else " · uses $name, and ${used.size - 1} more"
+    } ?: ""
+    return ways + makes + uses
 }
 
 /**
@@ -602,15 +737,25 @@ private fun productionScript() = """
     }
 
     function addProductionMode(kind) {
-        var container = document.getElementById('production-modes');
+        var groups = document.getElementById('production-modes');
+        var container = document.getElementById('production-ways-' + (kind || 'RUNTIME'));
         var section = document.getElementById('draft-productions');
         var index = parseInt(section.dataset.modeCount, 10);
         section.dataset.modeCount = index + 1;
 
-        // The first mode only grows a name field once there is a second one to tell it apart from.
-        container.querySelectorAll('.production-mode').forEach(function (block) {
+        // The first mode only grows a name field, and becomes a row, once there is a second one to
+        // tell it apart from (MCO-803).
+        groups.classList.remove('production-ways-groups--alone');
+        groups.querySelectorAll('.production-mode').forEach(function (block) {
+            block.classList.remove('production-mode--alone');
             var hidden = block.querySelector('input[type=hidden][name$="][name]"]');
             if (hidden) {
+                var kindInput = block.querySelector('input[type=hidden][name$="][kind]"]');
+                var field = document.createElement('label');
+                field.className = 'production-mode__name-field';
+                var caption = document.createElement('span');
+                caption.className = 'form-label';
+                caption.textContent = 'Name';
                 var named = document.createElement('input');
                 named.type = 'text';
                 named.className = 'form-control production-mode__name';
@@ -618,8 +763,12 @@ private fun productionScript() = """
                 // Keep whatever the hidden input held — a mode that already has a name keeps it
                 // when it grows a visible field.
                 named.value = hidden.value;
-                named.placeholder = 'How it is run — "Max speed", "Skeletons only"';
-                hidden.replaceWith(named);
+                named.placeholder = kindInput && kindInput.value === 'BUILD_TIME'
+                    ? '4 modules, or With storage'
+                    : 'Max speed, or Skeletons only';
+                field.appendChild(caption);
+                field.appendChild(named);
+                hidden.replaceWith(field);
             }
         });
 
@@ -633,9 +782,15 @@ private fun productionScript() = """
         holder.innerHTML = markup;
         var block = holder.querySelector('.production-mode');
         if (!block) return;
+        // Opened after it is inserted, so it closes whichever row was open and is there to be named
+        // (board WA4). Inserted already open, the browser closes the newcomer instead: a `details`
+        // joining a name group that has an open member gives way to it.
         container.appendChild(block);
+        block.open = true;
 
         // The combo's hx-get is inert until htmx is told about the new nodes.
         if (window.htmx) htmx.process(block);
+        var name = block.querySelector('.production-mode__name');
+        if (name) name.focus();
     }
 """.trimIndent()

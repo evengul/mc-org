@@ -50,6 +50,36 @@ class ProductionStageParsingTest {
     }
 
     @Test
+    fun `ways save in the order Move up left them, not in the order they were added (MCO-803)`() {
+        // The index is what ties a way's fields, search and upload together, so Move up leaves it
+        // alone and writes the new order into [position] instead.
+        val modes = parse(
+            "productionMode[0][name]" to "Oak", "productionMode[0][position]" to "2",
+            "productionRate[0][minecraft:oak_log]" to "48000",
+            "productionMode[1][name]" to "Birch", "productionMode[1][position]" to "0",
+            "productionRate[1][minecraft:birch_log]" to "57700",
+            "productionMode[2][name]" to "Cherry", "productionMode[2][position]" to "1",
+            "productionRate[2][minecraft:cherry_log]" to "71700",
+        )
+
+        assertEquals(listOf("Birch", "Cherry", "Oak"), modes.map { it.name })
+    }
+
+    @Test
+    fun `without a position the ways keep their index order`() {
+        val modes = parse(
+            "productionMode[10][name]" to "Third",
+            "productionRate[10][minecraft:ice]" to "1",
+            "productionMode[2][name]" to "Second",
+            "productionRate[2][minecraft:ice]" to "2",
+            "productionMode[0][name]" to "First",
+            "productionRate[0][minecraft:ice]" to "3",
+        )
+
+        assertEquals(listOf("First", "Second", "Third"), modes.map { it.name })
+    }
+
+    @Test
     fun `a mode carrying several items keeps all of them`() {
         val modes = parse(
             "productionMode[0][name]" to "Everything, fast",
