@@ -162,7 +162,7 @@ stays in the free tier for thousands of designs.
 
 **Postgres `bytea`.** It would mean one store and Neon backups for free. But every worktree's Neon
 branch forks the database, so the images would bloat every fork. The bytes would also have to be
-served by the app, on the one call thread.
+served by the app, on its one CPU.
 
 **A Fly volume, as the primary store or as a cache in front of R2.** The cost is small
 ($0.15/GB a month), and that is not the problem:

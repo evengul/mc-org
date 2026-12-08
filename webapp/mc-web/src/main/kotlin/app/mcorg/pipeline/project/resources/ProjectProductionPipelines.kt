@@ -201,8 +201,8 @@ internal data class DeleteProjectProductionStep(val projectId: Int, val invalida
 
 /**
  * Everything the production panel and chip draw for one project, in two queries: its modes, and
- * every production row (one list, or each mode's). Production has one call thread, so round trips
- * are worth counting.
+ * every production row (one list, or each mode's). Each query is a round trip to the database, so
+ * they are worth counting.
  */
 internal object GetProductionsViewStep : Step<Int, AppFailure.DatabaseError, ProductionsView> {
     override suspend fun process(input: Int): Result<AppFailure.DatabaseError, ProductionsView> =

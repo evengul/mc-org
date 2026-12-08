@@ -242,8 +242,8 @@ sealed interface SupplyReach {
  * upward over the world's graph ([app.mcorg.engine.model.ItemSourceGraph.getItemsDependingOn]).
  *
  * Call it outside any transaction. On a cold cache it builds the graph (~0.8 – 1 s of CPU), on
- * [PlannerDispatcher] rather than the caller's thread, because production has one call thread
- * (MCO-551). The epoch is read fresh first, as `GenerateGatheringPlanStep` does, so the reach is
+ * [PlannerDispatcher] rather than the caller's thread, because production has one CPU, which the
+ * call threads share (MCO-602). The epoch is read fresh first, as `GenerateGatheringPlanStep` does, so the reach is
  * never taken from an older graph than the one a plan was just derived on.
  *
  * When the graph cannot be read the reach is [SupplyReach.World], never the producer's items

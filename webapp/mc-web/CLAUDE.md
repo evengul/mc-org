@@ -101,8 +101,8 @@ compiler-generated `toString()` prints every field, so a type without one is a s
   schema at boot (`config/SchemaValidation.kt`) and refuses to start when a migration on the
   classpath has not been applied.
 - Access via `SafeSQL` and `DatabaseSteps` only. `DatabaseSteps` runs every JDBC call on
-  `Dispatchers.IO` — never touch a `Connection` from a handler or step yourself. Ktor's call
-  thread is the one thread production has, and JDBC blocks it (MCO-551).
+  `Dispatchers.IO` — never touch a `Connection` from a handler or step yourself. Each of Ktor's
+  few call threads serves every connection pinned to it, and JDBC blocks it (MCO-551, MCO-602).
 - Row mapping: a row shape read by more than one query gets a named `ResultSet.toX()` extension
   in the feature's `extractors/` file; an inline `resultMapper` lambda is fine for a shape read
   in one place.
