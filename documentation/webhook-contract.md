@@ -358,7 +358,9 @@ claim has expired, becomes `FAILED` with `last_error = 'Subscription deactivated
 from an empty queue and receives only events published after it was switched back on. Events from
 the time it was off are not delivered, so a receiver that needs them has to rebuild its state another
 way. A delivery that was being sent at the moment of deactivation finishes normally. If that send
-fails, the row goes back to `PENDING` and is sent on revival.
+fails, the row goes back to `PENDING` and is sent on revival. Only the automatic switch-off clears
+the queue. A subscription switched off by hand in SQL keeps its `PENDING` rows, and reviving it
+sends them.
 
 No alert watches for silence. An idle app delivers nothing, by design (autosuspend), so a missing
 delivery line is not a fault.
