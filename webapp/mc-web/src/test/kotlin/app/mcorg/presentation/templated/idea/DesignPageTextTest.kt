@@ -121,6 +121,11 @@ class DesignPageTextTest {
             importHintText(DesignVersions.Some(listOf(span("1.13", "1.17"), span("1.21", null)))),
             "a range wholly before 1.18 holds no world",
         )
+        assertEquals(
+            "Lists the worlds you run on 1.21 or later.",
+            importHintText(DesignVersions.Some(listOf(span("1.13", "1.17", changes = true), span("1.21", null)), note = "n")),
+            "no listed world can carry the mark",
+        )
     }
 
     @Test

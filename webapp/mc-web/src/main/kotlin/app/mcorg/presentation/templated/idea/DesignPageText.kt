@@ -2,7 +2,6 @@ package app.mcorg.presentation.templated.idea
 
 import app.mcorg.domain.idea.ITEMS_CHECKED_FROM
 import app.mcorg.domain.idea.SharingNeed
-import app.mcorg.domain.idea.hasWithChanges
 import app.mcorg.domain.idea.noteOrNull
 import app.mcorg.domain.model.minecraft.MinecraftVersion
 import app.mcorg.domain.model.idea.DesignVersions
@@ -58,8 +57,9 @@ private fun VersionSpan.onWords(): String {
 /**
  * The hint under the world select: which worlds the list holds, and what a "with changes" mark on
  * one of them means. "Lists the worlds you run on 1.21 or later. A world marked “with changes”
- * needs the changes described above." Versions no world can be on are left out of it. It points at the mark rather than naming versions a second
- * time, since the list already says which world needs changes.
+ * needs the changes described above." It points at the mark rather than naming versions a second
+ * time, since the list already says which world needs changes. Versions no world can be on are
+ * left out of it.
  */
 internal fun importHintText(versions: DesignVersions?, limitedToShares: Boolean = false): String {
     // A design shared with a world, read by someone else, goes only into those worlds (MCO-774).
@@ -74,7 +74,8 @@ internal fun importHintText(versions: DesignVersions?, limitedToShares: Boolean 
     val spans = mergeTouching(reachable)
     val listed = if (spans.isEmpty() || spans.any { it.from == null && it.to == null }) "$worlds."
         else "$worlds${if (limitedToShares) ", " else " "}${spans.joinToString(", or ") { it.onWords() }}."
-    if (!versions.hasWithChanges) return listed
+    // Only a range some world can be in puts the mark on the list.
+    if (reachable.none { it.withChanges }) return listed
 
     // "Described above" only when the note is there to be above; a private design may lack it.
     val needs = if (versions.noteOrNull() != null) "the changes described above" else "changes to work"
