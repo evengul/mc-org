@@ -37,8 +37,8 @@ class IngestionAdvisoryLockTest {
      * This establishes the *baseline*, and is honest about what it can prove: Testcontainers is a
      * direct connection, so of course one backend serves the whole run. The value is that the two
      * lines exist, carry a pid, and agree — which is what makes a production run's logs readable
-     * as evidence. Production goes through Neon's pooler, and only production can answer whether
-     * the backend changes there.
+     * as evidence. Every ingestion path is meant to run on Neon's direct endpoint; a production
+     * run's own pids are what show it did.
      */
     @Test
     fun `logs the backend pid on acquire and release, and they agree on a direct connection`() {

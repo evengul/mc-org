@@ -209,7 +209,9 @@ if [ "$BUILD_OK" = 1 ]; then
   echo "worktree-db: running Flyway migrations against the worktree branch..."
   (
     cd "$WORKTREE_ROOT/webapp"
-    DB_URL="$JDBC_URL" DB_USER="$DB_ROLE" DB_PASSWORD="$DB_PASSWORD" \
+    # Direct endpoint, not the pooled JDBC_URL local.env gets: Flyway's session
+    # advisory lock must stay on one backend (MCO-348, see migrate-worktree.sh).
+    DB_URL="${JDBC_URL/-pooler./.}" DB_USER="$DB_ROLE" DB_PASSWORD="$DB_PASSWORD" \
       mvn -q flyway:migrate -pl mc-web
   ) || MIGRATE_OK=0
   if [ "$MIGRATE_OK" = 0 ]; then

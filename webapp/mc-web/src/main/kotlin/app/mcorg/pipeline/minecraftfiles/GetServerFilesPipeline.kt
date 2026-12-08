@@ -112,15 +112,14 @@ internal data class LockAttempt(val acquired: Boolean, val backendPid: Int)
  * session (a pg advisory lock is session-scoped and Hikari keeps sessions alive across checkouts).
  *
  * Both acquire and release record `pg_backend_pid()` (MCO-348). A pg advisory lock belongs to a
- * *session*, and production connects through Neon's pooler, so the open question is whether the
- * backend can change underneath a lock we believe we are holding. Comparing the two PIDs answers
- * that directly for any run: equal means one backend held it throughout, different is the failure
- * mode itself, caught in the act.
+ * *session*, and through a transaction pooler such as Neon's the backend can change underneath a
+ * lock we believe we are holding. Every ingestion path is meant to connect to the direct endpoint
+ * for that reason (documentation/configuration.md § pooler vs direct), and comparing the two PIDs
+ * checks it for any run: equal means one backend held it throughout, different is the failure mode
+ * itself, caught in the act. The pool's startup line names which endpoint the run used.
  *
- * Logged at INFO on the happy path deliberately. Before this the success path was silent, so a
- * run's logs could only ever say "the warning did not appear" — and with Fly retaining roughly
- * half an hour and no drain yet (MCO-343), absence of a warning in a window that short is very
- * weak evidence. Two positive lines make a single run self-evidencing.
+ * Logged at INFO on the happy path deliberately, so a single run's logs show the lock was held
+ * rather than only that no warning appeared.
  */
 internal suspend fun withIngestionLock(block: suspend () -> Result<AppFailure, Unit>): Result<AppFailure, Unit> {
     val connection = try {

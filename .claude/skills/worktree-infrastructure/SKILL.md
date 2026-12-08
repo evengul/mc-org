@@ -56,7 +56,11 @@ worktree, using the same Neon project (`sweet-dust-00910797`).
    - Runs `mvn -DskipTests install` over the whole reactor, so the worktree's own
      Maven repository actually holds the `app.mcorg` jars (without this, the very
      next `-pl` command fails to resolve them — see MCO-510 below)
-   - Runs `flyway:migrate` against the isolated branch
+   - Runs `flyway:migrate` against the isolated branch, on its **direct** endpoint.
+     `local.env` gets the **pooled** URL, the same mode production's app uses, and
+     `migrate-worktree.sh` and `ingest-locally.sh` strip `-pooler` for their run:
+     anything holding a session advisory lock goes direct (MCO-348,
+     `documentation/configuration.md` § pooler vs direct)
    - **Deletes everyone else's data** (`webapp/scripts/scrub-fork.sql`): the fork keeps the
      game data and the owner's (user 1's) account, worlds and ideas, nothing else. A fork
      outlives production, so an account deleted there would otherwise live on in every
