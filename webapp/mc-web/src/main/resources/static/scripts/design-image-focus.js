@@ -13,7 +13,6 @@ const KEY_STEP = 5;
 const KEY_DELAY_MS = 500;
 
 let keyTimer = null;
-let refocus = false;
 
 function frameOf(event) {
     return event.target.closest ? event.target.closest(FOCUS) : null;
@@ -38,8 +37,9 @@ function show(frame, y) {
     frame.setAttribute('aria-valuetext', describe(y));
 }
 
+// Resolves once the response has been swapped in.
 function send(frame, y) {
-    htmx.ajax('POST', frame.dataset.focusUrl + '?y=' + y, { target: '#design-images', swap: 'outerHTML' });
+    return htmx.ajax('POST', frame.dataset.focusUrl + '?y=' + y, { target: '#design-images', swap: 'outerHTML' });
 }
 
 document.addEventListener('pointerdown', function (event) {
@@ -88,15 +88,10 @@ document.addEventListener('keydown', function (event) {
     // A run of key presses is one change: sent once they stop.
     clearTimeout(keyTimer);
     keyTimer = setTimeout(function () {
-        refocus = true;
-        send(frame, y);
+        // The swap replaces the slider; a keyboard user keeps their place on the new one.
+        Promise.resolve(send(frame, y)).then(function () {
+            const drawn = document.querySelector(FOCUS);
+            if (drawn) drawn.focus();
+        });
     }, KEY_DELAY_MS);
-});
-
-// The swap replaces the slider; a keyboard user keeps their place on the new one.
-document.addEventListener('htmx:afterSettle', function () {
-    if (!refocus) return;
-    refocus = false;
-    const frame = document.querySelector(FOCUS);
-    if (frame) frame.focus();
 });
