@@ -215,12 +215,15 @@ object ItemGlyph {
         rule(
             "grass$|^fern$|^large_fern$|^dead_bush$|^vine$|vines$|^lily_pad$|^seagrass$|" +
                 "^sea_pickle$|coral|^sculk|^glow_lichen$|^hanging_roots$|dripleaf$|azalea|^bush$|" +
-                "^firefly_bush$|^leaf_litter$|^creaking_heart$|^dragon_egg$",
+                "^firefly_bush$|^leaf_litter$|^creaking_heart$|^dragon_egg$|" +
+                // 26.3's red shrub (MCO-569).
+                "^red_shrub$",
             "plant",
         ),
         // --- utility and misc ---
         rule("_dye$", "dye", TintAxis.COLOUR),
-        rule("_wool$", "wool", TintAxis.COLOUR),
+        // 26.3's cushions are one block per dye colour, like wool (MCO-569).
+        rule("_wool$|_cushion$", "wool", TintAxis.COLOUR),
         rule("bucket$", "bucket"),
         rule(
             "potion$|^glass_bottle$|^experience_bottle$|^fermented_spider_eye$|" +
@@ -230,7 +233,9 @@ object ItemGlyph {
         rule("book$|^paper$|^bookshelf$|_bookshelf$", "book"),
         rule(
             "^map$|^filled_map$|^compass$|^recovery_compass$|^lodestone_compass$|^clock$|" +
-                "^spyglass$|^brush$|^shears$|^flint_and_steel$|^stick$|^end_crystal$",
+                "^spyglass$|^brush$|^shears$|^flint_and_steel$|^stick$|^end_crystal$|" +
+                // 26.3 split filled_map into one item per destination (MCO-569).
+                "_map$",
             "instrument",
         ),
         rule("^music_disc_|^disc_fragment_5$|^jukebox$", "music-disc"),
