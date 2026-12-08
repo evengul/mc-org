@@ -126,8 +126,6 @@ object RoadmapGraphLayout {
      */
     private const val SUB_LINE_HEIGHT = 18
 
-    /** Breathing room after a run that drew nothing, so two "· none" headers do not stack. */
-
     /**
      * The intake rail sits just left of the panel, and every rope lands on it — see [IntakeRail].
      * [RAIL_INSET] keeps the first and last dot clear of the panel's own corners.

@@ -898,11 +898,6 @@ private fun FlowContent.groupHeader(group: RoadmapGraphLayout.GroupHeader) {
 }
 
 /**
- * One node. Position is the only thing that reaches the `style` attribute — it is computed
- * per world and cannot live in a stylesheet — following [progressBar], which does the same
- * for its width. Everything else is a class.
- */
-/**
  * A node's sub-line. One with an amount is a split line ("130,593  Storage System YAMS"): the
  * amount sits in its own column and never truncates, the name truncates after it, and the full
  * name is the tooltip.
@@ -915,6 +910,9 @@ private fun FlowContent.subLine(line: RoadmapGraphLayout.SubLine) {
     }
     div("rmg-node__sub rmg-node__sub--split ${toneClass(line.tone)}") {
         span("rmg-node__amount") { +amount }
+        // A space in the text, not only the flex gap: a screen reader or a copy would otherwise
+        // read "130,593Storage System YAMS".
+        +" "
         span("rmg-node__name") {
             attributes["title"] = line.text
             +line.text
@@ -922,6 +920,11 @@ private fun FlowContent.subLine(line: RoadmapGraphLayout.SubLine) {
     }
 }
 
+/**
+ * One node. Position is the only thing that reaches the `style` attribute — it is computed
+ * per world and cannot live in a stylesheet — following [progressBar], which does the same
+ * for its width. Everything else is a class.
+ */
 private fun FlowContent.graphNode(view: RoadmapGraphView, node: GraphNode) {
     val geometry = buildString {
         append("left: ${node.x}px; top: ${node.y}px; width: ${node.width}px")
