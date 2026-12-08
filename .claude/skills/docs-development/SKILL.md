@@ -349,11 +349,14 @@ import app.mcorg.domain.model.user.TokenProfile
 
 Browsers fetch pages the person has not opened: Speculation Rules, `<link rel=prefetch>`, and
 their own predictors send `Sec-Purpose: prefetch` (or `prefetch;prerender`). A GET that writes
-anything — a cookie, a row, an event, an outbound call — must skip the write when
-`call.isPrefetch()` (`presentation/security/SessionRefresh.kt`) is true, and serve the page as a
-read. The real navigation does the write if it comes. Test both cases: one request with the header,
-one without. Examples: `UpdateActiveWorldPlugin` and the session refresh in `AuthPlugin`. Better
-still, make it a POST.
+anything (a cookie, a row, an event, an outbound call) skips the write when `call.isPrefetch()`
+(`presentation/security/SessionRefresh.kt`) is true, and serves the page as a read.
+
+A skipped write may never happen: when the person does open a prefetched or prerendered page, the
+browser can show it without a second request. So skip only a write whose loss is harmless
+(`UpdateActiveWorldPlugin`'s world switch, the session refresh in `AuthPlugin`: the next real
+request does them). A write that must happen belongs in a POST. Test both cases: one request
+with the header, one without.
 
 ## HTMX Swap Strategies
 

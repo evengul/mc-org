@@ -1,6 +1,10 @@
 package app.mcorg.presentation.handler.auth
 
+import app.mcorg.config.CacheManager
+import app.mcorg.domain.model.user.MinecraftProfile
 import app.mcorg.domain.model.user.TokenProfile
+import app.mcorg.pipeline.auth.commonsteps.CreateUserIfNotExistsStep
+import app.mcorg.pipeline.auth.commonsteps.GlobalRoles
 import app.mcorg.pipeline.auth.commonsteps.AUTH_TIME_CLAIM
 import app.mcorg.pipeline.auth.commonsteps.CreateTokenStep
 import app.mcorg.presentation.consts.AUTH_COOKIE
@@ -32,6 +36,7 @@ import io.ktor.server.routing.get
 import io.ktor.server.routing.route
 import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
+import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
@@ -221,6 +226,16 @@ class SessionRefreshIT : WithUser() {
 
         val token = JWT.decode(assertNotNull(response.sessionCookie()).value)
         assertEquals(listOf("idea_creator"), token.getClaim("roles").asList(String::class.java))
+    }
+
+    @Test
+    fun `signing in again drops the cached roles`() {
+        val player = createExtraUser()
+        CacheManager.globalRoles.put(player.id, GlobalRoles(active = emptyList(), banned = false))
+
+        runBlocking { CreateUserIfNotExistsStep.process(MinecraftProfile(player.uuid, player.minecraftUsername)) }
+
+        assertNull(CacheManager.globalRoles.getIfPresent(player.id), "a role granted by hand counts from this sign-in")
     }
 
     // ── UpdateActiveWorldPlugin ──────────────────────────────────────────

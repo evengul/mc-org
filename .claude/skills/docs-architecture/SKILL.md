@@ -51,8 +51,11 @@ in `presentation/security/SessionPolicy.kt`:
 - **Roles are not read from the token.** `AuthPlugin` replaces the `roles` claim with
   `GetGlobalRolesStep` (the ban check's lookup, cached 5 minutes per machine) before anything
   reads the user. A role revoked in the database takes effect within those 5 minutes.
+  Signing in drops the cached entry, so a role granted by hand counts from the next sign-in.
   Pages drawn without `AuthPlugin` (`currentUserOrNull` on `/privacy` and the status pages) read
-  the claim for display only; it is at most a day old.
+  the claim for display only; it is as old as the token, up to the 7-day idle timeout.
+- **Nothing is minted** for a banned player or when the role lookup failed: no refresh, no world
+  switch. A token from before `auth_time` existed dates its sign-in from its `exp` minus 8 hours.
 - **No revocation yet.** Signing out clears this browser's cookie only; a copied cookie works
   until it expires. A per-user `sessions_valid_after` is the planned follow-up.
 - `/api/v1` bearer and reporter tokens are a separate scheme with their own lifetime (mc-web

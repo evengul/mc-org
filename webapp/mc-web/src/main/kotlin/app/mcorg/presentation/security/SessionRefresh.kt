@@ -6,6 +6,7 @@ import app.mcorg.pipeline.auth.commonsteps.CreateTokenStep
 import app.mcorg.pipeline.auth.commonsteps.GetGlobalRolesStep
 import app.mcorg.pipeline.auth.commonsteps.GetSessionProfileStep
 import app.mcorg.pipeline.auth.commonsteps.VerifiedSession
+import app.mcorg.presentation.plugins.isPrefetch
 import app.mcorg.presentation.utils.getHost
 import app.mcorg.presentation.utils.storeUser
 import io.ktor.server.application.ApplicationCall
@@ -23,14 +24,12 @@ fun ApplicationCall.storeSession(session: VerifiedSession) {
 fun ApplicationCall.getSessionOrNull(): VerifiedSession? = attributes.getOrNull(SessionKey)
 
 /**
- * A request the browser made ahead of a navigation the person may never make (MCO-632, MCO-638):
- * Speculation Rules and `<link rel=prefetch>` send `Sec-Purpose: prefetch` (or `prefetch;prerender`),
- * older Chromium `Purpose: prefetch`. A GET with a side effect skips it on such a request; the
- * real navigation, if it comes, does it then.
+ * A request the browser made ahead of a navigation the person may never make (MCO-632, MCO-638),
+ * by the same test the access log uses. A GET with a side effect skips it on such a request.
+ * Not every write skipped here happens later: a prefetched or prerendered page can be shown
+ * without a second request, so only a write whose loss is harmless may be skipped this way.
  */
-fun ApplicationCall.isPrefetch(): Boolean = listOf("Sec-Purpose", "Purpose").any { header ->
-    request.headers.getAll(header)?.any { it.contains("prefetch", ignoreCase = true) } == true
-}
+fun ApplicationCall.isPrefetch(): Boolean = isPrefetch(request)
 
 /** Set when [storeVerifiedSession] could not read the roles: nothing may be minted from them. */
 private val RolesUnavailable = AttributeKey<Unit>("RolesUnavailable")
