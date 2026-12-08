@@ -90,7 +90,8 @@ class ScriptBundleTest {
         val inline = mapOf(
             "an on* attribute" to Regex("""attributes\["on[a-z]+"]"""),
             "a kotlinx on* property" to Regex("""\bon[A-Z]\w*\s*=\s*""""),
-            "an inline script body" to Regex("""script\s*\{\s*unsafe"""),
+            // A `script { src = … }` is fine; a body (`unsafe { }` or `+"…"`) is not, with or without arguments.
+            "an inline script body" to Regex("""\bscript\s*(\([^)]*\))?\s*\{\s*(unsafe\b|\+)"""),
         )
         val offenders = templates().flatMap { (path, text) ->
             inline.filterValues { it.containsMatchIn(text) }.keys.map { "  $path: $it" }

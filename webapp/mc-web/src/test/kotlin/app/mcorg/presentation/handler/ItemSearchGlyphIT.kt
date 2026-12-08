@@ -21,6 +21,7 @@ import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.extension.ExtendWith
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
@@ -29,9 +30,9 @@ import kotlin.test.assertTrue
  *
  * Two things are under test, and the second is the one that actually breaks pages. The first is
  * that a glyph is emitted at all. The second is that adding a child element to the option did not
- * cost the option its click contract — `data-item-id`, `data-item-name` and the inline
- * `onclick="selectSearchedItem(this)"` are what the one `selectSearchedItem` (item-search.js)
- * and the two capture-phase listeners in resource-panel.js read to resolve a selection.
+ * cost the option its click contract — the `item-search-option` class, `data-item-id` and
+ * `data-item-name` are what item-search.js's click listener and the two capture-phase listeners in
+ * resource-panel.js read to resolve a selection. There is no inline handler (MCO-789).
  *
  * The Testcontainers DB carries no ingested Minecraft data, so this class seeds its own items.
  * The names are deliberately outlandish: the container is shared across IT classes with no
@@ -110,7 +111,7 @@ class ItemSearchGlyphIT {
         assertContains(body, "class=\"item-search-option\"")
         assertContains(body, "data-item-id=\"$woolId\"")
         assertContains(body, "data-item-name=\"Glyphit Cyan Wool\"")
-        assertContains(body, "onclick=\"selectSearchedItem(this)\"")
+        assertFalse(body.contains("onclick"), "the option is picked by item-search.js's listener, not an inline handler")
         // The name is still readable text inside the option, not replaced by the icon.
         assertContains(body, "Glyphit Cyan Wool")
     }

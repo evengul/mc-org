@@ -15,6 +15,7 @@ import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.extension.ExtendWith
 import kotlin.test.assertEquals
 import kotlin.test.assertContains
+import kotlin.test.assertTrue
 
 /**
  * Validates that confirmModal() renders with all 10 element IDs expected by
@@ -77,8 +78,8 @@ class ConfirmModalTest {
                 message = "#confirm-modal-cancel-btn must be present")
 
             // MCO-615: no default verb. The confirm button is empty until a trigger names it.
-            assertContains(body, "onclick=\"window.executeConfirmation()\"></button>",
-                message = "the confirm button carries no label of its own")
+            assertTrue(Regex("""id="$CONFIRM_MODAL_ID-confirm-btn"[^>]*></button>""").containsMatchIn(body),
+                "the confirm button carries no label of its own")
 
             // Validation error (initially hidden via is-hidden class)
             assertContains(body, "id=\"$CONFIRM_MODAL_ID-validation-error\"",
