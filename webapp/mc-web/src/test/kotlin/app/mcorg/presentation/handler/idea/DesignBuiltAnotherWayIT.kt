@@ -396,9 +396,12 @@ class DesignBuiltAnotherWayIT : WithUser() {
 
     /**
      * Every named field the edit form would post, as a browser submitting it unchanged would:
-     * inputs (ticked boxes only), each select's selected option, and textareas.
+     * inputs (ticked boxes only), each select's selected option, and textareas, outside templates.
      */
-    private fun formFields(html: String): Parameters {
+    private fun formFields(page: String): Parameters {
+        // A <template>'s content is inert and never submitted: it holds the rows the form's script
+        // copies, with placeholders where an index or item id goes (MCO-549).
+        val html = page.replace(Regex("""<template\b[\s\S]*?</template>"""), "")
         fun attrs(tag: String) = Regex("""([a-zA-Z-]+)(?:="([^"]*)")?""").findAll(tag)
             .associate { it.groupValues[1] to unescape(it.groupValues[2]) }
         return ParametersBuilder().apply {

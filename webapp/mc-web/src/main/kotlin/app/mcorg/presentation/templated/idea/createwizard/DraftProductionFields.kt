@@ -1,7 +1,5 @@
 package app.mcorg.presentation.templated.idea.createwizard
 
-import app.mcorg.presentation.templated.dsl.buttonClasses
-import app.mcorg.presentation.templated.dsl.ButtonVariant
 import app.mcorg.presentation.templated.dsl.secondaryButton
 import app.mcorg.presentation.templated.dsl.ghostButton
 import app.mcorg.domain.model.idea.IdeaCategory
@@ -32,19 +30,18 @@ import kotlinx.html.input
 import kotlinx.html.label
 import kotlinx.html.li
 import kotlinx.html.p
-import kotlinx.html.script
 import kotlinx.html.span
 import kotlinx.html.stream.createHTML
 import kotlinx.html.UL
 import kotlinx.html.ul
-import kotlinx.html.unsafe
 
 
 /**
  * Stands in for the mode index inside `#production-mode-template`, replaced when a mode is added.
  *
- * Chosen to survive HTML attribute escaping and to be findable — it appears in element ids, field
- * names and the combo's scope, so a change here has to match [productionScript]'s substitution.
+ * Chosen to survive HTML attribute escaping and to be findable: it appears in element ids, field
+ * names and the combo's scope. The template carries it as `data-mode-index-token`, which is where
+ * `design-form.js` reads it.
  */
 private const val MODE_INDEX_TOKEN = "__MODE_INDEX__"
 
@@ -138,31 +135,36 @@ fun FlowContent.draftProductionFields(
         // The block a new mode is cloned from, rendered by the server so the search combo inside it
         // is the real thing — same hx-vals, same version range. Building it in JS instead would mean
         // maintaining the markup twice and interpolating server state into a string (MCO-417).
-        // MODE_INDEX_TOKEN is substituted for the real index on insert.
+        // The template names MODE_INDEX_TOKEN in `data-mode-index-token`, and the script substitutes
+        // the real index for it on insert.
         //
-        // Raw <template> because kotlinx.html only offers `template` on PhrasingContent, and this
-        // sits in flow content. The rendered fragment carries its own wrapping <div>, which is why
-        // the script picks the block out by class rather than taking firstElementChild.
+        // The rendered fragment carries its own wrapping <div>, which is why the script picks the
+        // block out by class rather than taking firstElementChild.
         // A way to run it only: a way to build it is added by the server (MCO-804), because its
         // list has a row in Materials, and the first one takes the list already there (board WA4).
         IdeaModeKind.RUNTIME.let { kind ->
-            unsafe {
-                raw(
-                    "<template id=\"production-mode-template-${kind.name}\">" +
-                        createHTML().div {
-                            productionModeBlock(
-                                index = MODE_INDEX_TOKEN,
-                                mode = DesignFormProductionMode(kind = kind),
-                                showName = true,
-                                position = 0,
-                                open = true,
-                                versionRange = versionRange,
-                                itemNames = emptyMap(),
-                            )
-                        } +
-                        "</template>"
-                )
-            }
+            formTemplate(
+                mapOf("id" to "production-mode-template-${kind.name}", "data-mode-index-token" to MODE_INDEX_TOKEN),
+                createHTML().div {
+                    productionModeBlock(
+                        index = MODE_INDEX_TOKEN,
+                        mode = DesignFormProductionMode(kind = kind),
+                        showName = true,
+                        position = 0,
+                        open = true,
+                        versionRange = versionRange,
+                        itemNames = emptyMap(),
+                    )
+                },
+            )
+        }
+        // A picked item's row, for what a way makes and for what it uses: the same row the server
+        // draws, with the way's index and the item id as placeholders.
+        listOf(RATE_FIELD to "production-rate-template", USE_FIELD to "production-use-template").forEach { (field, templateId) ->
+            formTemplate(
+                mapOf("id" to templateId, "data-mode-index-token" to MODE_INDEX_TOKEN, "data-item-token" to ITEM_TOKEN),
+                createHTML().ul { productionRateRow(MODE_INDEX_TOKEN, ITEM_TOKEN, "", null, field) },
+            )
         }
 
         div("production-mode-actions") {
@@ -170,7 +172,7 @@ fun FlowContent.draftProductionFields(
                 ghostButton {
                     type = ButtonType.button
                     id = "add-production-mode"
-                    attributes["onclick"] = "addProductionMode('RUNTIME')"
+                    attributes["data-way-add"] = IdeaModeKind.RUNTIME.name
                     +"It can be run another way"
                 }
                 p("form-help-text") {
@@ -195,8 +197,6 @@ fun FlowContent.draftProductionFields(
                 p("form-help-text") { +"Other materials, like 4 modules or one. Its .litematic goes in Materials." }
             }
         }
-        // productionScript() is the form's, not this block's: the block is swapped in again when a
-        // way to build it is added, and its listeners would be added twice.
     }
 }
 
@@ -317,7 +317,7 @@ private fun FlowContent.productionModeBlock(
             }
             ghostButton(classes = "production-mode__another") {
                 type = ButtonType.button
-                attributes["onclick"] = "showProductionSearch(this)"
+                attributes["data-way-item-search"] = "makes"
                 +"+ Add another item"
             }
 
@@ -340,7 +340,7 @@ private fun FlowContent.productionModeBlock(
                     // whatever indices are left, so a gap is harmless.
                     ghostButton(small = true, classes = "production-mode__remove") {
                         type = ButtonType.button
-                        attributes["onclick"] = "removeProductionMode(this)"
+                        attributes["data-way-remove"] = ""
                         +"Remove this way"
                     }
                 }
@@ -382,7 +382,7 @@ private fun FlowContent.productionUses(
         }
         ghostButton(classes = "production-uses__another") {
             type = ButtonType.button
-            attributes["onclick"] = "showUseSearch(this)"
+            attributes["data-way-item-search"] = "uses"
             +"+ Add something it uses"
         }
         p("form-help-text") {
@@ -445,7 +445,7 @@ private const val USE_FIELD = "productionUse"
 /**
  * One item a mode makes, with its rate editable in place. An empty rate is an unmeasured one: knowing
  * a farm makes bamboo is worth recording even when nobody has timed it, and an invented rate would
- * be worse than none. [productionScript]'s `addProductionRate` builds the same markup client-side.
+ * be worse than none. A picked item's row is copied from this same markup (`production-rate-template`).
  */
 private fun UL.productionRateRow(index: String, itemId: String, name: String, rate: Int?, field: String = RATE_FIELD) {
     li("item-req production-rate") {
@@ -468,7 +468,7 @@ private fun UL.productionRateRow(index: String, itemId: String, name: String, ra
         }
         ghostButton(classes = "production-rate__remove") {
             type = ButtonType.button
-            attributes["onclick"] = "this.closest('li').remove()"
+            attributes["data-remove-closest"] = "li"
             attributes["aria-label"] = "Remove $name"
             +"Remove"
         }
@@ -547,166 +547,17 @@ internal fun whatItMakesAlso(modes: List<DesignFormProductionMode>): List<String
 }
 
 /**
- * Adding a rate row and adding a mode, client-side.
+ * The one line an author reads to tell two variants apart without expanding either.
  *
- * The item comes from a real catalog search now (MCO-417), one combo per mode, so an id that is not
- * an item cannot be entered rather than being caught at publish. `ValidateIdeaProductionsStep`
- * still checks ids server-side — drafts saved before this could carry anything.
+ * Deliberately leads with the total rather than the item count: "1,600 cobblestone" next to
+ * "400 cobblestone" is the check that catches the likely mistake here, which is dropping the same
+ * file into two variants when four downloads have near-identical names.
  */
-internal fun productionScript() = """
-    /**
-     * Makes the picked item's row in its mode and puts the cursor in its rate (MCO-442). [uses] adds
-     * to what the mode uses rather than what it makes (MCO-452): same row, another field.
-     */
-    function addProductionRate(block, uses) {
-        var index = block.dataset.modeIndex;
-        var combo = block.querySelector((uses ? '.production-uses__add' : '.production-mode__add') + ' .item-search-combo');
-        var itemId = selectedItemIn(combo);
-        var itemLabel = selectedItemLabelIn(combo);
-        if (!itemId) return;
-
-        var field = uses ? 'productionUse' : 'productionRate';
-        var list = document.getElementById((uses ? 'production-uses-' : 'production-rates-') + index);
-        var existing = list.querySelector('[data-item-id="' + itemId + '"]');
-        if (!existing) {
-            var inputId = (uses ? 'production-use-' : 'production-rate-') + index + '-' + itemId.replace(':', '-');
-            var li = document.createElement('li');
-            li.className = 'item-req production-rate';
-            li.dataset.itemId = itemId;
-            li.innerHTML = '<span class="production-rate__name"></span>' +
-                '<label class="production-rate__label" for="' + inputId + '">Per hour</label>' +
-                '<input type="number" min="0" class="form-control production-rate__input" id="' + inputId + '"' +
-                ' name="' + field + '[' + index + '][' + itemId + ']" value=""' + (uses ? ' placeholder="Not measured"' : '') + '>' +
-                '<button type="button" class="${buttonClasses(ButtonVariant.GHOST, classes = "production-rate__remove")}" onclick="this.closest(\'li\').remove()">Remove</button>';
-            // As text: the name comes from the catalog, and markup built from it is not ours to trust.
-            li.querySelector('.production-rate__name').textContent = itemLabel;
-            li.querySelector('button').setAttribute('aria-label', 'Remove ' + itemLabel);
-            list.appendChild(li);
-            existing = li;
-        }
-        clearSelectedItem(combo);
-        block.classList.remove('production-mode--adding');
-        var usesPart = block.querySelector('.production-uses');
-        if (usesPart) usesPart.classList.remove('production-uses--adding');
-        existing.querySelector('input[type=number]').focus();
-        refreshProductionRecommendation();
-    }
-
-    function showUseSearch(button) {
-        var part = button.closest('.production-uses');
-        part.classList.add('production-uses--adding');
-        var input = part.querySelector('.production-uses__add .item-search-input');
-        if (input) input.focus();
-    }
-
-    function showProductionSearch(button) {
-        var block = button.closest('.production-mode');
-        block.classList.add('production-mode--adding');
-        var input = block.querySelector('.production-mode__add .item-search-input');
-        if (input) input.focus();
-    }
-
-    // A pick in a mode's search is the add. Read in the capture phase: selectSearchedItem
-    // (item-search.js) empties the result list as it runs, so by the bubble phase the option is out
-    // of the document and no longer knows its mode. The add itself waits until the pick has filled
-    // the combo.
-    document.addEventListener('click', function (event) {
-        var option = event.target && event.target.closest && event.target.closest('.item-search-option');
-        var add = option && option.closest('.production-mode__add, .production-uses__add');
-        if (!add) return;
-        var block = add.closest('.production-mode');
-        var uses = add.classList.contains('production-uses__add');
-        setTimeout(function () { addProductionRate(block, uses); }, 0);
-    }, true);
-
-    function refreshProductionRecommendation() {
-        var note = document.getElementById('production-recommendation');
-        if (!note) return;
-        var farm = document.querySelector('.category-radio[value="FARM"]');
-        var isFarm = farm && farm.checked;
-        var hasRates = document.querySelectorAll('#production-modes input[name^="productionRate["]').length > 0;
-        note.classList.toggle('production-recommendation--hidden', !isFarm || hasRates);
-    }
-
-    document.addEventListener('change', function (event) {
-        if (event.target && event.target.classList.contains('category-radio')) {
-            refreshProductionRecommendation();
-        }
-    });
-
-    document.addEventListener('click', function (event) {
-        // Removing the last rate should bring the note back.
-        if (event.target && event.target.tagName === 'BUTTON') setTimeout(refreshProductionRecommendation, 0);
-    });
-
-    /**
-     * Takes a way out, with its outputs and materials. The last one left loses its Remove: a design
-     * with one way has no ways to speak of, which is how the server draws it too.
-     */
-    function removeProductionMode(button) {
-        button.closest('.production-mode').remove();
-        var left = document.querySelectorAll('#production-modes .production-mode');
-        if (left.length === 1) {
-            var lone = left[0].querySelector('.production-mode__remove');
-            if (lone) lone.remove();
-        }
-        refreshProductionRecommendation();
-    }
-
-    function addProductionMode(kind) {
-        var groups = document.getElementById('production-modes');
-        var container = document.getElementById('production-ways-' + (kind || 'RUNTIME'));
-        var section = document.getElementById('draft-productions');
-        var index = parseInt(section.dataset.modeCount, 10);
-        section.dataset.modeCount = index + 1;
-
-        // The first mode only grows a name field, and becomes a row, once there is a second one to
-        // tell it apart from (MCO-803).
-        groups.classList.remove('production-ways-groups--alone');
-        groups.querySelectorAll('.production-mode').forEach(function (block) {
-            block.classList.remove('production-mode--alone');
-            var hidden = block.querySelector('input[type=hidden][name$="][name]"]');
-            if (hidden) {
-                var kindInput = block.querySelector('input[type=hidden][name$="][kind]"]');
-                var field = document.createElement('label');
-                field.className = 'production-mode__name-field';
-                var caption = document.createElement('span');
-                caption.className = 'form-label';
-                caption.textContent = 'Name';
-                var named = document.createElement('input');
-                named.type = 'text';
-                named.className = 'form-control production-mode__name';
-                named.name = hidden.name;
-                // Keep whatever the hidden input held — a mode that already has a name keeps it
-                // when it grows a visible field.
-                named.value = hidden.value;
-                named.placeholder = kindInput && kindInput.value === 'BUILD_TIME'
-                    ? '4 modules, or With storage'
-                    : 'Max speed, or Skeletons only';
-                field.appendChild(caption);
-                field.appendChild(named);
-                hidden.replaceWith(field);
-            }
-        });
-
-        // Cloned from the server-rendered template so the new mode's search combo is identical to
-        // the existing ones — including the hx-vals carrying this draft's version range.
-        var template = document.getElementById('production-mode-template-' + (kind || 'RUNTIME'));
-        if (!template) return;
-        var markup = template.innerHTML.split('$MODE_INDEX_TOKEN').join(index);
-        var holder = document.createElement('div');
-        holder.innerHTML = markup;
-        var block = holder.querySelector('.production-mode');
-        if (!block) return;
-        // Opened after it is inserted, so it closes whichever row was open and is there to be named
-        // (board WA4). Inserted already open, the browser closes the newcomer instead: a `details`
-        // joining a name group that has an open member gives way to it.
-        container.appendChild(block);
-        block.open = true;
-
-        // The combo's hx-get is inert until htmx is told about the new nodes.
-        if (window.htmx) htmx.process(block);
-        var name = block.querySelector('.production-mode__name');
-        if (name) name.focus();
-    }
-""".trimIndent()
+private fun materialsSummary(requirements: Map<String, Int>): String {
+    if (requirements.isEmpty()) return "No materials yet"
+    val largest = requirements.maxByOrNull { it.value }!!
+    val name = largest.key.substringAfter(':').replace('_', ' ')
+    val rest = requirements.size - 1
+    val total = "%,d".format(Locale.ROOT, largest.value)
+    return if (rest == 0) "$total $name" else "$total $name, and $rest more"
+}

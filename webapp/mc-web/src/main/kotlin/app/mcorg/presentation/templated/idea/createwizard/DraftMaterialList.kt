@@ -4,6 +4,7 @@ import app.mcorg.presentation.templated.dsl.ghostButton
 import app.mcorg.presentation.templated.idea.itemDisplayName
 import kotlinx.html.ButtonType
 import kotlinx.html.FlowContent
+import kotlinx.html.LI
 import kotlinx.html.hiddenInput
 import kotlinx.html.id
 import kotlinx.html.li
@@ -108,11 +109,16 @@ private fun UL.draftMaterialRows(scope: MaterialListScope, rows: Map<String, Int
                     name = scope.fieldName(itemId)
                     value = qty.toString()
                 }
-                ghostButton(small = true) {
-                    type = ButtonType.button
-                    attributes["onclick"] = "this.closest('li').remove()"
-                    +"Remove"
-                }
+                materialRowRemove()
             }
         }
+}
+
+/** A material row's Remove; the summary follows from `design-form.js`. */
+internal fun LI.materialRowRemove() {
+    ghostButton(small = true) {
+        type = ButtonType.button
+        attributes["data-remove-closest"] = "li"
+        +"Remove"
+    }
 }

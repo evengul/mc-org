@@ -3,6 +3,8 @@ package app.mcorg.presentation.templated.idea.createwizard
 import app.mcorg.pipeline.idea.images.DESIGN_IMAGE_FIELD
 import app.mcorg.pipeline.idea.images.DesignImage
 import app.mcorg.pipeline.idea.images.MAX_DESIGN_IMAGES
+import app.mcorg.presentation.OnSuccess
+import app.mcorg.presentation.hxOnSuccess
 import app.mcorg.presentation.hxPost
 import app.mcorg.presentation.hxSwap
 import app.mcorg.presentation.hxTarget
@@ -246,7 +248,7 @@ private fun FlowContent.uploadButton(ideaId: Int, text: String, replacing: Int? 
             hxTarget("#$DESIGN_IMAGES_ID")
             hxSwap("outerHTML")
             // Emptied once sent, so choosing the same file again still fires a change.
-            attributes["hx-on::after:request"] = "this.value = ''"
+            hxOnSuccess(OnSuccess.ClearValue)
         }
         +text
     }

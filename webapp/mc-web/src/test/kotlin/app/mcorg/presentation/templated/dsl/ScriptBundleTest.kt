@@ -72,14 +72,10 @@ class ScriptBundleTest {
         assertEquals(setOf("item-search"), definedIn["selectSearchedItem"]?.toSet(), "selectSearchedItem is item-search.js's alone")
     }
 
-    /**
-     * The design form is MCO-549's and still carries its inline scripts, `hx-on`s and `js:` values;
-     * this exemption goes with it, as does `htmx-no-eval.js`'s.
-     */
+    /** Every Kotlin source. The design form was exempt until MCO-549; nothing is now. */
     private fun templates(): List<Pair<String, String>> = sourceRoot.walkTopDown()
         .filter { it.isFile && it.extension == "kt" }
         .map { it.relativeTo(sourceRoot).invariantSeparatorsPath to it.readText() }
-        .filterNot { (path, _) -> "/createwizard/" in path }
         .toList()
 
     // Comments name hooks and attributes too (dom-actions.js's vocabulary, HTTP.kt's CSP notes),
@@ -101,6 +97,9 @@ class ScriptBundleTest {
         val inline = mapOf(
             "an on* attribute" to Regex("""attributes\["on[a-z]+"]"""),
             "a kotlinx on* property" to Regex("""\bon[A-Z]\w*\s*=\s*""""),
+            // The property above with a computed value (`onClick = addMapRowScript(id)`) never
+            // matched; its import always does. Not `on[A-Z]\w* =` alone: `onSuccess = …` is a lambda.
+            "a kotlinx on* property's import" to Regex("""import kotlinx\.html\.on[A-Z]"""),
             // A `script { src = … }` is fine; a body (`unsafe { }` or `+"…"`) is not, with or without arguments.
             "an inline script body" to Regex("""\bscript\s*(\([^)]*\))?\s*\{\s*(unsafe\b|\+)"""),
             "an hx-on attribute" to Regex(""""(data-)?hx-on[:-]"""),

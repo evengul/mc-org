@@ -15,16 +15,15 @@ import io.ktor.server.request.path
 /**
  * Content Security Policy (MCO-356).
  *
- * **Read the `'unsafe-inline'` and `'unsafe-eval'` before assuming this stops XSS.** The design
- * form (`createwizard/`, MCO-549) still carries inline handlers and htmx attributes that are
- * eval'd, so a policy without both would break it. What this policy
- * therefore buys is control of *origins*: an injected `<script src>` cannot pull from an
- * attacker's host, `base-uri` cannot be repointed, forms cannot post off-site, and nothing can be
- * framed. It does **not** contain the two latent injection sinks MCO-356 names.
+ * **Read the `'unsafe-inline'` before assuming this stops XSS.** No template carries inline
+ * JavaScript any more (MCO-789, MCO-549, guarded by `ScriptBundleTest`), but while the keyword is
+ * in the policy an injected inline script would still run. What this policy buys today is control
+ * of *origins*: an injected `<script src>` cannot pull from an attacker's host, `base-uri` cannot
+ * be repointed, forms cannot post off-site, and nothing can be framed. It does **not** contain the
+ * two latent injection sinks MCO-356 names.
  *
- * Getting there means moving the inline JavaScript into files (MCO-789) and writing no strings
- * for htmx to evaluate (MCO-790), with dropping these two keywords as MCO-415's acceptance
- * criterion. Until then this is origin control, and should be described as such.
+ * Dropping `'unsafe-inline'` is MCO-415's step, shipped Report-Only first (below). `'unsafe-eval'`
+ * is already gone: htmx is given no string to evaluate (MCO-790, MCO-549).
  *
  * `cdn.jsdelivr.net` is here for the SRI-pinned htmx script in `Layout.kt`. Everything else
  * is served from this origin, including fonts and icons — icons are inline SVG, not fetched.
@@ -38,12 +37,11 @@ import io.ktor.server.request.path
  */
 internal fun contentSecurityPolicy(fileStorageEndpoint: String): String = listOf(
     "default-src 'self'",
-    // 'unsafe-eval' is here for the design form alone (MCO-549). htmx compiles `hx-on:` handlers
-    // and `js:` hx-vals with the Function constructor; everywhere else they are gone, and
-    // `scripts/htmx-no-eval.js` refuses any that come back (MCO-790), exempting that one form.
-    // Drop the keyword when its exemption goes. The way out was removing the strings, not htmx's
-    // `hx-csp` extension, which would keep them and add a per-request nonce.
-    "script-src 'self' https://cdn.jsdelivr.net 'unsafe-inline' 'unsafe-eval'",
+    // No 'unsafe-eval' (MCO-549). htmx compiles `hx-on:` handlers and `js:` hx-vals with the
+    // Function constructor; there are none left, and `scripts/htmx-no-eval.js` refuses any that come
+    // back (MCO-790) under every policy. The way out was removing the strings, not htmx's `hx-csp`
+    // extension, which would keep them and add a per-request nonce.
+    "script-src 'self' https://cdn.jsdelivr.net 'unsafe-inline'",
     "style-src 'self' 'unsafe-inline'",
     // Uploaded images are read by the browser straight from the bucket, through signed URLs the
     // page renders (MCO-776, MCO-645): the bucket's origin, and only that, is an image source.

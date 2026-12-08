@@ -9,7 +9,6 @@ import app.mcorg.pipeline.idea.images.handleRemoveDesignImage
 import app.mcorg.presentation.plugins.limitFileUploads
 import app.mcorg.storage.FileKind
 import app.mcorg.pipeline.idea.createfragments.handleGetCreateCategoryFields
-import app.mcorg.pipeline.idea.createfragments.handleGetItemRequirementFields
 import app.mcorg.pipeline.idea.createfragments.handleGetCreditNameField
 import app.mcorg.pipeline.idea.createfragments.handleAcceptLitematicReview
 import app.mcorg.pipeline.idea.createfragments.handleParseLitematica
@@ -84,9 +83,6 @@ class IdeaHandler {
                     }
                     get("/credit-name-field") {
                         call.handleGetCreditNameField()
-                    }
-                    get("/item-requirement-field") {
-                        call.handleGetItemRequirementFields()
                     }
                     // The Materials summary, re-rendered as the list changes (MCO-645).
                     post("/materials-summary") {

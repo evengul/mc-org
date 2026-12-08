@@ -115,7 +115,7 @@ fun FlowContent.designFileItem(file: DesignFormFile, variantIndex: String?) {
         if (file.hidden) span("design-file__note") { +"Reported, hidden until it is reviewed" }
         ghostButton(small = true, classes = "design-file__remove") {
             type = ButtonType.button
-            attributes["onclick"] = "this.closest('.design-file').remove()"
+            attributes["data-remove-closest"] = ".design-file"
             attributes["aria-label"] = "Remove ${file.name}"
             +"Remove"
         }

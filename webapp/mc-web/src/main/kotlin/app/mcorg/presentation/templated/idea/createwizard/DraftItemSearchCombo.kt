@@ -14,24 +14,20 @@ import kotlinx.html.span
 /**
  * The item-search combo, scoped to its own container so a page can carry several (MCO-417).
  *
- * `/items/search` renders each option with a fixed `onclick="selectSearchedItem(this)"`. The
- * draft form has two consumers in one `<form>` — item requirements and, since MCO-412, one per
- * production mode — which is what forced the handler to resolve the fields from the clicked
- * option's own combo rather than from ids it knows in advance: two id-addressed globals of one
- * name, and the later definition silently wins. That collision is why productions shipped with a
- * raw text field instead of a search.
+ * `/items/search` renders each option as a `.item-search-option`, and `scripts/item-search.js`
+ * picks it with one document listener, resolving the fields from the clicked option's own combo.
+ * The design form has two kinds of consumer in one `<form>` (Materials and, since MCO-412, one
+ * per way to run or build it), which is what forced that: a handler addressing ids it knows in
+ * advance, defined once per consumer, is two globals of one name where the later one wins. That
+ * collision is why productions shipped with a raw text field instead of a search.
  *
- * Since MCO-547 that container-scoped handler is the only one, in `scripts/item-search.js`, and
- * every combo in the app renders these class hooks. Ids remain only where other scripts address
- * a specific field by id.
+ * Every combo in the app renders these class hooks. An id remains only where a label points at it.
  */
 fun FlowContent.draftItemSearchCombo(
     scope: String,
     versionRange: MinecraftVersionRange,
     placeholder: String = "Search items by name...",
     inputId: String? = null,
-    selectedIdId: String? = null,
-    selectedLabelId: String? = null,
     /** Extra classes on the combo root, so a caller can size it without adding a wrapper. */
     extraClasses: String = "",
     /** Rendered as the combo's first child, where `.item-search-combo`'s column gap applies to it. */
@@ -48,6 +44,10 @@ fun FlowContent.draftItemSearchCombo(
         div("item-search-field") {
             input(type = InputType.text, classes = "form-control item-search-input") {
                 inputId?.let { id = it }
+                // What htmx sends as the query: on a GET it sends the triggering input's own value,
+                // and nothing from the enclosing form. Save posts it too, and the design's parsing
+                // reads its fields by prefix, so `q` is ignored there.
+                name = "q"
                 this.placeholder = placeholder
                 autoComplete = "off"
                 attributes["hx-get"] = "/items/search"
@@ -61,51 +61,19 @@ fun FlowContent.draftItemSearchCombo(
             }
         }
 
-        hiddenInput(classes = "item-search-selected-id") {
-            selectedIdId?.let { id = it }
-        }
-        span("item-selected-label item-search-selected-label") {
-            selectedLabelId?.let { id = it }
-        }
+        hiddenInput(classes = "item-search-selected-id")
+        span("item-selected-label item-search-selected-label")
     }
 }
 
 /**
  * `hx-vals` carrying the draft's version range, so results match the versions the idea claims.
+ * Plain JSON: htmx evaluates no `js:` value (MCO-790), and the query is the input's own `name`.
  *
- * Mirrors what `handleSearchItems` feeds to `ValidateIdeaMinecraftVersionStep`.
+ * Mirrors what `handleSearchItems` feeds to `ValidateIdeaMinecraftVersionStep`. The values are
+ * version strings and the range's type, never anything a user typed.
  */
 fun MinecraftVersionRange.toSearchVals(): String {
     val (type, from, to) = toParams()
-    return "js:{q: this.value, versionRangeType: '$type', versionFrom: '$from', versionTo: '$to'}"
+    return """{"versionRangeType":"$type","versionFrom":"$from","versionTo":"$to"}"""
 }
-
-/**
- * The draft form's combo helpers. Rendered once, by the page shell — not by either field group.
- * `selectSearchedItem` itself is `scripts/item-search.js`'s, shared with every other host.
- */
-fun draftItemSearchScript() = """
-    /** The id the combo currently holds, or '' — the only way anything should read a picked item. */
-    function selectedItemIn(combo) {
-        var field = combo && combo.querySelector('.item-search-selected-id');
-        return field ? field.value.trim() : '';
-    }
-
-    /**
-     * The picked item's name for a row label, without the catalog's " (Item)" / " (Block)" suffix,
-     * or the id when no label was set. Kotlin's `itemDisplayName` is the server-side twin, and the
-     * two must agree or a row reads differently after a reload (MCO-445).
-     */
-    function selectedItemLabelIn(combo) {
-        var label = combo && combo.querySelector('.item-search-selected-label');
-        var name = label ? label.textContent.trim() : '';
-        return name.replace(/ \((Block|Item)\)${'$'}/, '') || selectedItemIn(combo);
-    }
-
-    function clearSelectedItem(combo) {
-        if (!combo) return;
-        combo.querySelector('.item-search-selected-id').value = '';
-        combo.querySelector('.item-search-selected-label').textContent = '';
-        combo.querySelector('.item-search-input').value = '';
-    }
-""".trimIndent()

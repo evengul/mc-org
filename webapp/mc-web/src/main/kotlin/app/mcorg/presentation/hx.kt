@@ -118,9 +118,15 @@ sealed interface OnSuccess {
     /** Removes the element's closest ancestor matching [selector], as `data-remove-closest`. */
     data class RemoveClosest(val selector: String) : OnSuccess { override val token = "remove-closest" }
 
+    /**
+     * Empties the element's own value: a file input once its upload is sent, so picking the same
+     * file again still fires a change, and the bytes do not ride along with every later post.
+     */
+    data object ClearValue : OnSuccess { override val token = "clear-value" }
+
     companion object {
         /** Every token, for `ScriptBundleTest`. A new action is added here too. */
-        val tokens: List<String> = listOf(Reset.token, CloseDialog.token, RemoveClosest("").token)
+        val tokens: List<String> = listOf(Reset.token, CloseDialog.token, RemoveClosest("").token, ClearValue.token)
     }
 }
 

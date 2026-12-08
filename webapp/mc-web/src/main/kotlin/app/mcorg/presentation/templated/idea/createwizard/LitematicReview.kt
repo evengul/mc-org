@@ -53,7 +53,8 @@ fun litematicReviewSlotClearedOob(scope: MaterialListScope): String =
  *
  * All the logic is server-side — which rows count is decided by `acceptedReviewItems` from what
  * the checkboxes post — so the markup can be restyled without moving any of it. The only script
- * is the live count on the button.
+ * is the live count on the button (`data-review-count`, design-form.js), which counts by
+ * `acceptedReviewItems`' rule: a section counts when it is ticked and has a ticked row left.
  */
 fun litematicReviewOob(
     scope: MaterialListScope,
@@ -66,7 +67,7 @@ fun litematicReviewOob(
     id = scope.reviewSlotId
     hxOutOfBands("true")
     div("litematic-review") {
-        attributes["onchange"] = REVIEW_COUNT_SCRIPT
+        attributes["data-review-count"] = ""
         p("litematic-review__lead") {
             +"${sections.size} ${plural(sections.size, "section", "sections")} from $fileCount files. "
             +"Untick what you won't build. An item in two sections is added up."
@@ -89,7 +90,7 @@ fun litematicReviewOob(
             }
             ghostButton {
                 type = ButtonType.button
-                attributes["onclick"] = "this.closest('.litematic-review').remove()"
+                attributes["data-remove-closest"] = ".litematic-review"
                 +"Cancel"
             }
         }
@@ -146,20 +147,3 @@ private fun sectionsLabel(sections: Int) = "$sections ${plural(sections, "sectio
 private fun plural(n: Int, one: String, many: String) = if (n == 1) one else many
 
 private fun count(n: Long) = "%,d".format(Locale.ROOT, n)
-
-/**
- * Keeps "Add 2 sections · 2,778 items" (or "Add 2 sections to 1 module · …") true as boxes are ticked. A section counts when it is
- * ticked and has a ticked row left, which is the same rule `acceptedReviewItems` applies.
- */
-private val REVIEW_COUNT_SCRIPT = """
-    var sections = 0, items = 0;
-    this.querySelectorAll('.litematic-review__section').forEach(function (s) {
-        if (!s.querySelector('.litematic-review__section-include').checked) return;
-        var rows = s.querySelectorAll('.litematic-review__row-include:checked');
-        if (!rows.length) return;
-        sections++;
-        rows.forEach(function (r) { items += parseInt(r.value, 10) || 0; });
-    });
-    this.querySelector('.litematic-review__add-sections').textContent = sections + (sections === 1 ? ' section' : ' sections');
-    this.querySelector('.litematic-review__add-items').textContent = items.toLocaleString('en-US') + ' items';
-""".trimIndent()

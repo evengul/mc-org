@@ -163,9 +163,9 @@ function addWayMaterial(button) {
   const index = row.dataset.modeIndex;
   const line = button.closest('.item-add-line');
   const combo = line.querySelector('.item-search-combo');
-  const itemId = typeof window.selectedItemIn === 'function' ? window.selectedItemIn(combo) : '';
+  const itemId = window.selectedItemIn(combo);
   if (!itemId) return;
-  const label = typeof window.selectedItemLabelIn === 'function' ? window.selectedItemLabelIn(combo) : itemId;
+  const label = window.selectedItemLabelIn(combo);
   const amountInput = line.querySelector('.way-material-amount');
   const amount = parseInt(amountInput.value, 10) || 1;
   const list = document.getElementById('mode-materials-' + index);
@@ -191,7 +191,7 @@ function addWayMaterial(button) {
   li.appendChild(remove);
   list.appendChild(li);
 
-  if (typeof window.clearSelectedItem === 'function') window.clearSelectedItem(combo);
+  window.clearSelectedItem(combo);
   amountInput.value = '1';
   refreshWaySummary(row);
 }
@@ -267,12 +267,4 @@ document.addEventListener('htmx:after:settle', function (e) {
   if (el.id === 'design-files-list' && window.htmx) {
     document.querySelectorAll('.matway .materials-summary[id^="draft-materials-summary"]').forEach(refreshSummary);
   }
-});
-
-// A file input that posts by htmx is emptied once its request answers (CLEAR_AFTER_REQUEST in
-// DraftItemRequirementFields.kt): an unchanged selection fires no change event, so after a Cancel
-// the same files could not be picked again.
-document.addEventListener('htmx:after:request', function (e) {
-  const el = e.target;
-  if (el instanceof HTMLInputElement && el.hasAttribute('data-clear-after-request')) el.value = '';
 });
