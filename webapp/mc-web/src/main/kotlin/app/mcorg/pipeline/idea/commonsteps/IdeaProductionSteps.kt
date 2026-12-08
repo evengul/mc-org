@@ -128,7 +128,7 @@ suspend fun replaceIdeaProductionModes(
         if (rates is Result.Failure) return rates
 
         // What it eats while it runs, in its own table so no producer lookup can read it as
-        // something the farm makes (V2_100_0).
+        // something the farm makes (V2_106_0).
         if (mode.uses.isNotEmpty()) {
             val uses = DatabaseSteps.batchUpdate<Pair<String, Int?>>(
                 SafeSQL.insert(

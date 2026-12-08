@@ -33,7 +33,7 @@ data class ProjectUseInput(
  * starts with none.
  *
  * Nothing here invalidates stored demand, unlike the production endpoints: no plan reads what a
- * farm uses (V2_100_0). The writes still announce `productionsChanged`, so a built page behind the
+ * farm uses (V2_106_0). The writes still announce `productionsChanged`, so a built page behind the
  * dialog fetches itself again and its Uses table follows.
  */
 internal data class ValidateProjectUseInputStep(val validItems: List<Item>) :
