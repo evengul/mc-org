@@ -207,19 +207,19 @@ fun DesignFormData.withAnotherWayToBuildIt(): AnotherWayToBuildIt {
 }
 
 /**
- * The list in Materials given to the first way to build it that has none, or to a new way in front
- * when every one has its own. Rows per way (board WA3) have no place for a list that is no way's, so
- * the form calls this whenever it shows them. Unchanged while Materials is empty or no way is a way
- * to build it.
+ * The list in Materials given to a way, by the rule the save follows ([giveBaseListToFirstWay][
+ * app.mcorg.pipeline.idea.commonsteps.giveBaseListToFirstWay], MCO-802): the first way takes it,
+ * and becomes a way to build it, when it has no list of its own; otherwise it is a new way in front.
+ * Rows per way (board WA3) have no place for a list that is no way's, so the form calls this
+ * whenever it shows them, and shows what the save would store. Unchanged while Materials is empty
+ * or no way is a way to build it.
  */
 fun DesignFormData.withBaseListOnAWay(): AnotherWayToBuildIt {
     val base = itemRequirements.orEmpty()
-    if (base.isEmpty() || productionModes.orEmpty().none { it.kind == IdeaModeKind.BUILD_TIME }) {
-        return AnotherWayToBuildIt(this, null)
-    }
     val modes = productionModes.orEmpty()
-    val at = modes.indexOfFirst { it.kind == IdeaModeKind.BUILD_TIME && it.requirements.isEmpty() }
-    val ways = if (at >= 0) modes.mapIndexed { i, mode -> if (i == at) mode.copy(requirements = base) else mode }
+    if (base.isEmpty() || modes.none { it.kind == IdeaModeKind.BUILD_TIME }) return AnotherWayToBuildIt(this, null)
+    val first = modes.first()
+    val ways = if (first.requirements.isEmpty()) listOf(first.copy(kind = IdeaModeKind.BUILD_TIME, requirements = base)) + modes.drop(1)
         else listOf(DesignFormProductionMode(kind = IdeaModeKind.BUILD_TIME, requirements = base)) + modes
-    return AnotherWayToBuildIt(copy(itemRequirements = null, productionModes = ways), if (at >= 0) at else 0)
+    return AnotherWayToBuildIt(copy(itemRequirements = null, productionModes = ways), 0)
 }

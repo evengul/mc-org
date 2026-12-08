@@ -128,6 +128,19 @@ class DesignFormWaysTest {
     }
 
     @Test
+    fun `a list goes to the first way when it has none, as the save does (MCO-802)`() {
+        val data = DesignFormData(
+            itemRequirements = mapOf("minecraft:redstone" to 64),
+            productionModes = listOf(way(kind = IdeaModeKind.RUNTIME), way("4 modules", requirements = mapOf("minecraft:stone" to 256))),
+        )
+        val handed = data.withBaseListOnAWay()
+        assertEquals(0, handed.baseListOwner)
+        assertEquals(listOf(IdeaModeKind.BUILD_TIME, IdeaModeKind.BUILD_TIME), handed.data.productionModes!!.map { it.kind })
+        assertEquals(mapOf("minecraft:redstone" to 64), handed.data.productionModes!![0].requirements)
+        assertNull(handed.data.itemRequirements)
+    }
+
+    @Test
     fun `a list with every way holding its own becomes a way in front`() {
         val data = DesignFormData(
             itemRequirements = mapOf("minecraft:stone" to 64),
