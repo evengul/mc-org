@@ -209,7 +209,10 @@ suspend fun ApplicationCall.handleBulkAnswerFoldedQuestions() {
     }
     written.storeUnder?.let { GenerateGatheringPlanStep.storeAfterAnswers(derived, it) }
 
-    val fragment = listRerenderFragment(worldId, projectId, derived = derived.plan) ?: return
+    // Someone else changed the project's inputs after the derivation read them: its plan has the
+    // answers but not their change, so the plan drawn is derived again from what is stored now.
+    val plan = derived.plan.takeUnless { written.invalidated }
+    val fragment = listRerenderFragment(worldId, projectId, derived = plan) ?: return
     respondHtml(fragment + bulkAnswerUndoToast(worldId, projectId, written.ids))
 }
 
