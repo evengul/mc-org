@@ -28,7 +28,7 @@ set -euo pipefail
 # ---------------------------------------------------------------------------
 
 APP="mcorg"
-REGION="arn"
+REGION="fra"
 # Match the web container's heap ceiling; the original ENTRYPOINT's -Xmx is
 # dropped when we override it, so set it here. Ingestion parses server jars.
 #

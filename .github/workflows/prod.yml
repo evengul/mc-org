@@ -157,7 +157,7 @@ jobs:
           done
           flyctl machine run ghcr.io/${{ github.repository }}:sha-${{ github.sha }} \
             --app mcorg --name ingest-scheduler \
-            --region arn --schedule daily --restart no \
+            --region fra --schedule daily --restart no \
             --vm-size performance-1x --vm-memory 2048 \
             --entrypoint "java -Xmx768m -cp /app/mcorg.jar app.mcorg.cli.IngestServerFilesKt" \
             --env DB_URL="${{ vars.DB_URL }}" \
