@@ -122,22 +122,23 @@ class SessionRefreshIT : WithUser() {
     @Test
     fun `a token from before auth_time existed is not refreshed`() = testApplication {
         val client = setup()
-        val legacy = JWT.create()
-            .withAudience(JwtHelper.AUDIENCE)
-            .withIssuer(ISSUER)
-            .withClaim("sub", user.id)
-            .withClaim("minecraft_username", user.minecraftUsername)
-            .withClaim("minecraft_uuid", user.uuid)
-            .withClaim("display_name", user.displayName)
-            .withClaim("roles", user.roles)
-            .withIssuedAt(Date.from(now.minus(Duration.ofHours(25))))
-            .withExpiresAt(Date.from(now.plus(Duration.ofHours(1))))
-            .sign(JwtHelper.algorithm())
 
-        val response = client.get("/page") { cookie(AUTH_COOKIE, legacy) }
+        val response = client.get("/page") { cookie(AUTH_COOKIE, legacyToken(expiresAt = now.plus(Duration.ofHours(1)))) }
 
         assertEquals(HttpStatusCode.OK, response.status)
         assertNull(response.sessionCookie(), "it lives out its own expiry")
+    }
+
+    @Test
+    fun `a world switch on a token from before auth_time does not start a new 30 days`() = testApplication {
+        val client = setup()
+        val expiresAt = now.plus(Duration.ofHours(1))
+
+        val response = client.get("/worlds/42") { cookie(AUTH_COOKIE, legacyToken(expiresAt)) }
+
+        val token = JWT.decode(assertNotNull(response.sessionCookie()).value)
+        assertEquals(expiresAt.minus(Duration.ofHours(8)), token.authTime(), "counted from when the old token was minted")
+        assertEquals(42, token.getClaim("active_world_id").asInt())
     }
 
     // ── Idle timeout and absolute cap ────────────────────────────────────
@@ -243,6 +244,18 @@ class SessionRefreshIT : WithUser() {
     private fun io.ktor.client.request.HttpRequestBuilder.session(profile: TokenProfile, authTime: Instant, issuedAt: Instant) {
         cookie(AUTH_COOKIE, CreateTokenStep.mint(profile, authTime, issuedAt).getOrNull()!!.token)
     }
+
+    /** What CreateTokenStep minted before MCO-638: no `iat`, no `auth_time`, `exp` 8 hours out. */
+    private fun legacyToken(expiresAt: Instant): String = JWT.create()
+        .withAudience(JwtHelper.AUDIENCE)
+        .withIssuer(ISSUER)
+        .withClaim("sub", user.id)
+        .withClaim("minecraft_username", user.minecraftUsername)
+        .withClaim("minecraft_uuid", user.uuid)
+        .withClaim("display_name", user.displayName)
+        .withClaim("roles", user.roles)
+        .withExpiresAt(Date.from(expiresAt))
+        .sign(JwtHelper.algorithm())
 
     private fun HttpResponse.sessionCookie(): Cookie? = setCookie().find { it.name == AUTH_COOKIE && it.value.isNotEmpty() }
 

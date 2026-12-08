@@ -499,9 +499,23 @@ class ConvertTokenStepTest {
     }
 
     @Test
-    fun `a token from before auth_time existed verifies with no sign-in time`(): Unit = runBlocking {
-        val session = app.mcorg.pipeline.auth.commonsteps.VerifySessionStep(ISSUER).process(createValidJwtToken()).getOrNull()!!
+    fun `a token from before auth_time existed dates its sign-in from its own expiry`(): Unit = runBlocking {
+        val expiresAt = Instant.now().plusSeconds(3600).truncatedTo(java.time.temporal.ChronoUnit.SECONDS)
+        // What CreateTokenStep minted before MCO-638: no iat, no auth_time, exp 8 hours out.
+        val legacy = JWT.create()
+            .withIssuer(ISSUER)
+            .withAudience(JwtHelper.AUDIENCE)
+            .withClaim("sub", TEST_USER_ID)
+            .withClaim("minecraft_username", TEST_USERNAME)
+            .withClaim("minecraft_uuid", TEST_UUID)
+            .withClaim("display_name", TEST_DISPLAY_NAME)
+            .withClaim("roles", TEST_ROLES)
+            .withExpiresAt(Date.from(expiresAt))
+            .sign(JwtHelper.algorithm())
 
-        assertEquals(null, session.authTime)
+        val session = app.mcorg.pipeline.auth.commonsteps.VerifySessionStep(ISSUER).process(legacy).getOrNull()!!
+
+        assertEquals(null, session.issuedAt, "so the daily refresh leaves it alone")
+        assertEquals(expiresAt.minus(java.time.Duration.ofHours(8)), session.authTime)
     }
 }
