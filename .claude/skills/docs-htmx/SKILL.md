@@ -70,6 +70,11 @@ that config holds in place:
   GET on arrival, into its *own* `hx-target`. On the project page that replaced `#project-content`
   with a picker, and the bulk-answer slot did the same (MCO-504, measured in the browser). See
   **Dynamic content load on page load** below.
+- **An inherited `hx-target` wins over the default, and `this` means the ancestor.** Measured in
+  htmx 4 with this config (MCO-655): a button with no `hx-target` of its own takes its nearest
+  ancestor's, and an inherited `hx-target="this"` names the ancestor that declares it, not the
+  button. A button whose ancestors set no `hx-target` targets itself. So `hx-swap` can be hoisted
+  onto a box of self-replacing controls, but a target cannot.
 - **Gone:** `hx-target-error`, `hx-ext`, `hx-params`, `hx-history`. No history
   snapshot is kept in the browser: Back re-requests the pushed URL, so an `hx-push-url` must be a
   real page.
@@ -339,7 +344,10 @@ respondHtml(createHTML().div {
 - **GET endpoints** return full pages via `pageShell(pageTitle, user) { ... }`.
 - **POST/PUT/PATCH/DELETE endpoints** return HTML fragments (NOT full pages).
 - Response element `id` must match the `hxTarget` selector.
-- Always specify `hxTarget` — never rely on defaults.
+- Always specify `hxTarget` — never rely on defaults. One exception, for weight: a small-job chip
+  names no target and replaces itself, with `hx-swap` once on its `smallJobChips` box (MCO-655,
+  579 chips on one page). `SmallJobChipTargetTest` checks no ancestor gives it a target. Follow it
+  only for a self-replacing control repeated hundreds of times, and only inside such a box.
 - Use semantic HTTP: GET=read, POST=create, PUT=replace, PATCH=partial, DELETE=remove.
 - Build URLs with the `Link` interface (`Link.Worlds.world(id).projects().to`) — no `/app/` prefix exists.
 - Import `kotlinx.html.stream.createHTML` — never `kotlinx.html.createHTML`.

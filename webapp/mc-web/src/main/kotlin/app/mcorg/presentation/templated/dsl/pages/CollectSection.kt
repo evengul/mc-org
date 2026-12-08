@@ -170,7 +170,7 @@ private fun FlowContent.collectBlockBody(
                     else -> "${tokens.size} more modes · under a minute each"
                 }
             }
-            div("small-jobs__chips") {
+            smallJobChips {
                 tokens.flatMap { it.items }.mapNotNull(::state).forEach { smallJobChip(worldId, projectId, it) }
             }
         }
@@ -215,12 +215,12 @@ private fun FlowContent.modeLines(
                 }
                 showHide()
             }
-            div("collect-block__chips small-jobs__chips") {
+            smallJobChips("collect-block__chips small-jobs__chips") {
                 chipStates.take(BLOCK_CHIPS).forEach { smallJobChip(worldId, projectId, it) }
                 if (chipStates.size > BLOCK_CHIPS) {
                     details("small-jobs__rest") {
                         summary { span(buttonClasses(ButtonVariant.GHOST, small = true)) { +"Show all ${chipStates.size}" } }
-                        div("small-jobs__chips") {
+                        smallJobChips {
                             chipStates.drop(BLOCK_CHIPS).forEach { smallJobChip(worldId, projectId, it) }
                         }
                     }

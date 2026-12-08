@@ -11,6 +11,7 @@ import app.mcorg.presentation.templated.dsl.fieldMessages
 import app.mcorg.presentation.utils.currentUserOrNull
 import app.mcorg.presentation.utils.isHtmxRequest
 import app.mcorg.presentation.templated.dsl.AssetBundle
+import app.mcorg.item.ItemGlyphSprites
 import app.mcorg.presentation.templated.dsl.ScriptBundle
 import app.mcorg.presentation.templated.dsl.StylesheetBundle
 import app.mcorg.presentation.templated.error.notFoundPage
@@ -101,7 +102,8 @@ fun Application.configureStatusStaticRouter() {
 }
 
 /**
- * `/static/seam.<version>.css` and `.js` — the whole of [StylesheetBundle] / [ScriptBundle],
+ * `/static/seam.<version>.css`, `.js` and `.svg` — the whole of [StylesheetBundle] / [ScriptBundle] /
+ * [ItemGlyphSprites.sprite],
  * whatever version the URL names. The version is a cache key, not a lookup: a client whose HTML
  * predates a deploy already holds its old file immutably, and `styleguide.html` links
  * `seam.latest.css` because a static file cannot know the hash. Caching is decided in `HTTP.kt`
@@ -113,6 +115,11 @@ fun Route.assetBundles() {
     }
     get("${AssetBundle.HREF_PREFIX}{version}.js") {
         call.respondText(ScriptBundle.current().content, ContentType.Text.JavaScript)
+    }
+    // The item glyph sprite, under the same scheme (MCO-655). Not an AssetBundle: it is one SVG
+    // document built from the drawings, not files laid end to end.
+    get("${AssetBundle.HREF_PREFIX}{version}.svg") {
+        call.respondText(ItemGlyphSprites.sprite.content, ContentType.Image.SVG)
     }
 }
 

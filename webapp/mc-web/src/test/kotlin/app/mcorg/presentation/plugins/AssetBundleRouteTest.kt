@@ -1,5 +1,6 @@
 package app.mcorg.presentation.plugins
 
+import app.mcorg.item.ItemGlyphSprites
 import app.mcorg.presentation.templated.dsl.ScriptBundle
 import app.mcorg.presentation.templated.dsl.StylesheetBundle
 import app.mcorg.test.postgres.DatabaseTestExtension
@@ -54,6 +55,19 @@ class AssetBundleRouteTest {
         assertContains(js, "/* ==== confirmation-modal.js ==== */")
         assertContains(js, "window.selectSearchedItem = function")
         assertContains(js, "/* ==== nav-drawer.js ==== */")
+    }
+
+    @Test
+    fun `serves the item glyph sprite at the URL a glyph's use points at`() = testApplication {
+        routing { assetBundles() }
+
+        val response = client.get(ItemGlyphSprites.sprite.href)
+
+        assertEquals(HttpStatusCode.OK, response.status)
+        assertEquals(ContentType.Image.SVG, response.contentType()?.withoutParameters())
+        val svg = response.bodyAsText()
+        assertEquals(ItemGlyphSprites.sprite.content, svg)
+        assertContains(svg, """<symbol id="${ItemGlyphSprites.UNMAPPED}" viewBox="0 0 48 48">""")
     }
 
     @Test
