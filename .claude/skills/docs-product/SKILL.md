@@ -421,6 +421,24 @@ outputs leave the roadmap with it."), `accountDeletionSentence` ("Your designs a
 it. Your 3 worlds stay with their other members."; a world the player is the only member of is named
 as going with it). Callers pass counts their route loaded; the template never queries.
 
+### Navigation progress bar
+
+A 3px lapis (`--accent`) line across the top of the viewport, above the sticky header, that says a
+clicked link or a submitted form is on its way (MCO-820). Every page change is a full document
+load, and the first page after five quiet minutes waits about a second for Neon to wake.
+
+- `pageShell` draws it once (`navProgress()`, `NavProgress.kt`); `nav-progress.js` shows it when a
+  same-origin link click or a full-page form submit has taken **200 ms**, and `pageshow` removes it,
+  including a back/forward restore from the bfcache. Warm pages arrive first, so it never shows on
+  them.
+- Not for htmx requests (they are not navigations), new-tab and modifier clicks, `download` links,
+  `target` other than `_self`, other origins, or a jump to an anchor on the same page.
+- It does not know how far the load has got, so it creeps from 10% to 90% over 8 s and slows as it
+  goes; the new page replaces it. Under `prefers-reduced-motion: reduce` it is the same line, full
+  width and still.
+- `aria-hidden`: the browser already tells a screen reader a page is loading.
+- CSS: `.nav-progress`, `.nav-progress.is-active` (`components/nav-progress.css`)
+
 ### Task List
 
 - Checkboxes: CSS-styled, 18px, border `--border`, checked: `--green` background
@@ -465,6 +483,7 @@ Minimal. Functional tool.
 | Progress bar fill | 200ms ease on width change |
 | Modal | 150ms fade-in + scale 0.97 → 1.0 |
 | Between pages | Header held in place, the rest cross-fades, 150ms ease-in-out (MCO-821) |
+| Navigation progress bar | After 200 ms, a lapis line creeps 10% → 90% over 8 s; static under reduced motion (MCO-820) |
 
 **Between pages** is the browser's cross-document view transition, opted into in
 `components/app-header.css`. Only the header is named (`view-transition-name: app-header` on

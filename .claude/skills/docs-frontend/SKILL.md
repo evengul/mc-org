@@ -83,6 +83,10 @@ test-enforced:
   (`data-mode-index-token`, `data-item-token`; `formTemplate` in `createwizard/`), so no script
   rebuilds markup or has server values written into it.
 
+`pageShell` also draws the navigation progress bar (`navProgress()`, MCO-820) first in `body`.
+Nothing calls it; a full-page navigation that takes 200 ms shows it (docs-product, "Navigation
+progress bar"). A plain `<a href>` or non-htmx `form` gets it for free.
+
 GET handlers return a full `pageShell { }`. Mutating handlers (POST/PUT/PATCH/DELETE) return HTML
 **fragments**, never a full page.
 

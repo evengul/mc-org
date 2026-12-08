@@ -1,0 +1,42 @@
+/* ============================================
+   Component: Navigation progress bar (MCO-820)
+   ============================================
+   A lapis line across the top of the viewport, shown by nav-progress.js once a full-page
+   navigation has taken 200 ms. It sits above the sticky header (z-index 100) and below the toast
+   list; an open modal dialog is in the top layer and covers it, which is right: a form posted from
+   a dialog has its own progress note (data-submit-progress).
+
+   The bar does not know how far the load has got, so it creeps: it starts a tenth of the way
+   across and slows as it nears the far edge, never reaching it. The new page replaces it. */
+
+.nav-progress {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 3px;
+    z-index: 200;
+    background: var(--accent);
+    transform-origin: left center;
+    transform: scaleX(0);
+    visibility: hidden;
+    pointer-events: none;
+}
+
+.nav-progress.is-active {
+    visibility: visible;
+    animation: nav-progress-creep 8s cubic-bezier(0.1, 0.7, 0.3, 1) forwards;
+}
+
+@keyframes nav-progress-creep {
+    from { transform: scaleX(0.1); }
+    to   { transform: scaleX(0.9); }
+}
+
+/* Reduced motion: the same line, full width and still. It still answers the click. */
+@media (prefers-reduced-motion: reduce) {
+    .nav-progress.is-active {
+        animation: none;
+        transform: none;
+    }
+}
