@@ -31,8 +31,12 @@ import io.ktor.server.request.path
  * not behind the `seam.gg` zone. Email Address Obfuscation's decoder is a same-origin `<script src>`
  * under `/cdn-cgi/`, which `'self'` allows. JavaScript Detections (the
  * `/cdn-cgi/challenge-platform/scripts/jsd/` loader) injects an inline script carrying the
- * request's ray id, which no hash can allow, so it must stay off on the zone. Rocket Loader would
- * rewrite every script tag. Before turning a zone feature on, check whether it injects script.
+ * request's ray id, which no hash can allow. The policy blocks it, and every production page logs
+ * one CSP violation for it. That is accepted: on the Free plan it cannot be switched off in the
+ * dashboard, and its bot signal feeds nothing Seam uses. Cloudflare copies a nonce from this header
+ * onto what it injects, so a per-request nonce would let it run if it ever matters; `Cache-Control:
+ * no-transform` on HTML would stop the injection instead. Rocket Loader would rewrite every script
+ * tag. Before turning a zone feature on, check whether it injects script.
  *
  * `style-src` keeps `'unsafe-inline'`. Inline styles are a far weaker vector, and the "no inline
  * `style =`" rule keeps them rare.
