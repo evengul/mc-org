@@ -97,14 +97,14 @@ private fun FlowContent.headpieceField(ideaId: Int, headpiece: DesignImage?) {
             }
             div("design-images__actions") {
                 uploadButton(ideaId, "Replace", replacing = headpiece.id)
-                if (url != null && headpiece.focalY != null) imageAction(ideaId, headpiece.id, "focus", "Back to the middle")
+                if (url != null && headpiece.focalY != null && headpiece.cutOnPhone()) imageAction(ideaId, headpiece.id, "focus", "Back to the middle")
                 imageAction(ideaId, headpiece.id, "remove", "Remove")
             }
         }
         p("form-help-text") {
             +"Shown on the card and at the top of the design's page."
-            if (headpiece?.pageUrl() != null) {
-                +" Where they cut it to fit, they keep the part you tap or drag to on the image."
+            if (headpiece != null && headpiece.pageUrl() != null && headpiece.cutOnPhone()) {
+                +" A phone shows the bright part: drag it, or tap where it should go."
             }
         }
         fieldError(DESIGN_IMAGE_FIELD)
@@ -149,35 +149,71 @@ private fun FlowContent.galleryField(ideaId: Int, gallery: List<DesignImage>, at
 }
 
 /**
- * The headpiece shown whole, with a line across it where it stays in view (MCO-782). A tap or a
- * drag moves the line and sends it, and the arrow keys move it in steps: `design-image-focus.js`.
- * Whole rather than in the page's band, because a part the band has cut away could not be tapped.
+ * The phone's band, the 180 px window the design page shows a headpiece in, is a 358 x 180 box on a
+ * 390 px phone (design-page.css). The form draws its window at that shape.
+ */
+private const val BAND_WIDTH = 358
+private const val BAND_HEIGHT = 180
+
+/**
+ * The headpiece shown whole, with the phone's band drawn over it as a bright window that the owner
+ * drags to the part to keep (MCO-782), and the card's square beside it, cut live the same way. What
+ * the window frames is what a phone shows; `design-image-focus.js` moves it and saves where it stops.
  *
- * A vertical slider to assistive technology, since a point down the image is all it sets.
+ * The window is placed the way the band is (`object-position: 50% <y>%`), so the stored value is
+ * the same one the page and the card read. An image no taller than the band's shape is not cut on a
+ * phone, so there is nothing to place, and it is shown plain.
+ *
+ * A vertical slider to assistive technology, since a place down the image is all it sets.
  */
 private fun FlowContent.focusSetter(ideaId: Int, headpiece: DesignImage, url: String) {
-    val value = headpiece.focalY ?: 50
-    div("design-images__focus") {
-        tabIndex = "0"
-        attributes["role"] = "slider"
-        attributes["aria-label"] = "Part of the image kept in view"
-        attributes["aria-orientation"] = "vertical"
-        attributes["aria-valuemin"] = "0"
-        attributes["aria-valuemax"] = "100"
-        attributes["aria-valuenow"] = value.toString()
-        attributes["aria-valuetext"] = focusText(headpiece.focalY)
-        attributes["data-focus-url"] = "/designs/$ideaId/images/${headpiece.id}/focus"
-        headpiece.focalY?.let { attributes["style"] = focusStyle(it) }
+    if (!headpiece.cutOnPhone()) {
         img(classes = "design-images__headpiece") {
             src = url
             alt = "The design's image"
             attributes["width"] = headpiece.pageWidth.toString()
             attributes["height"] = headpiece.pageHeight.toString()
-            attributes["draggable"] = "false"
         }
-        span("design-images__focus-line") { attributes["aria-hidden"] = "true" }
+        return
+    }
+    div("design-images__setter") {
+        headpiece.focalY?.let { attributes["style"] = focusStyle(it) }
+        div("design-images__focus") {
+            tabIndex = "0"
+            attributes["role"] = "slider"
+            attributes["aria-label"] = "Part of the image a phone shows"
+            attributes["aria-orientation"] = "vertical"
+            attributes["aria-valuemin"] = "0"
+            attributes["aria-valuemax"] = "100"
+            attributes["aria-valuenow"] = (headpiece.focalY ?: 50).toString()
+            attributes["aria-valuetext"] = focusText(headpiece.focalY)
+            attributes["data-focus-url"] = "/designs/$ideaId/images/${headpiece.id}/focus"
+            img(classes = "design-images__headpiece") {
+                src = url
+                alt = "The design's image"
+                attributes["width"] = headpiece.pageWidth.toString()
+                attributes["height"] = headpiece.pageHeight.toString()
+                attributes["draggable"] = "false"
+            }
+            span("design-images__window") { attributes["aria-hidden"] = "true" }
+        }
+        div("design-images__preview") {
+            // The page size again, cut in the browser the way the card is cut on the server, so it
+            // follows the window while it moves. The stored card is cut on save.
+            img(classes = "design-images__card-preview") {
+                src = url
+                alt = ""
+                attributes["width"] = "88"
+                attributes["height"] = "88"
+                attributes["draggable"] = "false"
+            }
+            span("design-images__preview-label") { +"Card" }
+        }
     }
 }
+
+/** True when a phone's band cuts the image top and bottom, so there is a part to choose. */
+private fun DesignImage.cutOnPhone(): Boolean = pageHeight.toLong() * BAND_WIDTH > pageWidth.toLong() * BAND_HEIGHT
 
 /** What the slider says it is set to; design-image-focus.js says the same as it moves. */
 private fun focusText(focalY: Int?): String = when (focalY) {

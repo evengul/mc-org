@@ -364,6 +364,26 @@ class DesignImagesIT : WithUser() {
     }
 
     @Test
+    fun `the form draws the phone's band over a tall headpiece, and nothing over one a phone shows whole`() = testApplication {
+        val tall = createDesign(IdeaVisibility.PRIVATE)
+        addTallImage(tall)
+        // 800 x 300 is wider than the band's 358 x 180, so a phone shows all of it.
+        val wide = createDesign(IdeaVisibility.PRIVATE)
+        runBlocking { AddDesignImageStep(wide, user.id).process(png(800, 300)) }
+        val client = app()
+
+        val tallForm = client.get("/designs/$tall/edit") { addAuthCookie(this) }.bodyAsText()
+        val wideForm = client.get("/designs/$wide/edit") { addAuthCookie(this) }.bodyAsText()
+
+        assertContains(tallForm, "design-images__window")
+        assertContains(tallForm, "design-images__card-preview")
+        assertContains(tallForm, "A phone shows the bright part")
+        assertFalse("design-images__window" in wideForm, "a band was drawn over an image a phone does not cut")
+        assertFalse("A phone shows the bright part" in wideForm)
+        assertContains(wideForm, StoredFile.keyFor(images(wide).single().pageFileId))
+    }
+
+    @Test
     fun `a point that is not a number finds nothing and changes nothing`() = testApplication {
         val design = createDesign(IdeaVisibility.PRIVATE)
         addTallImage(design)

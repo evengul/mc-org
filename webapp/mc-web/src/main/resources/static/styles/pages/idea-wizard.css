@@ -288,17 +288,23 @@
     gap: var(--space-4);
 }
 
-/* The headpiece shown whole, so any part of it can be tapped, with the line where the card and
-   the phone's band keep it in view (MCO-782). The frame is the image's own box: the line's
-   percentage is a percentage of the image. */
+/* The headpiece shown whole with the phone's band over it as a window the owner drags (MCO-782),
+   and the card's square beside it. Both read `--focus-y` from the setter, as the page's band does. */
+.design-images__setter {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: var(--space-3);
+}
+
 .design-images__focus {
     position: relative;
-    align-self: flex-start;
     max-width: 100%;
-    margin-bottom: var(--space-2);
+    overflow: hidden;
     border-radius: var(--radius);
-    cursor: crosshair;
-    /* A vertical swipe still scrolls the form; a tap sets the point (design-image-focus.js). */
+    cursor: pointer;
+    /* A swipe on the image scrolls the form; a tap moves the window there. The window itself is
+       dragged by touch too (below). */
     touch-action: pan-y;
     user-select: none;
 }
@@ -318,31 +324,49 @@
     background: var(--bg-raised);
 }
 
-/* A line in paper borders, so it reads on a busy screenshot, and a tab at the left edge to grab. */
-.design-images__focus-line {
+/* The band: the image's full width at the phone band's shape (358 x 180, design-page.css). Placed
+   as `object-position: 50% <y>%` places the image in the band: the top sits y% down the image, less
+   y% of the window's own height. Everything outside it is dimmed by the outline, which the frame's
+   overflow clips. */
+.design-images__window {
     position: absolute;
     left: 0;
-    right: 0;
+    width: 100%;
+    aspect-ratio: 358 / 180;
     top: var(--focus-y, 50%);
-    height: 2px;
-    background: var(--accent);
-    border-block: 1px solid var(--bg-raised);
-    box-sizing: content-box;
-    transform: translateY(-2px);
-    pointer-events: none;
+    transform: translateY(calc(-1 * var(--focus-y, 50%)));
+    box-sizing: border-box;
+    border: 2px solid var(--bg-raised);
+    outline: 100vmax solid color-mix(in srgb, var(--text-primary) 55%, transparent);
+    cursor: grab;
+    touch-action: none;
 }
 
-.design-images__focus-line::before {
-    content: "";
-    position: absolute;
-    left: 0;
-    top: 50%;
-    width: 16px;
-    height: 16px;
-    border: 2px solid var(--bg-raised);
-    border-radius: 50%;
-    background: var(--accent);
-    transform: translate(-25%, -50%);
+.design-images__focus.is-dragging .design-images__window {
+    cursor: grabbing;
+}
+
+.design-images__preview {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+}
+
+/* The card, cut the way the server cuts it: a square, the middle across, `--focus-y` down. */
+.design-images__card-preview {
+    display: block;
+    width: 88px;
+    height: 88px;
+    object-fit: cover;
+    object-position: 50% var(--focus-y, 50%);
+    border-radius: var(--radius);
+    background: var(--bg-raised);
+}
+
+.design-images__preview-label {
+    font-family: var(--font-ui);
+    font-size: var(--text-xs);
+    color: var(--text-muted);
 }
 
 .design-images__actions {
