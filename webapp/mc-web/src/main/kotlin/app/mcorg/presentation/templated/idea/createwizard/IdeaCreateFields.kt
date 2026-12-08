@@ -10,7 +10,6 @@ import kotlinx.html.DIV
 import kotlinx.html.InputType
 import kotlinx.html.button
 import kotlinx.html.classes
-import kotlinx.html.onClick
 import kotlinx.html.div
 import kotlinx.html.id
 import kotlinx.html.input
@@ -334,7 +333,7 @@ fun DIV.renderCreateTypedMapField(versionRange: MinecraftVersionRange, field: Ca
     div("map-field-actions") {
         ghostButton(small = true) {
             type = ButtonType.button
-            onClick = addMapRowScript(containerId)
+            attributes["data-map-add-row"] = containerId
             +"+ Add row"
         }
     }
@@ -352,25 +351,11 @@ private fun DIV.mapFieldRow(
         ghostButton(small = true) {
             type = ButtonType.button
             attributes["aria-label"] = "Remove entry"
-            attributes["onclick"] = "this.closest('.map-field-row').remove(); return false;"
+            attributes["data-remove-closest"] = ".map-field-row"
             +"Remove"
         }
     }
 }
-
-private fun addMapRowScript(containerId: String) = """
-    var container = document.getElementById('$containerId');
-    var last = container.lastElementChild;
-    if (!last) return false;
-    var row = last.cloneNode(true);
-    row.querySelectorAll('[id]').forEach(function (el) { el.removeAttribute('id'); });
-    row.querySelectorAll('input, textarea').forEach(function (el) {
-        if (el.type === 'checkbox' || el.type === 'radio') { el.checked = false; } else { el.value = ''; }
-    });
-    row.querySelectorAll('select').forEach(function (el) { el.selectedIndex = 0; });
-    container.appendChild(row);
-    return false;
-""".trimIndent().replace("\n", " ")
 
 /**
  * Sub-fields side by side under one heading rather than as full-width rows of their own. The only

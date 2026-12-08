@@ -5,7 +5,9 @@ import app.mcorg.domain.model.minecraft.MinecraftVersionRange
 import app.mcorg.pipeline.idea.form.DesignFormData
 import app.mcorg.pipeline.idea.form.DesignFormProductionMode
 import app.mcorg.pipeline.idea.schematics.DesignFormFile
+import app.mcorg.presentation.OnSuccess
 import app.mcorg.presentation.hxInclude
+import app.mcorg.presentation.hxOnSuccess
 import app.mcorg.presentation.hxPost
 import app.mcorg.presentation.hxSwap
 import app.mcorg.presentation.hxTarget
@@ -104,7 +106,7 @@ private fun FlowContent.wayMaterialsRow(
                     hxPost(scope.uploadUrl)
                     // The way's name rides along, so a review's Add can say which way it adds to (WR1).
                     hxInclude("#${scope.listId}, [name='productionMode[$index][name]'], [name='productionMode[$index][position]']")
-                    attributes[CLEAR_AFTER_REQUEST] = ""
+                    hxOnSuccess(OnSuccess.ClearValue)
                     hxTarget("#${scope.listId}")
                     hxSwap("outerHTML")
                     hxTrigger("change")

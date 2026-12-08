@@ -76,8 +76,12 @@ test-enforced:
   dialog), `data-remove-closest="<selector>"`, `data-submit-progress="<id>"` (on a form). A
   behaviour of one feature gets a namespaced hook in its own file (`data-task-add-toggle`,
   `data-project-edit`). Every `data-` name a template emits must be read by some bundle script or
-  stylesheet. *(`createwizard/` is exempt until MCO-549, and `hxOnSuccess`/`hx-on`/`js:` values
-  until MCO-790.)*
+  stylesheet. No `hx-on` and no `js:` value either (MCO-790): after a request, use
+  `hxOnSuccess(OnSuccess…)`; for a search, `name="q"` on the input and plain JSON `hx-vals`. The
+  CSP has no `'unsafe-eval'`. *(Nothing is exempt since MCO-549, the design form included.)*
+- **Markup a script copies is rendered by Kotlin**, in a `<template>` that names its placeholders
+  (`data-mode-index-token`, `data-item-token`; `formTemplate` in `createwizard/`), so no script
+  rebuilds markup or has server values written into it.
 
 GET handlers return a full `pageShell { }`. Mutating handlers (POST/PUT/PATCH/DELETE) return HTML
 **fragments**, never a full page.

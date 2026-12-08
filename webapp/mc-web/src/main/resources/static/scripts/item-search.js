@@ -35,3 +35,32 @@ document.addEventListener('click', function (e) {
     var option = e.target instanceof Element && e.target.closest('.item-search-option');
     if (option) window.selectSearchedItem(option);
 });
+
+/**
+ * The combo's readers, for the design form's two scripts (design-form.js, design-ways.js), which
+ * both read a combo once its pick has filled it.
+ */
+
+/** The id the combo currently holds, or '': the only way anything should read a picked item. */
+window.selectedItemIn = function (combo) {
+    var field = combo && combo.querySelector('.item-search-selected-id');
+    return field ? field.value.trim() : '';
+};
+
+/**
+ * The picked item's name for a row, without the catalog's " (Item)" / " (Block)", or the id when no
+ * label was set. Kotlin's `itemDisplayName` is the server-side twin, and the two must agree or a row
+ * reads differently after a reload (MCO-445).
+ */
+window.selectedItemLabelIn = function (combo) {
+    var label = combo && combo.querySelector('.item-search-selected-label');
+    var name = label ? label.textContent.trim() : '';
+    return name.replace(/ \((Block|Item)\)$/, '') || window.selectedItemIn(combo);
+};
+
+window.clearSelectedItem = function (combo) {
+    if (!combo) return;
+    combo.querySelector('.item-search-selected-id').value = '';
+    combo.querySelector('.item-search-selected-label').textContent = '';
+    combo.querySelector('.item-search-input').value = '';
+};

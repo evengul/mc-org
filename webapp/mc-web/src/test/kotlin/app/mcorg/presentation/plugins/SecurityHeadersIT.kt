@@ -12,6 +12,7 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
@@ -73,14 +74,13 @@ class SecurityHeadersIT {
     }
 
     @Test
-    fun `the CSP allows the eval htmx depends on`() {
-        // Not an endorsement — a reminder. Only the design form still writes strings for htmx to
-        // evaluate (MCO-549; everything else stopped in MCO-790), and dropping 'unsafe-eval' before
-        // it moves breaks that form, silently and only in the browser. When MCO-549 lands, this
-        // test should be inverted rather than deleted.
+    fun `the CSP refuses eval`() {
+        // No template writes a string for htmx to evaluate (MCO-790, MCO-549), and htmx-no-eval.js
+        // refuses one that comes back. A behaviour is a data- hook and a listener in the bundle,
+        // never a reason to put the keyword back.
         headersOf(Local) { headers ->
             val csp = headers["Content-Security-Policy"]!!
-            assertTrue("'unsafe-eval'" in csp, "htmx needs eval until the inline JS moves out; was: $csp")
+            assertFalse("'unsafe-eval'" in csp, "nothing evaluates strings any more; was: $csp")
         }
     }
 

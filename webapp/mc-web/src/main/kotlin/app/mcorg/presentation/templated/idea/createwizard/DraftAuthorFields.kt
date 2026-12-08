@@ -53,13 +53,11 @@ fun FlowContent.creditFields(author: Author?, selfName: String) {
     val withNames = names.takeIf { answer == CreditAnswer.SELF }.orEmpty().drop(1)
 
     fieldSet("credit") {
-        // The line under "I did" is exactly what will be printed, so it follows what is typed.
-        attributes["hx-on:input"] = CREDITED_TO_SCRIPT
-
         legend("credit__legend") { +"Who made it" }
 
         creditChoice(CreditAnswer.SELF, answer) {
             span { +"I did" }
+            // Exactly what will be printed, so design-form.js keeps it to what is typed below.
             span("form-help-text") {
                 attributes["data-credited-to"] = selfName
                 +"Credited to ${(listOf(selfName) + withNames).joinToString(", ")}"
@@ -102,13 +100,6 @@ fun FlowContent.creditFields(author: Author?, selfName: String) {
 const val CREDIT_NAME_LIST_ID = "credit-name-list"
 const val CREDIT_WITH_LIST_ID = "credit-with-list"
 private const val UNKNOWN_HINT_ID = "credit-unknown-hint"
-
-private val CREDITED_TO_SCRIPT = """
-    const line = this.querySelector('[data-credited-to]');
-    const others = [...this.querySelectorAll('input[name="${CreditAnswer.WITH_NAMES_PARAM}"]')]
-        .map(i => i.value.trim()).filter(Boolean);
-    line.textContent = 'Credited to ' + [line.dataset.creditedTo, ...others].join(', ');
-""".trimIndent()
 
 private fun FlowContent.addNameButton(listId: String, query: String) {
     ghostButton(small = true) {

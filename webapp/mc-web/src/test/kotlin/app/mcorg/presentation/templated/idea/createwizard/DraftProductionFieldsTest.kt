@@ -28,14 +28,12 @@ class DraftProductionFieldsTest {
     /**
      * The markup a reader actually sees, with two things cut out.
      *
-     * The inline script mentions every class it manipulates, so asserting a class is *absent* from
-     * the whole document would match the script and never fail. Since MCO-417 the section also
-     * carries a `<template>` holding the block a new mode is cloned from — inert markup that always
-     * has a name field, because a second mode always gets one. Leaving it in makes
-     * "one mode is never called a mode" unfalsifiable in the same way.
+     * Since MCO-417 the section carries a `<template>` holding the block a new mode is cloned from —
+     * inert markup that always has a name field, because a second mode always gets one — and since
+     * MCO-549 the rows a picked item makes. Leaving them in makes "one mode is never called a mode"
+     * unfalsifiable.
      */
     private fun markup(data: String, itemNames: Map<String, String> = emptyMap()) = render(data, itemNames)
-        .substringBefore("<script")
         .replace(Regex("<template[\\s\\S]*?</template>"), "")
 
     private fun isRecommendationVisible(html: String): Boolean {
@@ -142,8 +140,9 @@ class DraftProductionFieldsTest {
                 "productionModes":[{"name":"","rates":{}}]}"""
         )
 
-        assertContains(html, "versionRangeType: 'lowerBounded'")
-        assertContains(html, "versionFrom: '1.21.0'")
+        // Plain JSON, attribute-escaped: htmx evaluates no `js:` (MCO-790).
+        assertContains(html, "&quot;versionRangeType&quot;:&quot;lowerBounded&quot;")
+        assertContains(html, "&quot;versionFrom&quot;:&quot;1.21.0&quot;")
     }
 
     @Test
@@ -155,8 +154,12 @@ class DraftProductionFieldsTest {
 
         assertContains(html, "id=\"production-mode-template-RUNTIME\"")
         assertFalse(html.contains("production-mode-template-BUILD_TIME"))
-        assertContains(html, "__MODE_INDEX__")
         assertContains(html, "hx-post=\"$ADD_WAY_TO_BUILD_IT_URL\"")
+        // The placeholder is named on the template, so design-form.js reads it rather than having
+        // the server write it into the script (MCO-549).
+        assertContains(html, "<template id=\"production-mode-template-RUNTIME\" data-mode-index-token=\"__MODE_INDEX__\">")
+        assertContains(html, "name=\"productionMode[__MODE_INDEX__][kind]\"")
+        assertFalse(html.contains("<script"), "the form's behaviour is design-form.js's, in the bundle")
     }
 
     // ---------------------------------------------------------------------------------------

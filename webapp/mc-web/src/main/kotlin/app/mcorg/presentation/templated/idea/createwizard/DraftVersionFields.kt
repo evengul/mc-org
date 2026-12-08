@@ -23,12 +23,10 @@ import kotlinx.html.legend
 import kotlinx.html.optGroup
 import kotlinx.html.option
 import kotlinx.html.p
-import kotlinx.html.script
 import kotlinx.html.select
 import kotlinx.html.span
 import kotlinx.html.stream.createHTML
 import kotlinx.html.textArea
-import kotlinx.html.unsafe
 
 /**
  * The versions before 1.18 that From offers (MCO-454): Seam has no item data for them, so they are
@@ -36,7 +34,7 @@ import kotlinx.html.unsafe
  */
 internal val OLDER_VERSIONS: List<MinecraftVersion.Release> = (17 downTo 12).map { MinecraftVersion.Release(minor = it, patch = 0) }
 
-/** Stands in for a row's index inside `#version-range-template`, replaced when a row is added. */
+/** Stands in for a row's index inside `#version-range-template` (its `data-range-index-token`), replaced when a row is added. */
 private const val RANGE_INDEX_TOKEN = "__RANGE__"
 
 /**
@@ -75,17 +73,13 @@ fun FlowContent.draftVersionFields(
             }
 
             // Server-rendered, so a new row's selects are the real ones (as #production-mode-template).
-            // Raw <template> because kotlinx.html only offers `template` on PhrasingContent.
-            unsafe {
-                raw(
-                    "<template id=\"version-range-template\">" +
-                        createHTML().div { versionRangeRow(RANGE_INDEX_TOKEN, VersionSpan(), known, removable = true) } +
-                        "</template>"
-                )
-            }
+            formTemplate(
+                mapOf("id" to "version-range-template", "data-range-index-token" to RANGE_INDEX_TOKEN),
+                createHTML().div { versionRangeRow(RANGE_INDEX_TOKEN, VersionSpan(), known, removable = true) },
+            )
             ghostButton(classes = "version-ranges__add") {
                 type = ButtonType.button
-                attributes["onclick"] = "addVersionRange()"
+                attributes["data-version-range-add"] = ""
                 +"+ Add a range"
             }
 
@@ -105,8 +99,6 @@ fun FlowContent.draftVersionFields(
             }
         }
     }
-
-    script { unsafe { raw(VERSION_RANGE_SCRIPT) } }
 }
 
 private fun FlowContent.worksInOption(value: String, text: String, checked: Boolean) {
@@ -180,7 +172,7 @@ private fun FlowContent.versionRangeRow(
             if (removable) {
                 ghostButton(small = true, classes = "version-range__remove") {
                     type = ButtonType.button
-                    attributes["onclick"] = "removeVersionRange(this)"
+                    attributes["data-remove-closest"] = ".version-range"
                     +"Remove"
                 }
             }
@@ -217,22 +209,3 @@ private fun OPTION.fill(version: MinecraftVersion.Release, selected: MinecraftVe
 
 /** "1.21" rather than "1.21.0", as versions are written everywhere else a player reads them. */
 private fun MinecraftVersion.shortName(): String = toString().removeSuffix(".0")
-
-/** Adds a row from the template at the next free index, and takes one away. */
-private val VERSION_RANGE_SCRIPT = """
-    function addVersionRange() {
-        const rows = document.getElementById('version-range-rows');
-        const template = document.getElementById('version-range-template');
-        if (!rows || !template) return;
-        const used = Array.from(rows.querySelectorAll('[data-range-index]')).map(function (r) { return parseInt(r.dataset.rangeIndex, 10) || 0; });
-        const next = used.length ? Math.max.apply(null, used) + 1 : 0;
-        const holder = document.createElement('div');
-        holder.innerHTML = template.innerHTML.split('$RANGE_INDEX_TOKEN').join(String(next));
-        const row = holder.querySelector('.version-range');
-        if (row) rows.appendChild(row);
-    }
-    function removeVersionRange(button) {
-        const row = button.closest('.version-range');
-        if (row) row.remove();
-    }
-""".trimIndent()

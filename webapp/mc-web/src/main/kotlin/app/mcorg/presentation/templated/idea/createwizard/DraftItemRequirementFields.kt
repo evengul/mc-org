@@ -8,7 +8,9 @@ import app.mcorg.presentation.templated.dsl.fieldError
 import app.mcorg.presentation.templated.idea.itemDisplayName
 import app.mcorg.domain.model.minecraft.MinecraftVersionRange
 import app.mcorg.pipeline.idea.form.DesignFormData
+import app.mcorg.presentation.OnSuccess
 import app.mcorg.presentation.hxInclude
+import app.mcorg.presentation.hxOnSuccess
 import app.mcorg.presentation.hxPost
 import app.mcorg.presentation.hxSwap
 import app.mcorg.presentation.hxTarget
@@ -80,7 +82,7 @@ fun FlowContent.draftItemRequirementFields(
                 hxInclude("#draft-item-list")
                 // Emptied once sent: an unchanged selection fires no change event, so after a Cancel the
                 // same files could not be picked again, and the bytes would ride along with every later post.
-                attributes[CLEAR_AFTER_REQUEST] = ""
+                hxOnSuccess(OnSuccess.ClearValue)
                 hxTarget("#draft-item-list")
                 hxSwap("outerHTML")
                 hxTrigger("change")
@@ -103,7 +105,7 @@ fun FlowContent.draftItemRequirementFields(
         ghostButton(classes = "material-by-hand__open") {
             type = ButtonType.button
             attributes["aria-controls"] = "material-add-line"
-            attributes["onclick"] = "openMaterialAddLine()"
+            attributes["data-material-add-open"] = ""
             span("material-by-hand__empty") { +"Add materials by hand" }
             span("material-by-hand__more") { +"Add by hand" }
         }
@@ -115,14 +117,12 @@ fun FlowContent.draftItemRequirementFields(
         div("item-add-line") {
             id = "material-add-line"
             attributes["hidden"] = ""
-            // Ids kept because addItemScript() addresses these three fields directly; the class
-            // hooks are what let the shared selectSearchedItem find them (MCO-417).
+            // The class hooks are what the shared selectSearchedItem and design-form.js find the
+            // fields by (MCO-417); the input's id is its label's.
             draftItemSearchCombo(
                 scope = "requirements",
                 versionRange = versionRange,
                 inputId = "item-search",
-                selectedIdId = "selected-item-id",
-                selectedLabelId = "selected-item-label",
                 extraClasses = "item-add-line__search",
                 labelText = "Item",
             )
@@ -138,14 +138,24 @@ fun FlowContent.draftItemRequirementFields(
             }
             secondaryButton(classes = "item-add-line__action") {
                 type = ButtonType.button
-                attributes["onclick"] = addItemScript()
+                attributes["data-material-add"] = ""
                 +"Add"
             }
         }
+
+        // The row Add makes: the one draftMaterialList renders, with the item id as a placeholder.
+        val base = MaterialListScope(null)
+        formTemplate(
+            mapOf("data-material-row-template" to "", "data-item-token" to ITEM_TOKEN),
+            createHTML().ul {
+                li("item-req") {
+                    id = base.rowId(ITEM_TOKEN)
+                    hiddenInput { name = base.fieldName(ITEM_TOKEN) }
+                    materialRowRemove()
+                }
+            },
+        )
     }
-    // selectSearchedItem is not defined here: the productions section renders combos of its own
-    // into this same <form>, and two definitions of one global mean the later render wins. It
-    // lives once in draftItemSearchScript(), emitted by the form (MCO-417).
 }
 
 const val DESIGN_MATERIALS_ID = "design-materials"
@@ -160,7 +170,7 @@ data class MaterialsSummary(val countLine: String, val mostLine: String) {
 
 /**
  * The summary over a list. Re-rendered by `POST /designs/create/materials-summary` with the
- * list's rows whenever the list changes (`materials-changed`, fired by the form's script), so the
+ * list's rows whenever the list changes (`materials-changed`, fired by `design-form.js`), so the
  * counts and the "Most:" stacks are always the server's, in the one format the design page uses.
  *
  * [fileNames] are the files dropped on this list: "From cobble-4-modules.litematic." (board WA3).
@@ -189,7 +199,7 @@ private fun DIV.materialsSummaryContent(scope: MaterialListScope, summary: Mater
         ghostButton(classes = "materials-summary__toggle") {
             type = ButtonType.button
             attributes["aria-controls"] = scope.listId
-            if (scope.modeIndex == null) attributes["onclick"] = "toggleMaterialList(this)"
+            if (scope.modeIndex == null) attributes["data-material-list-toggle"] = ""
             else attributes["data-way-materials-toggle"] = ""
             +"Show materials"
         }
@@ -203,67 +213,3 @@ internal fun fromLine(fileNames: List<String>): String? = when (fileNames.size) 
     1 -> "From ${fileNames.single()}."
     else -> "From ${fileNames.dropLast(1).joinToString(", ")} and ${fileNames.last()}."
 }
-
-/**
- * On a file input that posts by htmx: emptied once its request answers, whatever the answer
- * (design-ways.js). An unchanged selection fires no change event, so after a Cancel the same files
- * could not be picked again, and the bytes would ride along with every later post.
- */
-const val CLEAR_AFTER_REQUEST = "data-clear-after-request"
-
-/** The form's own materials script: the summary refresh, Show materials, and Add by hand. */
-fun materialsScript() = """
-    function materialsChanged() {
-        var summary = document.getElementById('$MATERIALS_SUMMARY_ID');
-        if (summary && window.htmx) htmx.trigger(summary, 'materials-changed');
-    }
-
-    function toggleMaterialList(button) {
-        var block = document.getElementById('$DESIGN_MATERIALS_ID');
-        var open = block.classList.toggle('design-materials--open');
-        button.setAttribute('aria-expanded', open ? 'true' : 'false');
-        button.textContent = open ? 'Hide materials' : 'Show materials';
-    }
-
-    function openMaterialAddLine() {
-        var line = document.getElementById('material-add-line');
-        line.hidden = false;
-        document.getElementById('$DESIGN_MATERIALS_ID').classList.add('design-materials--open');
-        document.getElementById('item-search').focus();
-    }
-
-    // An upload or an accepted review swaps the whole list in; htmx 4 fires after:settle on the
-    // swap target.
-    document.body.addEventListener('htmx:after:settle', function (event) {
-        if (event.target && event.target.id === 'draft-item-list') materialsChanged();
-    });
-
-    // A row's Remove takes it out client-side; the summary follows once it is gone.
-    document.addEventListener('click', function (event) {
-        var button = event.target && event.target.closest && event.target.closest('button');
-        if (button && button.closest('#draft-item-list')) setTimeout(materialsChanged, 0);
-    });
-""".trimIndent()
-
-private fun addItemScript() = """
-    var combo = document.getElementById('selected-item-id').closest('.item-search-combo');
-    var itemId = selectedItemIn(combo);
-    var itemLabel = selectedItemLabelIn(combo);
-    var amount = parseInt(document.getElementById('item-amount').value) || 1;
-    if (!itemId) return;
-    var existing = document.getElementById('item-req-' + itemId);
-    if (existing) existing.remove();
-    var li = document.createElement('li');
-    li.id = 'item-req-' + itemId;
-    li.className = 'item-req';
-    li.innerHTML = '<input type="hidden" name="itemRequirements[' + itemId + ']" value="' + amount + '">' +
-        '<button type="button" class="${buttonClasses(ButtonVariant.GHOST, small = true)}" onclick="this.closest(\'li\').remove()">Remove</button>';
-    // The name as text, ahead of the input: the same shape the server renders a saved row in.
-    li.insertBefore(document.createTextNode(itemLabel + ' \u00d7 ' + amount), li.firstChild);
-    document.getElementById('draft-item-list').appendChild(li);
-    document.getElementById('selected-item-id').value = '';
-    document.getElementById('selected-item-label').textContent = '';
-    document.getElementById('item-search').value = '';
-    document.getElementById('item-amount').value = '1';
-    materialsChanged();
-""".trimIndent()

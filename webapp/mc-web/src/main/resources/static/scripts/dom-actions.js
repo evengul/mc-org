@@ -73,6 +73,7 @@ const ON_SUCCESS = {
   'reset': function (el) { if (typeof el.reset === 'function') el.reset(); },
   'close-dialog': closeDialog,
   'remove-closest': function (el) { removeClosest(el, el.getAttribute('data-on-success-remove-closest')); },
+  'clear-value': function (el) { el.value = ''; },
 };
 
 // htmx events bubble, so a form hears the requests of the htmx elements inside it too (an item
