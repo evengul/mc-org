@@ -226,7 +226,11 @@ class MutationDerivationCountIT : WithUser() {
         assertWorldReadOnce { client.get("/worlds/$worldId/roadmap") { addAuthCookie(this) } }
     }
 
-    /** A statement whose main table is the world row itself, not `world_members` or a join to it. */
+    /**
+     * A statement that reads the world row itself (`FROM world`), not `world_members`. A statement
+     * that joins the row into another read is not counted: it costs no round trip of its own, and a
+     * round trip is what this pins.
+     */
     private val readsWorldRow = Regex("""\bFROM\s+world\b(?!_)""", RegexOption.IGNORE_CASE)
 
     private suspend fun assertWorldReadOnce(request: suspend () -> HttpResponse) {

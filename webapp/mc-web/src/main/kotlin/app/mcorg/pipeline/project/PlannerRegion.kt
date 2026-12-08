@@ -171,7 +171,9 @@ internal suspend fun ApplicationCall.loadPlannerRegion(
                 return@coroutineScope null
             }
         }
-        // A failed read leaves the section out rather than failing the region.
+        // What the project says it makes, read for every state: a built page draws it, and an unbuilt
+        // project with nothing else planned must not be called empty when it says what it makes
+        // (MCO-739). The uses only for a built one. A failed read leaves the section out.
         val productionsWithUses = async {
             (productionsRead.await().getOrNull() ?: ProductionsView(emptyList())).withUsesIfBuilt(project)
         }

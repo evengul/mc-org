@@ -1,12 +1,10 @@
 package app.mcorg.pipeline.resources
 
-import app.mcorg.pipeline.project.builtExtrasFor
 import app.mcorg.pipeline.project.isFromChecklist
 import app.mcorg.pipeline.project.checklistFragmentFor
 import app.mcorg.pipeline.minecraft.stackSizesForWorld
 import app.mcorg.presentation.templated.dsl.pages.ClearedOverride
 import app.mcorg.presentation.templated.dsl.pages.overrideClearedUndoToast
-import app.mcorg.pipeline.minecraft.isRenewableInWorld
 import app.mcorg.domain.model.minecraft.MinecraftTag
 import app.mcorg.engine.model.ItemSourceGraph
 import app.mcorg.engine.plan.GatheringPlan
@@ -24,21 +22,15 @@ import app.mcorg.pipeline.failure.ValidationFailure
 import app.mcorg.pipeline.minecraft.GetItemSourceGraphForVersionStep
 import app.mcorg.pipeline.project.commonsteps.GetProjectByIdStep
 import app.mcorg.pipeline.project.loadPlannerRegion
-import app.mcorg.pipeline.resources.commonsteps.GetAllResourceGatheringItemsStep
-import app.mcorg.pipeline.resources.commonsteps.GetProgressForProjectStep
-import app.mcorg.pipeline.task.commonsteps.GetActionTasksForProjectStep
 import app.mcorg.presentation.handler.defaultHandleError
 import app.mcorg.presentation.templated.dsl.pages.drillChainFragment
 import app.mcorg.presentation.templated.dsl.pages.drillNotFoundFragment
-import app.mcorg.presentation.templated.dsl.pages.gatheringPlannerFragment
 import app.mcorg.presentation.templated.dsl.pages.overallProgressOobFragment
 import app.mcorg.engine.plan.UnitCostModel
 import app.mcorg.presentation.templated.dsl.pages.nodePickerFragment
 import app.mcorg.presentation.templated.dsl.pages.pickerNotFoundFragment
 import app.mcorg.presentation.utils.getProjectId
 import app.mcorg.domain.model.user.Role
-import app.mcorg.domain.model.world.World
-import app.mcorg.pipeline.world.settings.general.versionGapsForPlan
 import app.mcorg.pipeline.world.ValidateWorldMemberRole
 import app.mcorg.presentation.utils.getUser
 import app.mcorg.presentation.utils.getWorldId
