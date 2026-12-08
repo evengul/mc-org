@@ -24,15 +24,15 @@ class DesignPageTextTest {
 
     @Test
     fun `the import hint names the versions the world list is filtered on`() {
-        assertEquals("Worlds you run, on 1.21 or later.", importHintText(DesignVersions.fromRange(MinecraftVersionRange.LowerBounded(v("1.21")))))
-        assertEquals("Worlds you run.", importHintText(DesignVersions.fromRange(MinecraftVersionRange.Unbounded)))
+        assertEquals("Lists the worlds you run on 1.21 or later.", importHintText(DesignVersions.fromRange(MinecraftVersionRange.LowerBounded(v("1.21")))))
+        assertEquals("Lists the worlds you run.", importHintText(DesignVersions.fromRange(MinecraftVersionRange.Unbounded)))
     }
 
     /** MCO-774: a reader of a world-shared design is offered only the worlds it is shared with. */
     @Test
     fun `the import hint says when the list is narrowed to the worlds a design is shared with`() {
         assertEquals(
-            "Worlds it is shared with that you run, on 1.21 or later.",
+            "Lists the worlds you run that it is shared with, on 1.21 or later.",
             importHintText(DesignVersions.fromRange(MinecraftVersionRange.LowerBounded(v("1.21"))), limitedToShares = true),
         )
     }
@@ -55,7 +55,7 @@ class DesignPageTextTest {
     @Test
     fun `a range not chosen yet says so, and imports into any world`() {
         assertEquals("Not chosen yet", worksInText(null))
-        assertEquals("Worlds you run.", importHintText(null))
+        assertEquals("Lists the worlds you run.", importHintText(null))
     }
 
     @Test
@@ -92,14 +92,14 @@ class DesignPageTextTest {
 
     @Test
     fun `the import hint names the whole span, and where the changes are needed`() {
-        assertEquals("Worlds you run, on 1.13 or later. Before 1.21 it needs the changes above.", importHintText(piglin))
+        assertEquals("Lists the worlds you run on 1.13 or later. A world marked “with changes” needs the changes described above.", importHintText(piglin))
     }
 
     /** Review finding: there is no note above to point at until its author writes one. */
     @Test
-    fun `with no note, the hint says changes are needed without pointing at them`() {
+    fun `with no note, the hint does not point at one`() {
         assertEquals(
-            "Worlds you run, on 1.13 or later. Before 1.21 it needs changes.",
+            "Lists the worlds you run on 1.13 or later. A world marked “with changes” needs changes to work.",
             importHintText(piglin.copy(note = null)),
         )
     }
@@ -108,19 +108,19 @@ class DesignPageTextTest {
     @Test
     fun `the new numbering follows on from the last 1-x release`() {
         val across = DesignVersions.Some(listOf(span("26.1", null), span("1.13", "1.21.11", changes = true)), note = "n")
-        assertEquals("Worlds you run, on 1.13 or later. Before 26.1 it needs the changes above.", importHintText(across))
+        assertEquals("Lists the worlds you run on 1.13 or later. A world marked “with changes” needs the changes described above.", importHintText(across))
     }
 
     @Test
     fun `a gap is named as two spans in the import hint`() {
         val gap = DesignVersions.Some(listOf(span("1.17", "1.21.4"), span("1.21.6", null)))
-        assertEquals("Worlds you run, on 1.17 to 1.21.4, or on 1.21.6 or later.", importHintText(gap))
+        assertEquals("Lists the worlds you run on 1.17 to 1.21.4, or on 1.21.6 or later.", importHintText(gap))
     }
 
     @Test
-    fun `a with-changes range above the published one names itself`() {
+    fun `a with-changes range above the published one is pointed at the same way`() {
         val later = DesignVersions.Some(listOf(span("1.18", "1.20.6"), span("1.21", null, changes = true)), note = "n")
-        assertEquals("Worlds you run, on 1.18 or later. On 1.21 or later it needs the changes above.", importHintText(later))
+        assertEquals("Lists the worlds you run on 1.18 or later. A world marked “with changes” needs the changes described above.", importHintText(later))
     }
 
     @Test
@@ -141,9 +141,9 @@ class DesignPageTextTest {
 
     @Test
     fun `the import hint reads legacy ranges as before`() {
-        assertEquals("Worlds you run, on 1.20 or earlier.", importHintText(DesignVersions.fromRange(MinecraftVersionRange.UpperBounded(v("1.20")))))
-        assertEquals("Worlds you run, on 1.20 to 1.21.4.", importHintText(DesignVersions.fromRange(MinecraftVersionRange.Bounded(v("1.20"), v("1.21.4")))))
-        assertEquals("Worlds you run, on 1.21.4.", importHintText(DesignVersions.fromRange(MinecraftVersionRange.Bounded(v("1.21.4"), v("1.21.4")))))
+        assertEquals("Lists the worlds you run on 1.20 or earlier.", importHintText(DesignVersions.fromRange(MinecraftVersionRange.UpperBounded(v("1.20")))))
+        assertEquals("Lists the worlds you run on 1.20 to 1.21.4.", importHintText(DesignVersions.fromRange(MinecraftVersionRange.Bounded(v("1.20"), v("1.21.4")))))
+        assertEquals("Lists the worlds you run on 1.21.4.", importHintText(DesignVersions.fromRange(MinecraftVersionRange.Bounded(v("1.21.4"), v("1.21.4")))))
     }
 
     @Test

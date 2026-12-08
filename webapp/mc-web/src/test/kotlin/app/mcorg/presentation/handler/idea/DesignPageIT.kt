@@ -130,7 +130,7 @@ class DesignPageIT : WithUser() {
         assertContains(body, "name=\"worldId\"")
         assertContains(body, "<option value=\"$worldId\"")
         assertContains(body, ">Review import<")
-        assertContains(body, "Worlds you run, on 1.21 or later.")
+        assertContains(body, "Lists the worlds you run on 1.21 or later.")
     }
 
     @Test
@@ -166,7 +166,7 @@ class DesignPageIT : WithUser() {
         assertContains(body, "Before 1.21 there is no crafter.")
         assertContains(body, "R2 current · 1.21.4<")
         assertContains(body, "R2 older · 1.20.1 · with changes<")
-        assertContains(body, "Worlds you run, on 1.13 or later. Before 1.21 it needs the changes above.")
+        assertContains(body, "Lists the worlds you run on 1.13 or later. A world marked “with changes” needs the changes described above.")
         assertContains(body, "<option value=\"$current\"")
     }
 

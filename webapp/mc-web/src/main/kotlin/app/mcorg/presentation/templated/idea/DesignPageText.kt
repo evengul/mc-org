@@ -1,6 +1,7 @@
 package app.mcorg.presentation.templated.idea
 
 import app.mcorg.domain.idea.SharingNeed
+import app.mcorg.domain.idea.hasWithChanges
 import app.mcorg.domain.idea.noteOrNull
 import app.mcorg.domain.model.minecraft.MinecraftVersion
 import app.mcorg.domain.model.idea.DesignVersions
@@ -54,31 +55,23 @@ private fun VersionSpan.onWords(): String {
 }
 
 /**
- * The hint under the world select: which worlds it lists, and why. With a with-changes range it
- * says where the changes are needed: "Worlds you run, on 1.13 or later. Before 1.21 it needs the
- * changes above."
+ * The hint under the world select: which worlds the list holds, and what a "with changes" mark on
+ * one of them means. "Lists the worlds you run on 1.13 or later. A world marked “with changes”
+ * needs the changes described above." It points at the mark rather than naming versions a second
+ * time, since the list already says which world needs changes.
  */
 internal fun importHintText(versions: DesignVersions?, limitedToShares: Boolean = false): String {
     // A design shared with a world, read by someone else, goes only into those worlds (MCO-774).
-    val worlds = if (limitedToShares) "Worlds it is shared with that you run" else "Worlds you run"
+    val worlds = if (limitedToShares) "Lists the worlds you run that it is shared with" else "Lists the worlds you run"
     if (versions !is DesignVersions.Some || versions.ranges.isEmpty()) return "$worlds."
 
-    val listed = "$worlds, ${mergeTouching(versions.ranges).joinToString(", or ") { it.onWords() }}."
-    val changed = versions.ranges.filter { it.withChanges }
-    if (changed.isEmpty()) return listed
+    val on = mergeTouching(versions.ranges).joinToString(", or ") { it.onWords() }
+    val listed = "$worlds${if (limitedToShares) ", " else " "}$on."
+    if (!versions.hasWithChanges) return listed
 
-    // "The changes above" only when the note is there to be above; a private design may lack it.
-    val changes = if (versions.noteOrNull() != null) "the changes above" else "changes"
-    val published = versions.ranges.filter { !it.withChanges }
-    val lowestPublished = published.mapNotNull { it.from }.minWithOrNull(DesignVersions.versionOrder)
-    val needs = when {
-        published.isEmpty() -> "It needs $changes."
-        lowestPublished != null && published.none { it.from == null } &&
-            changed.all { span -> span.to.let { it != null && it < lowestPublished } } ->
-            "Before ${lowestPublished.short()} it needs $changes."
-        else -> "${changed.joinToString(", or ") { it.onWords() }.replaceFirstChar(Char::uppercase)} it needs $changes."
-    }
-    return "$listed $needs"
+    // "Described above" only when the note is there to be above; a private design may lack it.
+    val needs = if (versions.noteOrNull() != null) "the changes described above" else "changes to work"
+    return "$listed A world marked “with changes” needs $needs."
 }
 
 /**

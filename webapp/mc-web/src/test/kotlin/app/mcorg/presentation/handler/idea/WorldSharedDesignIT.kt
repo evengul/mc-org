@@ -283,7 +283,7 @@ class WorldSharedDesignIT : WithUser() {
 
         assertContains(body, "value=\"$shared\"")
         assertFalse(body.contains("value=\"$theirs\""), "a world the import would refuse is offered")
-        assertContains(body, "Worlds it is shared with that you run")
+        assertContains(body, "Lists the worlds you run that it is shared with")
     }
 
     @Test
