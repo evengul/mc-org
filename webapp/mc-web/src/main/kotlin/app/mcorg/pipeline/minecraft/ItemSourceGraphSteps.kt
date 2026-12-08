@@ -2,6 +2,7 @@ package app.mcorg.pipeline.minecraft
 
 import app.mcorg.config.CacheManager
 import app.mcorg.config.CachedItemSourceGraph
+import app.mcorg.config.SingleFlight
 import app.mcorg.domain.model.minecraft.Item
 import app.mcorg.domain.model.minecraft.MinecraftId
 import app.mcorg.domain.model.minecraft.MinecraftTag
@@ -45,15 +46,25 @@ object GetItemSourceGraphForVersionStep : Step<String, AppFailure, ItemSourceGra
      * a key that looks current.
      */
     suspend fun cached(version: String): Result<AppFailure, CachedItemSourceGraph> {
-        CacheManager.itemSourceGraph.getIfPresent(version)?.let { hit ->
-            if (!isStale(hit.builtAt, currentEpoch(version))) return Result.success(hit)
-        }
-        return LoadResourceSourcesForVersionStep.process(version).map { sources ->
-            ItemSourceGraphBuilder.buildFromResourceSources(sources)
-                .let { CachedItemSourceGraph(it, Instant.now()) }
-                .also { CacheManager.itemSourceGraph.put(version, it) }
+        freshHit(version)?.let { return Result.success(it) }
+        // A cold or stale version is loaded once: callers arriving while the load runs wait for it
+        // and take its result, a failure included (MCO-653). The planner dispatcher does not
+        // serialise this, because the load suspends on its queries and the next request runs in
+        // the meantime. The re-read covers a caller that missed above just as a load finished.
+        return loads.once(version) {
+            freshHit(version)?.let { return@once Result.success(it) }
+            LoadResourceSourcesForVersionStep.process(version).map { sources ->
+                ItemSourceGraphBuilder.buildFromResourceSources(sources)
+                    .let { CachedItemSourceGraph(it, Instant.now()) }
+                    .also { CacheManager.itemSourceGraph.put(version, it) }
+            }
         }
     }
+
+    private val loads = SingleFlight<String>()
+
+    private suspend fun freshHit(version: String): CachedItemSourceGraph? =
+        CacheManager.itemSourceGraph.getIfPresent(version)?.takeIf { !isStale(it.builtAt, currentEpoch(version)) }
 
     /**
      * A cached graph is stale once the DB reports a completion strictly after it was built.
