@@ -204,13 +204,13 @@ private fun FlowContent.checklistTickedCount(ticked: Int, total: Int) {
 
 private const val CHECKLIST_TICKED_ID = "checklist-ticked"
 
+private fun checklistRowClasses(item: ResourceGatheringItem) =
+    "checklist__row${if (item.isTicked()) " checklist__row--done" else ""}"
+
 /**
  * One line of the checklist. A tick swaps this line, and the heading's count out of band, rather
  * than the whole checklist: nothing else on the page reads a line's progress (MCO-817).
  */
-private fun checklistRowClasses(item: ResourceGatheringItem) =
-    "checklist__row${if (item.isTicked()) " checklist__row--done" else ""}"
-
 private fun LI.checklistRow(
     worldId: Int,
     projectId: Int,
