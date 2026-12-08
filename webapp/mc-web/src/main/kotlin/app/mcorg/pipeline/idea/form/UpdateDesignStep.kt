@@ -7,6 +7,7 @@ import app.mcorg.pipeline.Step
 import app.mcorg.pipeline.DatabaseSteps
 import app.mcorg.pipeline.Result
 import app.mcorg.pipeline.SafeSQL
+import app.mcorg.pipeline.idea.commonsteps.giveBaseListToFirstWay
 import app.mcorg.pipeline.idea.commonsteps.replaceBaseRequirements
 import app.mcorg.pipeline.idea.commonsteps.replaceIdeaProductionModes
 import app.mcorg.pipeline.failure.AppFailure
@@ -70,10 +71,10 @@ object UpdateDesignStep : Step<UpdateDesignInput, AppFailure.DatabaseError, Int>
                         ).process(input.ideaId)
 
                         // Insert new item requirements — the base list, and only when no build-time
-                        // mode carries one of its own (MCO-463: those replace the base list).
-                        if (input.createInput.itemRequirements.isNotEmpty() &&
-                            !input.createInput.productionModes.replaceBaseRequirements()
-                        ) {
+                        // mode carries one of its own (MCO-463: those replace the base list). When
+                        // one does, the base list is the first way's (MCO-802).
+                        val ways = input.createInput.productionModes.giveBaseListToFirstWay(input.createInput.itemRequirements)
+                        if (input.createInput.itemRequirements.isNotEmpty() && !ways.modes.replaceBaseRequirements()) {
                             val requirementResult = DatabaseSteps.batchUpdate<Pair<String, Int>>(
                                 SafeSQL.insert("INSERT INTO idea_item_requirements (idea_id, item_id, quantity) VALUES (?, ?, ?)"),
                                 parameterSetter = { stmt, (itemId, quantity) ->
@@ -90,7 +91,7 @@ object UpdateDesignStep : Step<UpdateDesignInput, AppFailure.DatabaseError, Int>
 
                         val productions = replaceIdeaProductionModes(
                             input.ideaId,
-                            input.createInput.productionModes,
+                            ways.modes,
                             connection,
                         )
                         if (productions is Result.Failure) return productions
