@@ -45,6 +45,8 @@ data class DesignSummary(
     val itemCount: Long,
     /** The first image (MCO-645), or null for a design with none. Its card size is what a row shows. */
     val headpiece: DesignImage? = null,
+    /** The post it came from (MCO-455). Searched, so a pasted link finds the design taken from it. */
+    val sourceUrl: String? = null,
 )
 
 /** One item one mode makes. [name] is the catalog's, suffix and all; [ratePerHour] is null when unmeasured. */
@@ -60,6 +62,8 @@ data class DesignLibraryInput(
     /** Null shows only what is shared, so a caller that forgets the viewer fails closed. */
     val viewerId: Int?,
     val unknownAuthorOnly: Boolean = false,
+    /** Only designs shared with everyone that have no source yet (`?source=missing`, MCO-455). */
+    val sourceMissingOnly: Boolean = false,
 )
 
 /**
@@ -78,7 +82,7 @@ object GetDesignSummariesStep : Step<DesignLibraryInput, AppFailure.DatabaseErro
         sql = SafeSQL.select(
             """
             SELECT i.id, i.name, i.category, i.author, i.minecraft_version_range, i.visibility,
-                   i.created_by, i.created_at,
+                   i.created_by, i.created_at, i.source_url,
                    ARRAY(
                        SELECT w.name
                        FROM idea_shares s
@@ -103,6 +107,7 @@ object GetDesignSummariesStep : Step<DesignLibraryInput, AppFailure.DatabaseErro
             WHERE i.is_active = TRUE
               AND (i.visibility = ? OR i.created_by = ? OR idea_shared_with(i.id, ?))
               AND (? = FALSE OR i.author ->> 'type' = ?)
+              AND (? = FALSE OR (i.visibility = ? AND i.source_url IS NULL))
             ORDER BY i.created_at DESC, i.id DESC
             """.trimIndent()
         ),
@@ -117,6 +122,8 @@ object GetDesignSummariesStep : Step<DesignLibraryInput, AppFailure.DatabaseErro
             ps.setInt(5, viewer)
             ps.setBoolean(6, input.unknownAuthorOnly)
             ps.setString(7, Author.Unknown.serializer().descriptor.serialName)
+            ps.setBoolean(8, input.sourceMissingOnly)
+            ps.setString(9, IdeaVisibility.PUBLIC.name)
         },
         resultMapper = { rs ->
             buildList {
@@ -138,6 +145,7 @@ object GetDesignSummariesStep : Step<DesignLibraryInput, AppFailure.DatabaseErro
                             outputs = emptyList(),
                             materialCount = rs.getInt("material_count"),
                             itemCount = rs.getLong("item_count"),
+                            sourceUrl = rs.getString("source_url"),
                         )
                     )
                 }

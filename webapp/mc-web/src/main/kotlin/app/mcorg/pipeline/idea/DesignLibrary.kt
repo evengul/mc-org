@@ -33,7 +33,7 @@ enum class Shelf(val param: String) {
  * by what a design makes answers the question the per-category fields were standing in for.
  */
 data class DesignFilters(
-    /** A name, or an item a design makes. */
+    /** A name, an item a design makes, or the link it came from (MCO-455). */
     val query: String? = null,
     val category: IdeaCategory? = null,
     /** The shelf "Show all" opened. The other shelf still shows its first rows. */
@@ -43,6 +43,12 @@ data class DesignFilters(
      * for a credit can be found. It is reached by address; the page has no control for it.
      */
     val unknownAuthorOnly: Boolean = false,
+    /**
+     * Only designs shared with everyone that have no source yet (`?source=missing`, MCO-455), so the
+     * ones that cannot be traced back to their post can be found and filled in. Reached by address,
+     * like [unknownAuthorOnly].
+     */
+    val sourceMissingOnly: Boolean = false,
 ) {
     companion object {
         fun parse(parameters: Parameters): DesignFilters = DesignFilters(
@@ -52,6 +58,7 @@ data class DesignFilters(
             },
             expanded = Shelf.fromParam(parameters["shelf"]),
             unknownAuthorOnly = parameters["credit"] == "unknown",
+            sourceMissingOnly = parameters["source"] == "missing",
         )
     }
 }
@@ -116,7 +123,7 @@ object DesignLibrary {
     }
 
     /**
-     * Name and output both match, case-insensitively, anywhere in the text. Designs that make a
+     * Name, output and source link all match, case-insensitively, anywhere in the text. Designs that make a
      * matching item come first, fastest first, so "Gravel" puts the farm that makes the most of it
      * on top; designs that only match by name follow in library order.
      */
@@ -137,6 +144,8 @@ object DesignLibrary {
             when {
                 made != null -> makers += DesignMatch(design, made)
                 design.name.lowercase().contains(needle) -> named += DesignMatch(design, null)
+                // A pasted link finds the design taken from that post (MCO-455).
+                design.sourceUrl?.lowercase()?.contains(needle) == true -> named += DesignMatch(design, null)
             }
         }
         makers.sortWith(compareBy(byRateThenName) { it.madeItem!! })

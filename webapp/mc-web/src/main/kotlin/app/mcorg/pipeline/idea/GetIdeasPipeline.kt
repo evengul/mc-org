@@ -25,6 +25,6 @@ suspend fun ApplicationCall.handleGetIdeas() {
             respondHtml(ideasPage(user = user, view = view, filters = filters, signInHref = signInRedirectUrl(pageUri())))
         }
     ) {
-        GetDesignSummariesStep.run(DesignLibraryInput(viewerId = user?.id, unknownAuthorOnly = filters.unknownAuthorOnly))
+        GetDesignSummariesStep.run(DesignLibraryInput(viewerId = user?.id, unknownAuthorOnly = filters.unknownAuthorOnly, sourceMissingOnly = filters.sourceMissingOnly))
     }
 }

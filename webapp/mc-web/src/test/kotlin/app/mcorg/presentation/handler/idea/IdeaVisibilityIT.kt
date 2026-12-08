@@ -226,8 +226,8 @@ class IdeaVisibilityIT : WithUser() {
                 INSERT INTO ideas (
                     name, description, category, author, difficulty,
                     minecraft_version_range, category_data, created_by,
-                    rating_average, rating_count, visibility
-                ) VALUES (?, 'A design', ?, ?::jsonb, ?, ?::jsonb, '{}', ?, 0.0, 0, ?)
+                    rating_average, rating_count, visibility, source_url
+                ) VALUES (?, 'A design', ?, ?::jsonb, ?, ?::jsonb, '{}', ?, 0.0, 0, ?, 'https://discord.com/channels/1/2/3')
                 RETURNING id
                 """.trimIndent()
             ),

@@ -4,6 +4,16 @@ import app.mcorg.presentation.templated.idea.createwizard.DESIGN_IMAGES_ID
 import app.mcorg.presentation.templated.idea.createwizard.SAVE_THEN_IMAGES
 import app.mcorg.presentation.templated.idea.createwizard.SAVE_THEN_PARAM
 import app.mcorg.pipeline.idea.images.GetDesignImagesStep
+import app.mcorg.pipeline.idea.schematics.DesignSchematics
+import app.mcorg.pipeline.idea.schematics.GetDesignSchematicsStep
+import app.mcorg.pipeline.idea.schematics.SaveDesignSchematicsInput
+import app.mcorg.pipeline.idea.schematics.SaveDesignSchematicsStep
+import app.mcorg.pipeline.idea.schematics.designFilesFailures
+import app.mcorg.pipeline.idea.schematics.parseDesignFormFiles
+import app.mcorg.pipeline.idea.schematics.SOURCE_PARAM
+import app.mcorg.pipeline.idea.schematics.parseFilesAtSource
+import app.mcorg.pipeline.idea.schematics.parseSourceUrl
+import app.mcorg.pipeline.idea.validators.CreditAnswer
 import app.mcorg.config.CacheManager
 import app.mcorg.domain.idea.ideaVisibilityOf
 import app.mcorg.domain.idea.needsSentence
@@ -83,8 +93,13 @@ private suspend fun ApplicationCall.saveDesign(ideaId: Int?) {
     val user = getUser()
     val params = receiveParameters()
     val data = parseDesignForm(params, user.minecraftUsername)
+    // The .litematic files the form lists, and where they came from (MCO-455).
+    val files = parseDesignFormFiles(params)
+    val sourceUrl = parseSourceUrl(params)
+    val filesAtSource = parseFilesAtSource(params)
 
     val errors = ValidateDesignFormStep.process(ValidateDesignFormInput(params, user.minecraftUsername)).getOrNull().orEmpty().toMutableList()
+    errors += designFilesFailures(params)
     if (errors.isEmpty() && ideaId != null) {
         val visibility = when (val result = GetDesignVisibilityStep.process(ideaId)) {
             is Result.Failure -> { defaultHandleError(result.error); return }
@@ -94,6 +109,9 @@ private suspend fun ApplicationCall.saveDesign(ideaId: Int?) {
             data.hasMaterials,
             hasVersionRange = data.versionRange != null,
             hasCredit = data.author != null,
+            hasSource = sourceUrl != null,
+            // "I did" as this form answers it, not a guess from the stored name.
+            creditedToCreator = CreditAnswer.of(params[CreditAnswer.PARAM]) == CreditAnswer.SELF,
             usesMoreThanItMakes = data.itemUsedFasterThanMade != null,
         )
         if (visibility == IdeaVisibility.PUBLIC && needs.isNotEmpty()) {
@@ -108,7 +126,7 @@ private suspend fun ApplicationCall.saveDesign(ideaId: Int?) {
     if (errors.isNotEmpty()) {
         respondInPlace(
             designFormFragment(
-                form = editForm(ideaId, data),
+                form = editForm(ideaId, data).copy(files = files, sourceUrl = sourceUrl ?: params[SOURCE_PARAM]?.trim(), filesAtSource = filesAtSource),
                 supportedVersions = GetSupportedVersionsStep.getSupportedVersions(),
                 itemNames = formItemNames(data),
                 errors = errors,
@@ -130,8 +148,10 @@ private suspend fun ApplicationCall.saveDesign(ideaId: Int?) {
             }
         }
     ) {
-        if (ideaId == null) CreateIdeaStep(user.id).run(data.toCreateInput())
-        else UpdateDesignStep.run(UpdateDesignInput(ideaId, data.toCreateInput()))
+        val savedId = if (ideaId == null) CreateIdeaStep(user.id).run(data.toCreateInput())
+            else UpdateDesignStep.run(UpdateDesignInput(ideaId, data.toCreateInput()))
+        SaveDesignSchematicsStep().run(SaveDesignSchematicsInput(savedId, user.id, files, sourceUrl, filesAtSource))
+        savedId
     }
 }
 
@@ -140,13 +160,19 @@ private suspend fun ApplicationCall.saveDesign(ideaId: Int?) {
  * along. A new design has no images. The route has already checked the caller may edit the design,
  * which is what lets the image fields sign their URLs.
  */
-private suspend fun editForm(ideaId: Int?, data: DesignFormData): DesignForm = DesignForm(
-    ideaId = ideaId,
-    data = data,
+private suspend fun editForm(ideaId: Int?, data: DesignFormData): DesignForm {
     // Display only: a failed read leaves the image fields empty rather than failing the form.
-    images = ideaId?.let { GetDesignImagesStep.process(it).getOrNull() }.orEmpty(),
-    materials = materialsSummaryOf(data.itemRequirements.orEmpty()),
-)
+    val schematics = ideaId?.let { GetDesignSchematicsStep.process(it).getOrNull() } ?: DesignSchematics.NONE
+    return DesignForm(
+        ideaId = ideaId,
+        data = data,
+        images = ideaId?.let { GetDesignImagesStep.process(it).getOrNull() }.orEmpty(),
+        materials = materialsSummaryOf(data.itemRequirements.orEmpty()),
+        files = schematics.formFiles(),
+        sourceUrl = schematics.sourceUrl,
+        filesAtSource = schematics.filesAtSource,
+    )
+}
 
 /** The parameter a refused shared save is reported against; no field has it. */
 const val SHARING_PARAM = "sharing"

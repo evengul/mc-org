@@ -127,6 +127,31 @@ A design carries a headpiece, the image the Designs card shows, and a gallery af
 - **Images change at once**, through `/designs/{id}/images`, not with the form's Save; a design
   that has not been saved yet has nowhere to put one, and its form says so.
 
+### Design schematics (MCO-455)
+
+A design keeps the `.litematic` files it was built from (`idea_litematic`, in the order the form
+lists them), and its page offers each one for download, the credit, the source and
+`reportFileLink` beside it.
+
+- **Kept when dropped.** The form's upload already parses the files for their materials. Once they
+  parse, `StageSchematicsStep` stores them, and the form lists their ids. Save links the files the
+  form still lists (`SaveDesignSchematicsStep`). A listed id is kept only when it is a schematic the
+  saver dropped and no design links yet, or one this design already has; a forged id finds nothing.
+- **Never saved.** A dropped file no design links is swept a day later, by the next upload
+  (`SweepUnsavedSchematicsStep`, bytes first, then the row). There is no timer: an idle app must not
+  wake the database. One player may hold at most `MAX_UNSAVED_SCHEMATICS` unsaved drops, since the
+  upload is open to every signed-in player.
+- **Distinct, not merged.** Each file is its own row, named as uploaded and downloaded under that
+  name (`signedUrl(file, downloadAs = …)`). A file dropped on a build-time variant records the
+  variant's name.
+- **The source decides, not the credit.** Every design has a Source, one link to the post it came
+  from. A file that was already public, such as a Discord attachment, is re-hosted, unknown author
+  included. When the maker offers the file behind a link of their own (`files_at_source`), Seam
+  keeps that link and deletes the dropped file on Save. Sharing a design not credited "I did" needs
+  a source (`SharingNeed.SOURCE`); saving never does. `/designs?source=missing` lists the shared
+  designs without one, and the library's search matches a pasted source link.
+- **Removed from the form, or the design deleted:** the row goes first, then the file.
+
 ### Cost
 
 R2's free tier covers 10 GB-month of storage, 1 million writes and 10 million reads a month.

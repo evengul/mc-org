@@ -966,6 +966,56 @@
     display: none;
 }
 
+/* --- Files kept with the design (MCO-455) ---
+   Shown once a file is listed, or once the design keeps the link instead, keyed off the block's
+   contents, so a drop or a Remove needs no request. */
+
+.design-files {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.design-files:not(.design-files--at-source):not(:has(.design-file)) {
+    display: none;
+}
+
+.design-files__list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+}
+
+.design-file {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    font-size: var(--text-sm);
+    overflow-wrap: anywhere;
+}
+
+.design-file__name {
+    font-family: var(--font-ui);
+}
+
+.design-file__note {
+    color: var(--text-muted);
+}
+
+.design-files__choice-text {
+    display: flex;
+    flex-direction: column;
+}
+
+/* --- Source (MCO-455), under the credit --- */
+
+.design-source {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+}
+
 /* "Add materials by hand" reveals the line; `hidden` must win over the line's own display. */
 .item-add-line[hidden] {
     display: none;

@@ -92,7 +92,7 @@ fun FlowContent.creditFields(author: Author?, selfName: String) {
         creditChoice(CreditAnswer.UNKNOWN, answer, describedBy = UNKNOWN_HINT_ID) { span { +"I don't know who made it" } }
         p("form-help-text credit__unknown-hint") {
             id = UNKNOWN_HINT_ID
-            +"It shows as author unknown. A reference link under About it says where it came from, and the credit can be added later."
+            +"It shows as author unknown. Source, below, says where it came from, and the credit can be added later."
         }
 
         fieldError(CreditAnswer.PARAM)

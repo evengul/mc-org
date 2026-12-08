@@ -2,6 +2,8 @@ package app.mcorg.pipeline.idea.single
 
 import app.mcorg.pipeline.idea.images.DesignImage
 import app.mcorg.pipeline.idea.images.GetDesignImagesStep
+import app.mcorg.pipeline.idea.schematics.DesignSchematics
+import app.mcorg.pipeline.idea.schematics.GetDesignSchematicsStep
 import app.mcorg.domain.model.idea.Comment
 import app.mcorg.domain.model.idea.Idea
 import app.mcorg.domain.model.idea.IdeaProductionMode
@@ -63,6 +65,8 @@ suspend fun ApplicationCall.handleGetIdea(
         // IdeaVisibilityPlugin has already decided this reader may see the design, which is what
         // lets the page sign its image URLs (MCO-645).
         val images = GetDesignImagesStep.run(ideaId)
+        // The same decision lets it sign the .litematic downloads (MCO-455).
+        val schematics = GetDesignSchematicsStep.run(ideaId)
 
         // What only a signed-in reader, or only the owner, sees. Signed out neither is read: the
         // page names no world and counts no imports (MCO-691).
@@ -83,6 +87,7 @@ suspend fun ApplicationCall.handleGetIdea(
             idea, comments, materials, productionModes, items, importWorlds, runWorlds.isNotEmpty(), importedProjects, worldShares,
             importLimitedToShares = sharedWorldIds != null,
             images = images,
+            schematics = schematics,
         )
     }
 }
@@ -105,6 +110,8 @@ data class DesignPageData(
     val importLimitedToShares: Boolean = false,
     /** Headpiece first, then the gallery (MCO-645). */
     val images: List<DesignImage> = emptyList(),
+    /** The .litematic files it keeps, and where they came from (MCO-455). */
+    val schematics: DesignSchematics = DesignSchematics.NONE,
 )
 
 /** One line of an idea's material list. [name] is null when the item is not in the ingested catalog. */

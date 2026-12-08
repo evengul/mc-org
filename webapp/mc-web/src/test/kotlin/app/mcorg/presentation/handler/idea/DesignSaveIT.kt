@@ -340,7 +340,7 @@ class DesignSaveIT : WithUser() {
 
         val body = app().get("/designs/$ideaId") { addAuthCookie(this, owner) }.bodyAsText()
 
-        assertContains(body, "Before it can be shared, it needs a material list, a version range and who made it.")
+        assertContains(body, "Before it can be shared, it needs a material list, a version range, who made it and a link to where it came from.")
         assertFalse(body.contains("hx-patch=\"/designs/$ideaId/public\""), "no Share button that would refuse")
     }
 
@@ -373,7 +373,7 @@ class DesignSaveIT : WithUser() {
         val response = app().patch("/designs/$ideaId/public") { addAuthCookie(this, owner); htmx() }
 
         assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
-        assertContains(response.bodyAsText(), "Before it can be shared, it needs a material list and who made it.")
+        assertContains(response.bodyAsText(), "Before it can be shared, it needs a material list, who made it and a link to where it came from.")
         assertEquals(IdeaVisibility.PRIVATE, idea(ideaId).visibility)
     }
 
@@ -385,6 +385,7 @@ class DesignSaveIT : WithUser() {
             versionRange = MinecraftVersionRange.Unbounded,
             author = Author.Unknown,
             materials = mapOf("minecraft:stone" to 64),
+            source = SOURCE,
         )
 
         val response = app().patch("/designs/$ideaId/public") { addAuthCookie(this, owner); htmx() }
@@ -403,12 +404,17 @@ class DesignSaveIT : WithUser() {
             modes = listOf(
                 DesignFormProductionMode("4 modules", kind = IdeaModeKind.BUILD_TIME, requirements = mapOf("minecraft:cobblestone" to 1600)),
             ),
+            source = SOURCE,
         )
 
         assertEquals(HttpStatusCode.OK, app().patch("/designs/$ideaId/public") { addAuthCookie(this, owner); htmx() }.status)
     }
 
     // --- Helpers ---------------------------------------------------------------------------------
+
+    private companion object {
+        const val SOURCE = "https://discord.com/channels/1/2/3"
+    }
 
     private fun design(
         owner: TokenProfile,
@@ -418,6 +424,8 @@ class DesignSaveIT : WithUser() {
         author: Author? = if (complete) Author.SingleAuthor("Mossbottom") else null,
         materials: Map<String, Int>? = if (complete) mapOf("minecraft:stone" to 64) else null,
         modes: List<DesignFormProductionMode>? = null,
+        /** Where it came from (MCO-455): sharing needs it, since none of these is credited "I did". */
+        source: String? = if (complete) SOURCE else null,
     ): Int = runBlocking {
         val data = DesignFormData(
             name = if (complete) "Complete farm" else "Bare farm",
@@ -430,6 +438,12 @@ class DesignSaveIT : WithUser() {
         val ideaId = when (val created = CreateIdeaStep(owner.id).process(data.toCreateInput())) {
             is Result.Failure -> fail("could not seed the design: ${created.error}")
             is Result.Success -> created.value
+        }
+        if (source != null) {
+            DatabaseSteps.update<Int>(
+                sql = SafeSQL.update("UPDATE ideas SET source_url = ? WHERE id = ?"),
+                parameterSetter = { stmt, id -> stmt.setString(1, source); stmt.setInt(2, id) },
+            ).process(ideaId)
         }
         if (visibility == IdeaVisibility.PUBLIC) {
             DatabaseSteps.update<Int>(
@@ -450,6 +464,7 @@ class DesignSaveIT : WithUser() {
             "credit" to "other",
             "creditNames" to "Mossbottom",
             "itemRequirements[minecraft:stone]" to "64",
+            "source" to SOURCE,
         )
         overrides.forEach { (k, v) -> fields[k] = v }
         return form(*fields.toList().toTypedArray())

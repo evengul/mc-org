@@ -2,6 +2,8 @@ package app.mcorg.presentation.templated.idea.createwizard
 
 import app.mcorg.domain.model.idea.schema.CategoryValue
 import app.mcorg.pipeline.idea.images.DesignImage
+import app.mcorg.pipeline.idea.schematics.DesignFormFile
+import app.mcorg.pipeline.idea.schematics.SOURCE_PARAM
 import kotlinx.html.hr
 import app.mcorg.presentation.templated.dsl.pageHeading
 import app.mcorg.presentation.templated.dsl.primaryButton
@@ -53,6 +55,12 @@ data class DesignForm(
     val materials: MaterialsSummary = MaterialsSummary.EMPTY,
     /** Opens "About it" on arrival: the form was reached through "Save and add images". */
     val openImages: Boolean = false,
+    /** The .litematic files the design keeps (MCO-455): saved ones, and any dropped since. */
+    val files: List<DesignFormFile> = emptyList(),
+    /** The design's Source link (MCO-455), as saved or as posted. */
+    val sourceUrl: String? = null,
+    /** The maker offers the file at [sourceUrl], so the design keeps no file. */
+    val filesAtSource: Boolean = false,
 ) {
     /** Where Save posts: one route for a new design, the design's own for an existing one. */
     val action: String get() = if (ideaId == null) "/designs/create" else "/designs/$ideaId/edit"
@@ -147,6 +155,7 @@ private fun FlowContent.designFormContent(
         draftNameField(data, messages)
         draftCategorySelect(data, messages)
         draftItemRequirementFields(data, itemNames, form.materials)
+        designFileFields(data, form.files, form.filesAtSource)
 
         // A section opens itself when an answer in it is what stopped the save, so the fix is not
         // left inside a closed section (MCO-453).
@@ -166,6 +175,7 @@ private fun FlowContent.designFormContent(
             draftVersionFields(data, supportedVersions)
             hr("idea-form__rule")
             draftAuthorFields(data, defaultAuthorName)
+            designSourceField(form.sourceUrl)
         }
 
         div("idea-form__actions") {
@@ -176,7 +186,9 @@ private fun FlowContent.designFormContent(
                 +"Save"
             }
             // What sharing will need, as a sentence, never an error (board F4).
-            p("form-help-text") { +saveHint(data) }
+            // Source is needed unless it is credited "I did" (MCO-455).
+            val needsSource = form.sourceUrl.isNullOrBlank() && creditAnswerFor(data.author, defaultAuthorName) != CreditAnswer.SELF
+            p("form-help-text") { +saveHint(data, needsSource) }
             // Using more than it makes never stops a save (MCO-640's rule); sharing will ask (U1).
             usesMoreHint(data, itemNames)?.let { p("form-help-text") { +it } }
         }
@@ -233,13 +245,14 @@ internal fun aboutItSummary(form: DesignForm): String {
  * The hint under Save (boards F1, F4, F6): a new design is private until shared, and once something
  * sharing needs is missing, which, in words.
  */
-internal fun saveHint(data: DesignFormData): String {
+internal fun saveHint(data: DesignFormData, needsSource: Boolean = false): String {
     val missing = listOfNotNull(
         "the versions it was built for".takeIf { data.versionRange == null },
         "who made it, or that you don't know".takeIf { data.author == null },
+        "a link to where it came from".takeIf { needsSource },
     )
     return if (missing.isEmpty()) "A saved design is private until you share it."
-    else "To share it later, it needs ${missing.joinToString(" and ")}."
+    else "To share it later, it needs ${missing.dropLast(1).joinToString(", ").let { if (it.isEmpty()) "" else "$it and " }}${missing.last()}."
 }
 
 /**
@@ -272,7 +285,7 @@ private fun FlowContent.optionalSection(
 }
 
 private val VERSIONS_AND_CREDIT_PARAMS =
-    setOf(CreditAnswer.PARAM, CreditAnswer.NAMES_PARAM, "versionRangeType", "versionFrom", "versionTo")
+    setOf(CreditAnswer.PARAM, CreditAnswer.NAMES_PARAM, "versionRangeType", "versionFrom", "versionTo", SOURCE_PARAM)
 
 /**
  * What the "Versions and credit" section holds, readable while it is collapsed (boards F1, F2, F6):

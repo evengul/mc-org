@@ -157,8 +157,10 @@ private fun FlowContent.whoSees() = legalSection("Who can see what") {
 // ReportFileHandler.kt (contact optional, 200 characters, never logged; no address stored), scrub-fork.sql.
 private fun FlowContent.uploads() = legalSection("Uploads and reporting a file", anchor = "uploads") {
     p {
-        +"Upload what you made yourself, or what its maker already shared publicly, and say where it came from. "
-        +"Uploaded files are stored with Cloudflare and shown to whoever can see the design they belong to."
+        +"Upload what you made yourself, or what its maker already shared publicly, and link to where it came from. "
+        +"When the maker offers a file behind a link of their own, such as their website or a Patreon, give the link instead of uploading the file. "
+        +"Uploaded files are stored with Cloudflare and offered to whoever can see the design they belong to, "
+        +"with its credit and source beside them."
     }
     p {
         +"Every file has a \"Report this file\" link, which works without signing in. A report hides the file at once, "

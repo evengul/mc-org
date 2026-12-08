@@ -23,7 +23,11 @@ import io.ktor.server.testing.testApplication
 import io.ktor.utils.io.ByteWriteChannel
 import io.ktor.utils.io.writeFully
 import kotlinx.coroutines.runBlocking
+import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.BeforeAll
+import app.mcorg.storage.FileStorage
+import app.mcorg.storage.S3FileStore
+import app.mcorg.test.storage.GarageContainer
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
@@ -52,8 +56,15 @@ class SchematicUploadLimitIT : WithUser() {
     private var projectId = 0
     private lateinit var litematicBytes: ByteArray
 
+    @AfterAll
+    fun resetFileStorage() {
+        FileStorage.useForTests(null)
+    }
+
     @BeforeAll
     fun setup() {
+        // The design form's upload keeps the files it parses (MCO-455), so it needs a bucket.
+        FileStorage.useForTests(S3FileStore(GarageContainer.config))
         worldId = runBlocking {
             val result = CreateWorldStep(user).process(
                 CreateWorldInput(
