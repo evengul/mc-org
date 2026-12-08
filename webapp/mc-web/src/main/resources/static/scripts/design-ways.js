@@ -232,6 +232,13 @@ document.addEventListener('htmx:after:settle', function (e) {
   }
   if (el.closest('#draft-productions, #design-materials')) refreshWays();
   if (el.id && el.id.indexOf('mode-materials-') === 0) refreshWaySummary(el.closest('.matway'));
+  // A summary comes back with its toggle reading "Show materials"; say what the row is doing.
+  const toggle = el.matches('.materials-summary') && el.closest('.matway') && el.querySelector('[data-way-materials-toggle]');
+  if (toggle) {
+    const open = el.closest('.matway').classList.contains('matway--open');
+    toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    toggle.textContent = open ? 'Hide materials' : 'Show materials';
+  }
 });
 
 // A file input that posts by htmx is emptied once its request answers (CLEAR_AFTER_REQUEST in

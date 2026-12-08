@@ -311,6 +311,35 @@ class DesignBuiltAnotherWayIT : WithUser() {
     }
 
     @Test
+    fun `a refused save keeps each file under its way when the ways are drawn again`() = testApplication {
+        // The empty way is dropped from the re-render, so "4 modules" is drawn at index 0. Its file
+        // was posted with index 1 and has to follow it there.
+        val owner = createExtraUser()
+        val file = stage(owner)
+        val response = app().submitForm(
+            "/designs/create",
+            form(
+                "category" to "FARM",
+                "productionMode[0][kind]" to "BUILD_TIME",
+                "productionMode[0][name]" to "",
+                "productionMode[0][position]" to "0",
+                "productionMode[1][kind]" to "BUILD_TIME",
+                "productionMode[1][name]" to "4 modules",
+                "productionMode[1][position]" to "1",
+                "modeRequirements[1][minecraft:stone]" to "256",
+                "designFile" to file.toString(),
+                "designFileName[$file]" to "four.litematic",
+                "designFileVariant[$file]" to "1",
+            ),
+        ) { addAuthCookie(this, owner); header("HX-Request", "true") }
+        val html = response.bodyAsText()
+
+        assertEquals(HttpStatusCode.UnprocessableEntity, response.status, html)
+        assertTrue(html.contains("name=\"modeRequirements[0][minecraft:stone]\""), "4 modules is drawn at index 0")
+        assertTrue(html.contains("name=\"designFileVariant[$file]\" value=\"0\""), "its file follows it")
+    }
+
+    @Test
     fun `named ways need no name to be shared`() = testApplication {
         val owner = createExtraUser()
         val designId = save(

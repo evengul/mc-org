@@ -154,7 +154,7 @@ internal fun mergeMaterialRows(listed: Map<String, Int>, uploaded: Map<String, I
 }
 
 /** The uploaded files, and the rows of the list the upload is going into as the form posted them. */
-private data class LitematicUpload(
+internal data class LitematicUpload(
     val files: List<Pair<String?, ByteArray>>,
     val listed: Map<String, Int>,
     /** The way the files were dropped on, as its review's Add names it (board WR1). Null for one list. */

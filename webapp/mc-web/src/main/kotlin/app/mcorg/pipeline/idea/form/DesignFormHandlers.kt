@@ -142,7 +142,8 @@ private suspend fun ApplicationCall.saveDesign(ideaId: Int?) {
     if (errors.isNotEmpty()) {
         respondInPlace(
             designFormFragment(
-                form = editForm(ideaId, data, files).copy(sourceUrl = sourceUrl ?: params[SOURCE_PARAM]?.trim(), filesAtSource = filesAtSource),
+                // The ways are drawn at their places in the list, so a file follows its way there.
+                form = editForm(ideaId, data, files.renumberedFor(data)).copy(sourceUrl = sourceUrl ?: params[SOURCE_PARAM]?.trim(), filesAtSource = filesAtSource),
                 supportedVersions = GetSupportedVersionsStep.getSupportedVersions(),
                 itemNames = formItemNames(data),
                 errors = errors,
@@ -223,6 +224,20 @@ private fun materialsByWay(data: DesignFormData, files: List<DesignFormFile>): P
     }
 }
 
+/**
+ * The files with the index their way has in [data]'s list, which is the index the form draws it
+ * under: the posted index is found again through each way's [DesignFormProductionMode.formIndex].
+ * A file of the list in Materials goes to [baseListOwner] when that list just became a way's.
+ */
+private fun List<DesignFormFile>.renumberedFor(data: DesignFormData, baseListOwner: Int? = null): List<DesignFormFile> {
+    val renumbered = data.productionModes.orEmpty().withIndex()
+        .mapNotNull { (i, mode) -> mode.formIndex?.let { it to i.toString() } }.toMap()
+    return map { file ->
+        val index = file.variantIndex
+        file.copy(variantIndex = if (index == null) baseListOwner?.toString() else renumbered[index])
+    }
+}
+
 /** Each way to build it's Materials summary, by its index, for rows per way (board WA3). */
 private suspend fun wayMaterialsOf(data: DesignFormData): Map<Int, MaterialsSummary> =
     if (!data.materialsByWay) emptyMap()
@@ -244,11 +259,7 @@ suspend fun ApplicationCall.handleAddWayToBuildIt() {
     val posted = parseDesignForm(params, user.minecraftUsername, keepEmptyWays = true)
     val (data, owner) = posted.withAnotherWayToBuildIt()
     val modes = data.productionModes.orEmpty()
-    val renumbered = modes.withIndex().mapNotNull { (i, mode) -> mode.formIndex?.let { it to i.toString() } }.toMap()
-    val files = parseDesignFormFiles(params).map { file ->
-        val index = file.variantIndex
-        file.copy(variantIndex = if (index == null) owner?.toString() else renumbered[index])
-    }
+    val files = parseDesignFormFiles(params).renumberedFor(data, baseListOwner = owner)
     val form = DesignForm(ideaId = null, data = data, files = files, wayMaterials = wayMaterialsOf(data))
     val itemNames = formItemNames(data)
     // Partials only, so the button's own target is left alone: the ways, Materials, and the files
