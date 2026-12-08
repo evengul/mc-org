@@ -29,6 +29,7 @@ object ScriptBundle : AssetBundle(dir = "/static/scripts", extension = "js") {
         "alert-container",
         "checklist",
         "confirmation-modal",
+        "design-ways",
         "dirty-form",
         "dom-actions",
         "farm-modal",

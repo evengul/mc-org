@@ -4,6 +4,7 @@ import app.mcorg.domain.model.idea.VersionSpan
 import app.mcorg.domain.model.idea.DesignVersions
 import app.mcorg.domain.model.idea.Author
 import app.mcorg.domain.model.idea.IdeaDifficulty
+import app.mcorg.domain.model.idea.IdeaModeKind
 import app.mcorg.domain.model.idea.schema.CategoryValue
 import app.mcorg.pipeline.failure.ValidationFailure
 import app.mcorg.pipeline.idea.form.DesignFormData
@@ -32,6 +33,70 @@ class DesignFormSummariesTest {
             DesignFormProductionMode(rates = mapOf("minecraft:gravel" to 82901, "minecraft:flint" to null)),
         )
         assertEquals("Gravel 82,901 / hour, and 1 more", whatItMakesSummary(two, emptyMap()))
+    }
+
+    /** The tree farm as stored (board WA1): seven ways, and Azalea makes Oak Log too. */
+    private val treeFarm = listOf(
+        "Oak Mode" to ("minecraft:oak_log" to 48000),
+        "Birch Mode" to ("minecraft:birch_log" to 57700),
+        "Spruce Mode" to ("minecraft:spruce_log" to 37600),
+        "Jungle Mode" to ("minecraft:jungle_log" to 46300),
+        "Acacia Mode" to ("minecraft:acacia_log" to 45200),
+        "Cherry Mode" to ("minecraft:cherry_log" to 71700),
+        "Azalea Mode" to ("minecraft:oak_log" to 38100),
+    ).map { (name, rate) -> DesignFormProductionMode(name = name, rates = mapOf(rate)) }
+
+    @Test
+    fun `more than one way reads as how many ways and the fastest of them (MCO-803, WA1 and WA3)`() {
+        // "And 6 more" counts ways, not items: the farm makes six logs, in seven ways.
+        assertEquals(
+            "7 ways to run it: Cherry Log 71,700 / hour, and 6 more",
+            whatItMakesSummary(treeFarm, mapOf("minecraft:cherry_log" to "Cherry Log")),
+        )
+        val cobble = listOf(
+            DesignFormProductionMode(name = "4 modules", kind = IdeaModeKind.BUILD_TIME, rates = mapOf("minecraft:cobblestone" to 924000)),
+            DesignFormProductionMode(name = "1 module", kind = IdeaModeKind.BUILD_TIME, rates = mapOf("minecraft:cobblestone" to 231000)),
+        )
+        assertEquals("2 ways to build it: Cobblestone 924,000 / hour, and 1 more", whatItMakesSummary(cobble, emptyMap()))
+    }
+
+    @Test
+    fun `a way that lists nothing yet is not one more (WA4)`() {
+        val justAdded = listOf(
+            DesignFormProductionMode(kind = IdeaModeKind.BUILD_TIME, rates = mapOf("minecraft:cobblestone" to 924000)),
+            DesignFormProductionMode(kind = IdeaModeKind.BUILD_TIME),
+        )
+        assertEquals("2 ways to build it: Cobblestone 924,000 / hour", whatItMakesSummary(justAdded, emptyMap()))
+        assertEquals("2 ways to run it", whatItMakesSummary(listOf(DesignFormProductionMode(), DesignFormProductionMode()), emptyMap()))
+    }
+
+    @Test
+    fun `ways of both kinds, or ways that use something, still say so`() {
+        val mixed = listOf(
+            DesignFormProductionMode(rates = mapOf("minecraft:ice" to 72000), uses = mapOf("minecraft:bone_meal" to null)),
+            DesignFormProductionMode(kind = IdeaModeKind.BUILD_TIME, rates = mapOf("minecraft:ice" to 18000)),
+        )
+        assertEquals(
+            "2 ways: Ice 72,000 / hour, and 1 more · uses Bone Meal",
+            whatItMakesSummary(mixed, mapOf("minecraft:ice" to "Ice", "minecraft:bone_meal" to "Bone Meal")),
+        )
+    }
+
+    @Test
+    fun `a closed way reads what it makes, and a way to build it how much its list holds (WA1, WA3)`() {
+        assertEquals("Cherry Log 71,700 / hour", wayMakesLine(treeFarm[5], mapOf("minecraft:cherry_log" to "Cherry Log")))
+        assertEquals("Nothing listed", wayMakesLine(DesignFormProductionMode(), emptyMap()))
+        assertEquals(
+            "Gravel 82,901 / hour, and 1 more",
+            wayMakesLine(DesignFormProductionMode(rates = mapOf("minecraft:gravel" to 82901, "minecraft:flint" to null)), emptyMap()),
+        )
+        assertEquals("No materials yet", wayMaterialsLine(emptyMap()))
+        assertEquals("1 material, 1 item", wayMaterialsLine(mapOf("minecraft:hopper" to 1)))
+        assertEquals(
+            "2 materials, 3,938 items",
+            wayMaterialsLine(mapOf("minecraft:cobblestone" to 3000, "minecraft:hopper" to 938)),
+        )
+        assertEquals("Way 2, not named yet", unnamedWay(1))
     }
 
     @Test

@@ -130,8 +130,22 @@ private fun buildGroup(group: FormGroup, params: Parameters, selfName: String): 
             // A mode with no rates says nothing about the farm, so it does not survive the form —
             // unless it is a build-time variant carrying a material list, which says what building
             // it costs even when nobody timed what it makes (MCO-463), or says what it uses (MCO-452).
+            // productionMode[i][position] is the order the author left the ways in (MCO-803). Move
+            // up rewrites it rather than the index, which ties a way's fields, search and upload
+            // together. The saved order is this list's, and an import starts on its first way to
+            // build it. A form without positions keeps the index order.
+            val positions = params.names()
+                .filter { it.startsWith("productionMode[") && it.endsWith("][position]") }
+                .mapNotNull { key ->
+                    val position = params[key]?.trim()?.toIntOrNull() ?: return@mapNotNull null
+                    key.removePrefix("productionMode[").removeSuffix("][position]") to position
+                }
+                .toMap()
             val modes = (ratesByMode.keys + requirementsByMode.keys + usesByMode.keys)
-                .sortedBy { it.toIntOrNull() ?: Int.MAX_VALUE }
+                .sortedWith(
+                    compareBy<String> { positions[it] ?: Int.MAX_VALUE }
+                        .thenBy { it.toIntOrNull() ?: Int.MAX_VALUE }
+                )
             // Written even when empty (MCO-418). Saving replaces the design's modes wholesale, and an
             // author correcting a rate they got wrong has to be able to remove the last one.
             putJsonArray("productionModes") {

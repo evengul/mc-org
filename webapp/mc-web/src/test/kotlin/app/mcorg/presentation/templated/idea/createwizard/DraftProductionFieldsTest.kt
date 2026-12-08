@@ -226,13 +226,14 @@ class DraftProductionFieldsTest {
     }
 
     @Test
-    fun `both variants stay on screen so their costs can be compared`() {
-        // The reason these are stacked rather than tabbed: 400 against 1,600 is the check that
-        // catches dropping the same file into two variants when four downloads look alike.
+    fun `two ways to build it compare their lists without opening either`() {
+        // 400 against 1,600 is the check that catches dropping the same file into two variants
+        // when four downloads look alike. Since MCO-803 it is the closed row's third line.
         val html = markup(fourVariants)
 
-        assertContains(html, "1,600 cobblestone")
-        assertContains(html, "400 cobblestone")
+        assertContains(html, "1 material, 400 items")
+        assertContains(html, "2 materials, 1,856 items")
+        assertContains(html, "Ways to build it")
     }
 
     @Test
@@ -310,4 +311,100 @@ class DraftProductionFieldsTest {
         assertEquals(0, removes(one))
         assertEquals(2, removes(two))
     }
+
+    // ---------------------------------------------------------------------------------------
+    // MCO-803 — ways as rows, one open at a time.
+
+    private val treeFarm = """{"productionModes":[
+        {"name":"Oak Mode","rates":{"minecraft:oak_log":48000}},
+        {"name":"Birch Mode","rates":{"minecraft:birch_log":57700}},
+        {"name":"Spruce Mode","rates":{"minecraft:spruce_log":37600}},
+        {"name":"Jungle Mode","rates":{"minecraft:jungle_log":46300}},
+        {"name":"Acacia Mode","rates":{"minecraft:acacia_log":45200}},
+        {"name":"Cherry Mode","rates":{"minecraft:cherry_log":71700}},
+        {"name":"Azalea Mode","rates":{"minecraft:oak_log":38100}}
+    ]}"""
+
+    private fun rows(html: String) = Regex("""<details class="production-mode[^"]*"[^>]*>""").findAll(html).map { it.value }.toList()
+
+    @Test
+    fun `the tree farm is seven closed rows, in stored order, with their names and rates (WA1)`() {
+        val html = markup(treeFarm, mapOf("minecraft:cherry_log" to "Cherry Log", "minecraft:oak_log" to "Oak Log"))
+
+        val rows = rows(html)
+        assertEquals(7, rows.size)
+        rows.forEach {
+            assertContains(it, "name=\"production-ways\"", message = "one shared name, so one is open at a time")
+            assertFalse(it.contains(" open"), "all closed: $it")
+        }
+        val titles = Regex("""class="production-mode__title">([^<]*)<""").findAll(html).map { it.groupValues[1] }.toList()
+        assertEquals(listOf("Oak Mode", "Birch Mode", "Spruce Mode", "Jungle Mode", "Acacia Mode", "Cherry Mode", "Azalea Mode"), titles)
+        assertContains(html, "Cherry Log 71,700 / hour")
+        assertContains(html, "Oak Log 38,100 / hour")
+        assertContains(html, "Ways to run it")
+        (0..6).forEach { assertContains(html, "name=\"productionMode[$it][position]\" value=\"$it\"") }
+    }
+
+    @Test
+    fun `every way has Move up, and the stylesheet hides it on the first`() {
+        val html = markup(treeFarm)
+
+        assertEquals(7, html.split("data-way-up").size - 1)
+        assertContains(stylesheet(), ".production-mode:first-child .production-mode__up")
+    }
+
+    @Test
+    fun `no way is marked by a badge or a side bar, only by its heading (MCO-659)`() {
+        val html = markup(fourVariants)
+
+        assertFalse(html.contains("badge"), "no chip on a way")
+        assertFalse(html.contains("data-mode-kind"), "nothing left for a side bar to key off")
+        assertFalse(stylesheet().contains("data-mode-kind"), "the left-border rule is gone")
+    }
+
+    @Test
+    fun `ways to run it come first, and their positions follow what is shown`() {
+        // A design with both kinds is not drawn yet; until it is, each kind keeps its own rows and
+        // the saved order follows the page, so Move up never fights an order nobody can see.
+        val html = markup("""{"productionModes":[
+            {"name":"4 modules","kind":"BUILD_TIME","rates":{"minecraft:cobblestone":924000}},
+            {"name":"Fast","rates":{"minecraft:cobblestone":5000}}
+        ]}""")
+
+        assertTrue(html.indexOf("Fast") < html.indexOf("4 modules"))
+        assertContains(html, "name=\"productionMode[1][position]\" value=\"0\"")
+        assertContains(html, "name=\"productionMode[0][position]\" value=\"1\"")
+    }
+
+    @Test
+    fun `a way with no name reads as the way it will be saved as, muted`() {
+        val html = markup("""{"productionModes":[
+            {"name":"Fast","rates":{"minecraft:ice":1}},
+            {"name":"","rates":{"minecraft:ice":2}}
+        ]}""")
+
+        assertContains(html, "production-mode__title--unset\">Way 2, not named yet<")
+    }
+
+    @Test
+    fun `one way is no row, but open with its summary hidden and its name unseen`() {
+        val html = markup("""{"productionModes":[{"name":"","rates":{"minecraft:ice":71000}}]}""")
+
+        val row = rows(html).single()
+        assertContains(row, "production-mode--alone")
+        assertContains(row, " open")
+        assertContains(html, "production-ways-groups--alone")
+    }
+
+    @Test
+    fun `the name's examples carry no em-dash`() {
+        val html = render(fourVariants)
+
+        assertContains(html, "placeholder=\"4 modules, or With storage\"")
+        assertContains(html, "placeholder=\"Max speed, or Skeletons only\"")
+        assertFalse(html.contains("How it is"), "the old placeholders are gone, script included")
+    }
+
+    private fun stylesheet(): String =
+        javaClass.getResource("/static/styles/pages/idea-wizard.css")!!.readText()
 }

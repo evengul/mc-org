@@ -708,16 +708,124 @@
     }
 }
 
-/* MCO-412 — production modes, and the recommendation for farms that declare none. */
+/* MCO-412 — production modes, and the recommendation for farms that declare none.
+   MCO-803 (boards WA1–WA3) — once there are two, each way is a ruled row whose summary is the
+   comparison, under its kind in words. One open at a time (`details name`). */
+.production-ways-groups {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+}
+
+/* A kind with no ways yet takes no room. */
+.production-ways:not(:has(.production-mode)) {
+    display: none;
+}
+
+.production-ways__heading {
+    margin: 0 0 var(--space-2);
+    font-family: var(--font-ui);
+    font-size: var(--text-sm);
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+.production-ways__rows {
+    display: flex;
+    flex-direction: column;
+}
+
 .production-mode {
+    border-top: 1px solid var(--border);
+}
+
+.production-mode:last-child {
+    border-bottom: 1px solid var(--border);
+}
+
+.production-mode__summary {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    min-height: 56px;
+    padding: var(--space-2) 0;
+    cursor: pointer;
+}
+
+.production-mode__summary::-webkit-details-marker {
+    display: none;
+}
+
+.production-mode__title {
+    font-family: var(--font-ui);
+    font-size: var(--text-sm);
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+.production-mode__summary:hover .production-mode__title {
+    color: var(--accent);
+}
+
+.production-mode__title--unset {
+    font-weight: 500;
+    color: var(--text-muted);
+}
+
+.production-mode__line {
+    font-family: var(--font-ui);
+    font-size: var(--text-xs);
+    line-height: 1.5;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.production-mode__body {
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
-    padding: var(--space-2) 0;
+    padding: 0 0 var(--space-4);
 }
 
-.production-mode + .production-mode {
-    border-top: 1px dashed var(--border);
+.production-mode__name-field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+}
+
+.production-mode__acts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    align-items: center;
+    padding-top: var(--space-1);
+}
+
+/* The first way has nowhere to move up to. */
+.production-mode:first-child .production-mode__up {
+    display: none;
+}
+
+/* …and the line goes with it when Remove is not offered either (the way that was alone). */
+.production-mode:first-child .production-mode__acts:not(:has(.production-mode__remove)) {
+    display: none;
+}
+
+/* One way is no way to speak of (MCO-412): no heading, no row, no rules, always open. */
+.production-ways-groups--alone .production-ways__heading,
+.production-mode--alone > .production-mode__summary {
+    display: none;
+}
+
+.production-mode--alone,
+.production-mode--alone:last-child {
+    border: 0;
+}
+
+.production-mode--alone > .production-mode__body {
+    padding-top: var(--space-2);
 }
 
 .production-mode__add {
@@ -850,18 +958,8 @@
     display: none;
 }
 
-/* MCO-463 — a build-time variant, which costs different materials from its siblings.
-   Marked rather than separated: the whole reason these are stacked instead of tabbed is that the
-   author has to be able to compare 400 cobblestone against 1,600 without navigating. */
-.production-mode[data-mode-kind="BUILD_TIME"] {
-    border-left: 2px solid var(--accent);
-    padding-left: var(--space-3);
-}
-
-.production-mode__kind {
-    align-self: flex-start;
-}
-
+/* MCO-463 — a build-time variant's own list, inside its row until MCO-804 moves it to Materials.
+   Its kind is the heading above the rows, not a side bar (MCO-803, MCO-659). */
 .production-mode__materials {
     display: flex;
     flex-direction: column;
