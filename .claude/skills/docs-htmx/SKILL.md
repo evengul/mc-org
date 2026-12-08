@@ -247,6 +247,13 @@ div {
 }
 ```
 
+### Content loaded when a `<details>` first opens
+
+`FlowContent.loadOnOpen(url, detailsId)` in `presentation/hx.kt`: the same self-replacing
+placeholder, inside the fold, with `hx-trigger="toggle once from:#<detailsId>"`. The `details`
+needs an id: `toggle` does not bubble, and htmx 4.0.0 never fires `toggle from:closest details`
+(probed 2026-12-08, MCO-819). The plan's "N more" chip folds use it (`PlanFold`).
+
 ### Out-of-band swap (update multiple elements)
 
 ```kotlin

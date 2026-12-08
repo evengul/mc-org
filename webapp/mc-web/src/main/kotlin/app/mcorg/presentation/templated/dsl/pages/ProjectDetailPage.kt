@@ -50,6 +50,7 @@ import app.mcorg.presentation.templated.dsl.quantity
 import app.mcorg.pipeline.minecraft.StackSizes
 import app.mcorg.presentation.hxDelete
 import app.mcorg.presentation.loadOnArrival
+import app.mcorg.presentation.loadOnOpen
 import app.mcorg.presentation.OnSuccess
 import app.mcorg.presentation.hxOnSuccess
 import app.mcorg.presentation.hxGet
@@ -780,14 +781,7 @@ fun FlowContent.gatheringPlanSections(
             val activities = byGroup[group] ?: return@forEach
             if (activities.isEmpty()) return@forEach
 
-            // Independent groups (raw activities with no intra-group ingredient edges) sort
-            // biggest-pile-first so gathering is prioritised by quantity. Smelt/Craft keep the
-            // engine's topological order so an ingredient still precedes what it builds.
-            val ordered = if (group in QUANTITY_SORTED_GROUPS) {
-                activities.sortedWith(compareByDescending<Activity> { it.quantity }.thenBy { it.item.name })
-            } else {
-                activities
-            }
+            val ordered = sectionOrder(group, activities)
 
             if (group == ActivityGroup.COLLECT_SUPPLIED && farmRuns.isNotEmpty()) {
                 div("project-detail__section") {
@@ -800,7 +794,7 @@ fun FlowContent.gatheringPlanSections(
                             ordered.any { (measurements[it.item.id]?.containerCount ?: 0) > 0 },
                         stateOf = { workRowStateOf(it, progressMap, nodeIngredients, feedsLabels, farmScaleIds, measurements, stackSizes) },
                         rest = { lines ->
-                            workSection(project, lines, progressMap, nodeIngredients, feedsLabels, farmScaleIds, planTotal, measurements, stackSizes)
+                            workSection(project, lines, progressMap, nodeIngredients, feedsLabels, farmScaleIds, planTotal, measurements, stackSizes, PlanFold.Strip(group))
                         },
                     )
                 }
@@ -822,6 +816,7 @@ fun FlowContent.gatheringPlanSections(
                         planTotal,
                         measurements,
                         stackSizes,
+                        PlanFold.Strip(group),
                     )
                 }
             }
@@ -860,6 +855,7 @@ private fun FlowContent.workSection(
     planTotal: Long,
     measurements: ProjectMeasurements = ProjectMeasurements.NONE,
     stackSizes: StackSizes,
+    fold: PlanFold.Strip,
 ) {
     val split = ActivitySectionLayout.of(ordered, planTotal)
     fun stateOf(activity: Activity) =
@@ -879,13 +875,10 @@ private fun FlowContent.workSection(
         }
 
         if (split.folded.isNotEmpty()) {
-            smallJobsStrip(project.worldId, project.id, split.folded.map(::stateOf))
+            smallJobsStrip(project.worldId, project.id, split.folded.map(::stateOf), fold)
         }
     }
 }
-
-/** How many chips before the strip itself becomes the wall it is replacing. */
-private const val SMALL_JOB_CHIPS = 24
 
 /**
  * The footer band: everything too small to deserve a line, as chips you tick as you pass.
@@ -894,7 +887,7 @@ private const val SMALL_JOB_CHIPS = 24
  * `-1728`. Craft's tail is 439 of these, so the strip caps itself and says how many it is not
  * showing rather than becoming a second wall.
  */
-private fun FlowContent.smallJobsStrip(worldId: Int, projectId: Int, jobs: List<WorkRowState>) {
+private fun FlowContent.smallJobsStrip(worldId: Int, projectId: Int, jobs: List<WorkRowState>, fold: PlanFold.Strip) {
     val shown = jobs.take(SMALL_JOB_CHIPS)
     val hidden = jobs.size - shown.size
 
@@ -906,12 +899,13 @@ private fun FlowContent.smallJobsStrip(worldId: Int, projectId: Int, jobs: List<
             shown.forEach { smallJobChip(worldId, projectId, it) }
             if (hidden > 0) {
                 details("small-jobs__rest") {
+                    id = fold.detailsId
                     summary {
                         span(buttonClasses(ButtonVariant.GHOST, small = true)) { +"$hidden more" }
                     }
-                    smallJobChips {
-                        jobs.drop(SMALL_JOB_CHIPS).forEach { smallJobChip(worldId, projectId, it) }
-                    }
+                    // Fetched on first open (MCO-819): most players never open it, and on a long
+                    // plan it was most of the page. The box is what each chip swaps itself in.
+                    smallJobChips { loadOnOpen(fold.url(worldId, projectId), fold.detailsId) }
                 }
             }
         }
@@ -1507,18 +1501,6 @@ private fun itemsPhrase(items: List<PendingFarmItem>): String {
     }
 }
 
-/**
- * Groups whose rows carry no ingredient edges between each other, so they can be sorted
- * by quantity for prioritisation without breaking the "ingredients before consumers" reading
- * that Smelt/Craft rely on.
- */
-private val QUANTITY_SORTED_GROUPS = setOf(
-    ActivityGroup.COLLECT_SUPPLIED,
-    ActivityGroup.GATHER,
-    ActivityGroup.HUNT,
-    ActivityGroup.LOOT,
-    ActivityGroup.TRADE,
-)
 
 
 /** Renders the "Feeds 24 Birch Door · 40 Chest" reverse-provenance line, when present. */

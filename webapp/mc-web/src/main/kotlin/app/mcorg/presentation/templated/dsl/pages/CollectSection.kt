@@ -10,6 +10,7 @@ import app.mcorg.pipeline.resources.FarmRun
 import app.mcorg.pipeline.resources.ItemRun
 import app.mcorg.pipeline.resources.ModeRun
 import app.mcorg.presentation.hxOutOfBands
+import app.mcorg.presentation.loadOnOpen
 import app.mcorg.presentation.templated.dsl.Link
 import java.util.Locale
 import kotlinx.html.ButtonType
@@ -47,7 +48,6 @@ internal fun FlowContent.collectSection(
     rest: FlowContent.(List<Activity>) -> Unit,
 ) {
     val byItem = activities.associateBy { it.item.id }
-    val covered = runs.flatMap { run -> run.items.map { it.line.itemId } }.toSet()
     val blocks = CollectBlocks.of(runs)
 
     div("collect__head") {
@@ -96,7 +96,7 @@ internal fun FlowContent.collectSection(
         }
     }
 
-    val uncovered = activities.filterNot { it.item.id in covered }
+    val uncovered = uncoveredLines(activities, runs)
     if (uncovered.isNotEmpty()) rest(uncovered)
 }
 
@@ -143,11 +143,13 @@ private fun FlowContent.collectBlockBody(
     leadIds: Set<String>,
     stateOf: (Activity) -> WorkRowState,
 ) {
-    fun state(item: ItemRun): WorkRowState? =
-        byItem[item.line.itemId]?.let { stateOf(it).copy(farmRole = run.roleOf(item.line.itemId)) }
+    val state = run.stateOf(byItem, stateOf)
 
     if (run.farmModeCount == 0) {
-        modeLines(worldId, projectId, run.modes.flatMap { it.items }, run.modes.singleOrNull(), leadIds, ::state)
+        modeLines(
+            worldId, projectId, run.modes.flatMap { it.items }, run.modes.singleOrNull(), leadIds, state,
+            PlanFold.Collect(run.projectId, mode = null),
+        )
         return
     }
 
@@ -158,7 +160,7 @@ private fun FlowContent.collectBlockBody(
                 id = modeHeadId(run.projectId, mode)
                 modeHead(mode)
             }
-            modeLines(worldId, projectId, mode.items, mode, leadIds, ::state)
+            modeLines(worldId, projectId, mode.items, mode, leadIds, state, PlanFold.Collect(run.projectId, run.modes.indexOf(mode)))
         }
     }
     if (tokens.isNotEmpty()) {
@@ -171,7 +173,7 @@ private fun FlowContent.collectBlockBody(
                 }
             }
             smallJobChips {
-                tokens.flatMap { it.items }.mapNotNull(::state).forEach { smallJobChip(worldId, projectId, it) }
+                tokens.flatMap { it.items }.mapNotNull(state).forEach { smallJobChip(worldId, projectId, it) }
             }
         }
     }
@@ -188,7 +190,31 @@ private fun FlowContent.showHide() {
     }
 }
 
+/** A farm's line as its block draws it: the page's state, with what the line is to this farm. */
+internal fun FarmRun.stateOf(
+    byItem: Map<String, Activity>,
+    stateOf: (Activity) -> WorkRowState,
+): (ItemRun) -> WorkRowState? = { item ->
+    byItem[item.line.itemId]?.let { stateOf(it).copy(farmRole = roleOf(item.line.itemId)) }
+}
+
+internal data class ModeSplit(val rows: List<WorkRowState>, val chips: List<WorkRowState>)
+
 /** One run's lines: rows for the lines worth one and the line that sets the time, chips for the rest. */
+internal fun modeSplit(
+    items: List<ItemRun>,
+    mode: ModeRun?,
+    leadIds: Set<String>,
+    state: (ItemRun) -> WorkRowState?,
+): ModeSplit {
+    val ordered = items.sortedByDescending { it.line.quantity }
+    // The line the time comes from is a row; with no time (a rate of 0), the biggest line is,
+    // so a block never opens on chips alone.
+    val anchor = mode?.setBy?.line?.itemId ?: ordered.firstOrNull()?.line?.itemId
+    val (rows, chips) = ordered.partition { it.line.itemId in leadIds || it.line.itemId == anchor }
+    return ModeSplit(rows.mapNotNull(state), chips.mapNotNull(state))
+}
+
 private fun FlowContent.modeLines(
     worldId: Int,
     projectId: Int,
@@ -196,14 +222,10 @@ private fun FlowContent.modeLines(
     mode: ModeRun?,
     leadIds: Set<String>,
     state: (ItemRun) -> WorkRowState?,
+    fold: PlanFold.Collect,
 ) {
-    val ordered = items.sortedByDescending { it.line.quantity }
-    // The line the time comes from is a row; with no time (a rate of 0), the biggest line is,
-    // so a block never opens on chips alone.
-    val anchor = mode?.setBy?.line?.itemId ?: ordered.firstOrNull()?.line?.itemId
-    val (rows, chips) = ordered.partition { it.line.itemId in leadIds || it.line.itemId == anchor }
-    rows.mapNotNull(state).forEach { workRowCollapsed(worldId, projectId, it) }
-    val chipStates = chips.mapNotNull(state)
+    val (rows, chipStates) = modeSplit(items, mode, leadIds, state)
+    rows.forEach { workRowCollapsed(worldId, projectId, it) }
     if (chipStates.isNotEmpty()) {
         // Folded on a phone, where each chip is a 44px row and eight of them bury the next farm
         // (frame 2a·D: "+7 small jobs · Show"). On a wider screen the CSS hides the summary and
@@ -219,22 +241,16 @@ private fun FlowContent.modeLines(
                 chipStates.take(BLOCK_CHIPS).forEach { smallJobChip(worldId, projectId, it) }
                 if (chipStates.size > BLOCK_CHIPS) {
                     details("small-jobs__rest") {
+                        id = fold.detailsId
                         summary { span(buttonClasses(ButtonVariant.GHOST, small = true)) { +"Show all ${chipStates.size}" } }
-                        smallJobChips {
-                            chipStates.drop(BLOCK_CHIPS).forEach { smallJobChip(worldId, projectId, it) }
-                        }
+                        // Fetched on first open (MCO-819); the box is what each chip swaps itself in.
+                        smallJobChips { loadOnOpen(fold.url(worldId, projectId), fold.detailsId) }
                     }
                 }
             }
         }
     }
 }
-
-/**
- * Chips a block shows before "Show all". An End Trading Hall makes forty kinds of glazed
- * terracotta, one each; a wall of them under one heading buries the next farm.
- */
-private const val BLOCK_CHIPS = 8
 
 /** The farm run an item's line belongs to, if a farm supplies it. */
 internal fun List<FarmRun>.runFor(itemId: String): FarmRun? =

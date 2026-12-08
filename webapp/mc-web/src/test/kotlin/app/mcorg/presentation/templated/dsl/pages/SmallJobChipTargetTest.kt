@@ -28,12 +28,15 @@ import kotlin.test.assertTrue
  *
  * The page has no farm runs, so it walks the work section's chips, not a Collect block's. Those go
  * through the same `smallJobChips` box.
+ *
+ * The folded chips arrive when their fold first opens (MCO-819), so the walk runs on the page with
+ * every fold opened ([openFolds]): a chip fetched into a fold has the same ancestors to inherit from.
  */
 class SmallJobChipTargetTest {
 
     @Test
     fun `no chip on the page carries or inherits an hx-target, and each swaps itself outerHTML`() {
-        val chips = chipsWithAncestors(renderPage())
+        val chips = chipsWithAncestors(openFolds(renderPage(), 1, 2, plan))
 
         assertTrue(chips.size > STRIP_SHOWS, "the walk reaches the chips folded under \"N more\": ${chips.size}")
         chips.forEach { (chip, ancestors) ->
@@ -47,7 +50,7 @@ class SmallJobChipTargetTest {
 
     @Test
     fun `the chip a tick answers with lands in a group that still swaps it outerHTML`() {
-        val chip = chipsWithAncestors(renderPage()).first().first
+        val chip = chipsWithAncestors(openFolds(renderPage(), 1, 2, plan)).first().first
         assertTrue("hx-patch" in chip.attributes, "an open chip ticks: ${chip.raw}")
         assertTrue("hx-swap" !in chip.attributes, "the swap belongs to the group: ${chip.raw}")
     }
@@ -77,11 +80,14 @@ class SmallJobChipTargetTest {
         return chips
     }
 
-    private fun renderPage(): String {
+    private val plan: GatheringPlan = run {
         val big = node("minecraft:stone", 20_000L)
         val tail = (1..TAIL).map { node("minecraft:${TAIL_ITEMS[it % TAIL_ITEMS.size]}_$it", 1L) }
         val nodes = (listOf(big) + tail).associateBy { it.item.id }
-        val plan = GatheringPlan(nodes = nodes, targets = nodes.values.map { PlanTarget(it.item, it.quantity) })
+        GatheringPlan(nodes = nodes, targets = nodes.values.map { PlanTarget(it.item, it.quantity) })
+    }
+
+    private fun renderPage(): String {
         return projectDetailPage(
             user = TestDataFactory.createTestTokenProfile(id = 1),
             project = Project(

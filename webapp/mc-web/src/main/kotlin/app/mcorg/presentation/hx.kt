@@ -170,3 +170,22 @@ fun FlowContent.loadOnArrival(url: String) {
         hxSwap("outerHTML")
     }
 }
+
+/**
+ * A placeholder inside the `<details>` with id [detailsId] that fetches [url] the first time the
+ * fold opens, and is replaced by the response (MCO-819).
+ *
+ * The request sits on the placeholder, never on the `details`, for [loadOnArrival]'s reason:
+ * everything left inside an element carrying hx-get + hx-trigger inherits both.
+ *
+ * The trigger names the fold by id because `toggle` does not bubble, and because htmx 4.0.0 never
+ * fires `toggle from:closest details` (probed in Chromium, 2026-12-08); `toggle from:#id` does.
+ */
+fun FlowContent.loadOnOpen(url: String, detailsId: String) {
+    div {
+        hxGet(url)
+        hxTrigger("toggle once from:#$detailsId")
+        hxTarget("this")
+        hxSwap("outerHTML")
+    }
+}

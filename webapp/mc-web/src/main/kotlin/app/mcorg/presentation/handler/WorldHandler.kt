@@ -46,6 +46,7 @@ import app.mcorg.pipeline.resources.handleGetBulkAnswerControl
 import app.mcorg.pipeline.resources.handleResolveTagMember
 import app.mcorg.pipeline.resources.handleUndoBulkAnswer
 import app.mcorg.pipeline.resources.handleGetPlanRow
+import app.mcorg.pipeline.resources.handleGetPlanFold
 import app.mcorg.pipeline.resources.handleUpdatePlanProgress
 import app.mcorg.pipeline.resources.handleClearResourceSource
 import app.mcorg.pipeline.resources.handleCreateResourceGatheringItem
@@ -425,6 +426,10 @@ class WorldHandler {
                             // the working set is view state (see handleGetPlanRow).
                             get("/row/{itemId}") {
                                 call.handleGetPlanRow()
+                            }
+                            // An "N more" fold's chips, on its first open (MCO-819).
+                            get("/fold/{key}") {
+                                call.handleGetPlanFold()
                             }
                             route("/chain/{itemId}") {
                                 get { call.handleGetDrillChain() }
