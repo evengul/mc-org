@@ -18,6 +18,8 @@ import app.mcorg.pipeline.resources.derivePlanForPage
 import app.mcorg.presentation.handler.defaultHandleError
 import app.mcorg.presentation.handler.handlePipeline
 import app.mcorg.presentation.templated.dsl.pages.checklistFragment
+import app.mcorg.presentation.templated.dsl.pages.checklistLines
+import app.mcorg.presentation.templated.dsl.pages.checklistTickFragment
 import app.mcorg.presentation.templated.dsl.pages.checklistPage
 import app.mcorg.presentation.utils.getProjectId
 import app.mcorg.presentation.utils.getUser
@@ -117,16 +119,27 @@ suspend fun ApplicationCall.handleTickChecklistLine() {
     val projectId = getProjectId()
 
     handlePipeline(
-        onSuccess = { _: Unit -> respondHtml(checklistFragmentFor(worldId, projectId, editing = false) ?: return@handlePipeline) }
+        onSuccess = { ticked: TickedLine ->
+            respondHtml(checklistTickFragment(worldId, projectId, ticked.line, ticked.lines, stackSizesForWorld(worldId)))
+        }
     ) {
         val input = ValidateTickInputStep.run(params)
-        val line = FindTickLineStep(projectId).run(input.itemId)
+        val resources = GetAllResourceGatheringItemsStep.run(projectId)
+        val line = FindTickLineStep.run(TickLineQuery(resources, input.itemId))
         val delta = if (input.ticked) line.required - line.collected else -line.collected
         if (delta != 0) {
             UpsertProgressByItemStep.run(UpsertProgressByItemInput(projectId, line.itemId, delta, line.required.toLong()))
         }
+        // The write sets the line's progress to exactly this, so it is applied here rather than
+        // read back: the answer is the line and the heading's count, nothing else (MCO-817).
+        val collected = line.collected + delta
+        val lines = checklistLines(resources).map { if (it.itemId == line.itemId) it.copy(collected = collected) else it }
+        TickedLine(line.copy(collected = collected), lines)
     }
 }
+
+/** A ticked line after the write, and every line of the checklist with it applied. */
+internal data class TickedLine(val line: ResourceGatheringItem, val lines: List<ResourceGatheringItem>)
 
 internal data class TickInput(val itemId: String, val ticked: Boolean)
 
@@ -139,13 +152,11 @@ internal object ValidateTickInputStep : Step<Parameters, AppFailure.ValidationEr
 }
 
 /** The line a tick is for: a resource of this project that is on the list (not ignored). */
-internal data class FindTickLineStep(val projectId: Int) : Step<String, AppFailure, ResourceGatheringItem> {
-    override suspend fun process(input: String): Result<AppFailure, ResourceGatheringItem> =
-        when (val r = GetAllResourceGatheringItemsStep.process(projectId)) {
-            is Result.Failure -> Result.failure(r.error)
-            is Result.Success ->
-                r.value.firstOrNull { it.itemId == input && !it.ignored && it.required > 0 }
-                    ?.let { Result.success(it) }
-                    ?: Result.failure(AppFailure.ValidationError(listOf(ValidationFailure.InvalidValue("itemId"))))
-        }
+internal data class TickLineQuery(val resources: List<ResourceGatheringItem>, val itemId: String)
+
+internal object FindTickLineStep : Step<TickLineQuery, AppFailure, ResourceGatheringItem> {
+    override suspend fun process(input: TickLineQuery): Result<AppFailure, ResourceGatheringItem> =
+        input.resources.firstOrNull { it.itemId == input.itemId && !it.ignored && it.required > 0 }
+            ?.let { Result.success(it) }
+            ?: Result.failure(AppFailure.ValidationError(listOf(ValidationFailure.InvalidValue("itemId"))))
 }

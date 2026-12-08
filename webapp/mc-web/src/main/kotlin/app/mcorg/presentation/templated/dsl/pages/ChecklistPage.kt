@@ -126,7 +126,13 @@ private fun FlowContent.checklistBody(
 
     pageHeading(
         title = "Checklist",
-        meta = "${project.name} · $ticked of ${lines.size} ticked",
+        // The count is its own element so a tick can answer with it out of band (MCO-817).
+        metaContent = {
+            span {
+                +"${project.name} · "
+                checklistTickedCount(ticked, lines.size)
+            }
+        },
     ) {
         if (editing) {
             secondaryButton(small = true) {
@@ -184,38 +190,82 @@ private fun FlowContent.checklistList(
     ul("checklist__list") {
         id = "checklist-list"
         lines.forEach { item ->
-            val done = item.isTicked()
-            li("checklist__row${if (done) " checklist__row--done" else ""}") {
-                id = "checklist-row-${item.id}"
-                val tickId = "checklist-tick-${item.id}"
-                input(type = InputType.checkBox, classes = "checklist__tick") {
-                    id = tickId
-                    name = "ticked"
-                    value = "true"
-                    checked = done
-                    disabled = followed
-                    attributes["aria-label"] = "${item.name} gathered"
-                    if (!followed) {
-                        hxPatch(Link.Worlds.world(project.worldId).project(project.id).checklist().tick())
-                        hxTrigger("change")
-                        attributes["hx-vals"] = """{"itemId": "${item.itemId}"}"""
-                        hxTarget("#project-content")
-                        hxSwap("outerHTML")
-                    }
-                }
-                label("checklist__item") {
-                    htmlFor = tickId
-                    itemName(item.itemId, item.name)
-                }
-                val q = stackSizes.quantityOf(item.itemId, item.required.toLong())
-                span("checklist__qty") {
-                    quantity(q.exact())
-                    q.unitNote()?.let { span("checklist__note") { +"· $it" } }
-                }
-            }
+            li(checklistRowClasses(item)) { checklistRow(project.worldId, project.id, item, followed, stackSizes) }
         }
     }
 }
+
+private fun FlowContent.checklistTickedCount(ticked: Int, total: Int) {
+    span {
+        id = CHECKLIST_TICKED_ID
+        +"$ticked of $total ticked"
+    }
+}
+
+private const val CHECKLIST_TICKED_ID = "checklist-ticked"
+
+/**
+ * One line of the checklist. A tick swaps this line, and the heading's count out of band, rather
+ * than the whole checklist: nothing else on the page reads a line's progress (MCO-817).
+ */
+private fun checklistRowClasses(item: ResourceGatheringItem) =
+    "checklist__row${if (item.isTicked()) " checklist__row--done" else ""}"
+
+private fun LI.checklistRow(
+    worldId: Int,
+    projectId: Int,
+    item: ResourceGatheringItem,
+    followed: Boolean,
+    stackSizes: StackSizes,
+) {
+    val done = item.isTicked()
+    val rowId = "checklist-row-${item.id}"
+    id = rowId
+    val tickId = "checklist-tick-${item.id}"
+    input(type = InputType.checkBox, classes = "checklist__tick") {
+        id = tickId
+        name = "ticked"
+        value = "true"
+        checked = done
+        disabled = followed
+        attributes["aria-label"] = "${item.name} gathered"
+        if (!followed) {
+            hxPatch(Link.Worlds.world(worldId).project(projectId).checklist().tick())
+            hxTrigger("change")
+            attributes["hx-vals"] = """{"itemId": "${item.itemId}"}"""
+            hxTarget("#$rowId")
+            hxSwap("outerHTML")
+        }
+    }
+    label("checklist__item") {
+        htmlFor = tickId
+        itemName(item.itemId, item.name)
+    }
+    val q = stackSizes.quantityOf(item.itemId, item.required.toLong())
+    span("checklist__qty") {
+        quantity(q.exact())
+        q.unitNote()?.let { span("checklist__note") { +"· $it" } }
+    }
+}
+
+/**
+ * The answer to a tick: the ticked [item]'s line, and the heading's count out of band.
+ * [lines] are the checklist's lines with the tick already applied. The tick only exists on a line
+ * that does not follow its chests, so the line comes back with its control.
+ */
+fun checklistTickFragment(
+    worldId: Int,
+    projectId: Int,
+    item: ResourceGatheringItem,
+    lines: List<ResourceGatheringItem>,
+    stackSizes: StackSizes,
+): String =
+    createHTML().li(checklistRowClasses(item)) { checklistRow(worldId, projectId, item, followed = false, stackSizes) } +
+        createHTML().span {
+            id = CHECKLIST_TICKED_ID
+            hxOutOfBands("true")
+            +"${lines.count { it.isTicked() }} of ${lines.size} ticked"
+        }
 
 /**
  * Edit mode: the add form, then the resource table with a quantity input and Ignore and Remove
