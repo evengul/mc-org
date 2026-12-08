@@ -208,6 +208,25 @@ a.rmg-node:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-mut
     text-overflow: ellipsis;
 }
 
+/* A split line: the amount in a fixed column that never truncates, the goal name after it. */
+.rmg-node__sub--split {
+    display: flex;
+    gap: var(--space-2);
+}
+
+.rmg-node__amount {
+    flex: none;
+    min-width: 7ch;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.rmg-node__name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
 .rmg-node--supply,
 .rmg-node--bundle {
     background: var(--green-bg);
@@ -610,12 +629,6 @@ a.rmg-panelrow__card:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--
     color: var(--text-muted);
     background: var(--bg-surface);
     border-bottom: 1px solid var(--border);
-}
-
-.rmg-tobuild__group--empty {
-    color: var(--text-disabled);
-    font-weight: 400;
-    border-bottom: none;
 }
 
 /* 4. Not in any chain ---------------------------------------------------------------- */

@@ -109,7 +109,7 @@ class RoadmapHandListSplitIT : WithUser() {
             assertContains(panel, ">80<")
             assertContains(panel, "by hand after them")
             assertContains(panel, ">20<")
-            assertContains(body, "80% of it will come from upcoming farms")
+            assertContains(body, "80% from upcoming farms")
             assertContains(body, "80 will come from upcoming farms once the farm you're building is finished")
 
             deleteWorld(worldId)
@@ -135,7 +135,7 @@ class RoadmapHandListSplitIT : WithUser() {
             assertContains(card, "by hand after them")
             assertContains(card, "Largest: ")
             assertContains(card, "Log Farm 16")
-            assertContains(body.substringAfter("rmg-phonehand"), "80% of it will come from upcoming farms")
+            assertContains(body.substringAfter("rmg-phonehand"), "80% from upcoming farms")
             assertContains(body, "rmg-wide", message = "the graph is still drawn, for a wider screen")
 
             deleteWorld(worldId)
@@ -160,7 +160,7 @@ class RoadmapHandListSplitIT : WithUser() {
         assertContains(panel, "by hand now")
         assertContains(panel, ">100<", message = "the hand list itself does not move: it was always gathered by hand")
         assertFalse(panel.contains("upcoming"), "nothing left to build promises anything")
-        assertFalse(body.contains("% of it will come from upcoming farms"))
+        assertFalse(body.contains("% from upcoming farms"))
         assertContains(body.substringAfter("GATHERING INSTEAD 1"), "Cobble Farm")
 
         deleteWorld(worldId)

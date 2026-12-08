@@ -215,7 +215,6 @@ class RoadmapToBuildTest {
             grouped.groups.map { it.supplies to it.rows.map { row -> row.name } },
             "the farms feeding most first, then one group per goal, name order inside",
         )
-        assertEquals(listOf("Copper Library"), grouped.emptyFinals, "no farm feeds the Library alone")
     }
 
     @Test

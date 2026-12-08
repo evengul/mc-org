@@ -505,15 +505,6 @@ private fun FlowContent.groupedToBuild(
                 }
             }
         }
-        // Stated rather than omitted, as the supply column states them: a goal nothing
-        // here feeds on its own is a fact about the world, not a group the page forgot.
-        if (grouped.emptyFinals.isNotEmpty()) {
-            ariaRow("rmg-tobuild__group rmg-tobuild__group--empty") {
-                ariaCell(span = columns) {
-                    +grouped.emptyFinals.joinToString("  ·  ") { "Feeds $it only · none" }
-                }
-            }
-        }
     }
     itemsCaveat()
 }
@@ -672,7 +663,7 @@ private fun FlowContent.phoneGoalCards(view: RoadmapGraphView, graph: Graph) {
                     +"${RoadmapGraphLayout.format(hand.items)} items · ${hand.materials} materials"
                 }
                 RoadmapGraphLayout.upcomingShareOf(hand)?.let { share ->
-                    div("rmg-node__sub rmg-tone-amber") { +"$share% of it will come from upcoming farms" }
+                    div("rmg-node__sub rmg-tone-amber") { +RoadmapGraphLayout.upcomingShareText(share) }
                 }
             }
         }
@@ -727,7 +718,7 @@ private fun FlowContent.panelRowSection(view: RoadmapGraphView) {
                 RoadmapGraphLayout.upcomingShareOf(hand)?.let { share ->
                     val farms = view.toBuild.rows.size
                     span("rmg-tone-amber") {
-                        +"$share% of it will come from ${if (farms == 1) "the upcoming farm" else "the ${RoadmapToBuild.countWord(farms)} upcoming farms"}"
+                        +"$share% from ${if (farms == 1) "the upcoming farm" else "the ${RoadmapToBuild.countWord(farms)} upcoming farms"}"
                     }
                 }
                 if (!view.toBuild.isEmpty) {
@@ -907,6 +898,29 @@ private fun FlowContent.groupHeader(group: RoadmapGraphLayout.GroupHeader) {
 }
 
 /**
+ * A node's sub-line. One with an amount is a split line ("130,593  Storage System YAMS"): the
+ * amount sits in its own column and never truncates, the name truncates after it, and the full
+ * name is the tooltip.
+ */
+private fun FlowContent.subLine(line: RoadmapGraphLayout.SubLine) {
+    val amount = line.amount
+    if (amount == null) {
+        div("rmg-node__sub ${toneClass(line.tone)}") { +line.text }
+        return
+    }
+    div("rmg-node__sub rmg-node__sub--split ${toneClass(line.tone)}") {
+        span("rmg-node__amount") { +amount }
+        // A space in the text, not only the flex gap: a screen reader or a copy would otherwise
+        // read "130,593Storage System YAMS".
+        +" "
+        span("rmg-node__name") {
+            attributes["title"] = line.text
+            +line.text
+        }
+    }
+}
+
+/**
  * One node. Position is the only thing that reaches the `style` attribute — it is computed
  * per world and cannot live in a stylesheet — following [progressBar], which does the same
  * for its width. Everything else is a class.
@@ -920,9 +934,7 @@ private fun FlowContent.graphNode(view: RoadmapGraphView, node: GraphNode) {
     val body: FlowContent.() -> Unit = {
         node.eyebrow?.let { span("rmg-node__eyebrow ${toneClass(node.eyebrowTone)}") { +it } }
         div("rmg-node__title") { +node.title }
-        node.subLines.forEach { line ->
-            div("rmg-node__sub ${toneClass(line.tone)}") { +line.text }
-        }
+        node.subLines.forEach { line -> subLine(line) }
         // A goal's panel carries its own numbers; the "+N more" node carries none.
         if (node.kind == NodeKind.TERMINAL && node.projectId != null) terminalBody(view, node.projectId)
     }
@@ -1052,7 +1064,7 @@ private fun FlowContent.producingSection(view: RoadmapGraphView) {
             sectionHeading {
                 +"PRODUCING ${view.producerCount}"
             }
-            span("section-note") { +"Done, and still feeding the roadmap. Each shows items, then supply lines." }
+            span("section-note") { +"Done, and still feeding the roadmap." }
         }
         div("rmg-grid") {
             view.producerRows.forEachIndexed { index, row ->
@@ -1064,7 +1076,7 @@ private fun FlowContent.producingSection(view: RoadmapGraphView) {
                     href = "/worlds/${view.roadmap.worldId}/projects/${row.projectId}"
                     span { +row.name }
                     span("rmg-grid__meta") {
-                        +if (row.suppliesNothing) "supplies nothing right now" else "${RoadmapGraphLayout.format(row.items)} · ${row.edges}"
+                        +if (row.suppliesNothing) "supplies nothing right now" else RoadmapGraphLayout.producingMeta(row.items, row.edges)
                     }
                 }
             }

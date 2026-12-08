@@ -421,15 +421,14 @@ class RoadmapGraphLayoutTest {
         val drawn = RoadmapGraphLayout.terminalsOf(world)
         val groups = RoadmapGraphLayout.groupByDestination(twoPanelProducers, drawn)
 
-        assertEquals(listOf(3, 4, null), groups.map { it.terminalId }, "panel runs in panel order, shared last")
+        // No farm feeds Copper Library (4) alone, so it gets no run: its rail already says so.
+        assertEquals(listOf(3, null), groups.map { it.terminalId }, "panel runs in panel order, shared last")
         assertEquals(listOf("Moss farm"), groups[0].producers.map { it.name })
         assertEquals("Feeds Storage System YAMS only", groups[0].header)
         // The numbers live in the note: both in the header ran past the column and truncated.
         assertEquals("1 farm · 2,887 items", groups[0].note)
-        assertTrue(groups[1].producers.isEmpty())
-        assertEquals("none", groups[1].note, "an empty run is stated, not dropped")
-        assertEquals(listOf("First trading setup"), groups[2].producers.map { it.name })
-        assertEquals("Feeds more than one", groups[2].header)
+        assertEquals(listOf("First trading setup"), groups[1].producers.map { it.name })
+        assertEquals("Feeds more than one", groups[1].header)
     }
 
     @Test
@@ -449,6 +448,25 @@ class RoadmapGraphLayoutTest {
         assertEquals(5, ropes.size, "three into YAMS, two into the Library")
         assertTrue(ropes.none { it.marker }, "a rope ends on a dot; the rail carries the arrowhead")
         assertEquals(2, graph.edges.count { it.key.endsWith("-arrow") }, "one arrow per panel, not seven")
+    }
+
+    @Test
+    fun `a split line puts the amount first and the goal name after it`() {
+        val hand = RoadmapGraphLayout.HandGathered(
+            60_000, 40, null, itemsByTerminal = mapOf(3 to 40_000L, 4 to 20_000L),
+        )
+
+        val graph = assertNotNull(RoadmapGraphLayout.of(twoPanelWorld(), twoPanelProducers, hand, stacks = StackSizes.UNKNOWN))
+
+        // The node truncates at its end, so the amount leads and the name is what a long one costs.
+        val split = graph.nodes.single { it.key == "hand" }.subLines.filter { it.amount != null }
+        assertEquals(listOf("40,000" to "Storage System YAMS", "20,000" to "Copper Library"), split.map { it.amount to it.text })
+    }
+
+    @Test
+    fun `a producing cell labels both its numbers`() {
+        assertEquals("1,234 items · 3 lines", RoadmapGraphLayout.producingMeta(1_234, 3))
+        assertEquals("80 items · 1 line", RoadmapGraphLayout.producingMeta(80, 1))
     }
 
     /** Fixture 3b: the castle no farm feeds still gets a panel, and its rail says so. */
@@ -553,8 +571,7 @@ class RoadmapGraphLayoutTest {
         assertEquals(keys.size, keys.distinct().size, "two headers share a key")
 
         // Every column node sits under exactly one header, so none is orphaned when the mobile
-        // fallback drops absolute positioning and reads document order. A header with no nodes is
-        // allowed and deliberate — "Feeds X only, none" is a fact about the world.
+        // fallback drops absolute positioning and reads document order.
         graph.nodes
             .filter {
                 it.kind == RoadmapGraphLayout.NodeKind.SUPPLY ||
