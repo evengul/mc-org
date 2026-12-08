@@ -28,6 +28,7 @@ import io.ktor.client.request.header
 import io.ktor.client.request.prepareGet
 import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
 import io.ktor.http.isSuccess
 import io.ktor.utils.io.ByteReadChannel
 import io.ktor.utils.io.readAvailable
@@ -299,6 +300,33 @@ data class ResolvedServerJar(
     val sha1: String,
 )
 
+/** A 429 from Mojang, or the provider's gate refusing a call because of an earlier one (MCO-425). */
+internal fun AppFailure.isThrottle(): Boolean =
+    this == AppFailure.ApiError.RateLimitExceeded ||
+        (this is AppFailure.ApiError.HttpError && statusCode == HttpStatusCode.TooManyRequests.value)
+
+/**
+ * Runs [process] over [items] in order, and stops after the first one that fails with a throttle
+ * (MCO-425). The shared client no longer retries a 429, so carrying on would send the next
+ * server.jar request straight into the same throttle. The ledger picks up the rest next run.
+ */
+internal suspend fun <T> processUntilThrottled(
+    items: List<T>,
+    onThrottle: (T) -> Unit,
+    process: suspend (T) -> Result<AppFailure, Unit>,
+): List<Result<AppFailure, Unit>> {
+    val results = mutableListOf<Result<AppFailure, Unit>>()
+    for (item in items) {
+        val result = process(item)
+        results += result
+        if (result is Result.Failure && result.error.isThrottle()) {
+            onThrottle(item)
+            break
+        }
+    }
+    return results
+}
+
 data object GetServerUrlsStep : Step<List<MinecraftVersion.Release>, AppFailure, List<ResolvedServerJar>> {
     private val logger = LoggerFactory.getLogger(this.javaClass)
 
@@ -325,8 +353,15 @@ data object GetServerUrlsStep : Step<List<MinecraftVersion.Release>, AppFailure,
                 logger.warn("Version $version not found in Mojang manifest, skipping")
                 return@mapNotNull null
             }
-            val server = provider.get<Unit, VersionMeta>(url = entry.url).process(Unit).getOrNull()
-                ?.downloads?.server
+            val meta = provider.get<Unit, VersionMeta>(url = entry.url).process(Unit)
+            if (meta is Result.Failure && meta.error.isThrottle()) {
+                // MCO-425. Every later GET would be refused by the closed gate and read below as
+                // "no server.jar", dropping those versions silently. Stop instead; the ingest is
+                // ledger-driven, so the next run resolves what this one did not reach.
+                logger.warn("Mojang is throttling the ingest; stopping at {} of {} versions", version, input.size)
+                Result.failure<AppFailure>(meta.error).bind()
+            }
+            val server = meta.getOrNull()?.downloads?.server
             if (server == null) {
                 logger.warn("No server.jar download for $version in Mojang metadata, skipping")
                 return@mapNotNull null
@@ -418,7 +453,12 @@ private data object ProcessServerFilesStep : Step<List<ResolvedServerJar>, AppFa
             return Result.success()
         }
 
-        val result = input.map { jar ->
+        val result = processUntilThrottled(
+            input,
+            onThrottle = { jar ->
+                logger.warn("Mojang is throttling the ingest; stopping after the {} server.jar", jar.version)
+            },
+        ) { jar ->
             MDC.put("minecraftVersion", jar.version.toString())
             val stepResult = processServerFile(jar)
             // The only thing delay() can throw is CancellationException; catching it here (as this
