@@ -153,12 +153,11 @@ val ApiReporterAuthPlugin = createRouteScopedPlugin("ApiReporterAuthPlugin") {
  * everything, reads included, because demo sign-in answers 404 there and such an account should
  * not exist. Off in TEST and Local, where the demo user is how a preview or a worktree is driven.
  *
- * It replaced a write-only gate (`ApiDemoWriteBlockPlugin`) that was installed per route group, so
- * a group that forgot it, like `/reporter`'s player-token path, admitted demo writes.
+ * It lives here rather than as a plugin installed per route group because a group that forgets a
+ * per-group gate admits a demo user silently; a group cannot forget authentication.
  *
  * **Fails closed on a database error.** A lookup that errors refuses the call with 503, as the ban
- * gate does. The gate this replaced once read `(IsDemoUserStep.process(userId) as? Result.Success)
- * ?.value == true`, so a transient failure yielded null, not `true`, and the write proceeded.
+ * gate does: when we cannot tell whether this is a demo user, the answer is no.
  */
 private suspend fun ApplicationCall.refusedByDemoGate(userId: Int): Boolean {
     if (AppConfig.env != Production) return false

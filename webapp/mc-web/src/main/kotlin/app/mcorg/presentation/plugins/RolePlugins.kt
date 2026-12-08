@@ -246,8 +246,8 @@ private val DEMO_USER_ALLOWLIST = setOf(HttpMethod.Get to "/auth/sign-out")
  * Refuses every request from a demo user in Production except [DEMO_USER_ALLOWLIST]:
  * deny-by-default (MCO-406).
  *
- * It used to refuse only non-GET methods, which let any state-changing GET through and admitted
- * every route added later. A demo user should not exist in Production at all, since demo sign-in
+ * Not a method check: a state-changing GET would pass one, and so would every route added later
+ * without anyone deciding it should. A demo user should not exist in Production at all, since demo sign-in
  * answers 404 there (MCO-352). So this is a backstop for that 404 regressing, and the right
  * backstop for "this identity should not be here" refuses everything but sign-out, reads included.
  * A new route needs no entry here to be covered.
