@@ -73,6 +73,32 @@ class ItemGlyphTest {
     }
 
     /**
+     * MCO-569. 26.3's 41 additions, also still present in 26.4 — they are what the 26.4 ingest's
+     * unmappedItemCount=41 reported. Remove with the MCO-713 test once the snapshot passes 26.4.
+     */
+    @Test
+    fun `every item 26_3 adds resolves to a glyph`() {
+        val maps = listOf(
+            "abandoned_camp", "abandoned_campsite", "ancient_city", "buried_ancient_city", "buried_mineshaft",
+            "buried_treasure", "buried_trial_chambers", "desert_pyramid", "desert_village", "jungle_explorer",
+            "jungle_pyramid", "mineshaft", "ocean_explorer", "ocean_monument", "plains_village",
+            "savanna_village", "snowy_village", "swamp_explorer", "swamp_hut", "taiga_village",
+            "trial_explorer", "warm_ocean_ruins", "woodland_explorer", "woodland_mansion",
+        ).map { "${it}_map" }
+        val cushions = ItemGlyph.COLOURS.map { "${it}_cushion" }
+        val added = (maps + cushions + "red_shrub").map { "minecraft:$it" }
+
+        assertEquals(41, added.size)
+        assertEquals(emptyList(), ItemGlyph.unmapped(added))
+        maps.forEach { assertEquals("instrument", ItemGlyph.resolve(it)?.name, "$it is a map") }
+        ItemGlyph.COLOURS.forEach {
+            assertEquals("wool", ItemGlyph.resolve("${it}_cushion")?.name)
+            assertEquals(it, ItemGlyph.tint("${it}_cushion"), "a cushion is tinted by its dye")
+        }
+        assertEquals("plant", ItemGlyph.resolve("red_shrub")?.name)
+    }
+
+    /**
      * MCO-713. The snapshot above is 26.2, so it cannot see 26.4's items; these are the 28 ids
      * 26.4-rc-1's registry adds over 26.3. Remove this once the snapshot is refreshed past 26.4.
      */
