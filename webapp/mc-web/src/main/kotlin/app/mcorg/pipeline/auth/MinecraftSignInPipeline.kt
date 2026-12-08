@@ -28,6 +28,7 @@ import io.ktor.client.request.forms.*
 import io.ktor.http.*
 import io.ktor.server.application.*
 import io.ktor.server.response.*
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
@@ -142,6 +143,8 @@ internal object SignInDatabaseWarmUp {
                 // A round trip, not only the checkout: through Neon's pooler (PgBouncer, transaction
                 // mode) a client connection need not hold a server connection until it sends something.
                 Database.getConnection().use { it.isValid(WARM_UP_TIMEOUT_SECONDS) }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 // The class only: a driver's message can carry the host and user (documentation/logging.md).
                 logger.debug("Sign-in database warm-up failed: {}", e::class.java.simpleName)
