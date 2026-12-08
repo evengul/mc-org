@@ -80,7 +80,12 @@ token on every authenticated call, a reporter token on each contents push (its h
 tags does not slide it). `expires_at` is NOT NULL on both tables: there is no "never expires". A
 token past its lifetime gets `401 invalid_token`, which the mod reads as "re-link". A reporter token
 is *not* revoked when the admin who minted it is demoted (MCO-556): the lifetime bounds a stale copy,
-and world settings shows each token's minter, last sweep and expiry.
+and world settings shows each token's minter, last sweep and expiry. A **global ban** of the minter
+does stop it (MCO-791): `ApiReporterAuthPlugin` runs the ban gate against `created_by`, so the push
+gets 403 until another admin mints a new token. A ban is not a demotion — a demoted admin is still a
+trusted member, a banned user is not. **Removing** the minter from the world does not stop it either:
+the auth plugin does not check membership, so a removal never silently stops a world's reporter.
+Revoking a removed member's tokens is a choice made in the removal flow (MCO-807).
 
 **Secret-bearing types:** any data class holding a token, a bearer or HMAC secret, a verbatim
 upstream response body, or user-authored content (a filename, a claim value read from a request, free
