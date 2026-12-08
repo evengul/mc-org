@@ -2,6 +2,7 @@ package app.mcorg.presentation.templated.dsl
 
 import app.mcorg.domain.model.task.ActionTask
 import app.mcorg.presentation.hxDeleteWithConfirm
+import app.mcorg.presentation.OnSuccess
 import app.mcorg.presentation.hxOnSuccess
 import app.mcorg.presentation.hxPatch
 import app.mcorg.presentation.hxSwap
@@ -87,7 +88,8 @@ fun FlowContent.addTaskInline(worldId: Int, projectId: Int, label: String = "+ A
             // depends on where the Gathering block sits (MCO-736).
             attributes["hx-target"] = "#project-content"
             attributes["hx-swap"] = "outerHTML"
-            hxOnSuccess("this.reset(); this.classList.remove('add-task-inline--visible');")
+            // inline-forms.js hides the form again on the reset.
+            hxOnSuccess(OnSuccess.Reset)
             input(type = InputType.text, classes = "add-task-inline__input") {
                 name = "name"
                 placeholder = "Task name..."

@@ -151,7 +151,7 @@ private fun FlowContent.generateReporterTokenForm(worldId: Int) {
             hxTarget("#reporter-section")
             hxSwap("innerHTML")
             hxPost("${Link.Worlds.world(worldId).settings().to}/reporter")
-            hxOnSuccess("this.reset();")
+            hxOnSuccess(OnSuccess.Reset)
             div("connect-server__inputs") {
                 div("input-group") {
                     label {

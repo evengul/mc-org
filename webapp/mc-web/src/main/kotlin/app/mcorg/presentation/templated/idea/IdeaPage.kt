@@ -12,6 +12,7 @@ import app.mcorg.pipeline.idea.single.WorldShare
 import app.mcorg.presentation.hxDelete
 import app.mcorg.presentation.hxPut
 import app.mcorg.presentation.hxDeleteWithConfirm
+import app.mcorg.presentation.OnSuccess
 import app.mcorg.presentation.hxOnSuccess
 import app.mcorg.presentation.hxOutOfBands
 import app.mcorg.presentation.hxPatch
@@ -460,7 +461,8 @@ private fun FlowContent.ideaCommentForm(ideaId: Int) {
         hxPost(Link.Ideas.single(ideaId) + "/comments")
         hxTarget("#idea-comments-list")
         hxSwap("afterbegin")
-        hxOnSuccess("this.reset(); document.getElementById('idea-comment-reset-rating-button').classList.add('idea-comment-reset--hidden');")
+        // inline-forms.js hides the rating's Clear again on the reset.
+        hxOnSuccess(OnSuccess.Reset)
 
         fieldSet("design-rating") {
             legend("form-label") { +"Rating (optional)" }

@@ -259,7 +259,7 @@ private fun FlowContent.resourceEditor(
                                 hxTrigger("input changed delay:300ms")
                                 hxTarget("#plan-item-search-results")
                                 hxSwap("innerHTML")
-                                attributes["hx-vals"] = "js:{q: this.value}"
+                                name = "q"
                             }
                             div("item-search-results") { id = "plan-item-search-results" }
                         }

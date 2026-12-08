@@ -9,9 +9,9 @@ const val CONFIRM_MODAL_ID = "confirm-modal"
  * (`components/modal.css`). A button opens it with `data-open-dialog="<id>"`, and one inside it
  * closes it with `data-close-dialog` (`scripts/dom-actions.js`).
  *
- * A dialog that submits writes its own `form` inside [body]. An htmx form closes the dialog in
- * `hxOnSuccess("this.reset(); this.closest('dialog')?.close()")`: closing only on success is what
- * keeps a validation message visible in the dialog (MCO-591).
+ * A dialog that submits writes its own `form` inside [body]. An htmx form closes the dialog with
+ * `hxOnSuccess(OnSuccess.Reset, OnSuccess.CloseDialog)`: closing only on success is what keeps a
+ * validation message visible in the dialog (MCO-591).
  *
  * @param title the heading's text. Null leaves the heading empty, for a dialog whose script
  *   fills it in when it opens.

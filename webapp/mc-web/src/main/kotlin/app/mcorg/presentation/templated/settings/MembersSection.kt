@@ -156,7 +156,7 @@ private fun DIV.invitePlayer(worldId: Int, pastCount: Int) {
             hxTarget("#$MEMBER_LIST_ID")
             hxSwap("beforeend")
             hxPost("${Link.Worlds.world(worldId).to}/settings/members/invitations")
-            hxOnSuccess("this.reset();")
+            hxOnSuccess(OnSuccess.Reset)
             div("invite-player__inputs") {
                 div("input-group") {
                     label {

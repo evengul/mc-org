@@ -10,6 +10,7 @@ import app.mcorg.presentation.templated.dsl.ButtonVariant
 import app.mcorg.domain.model.minecraft.Dimension
 import app.mcorg.presentation.templated.dsl.fieldError
 import app.mcorg.presentation.hxIndicator
+import app.mcorg.presentation.OnSuccess
 import app.mcorg.presentation.hxOnSuccess
 import app.mcorg.presentation.hxPost
 import app.mcorg.presentation.hxSwap
@@ -192,8 +193,9 @@ private fun kotlinx.html.FlowContent.recordFarmModal(worldId: Int) {
             // See createProjectModal: the target only has to exist on both tabs.
             hxTarget("this")
             hxSwap("afterbegin")
-            // Not on the item search inside it: hxOnSuccess checks the event's target.
-            hxOnSuccess("window.resetFarmModal(this)")
+            // Only this form's own post: the item search inside it is a request of its own.
+            // farm-modal.js clears the staged rows on the reset.
+            hxOnSuccess(OnSuccess.Reset, OnSuccess.CloseDialog)
 
             label {
                 htmlFor = "record-farm-name"
@@ -275,7 +277,7 @@ private fun kotlinx.html.FlowContent.recordFarmModal(worldId: Int) {
                         attributes["hx-trigger"] = "input changed delay:300ms"
                         attributes["hx-target"] = "#record-farm-item-results"
                         attributes["hx-swap"] = "innerHTML"
-                        attributes["hx-vals"] = "js:{q: this.value}"
+                        name = "q"
                     }
                     div("item-search-results") { id = "record-farm-item-results" }
                 }
@@ -325,7 +327,7 @@ private fun kotlinx.html.FlowContent.createProjectModal(worldId: Int) {
             hxPost("/worlds/$worldId/projects")
             hxTarget("this")
             hxSwap("afterbegin")
-            hxOnSuccess("this.reset(); this.closest('dialog')?.close()")
+            hxOnSuccess(OnSuccess.Reset, OnSuccess.CloseDialog)
             label {
                 htmlFor = "create-project-name"
                 +"Project name"

@@ -25,6 +25,7 @@ import app.mcorg.presentation.templated.dsl.pageShell
 import app.mcorg.presentation.templated.dsl.worldTally
 import app.mcorg.presentation.templated.dsl.components.pendingInvitationsSection
 import app.mcorg.presentation.templated.utils.formatAsRelative
+import app.mcorg.presentation.OnSuccess
 import app.mcorg.presentation.hxOnSuccess
 import app.mcorg.presentation.hxPost
 import app.mcorg.presentation.hxSwap
@@ -283,7 +284,7 @@ private fun FlowContent.createWorldModal(
             hxPost("/worlds")
             hxTarget("#worlds-content")
             hxSwap("outerHTML")
-            hxOnSuccess("this.reset(); this.closest('dialog')?.close()")
+            hxOnSuccess(OnSuccess.Reset, OnSuccess.CloseDialog)
             p("worlds-modal-intro") { +"Match it to a Minecraft save or server. You can rename it later." }
 
             if (user.isDemoUserInProduction()) {

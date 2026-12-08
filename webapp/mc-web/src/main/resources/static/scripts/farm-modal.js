@@ -76,12 +76,12 @@
     });
 
     /**
-     * form.reset() does not remove the staged rows (they are not form defaults), so the
-     * next farm would inherit the previous one's items. On `window` because the form's
-     * hxOnSuccess calls it; Cancel reaches it through `data-farm-cancel`.
+     * form.reset() does not remove the staged rows (they are not form defaults), so the next farm
+     * would inherit the previous one's items. So the form's `reset` event clears them, however the
+     * reset came: `data-on-success="reset close-dialog"` after a save, or Cancel below.
      */
-    window.resetFarmModal = function (form) {
-        if (form) form.reset();
+    document.addEventListener('reset', function (e) {
+        if (!(e.target instanceof HTMLFormElement) || e.target.id !== 'record-farm-form') return;
         var list = el('farm-production-list');
         if (list) list.innerHTML = '';
         var idField = el('record-farm-selected-item-id');
@@ -90,16 +90,16 @@
         if (label) label.textContent = '';
         var results = el('record-farm-item-results');
         if (results) results.innerHTML = '';
-        document.querySelectorAll('#record-farm-form [data-error-for]').forEach(function (error) {
+        e.target.querySelectorAll('[data-error-for]').forEach(function (error) {
             error.textContent = '';
         });
-        var dialog = el('record-farm-modal');
-        if (dialog && dialog.open) dialog.close();
-    };
+    });
 
     document.addEventListener('click', function (e) {
-        if (e.target instanceof Element && e.target.closest('[data-farm-cancel]')) {
-            window.resetFarmModal(el('record-farm-form'));
-        }
+        if (!(e.target instanceof Element) || !e.target.closest('[data-farm-cancel]')) return;
+        var form = el('record-farm-form');
+        if (form) form.reset();
+        var dialog = el('record-farm-modal');
+        if (dialog && dialog.open) dialog.close();
     });
 })();
