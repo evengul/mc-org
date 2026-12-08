@@ -113,6 +113,30 @@ class DesignFormSummariesTest {
         assertEquals("All versions · author unknown", versionsAndCreditSummary(DesignFormData(versions = DesignVersions.All, author = Author.Unknown)))
     }
 
+    /** Owner, 2026-12-08: a partly filled section still says what else it holds. */
+    @Test
+    fun `About it names what it still holds once something is filled, and nothing when empty or full`() {
+        assertEquals(emptyList(), aboutItAlso(DesignForm(null, DesignFormData())), "the summary already names every field")
+        assertEquals(
+            listOf("image", "description", "duping", "difficulty"),
+            aboutItAlso(DesignForm(null, DesignFormData(categoryData = mapOf("references" to CategoryValue.MultiSelectValue(setOf("https://youtu.be/x")))))),
+        )
+        assertEquals(
+            listOf("image", "difficulty", "links"),
+            aboutItAlso(DesignForm(null, DesignFormData(description = "Ice", dupesBlocks = true))),
+        )
+    }
+
+    @Test
+    fun `What it makes says uses go there too, once it makes something`() {
+        assertEquals(listOf("what it uses"), whatItMakesAlso(listOf(DesignFormProductionMode(rates = mapOf("minecraft:ice" to 72000)))))
+        assertEquals(emptyList(), whatItMakesAlso(emptyList()))
+        assertEquals(
+            emptyList(),
+            whatItMakesAlso(listOf(DesignFormProductionMode(rates = mapOf("minecraft:carrot" to 1), uses = mapOf("minecraft:bone_meal" to null)))),
+        )
+    }
+
     /** MCO-484, board D1. */
     @Test
     fun `About it says what the design dupes`() {

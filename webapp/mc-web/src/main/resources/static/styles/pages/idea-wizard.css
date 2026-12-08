@@ -254,6 +254,13 @@
     color: var(--text-muted);
 }
 
+/* What a partly filled section still holds, under its summary (owner, 2026-12-08). */
+.idea-form__section-also {
+    font-family: var(--font-body);
+    font-size: var(--text-xs);
+    color: var(--text-muted);
+}
+
 .idea-form__section-body {
     display: flex;
     flex-direction: column;

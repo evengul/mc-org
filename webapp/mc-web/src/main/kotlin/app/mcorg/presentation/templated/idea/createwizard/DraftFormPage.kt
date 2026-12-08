@@ -217,7 +217,12 @@ private fun FlowContent.designFormContent(
  * (MCO-454, MCO-484: duping) add their rows here without touching the form's frame.
  */
 private fun FlowContent.whatItMakesSection(data: DesignFormData, itemNames: Map<String, String>, open: Boolean) {
-    optionalSection("What it makes and uses", whatItMakesSummary(data.productionModes.orEmpty(), itemNames), open = open) {
+    optionalSection(
+        "What it makes and uses",
+        whatItMakesSummary(data.productionModes.orEmpty(), itemNames),
+        also = whatItMakesAlso(data.productionModes.orEmpty()),
+        open = open,
+    ) {
         draftProductionFields(data, itemNames)
     }
 }
@@ -228,7 +233,7 @@ private fun FlowContent.whatItMakesSection(data: DesignFormData, itemNames: Map<
  * [whatItMakesSection].
  */
 private fun FlowContent.aboutItSection(form: DesignForm, messages: FieldMessages, open: Boolean) {
-    optionalSection("About it", aboutItSummary(form), open = open) {
+    optionalSection("About it", aboutItSummary(form), also = aboutItAlso(form), open = open) {
         designImageFields(form.ideaId, form.images)
         draftDescriptionField(form.data, messages)
         draftDupingFields(form.data)
@@ -239,17 +244,38 @@ private fun FlowContent.aboutItSection(form: DesignForm, messages: FieldMessages
 
 /** What "About it" holds, readable while it is collapsed: "1 image · 1 link", or what it asks for. */
 internal fun aboutItSummary(form: DesignForm): String {
+    val parts = aboutItParts(form).mapNotNull { it.filled }
+    return if (parts.isEmpty()) "Image, description, duping, difficulty, links" else parts.joinToString(" · ").replaceFirstChar { it.uppercase() }
+}
+
+/**
+ * What "About it" can still hold, once something in it is filled: "Also: image, description,
+ * duping". Without it, a section with a link in it no longer says it is where duping is set, and
+ * a world's suggestions read that answer (owner, 2026-12-08). Empty while the summary itself
+ * names every field, and once every field is answered.
+ */
+internal fun aboutItAlso(form: DesignForm): List<String> {
+    val parts = aboutItParts(form)
+    if (parts.all { it.filled == null }) return emptyList()
+    return parts.filter { it.filled == null }.map { it.name }
+}
+
+/** One field of "About it": its name, and what the summary says about it once it has an answer. */
+private data class SummaryPart(val name: String, val filled: String?)
+
+private fun aboutItParts(form: DesignForm): List<SummaryPart> {
     val data = form.data
     val links = (data.categoryData?.get("references") as? CategoryValue.MultiSelectValue)
         ?.values?.count { it.isNotBlank() } ?: 0
-    val parts = listOfNotNull(
-        form.images.size.takeIf { it > 0 }?.let { if (it == 1) "1 image" else "$it images" },
-        "description".takeIf { !data.description.isNullOrBlank() },
-        dupesPhrase(data.dupesTnt, data.dupesBlocks)?.let { "dupes $it" },
-        "difficulty".takeIf { data.difficulty != null },
-        links.takeIf { it > 0 }?.let { if (it == 1) "1 link" else "$it links" },
+    return listOf(
+        SummaryPart("image", form.images.size.takeIf { it > 0 }?.let { if (it == 1) "1 image" else "$it images" }),
+        SummaryPart("description", "description".takeIf { !data.description.isNullOrBlank() }),
+        // Unticked is an answer ("it doesn't dupe"), but not one the summary can show without
+        // printing it on every design, so it is listed as something the section holds.
+        SummaryPart("duping", dupesPhrase(data.dupesTnt, data.dupesBlocks)?.let { "dupes $it" }),
+        SummaryPart("difficulty", "difficulty".takeIf { data.difficulty != null }),
+        SummaryPart("links", links.takeIf { it > 0 }?.let { if (it == 1) "1 link" else "$it links" }),
     )
-    return if (parts.isEmpty()) "Image, description, duping, difficulty, links" else parts.joinToString(" · ").replaceFirstChar { it.uppercase() }
 }
 
 /**
@@ -302,6 +328,8 @@ private fun FlowContent.optionalSection(
     title: String,
     hint: String,
     open: Boolean = false,
+    /** What the section holds that [hint] doesn't mention: "Also: image, duping". */
+    also: List<String> = emptyList(),
     block: FlowContent.() -> Unit,
 ) {
     details("idea-form__section") {
@@ -309,6 +337,7 @@ private fun FlowContent.optionalSection(
         summary("idea-form__section-summary") {
             h2("idea-form__section-title") { +title }
             span("idea-form__section-hint") { +hint }
+            if (also.isNotEmpty()) span("idea-form__section-also") { +"Also: ${also.joinToString(", ")}" }
         }
         div("idea-form__section-body") { block() }
     }
