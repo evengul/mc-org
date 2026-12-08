@@ -37,6 +37,16 @@ class RedactionTest {
     }
 
     @Test
+    fun `LitematicUpload hides the way's name (MCO-804)`() {
+        val upload = app.mcorg.pipeline.idea.createfragments.LitematicUpload(
+            files = listOf("$secret.litematic" to ByteArray(0)),
+            listed = mapOf("minecraft:stone" to 1),
+            wayName = secret,
+        )
+        assertRedacted(upload.toString())
+    }
+
+    @Test
     fun `redacted keeps the length and nothing else`() {
         assertEquals("<redacted:5>", redacted("abcde"))
         assertEquals("<redacted:empty>", redacted(""))

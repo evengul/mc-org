@@ -96,7 +96,7 @@ val GetDesignFormDataStep = DatabaseSteps.query<Int, DesignFormData?>(
             productionModes = rowJson.decodeFromString(
                 ListSerializer(DesignFormProductionMode.serializer()),
                 rs.getString("production_modes") ?: "[]",
-            ).takeIf { it.isNotEmpty() },
+            ).withStandInNamesBlank().takeIf { it.isNotEmpty() },
         )
     }
 )

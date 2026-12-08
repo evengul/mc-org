@@ -70,6 +70,8 @@ data class DesignForm(
     val sourceUrl: String? = null,
     /** The maker offers the file at [sourceUrl], so the design keeps no file. */
     val filesAtSource: Boolean = false,
+    /** Each way to build it's Materials summary, by its index, once Materials is by way (MCO-804). */
+    val wayMaterials: Map<Int, MaterialsSummary> = emptyMap(),
 ) {
     /** Where Save posts: one route for a new design, the design's own for an existing one. */
     val action: String get() = if (ideaId == null) "/designs/create" else "/designs/$ideaId/edit"
@@ -163,7 +165,7 @@ private fun FlowContent.designFormContent(
         // Always visible: the two answers a save needs, and the fast path for everything else.
         draftNameField(data, messages)
         draftCategorySelect(data, messages)
-        draftItemRequirementFields(data, itemNames, form.materials)
+        designMaterialsField(form, itemNames)
         designFileFields(data, form.files, form.filesAtSource)
 
         // A section opens itself when an answer in it is what stopped the save, so the fix is not
@@ -194,12 +196,7 @@ private fun FlowContent.designFormContent(
                 type = ButtonType.submit
                 +"Save"
             }
-            // What sharing will need, as a sentence, never an error (board F4).
-            // Source is needed unless it is credited "I did" (MCO-455).
-            val needsSource = form.sourceUrl.isNullOrBlank() && creditAnswerFor(data.author, defaultAuthorName) != CreditAnswer.SELF
-            p("form-help-text") { +saveHint(data, needsSource) }
-            // Using more than it makes never stops a save (MCO-640's rule); sharing will ask (U1).
-            usesMoreHint(data, itemNames)?.let { p("form-help-text") { +it } }
+            saveHints(data, form.sourceUrl, defaultAuthorName, itemNames)
         }
 
         // One definition for every item-search combo in this form — requirements and one per
@@ -207,8 +204,32 @@ private fun FlowContent.designFormContent(
         // hardcodes `selectSearchedItem` as a global, and whichever group rendered last would
         // otherwise define the winner (MCO-417).
         script {
-            unsafe { raw(draftItemSearchScript() + "\n" + materialsScript()) }
+            unsafe { raw(draftItemSearchScript() + "\n" + materialsScript() + "\n" + productionScript()) }
         }
+    }
+}
+
+/** Materials: one list, or once the design is built more than one way, a row per way (MCO-804). */
+internal fun FlowContent.designMaterialsField(form: DesignForm, itemNames: Map<String, String>) {
+    if (form.data.materialsByWay) designWayMaterialsField(form.data, itemNames, form.wayMaterials, form.files)
+    else draftItemRequirementFields(form.data, itemNames, form.materials, form.files)
+}
+
+const val DESIGN_SAVE_HINTS_ID = "design-save-hints"
+
+/**
+ * The sentences under Save. Its own block so adding a way to build it can send it again: the
+ * unnamed ways' sentence (board WA4) appears with the second way.
+ */
+internal fun FlowContent.saveHints(data: DesignFormData, sourceUrl: String?, defaultAuthorName: String, itemNames: Map<String, String>) {
+    div("design-save-hints") {
+        id = DESIGN_SAVE_HINTS_ID
+        // What sharing will need, as a sentence, never an error (board F4).
+        // Source is needed unless it is credited "I did" (MCO-455).
+        val needsSource = sourceUrl.isNullOrBlank() && creditAnswerFor(data.author, defaultAuthorName) != CreditAnswer.SELF
+        p("form-help-text") { +saveHint(data, needsSource) }
+        // Using more than it makes never stops a save (MCO-640's rule); sharing will ask (U1).
+        usesMoreHint(data, itemNames)?.let { p("form-help-text") { +it } }
     }
 }
 
@@ -296,7 +317,13 @@ internal fun saveHint(data: DesignFormData, needsSource: Boolean = false): Strin
     }
     val needs = if (missing.isEmpty()) null
         else "To share it later, it needs ${missing.dropLast(1).joinToString(", ").let { if (it.isEmpty()) "" else "$it and " }}${missing.last()}."
-    return listOfNotNull(overlap, needs).joinToString(" ").ifEmpty { "A saved design is private until you share it." }
+    // Board WA4's sentence: what the unnamed ways are saved as, and that sharing wants real names.
+    val unnamed = data.unnamedWays.takeIf { it.isNotEmpty() }?.let { names ->
+        val saved = if (names.size == 1) "An unnamed way saves as ${names.single()}."
+            else "Unnamed ways save as ${names.dropLast(1).joinToString(", ")} and ${names.last()}."
+        "$saved To share it, each way needs a name."
+    }
+    return listOfNotNull(unnamed, overlap, needs).joinToString(" ").ifEmpty { "A saved design is private until you share it." }
 }
 
 /** "1.21.3 to the latest", "1.17 to 1.21.4", "up to 1.19": a range as the overlap sentence names it. */

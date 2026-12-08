@@ -37,9 +37,17 @@ import kotlinx.serialization.json.putJsonObject
  *
  * [selfName] is who "I did" credits: the signed-in player's Minecraft name.
  */
-fun parseDesignForm(params: Parameters, selfName: String = ""): DesignFormData {
+fun parseDesignForm(
+    params: Parameters,
+    selfName: String = "",
+    /**
+     * Keeps a way with nothing in it yet, which a save drops. For re-rendering the form as posted
+     * (MCO-804): a way added a moment ago and not yet filled is still on the page.
+     */
+    keepEmptyWays: Boolean = false,
+): DesignFormData {
     val merged = FormGroup.entries
-        .map { it.build(params, selfName) }
+        .map { it.build(params, selfName, keepEmptyWays) }
         .fold(mutableMapOf<String, JsonElement>()) { acc, obj -> acc.apply { putAll(obj) } }
     return formJson.decodeFromJsonElement(DesignFormData.serializer(), JsonObject(merged))
 }
@@ -47,10 +55,10 @@ fun parseDesignForm(params: Parameters, selfName: String = ""): DesignFormData {
 private val formJson = Json { ignoreUnknownKeys = true; isLenient = true }
 
 private enum class FormGroup { BASIC_INFO, CREDIT, VERSIONS, MATERIALS, PRODUCTIONS, CATEGORY;
-    fun build(params: Parameters, selfName: String): JsonObject = buildGroup(this, params, selfName)
+    fun build(params: Parameters, selfName: String, keepEmptyWays: Boolean): JsonObject = buildGroup(this, params, selfName, keepEmptyWays)
 }
 
-private fun buildGroup(group: FormGroup, params: Parameters, selfName: String): JsonObject {
+private fun buildGroup(group: FormGroup, params: Parameters, selfName: String, keepEmptyWays: Boolean): JsonObject {
     return when (group) {
         FormGroup.BASIC_INFO -> buildJsonObject {
             // Trimmed as ValidateIdeaNameStep measures it, so what is stored is what was checked.
@@ -141,7 +149,7 @@ private fun buildGroup(group: FormGroup, params: Parameters, selfName: String): 
                     key.removePrefix("productionMode[").removeSuffix("][position]") to position
                 }
                 .toMap()
-            val modes = (ratesByMode.keys + requirementsByMode.keys + usesByMode.keys)
+            val modes = (ratesByMode.keys + requirementsByMode.keys + usesByMode.keys + (if (keepEmptyWays) kinds.keys else emptySet()))
                 .sortedWith(
                     compareBy<String> { positions[it] ?: Int.MAX_VALUE }
                         .thenBy { it.toIntOrNull() ?: Int.MAX_VALUE }
@@ -154,6 +162,7 @@ private fun buildGroup(group: FormGroup, params: Parameters, selfName: String): 
                     addJsonObject {
                         put("name", names[index] ?: "")
                         put("kind", kind.name)
+                        put("formIndex", index)
                         putJsonObject("rates") {
                             ratesByMode[index].orEmpty().forEach { (itemId, rate) ->
                                 if (rate == null) put(itemId, JsonNull) else put(itemId, rate)

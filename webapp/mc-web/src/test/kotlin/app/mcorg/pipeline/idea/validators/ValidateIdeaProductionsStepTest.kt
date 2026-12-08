@@ -39,9 +39,8 @@ class ValidateIdeaProductionsStepTest {
     }
 
     @Test
-    fun `two unnamed modes are rejected before they collide on Default`() {
-        // Both resolve to "Default", which the unique index refuses. The author sees a name field
-        // on each block at this point, so asking them to fill one in is actionable.
+    fun `two unnamed ways save, as Way 1 and Way 2 (MCO-804)`() {
+        // Sharing asks for names (SharingNeed.WAY_NAMES); saving never does.
         val errors = validate(
             "productionMode[0][name]" to "",
             "productionRate[0][minecraft:ice]" to "71000",
@@ -49,10 +48,7 @@ class ValidateIdeaProductionsStepTest {
             "productionRate[1][minecraft:ice]" to "62000",
         )
 
-        assertEquals(1, errors.size)
-        val error = errors.single() as ValidationFailure.CustomValidation
-        assertTrue(error.parameterName.startsWith("productionMode["))
-        assertTrue(error.message.contains("unnamed"), "should say what is wrong: ${error.message}")
+        assertEquals(emptyList(), errors)
     }
 
     @Test

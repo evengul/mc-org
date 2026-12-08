@@ -129,7 +129,9 @@ class DesignItemNamesIT : WithUser() {
             header("HX-Request", "true")
         }.also { assertEquals(HttpStatusCode.UnprocessableEntity, it.status) }.bodyAsText()
 
-        assertRowsNamed(body)
+        // A way to build it has its own list, so the list in Materials is shown as the first way's:
+        // what the save would store (MCO-802, MCO-804).
+        assertRowsNamed(body, baseList = "modeRequirements[0]")
     }
 
     @Test
@@ -192,7 +194,7 @@ class DesignItemNamesIT : WithUser() {
         assertEquals(emptyMap(), (GetItemDisplayNamesStep.process(emptySet()) as Result.Success).value)
     }
 
-    private fun assertRowsNamed(body: String, buildTime: Boolean = true) {
+    private fun assertRowsNamed(body: String, buildTime: Boolean = true, baseList: String = "itemRequirements") {
         val rows = rowTexts(body)
         assertTrue(rows.any { it.startsWith("Redstone Dust × 64") }, "material row by name: $rows")
         // A production row is the name with its rate in an input on the row (MCO-442).
@@ -209,7 +211,7 @@ class DesignItemNamesIT : WithUser() {
 
         // Display only: what the form submits is still keyed by id.
         listOfNotNull(
-            "name=\"itemRequirements[minecraft:redstone]\"",
+            "name=\"$baseList[minecraft:redstone]\"",
             "name=\"productionRate[0][minecraft:ice]\"",
             "name=\"modeRequirements[1][minecraft:cobblestone]\"".takeIf { buildTime },
         ).forEach { assertTrue(body.contains(it), "missing $it") }

@@ -41,6 +41,20 @@ import app.mcorg.presentation.utils.getUser
 import app.mcorg.presentation.utils.respondHtml
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.request.receiveParameters
+import app.mcorg.domain.model.idea.IdeaModeKind
+import app.mcorg.pipeline.idea.schematics.DesignFormFile
+import app.mcorg.presentation.hxPartial
+import app.mcorg.presentation.templated.idea.createwizard.DESIGN_FILES_LIST_ID
+import app.mcorg.presentation.templated.idea.createwizard.DESIGN_MATERIALS_ID
+import app.mcorg.presentation.templated.idea.createwizard.DESIGN_PRODUCTIONS_ID
+import app.mcorg.presentation.templated.idea.createwizard.MaterialsSummary
+import app.mcorg.presentation.templated.idea.createwizard.designFileItem
+import app.mcorg.presentation.templated.idea.createwizard.designMaterialsField
+import app.mcorg.presentation.templated.idea.createwizard.draftProductionFields
+import app.mcorg.presentation.templated.idea.createwizard.placedIn
+import app.mcorg.presentation.templated.idea.createwizard.DESIGN_SAVE_HINTS_ID
+import app.mcorg.presentation.templated.idea.createwizard.saveHints
+import kotlinx.html.stream.createHTML
 
 /**
  * GET /designs/create — a blank form, every time (MCO-640). There are no drafts to return to: a
@@ -114,6 +128,7 @@ private suspend fun ApplicationCall.saveDesign(ideaId: Int?) {
             // "I did" as this form answers it, not a guess from the stored name.
             creditedToCreator = CreditAnswer.of(params[CreditAnswer.PARAM]) == CreditAnswer.SELF,
             usesMoreThanItMakes = data.itemUsedFasterThanMade != null,
+            unnamedWays = data.unnamedWays.isNotEmpty(),
         )
         if (visibility == IdeaVisibility.PUBLIC && needs.isNotEmpty()) {
             errors += ValidationFailure.CustomValidation(
@@ -127,7 +142,8 @@ private suspend fun ApplicationCall.saveDesign(ideaId: Int?) {
     if (errors.isNotEmpty()) {
         respondInPlace(
             designFormFragment(
-                form = editForm(ideaId, data).copy(files = files, sourceUrl = sourceUrl ?: params[SOURCE_PARAM]?.trim(), filesAtSource = filesAtSource),
+                // The ways are drawn at their places in the list, so a file follows its way there.
+                form = editForm(ideaId, data, files.renumberedFor(data)).copy(sourceUrl = sourceUrl ?: params[SOURCE_PARAM]?.trim(), filesAtSource = filesAtSource),
                 supportedVersions = GetSupportedVersionsStep.getSupportedVersions(),
                 itemNames = formItemNames(data),
                 errors = errors,
@@ -152,11 +168,14 @@ private suspend fun ApplicationCall.saveDesign(ideaId: Int?) {
         val input = data.toCreateInput()
         val savedId = if (ideaId == null) CreateIdeaStep(user.id).run(input)
             else UpdateDesignStep.run(UpdateDesignInput(ideaId, input))
+        // A file dropped on a way is stored under the name that way is saved as, "Way 2" while it
+        // has none (MCO-804).
+        val wayFiles = files.map { file -> file.variantIndex?.let(data::savedWayNameOf)?.let { file.copy(variant = it) } ?: file }
         // The save gives the base list to the first way when another way has a list of its own
         // (MCO-802); the files dropped on Materials go with it.
         val baseListWay = input.productionModes.giveBaseListToFirstWay(input.itemRequirements).wayName
-        val savedFiles = if (baseListWay == null) files
-            else files.map { if (it.variantIndex == null) it.copy(variant = baseListWay) else it }
+        val savedFiles = if (baseListWay == null) wayFiles
+            else wayFiles.map { if (it.variantIndex == null) it.copy(variant = baseListWay) else it }
         SaveDesignSchematicsStep().run(SaveDesignSchematicsInput(savedId, user.id, savedFiles, sourceUrl, filesAtSource))
         savedId
     }
@@ -166,18 +185,94 @@ private suspend fun ApplicationCall.saveDesign(ideaId: Int?) {
  * The form for [data] on design [ideaId]: its images (MCO-645) and the Materials summary come
  * along. A new design has no images. The route has already checked the caller may edit the design,
  * which is what lets the image fields sign their URLs.
+ *
+ * [postedFiles] are the files a refused save posted; without them, the design's own.
  */
-private suspend fun editForm(ideaId: Int?, data: DesignFormData): DesignForm {
+private suspend fun editForm(ideaId: Int?, data: DesignFormData, postedFiles: List<DesignFormFile>? = null): DesignForm {
     // Display only: a failed read leaves the image fields empty rather than failing the form.
     val schematics = ideaId?.let { GetDesignSchematicsStep.process(it).getOrNull() } ?: DesignSchematics.NONE
+    val (shown, files) = materialsByWay(data, (postedFiles ?: schematics.formFiles()).placedIn(data))
     return DesignForm(
         ideaId = ideaId,
-        data = data,
+        data = shown,
         images = ideaId?.let { GetDesignImagesStep.process(it).getOrNull() }.orEmpty(),
-        materials = materialsSummaryOf(data.itemRequirements.orEmpty()),
-        files = schematics.formFiles(),
+        materials = materialsSummaryOf(shown.itemRequirements.orEmpty()),
+        files = files,
         sourceUrl = schematics.sourceUrl,
         filesAtSource = schematics.filesAtSource,
+        wayMaterials = wayMaterialsOf(shown),
+    )
+}
+
+/**
+ * Rows per way have no place for a list that is no way's: once Materials is by way, a list in it
+ * is the first way's without one (MCO-804), with the files dropped on it. A save would hand it over
+ * the same way (MCO-802).
+ */
+private fun materialsByWay(data: DesignFormData, files: List<DesignFormFile>): Pair<DesignFormData, List<DesignFormFile>> {
+    if (!data.materialsByWay) return data to files
+    val handed = data.withBaseListOnAWay()
+    val owner = handed.baseListOwner ?: return data to files
+    // A way put in front moves every way down one.
+    val inFront = handed.data.productionModes.orEmpty().size > data.productionModes.orEmpty().size
+    return handed.data to files.map { file ->
+        when {
+            file.variantIndex == null -> file.copy(variantIndex = owner.toString())
+            inFront -> file.copy(variantIndex = file.variantIndex.toIntOrNull()?.plus(1)?.toString())
+            else -> file
+        }
+    }
+}
+
+/**
+ * The files with the index their way has in [data]'s list, which is the index the form draws it
+ * under: the posted index is found again through each way's [DesignFormProductionMode.formIndex].
+ * A file of the list in Materials goes to [baseListOwner] when that list just became a way's.
+ */
+private fun List<DesignFormFile>.renumberedFor(data: DesignFormData, baseListOwner: Int? = null): List<DesignFormFile> {
+    val renumbered = data.productionModes.orEmpty().withIndex()
+        .mapNotNull { (i, mode) -> mode.formIndex?.let { it to i.toString() } }.toMap()
+    return map { file ->
+        val index = file.variantIndex
+        file.copy(variantIndex = if (index == null) baseListOwner?.toString() else renumbered[index])
+    }
+}
+
+/** Each way to build it's Materials summary, by its index, for rows per way (board WA3). */
+private suspend fun wayMaterialsOf(data: DesignFormData): Map<Int, MaterialsSummary> =
+    if (!data.materialsByWay) emptyMap()
+    else data.productionModes.orEmpty().withIndex()
+        .filter { it.value.kind == IdeaModeKind.BUILD_TIME }
+        .associate { (index, mode) -> index to materialsSummaryOf(mode.requirements) }
+
+/**
+ * POST /designs/create/ways — "It can be built another way" (MCO-804, board WA4). The form's ways
+ * and its Materials come back with one more way to build it, open to be named. The first time, the
+ * list already in Materials becomes the first way's, and its files with it.
+ *
+ * Read from the form as posted, the ways keep their order but not their indices: they are numbered
+ * again from 0, and a file's way is found again by the index it was posted under. Nothing is saved.
+ */
+suspend fun ApplicationCall.handleAddWayToBuildIt() {
+    val user = getUser()
+    val params = receiveParameters()
+    val posted = parseDesignForm(params, user.minecraftUsername, keepEmptyWays = true)
+    val (data, owner) = posted.withAnotherWayToBuildIt()
+    val modes = data.productionModes.orEmpty()
+    val files = parseDesignFormFiles(params).renumberedFor(data, baseListOwner = owner)
+    val form = DesignForm(ideaId = null, data = data, files = files, wayMaterials = wayMaterialsOf(data))
+    val itemNames = formItemNames(data)
+    // Partials only, so the button's own target is left alone: the ways, Materials, and the files
+    // with the indices their ways have now.
+    respondHtml(
+        createHTML().hxPartial("#$DESIGN_PRODUCTIONS_ID", swap = "outerHTML") {
+            draftProductionFields(data, itemNames, openWay = modes.lastIndex, baseListHandedOver = owner != null)
+        } +
+            createHTML().hxPartial("#$DESIGN_MATERIALS_ID", swap = "outerHTML") { designMaterialsField(form, itemNames) } +
+            createHTML().hxPartial("#$DESIGN_FILES_LIST_ID") { files.forEach { designFileItem(it, it.variantIndex) } } +
+            createHTML().hxPartial("#$DESIGN_SAVE_HINTS_ID", swap = "outerHTML") {
+                saveHints(data, parseSourceUrl(params), user.minecraftUsername, itemNames)
+            }
     )
 }
 

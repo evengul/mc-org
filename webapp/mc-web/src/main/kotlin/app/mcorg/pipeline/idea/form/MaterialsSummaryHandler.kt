@@ -10,6 +10,7 @@ import app.mcorg.presentation.templated.idea.createwizard.MaterialsSummary
 import app.mcorg.presentation.templated.idea.createwizard.materialsSummaryHtml
 import app.mcorg.presentation.templated.idea.materialCountLine
 import app.mcorg.presentation.templated.idea.mostLine
+import app.mcorg.pipeline.idea.schematics.parseDesignFormFiles
 import app.mcorg.presentation.utils.respondHtml
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.request.receiveParameters
@@ -20,15 +21,20 @@ import io.ktor.server.request.receiveParameters
  * the form rides along and is ignored.
  */
 suspend fun ApplicationCall.handleGetMaterialsSummary() {
-    val scope = MaterialListScope(null)
+    // `?mode=` names a way to build it's list (MCO-804), as the upload's does; digits only, since it
+    // ends up in the response's ids.
+    val scope = MaterialListScope(request.queryParameters["mode"]?.takeIf { it.isNotBlank() && it.length < 4 && it.all(Char::isDigit) })
+    val params = receiveParameters()
     val rows = LinkedHashMap<String, Int>()
-    receiveParameters().entries().forEach { (name, values) ->
+    params.entries().forEach { (name, values) ->
         val itemId = scope.itemIdOf(name) ?: return@forEach
         values.mapNotNull { it.trim().toIntOrNull()?.takeIf { qty -> qty > 0 } }.forEach { qty ->
             rows[itemId] = (rows[itemId] ?: 0) + qty
         }
     }
-    respondHtml(materialsSummaryHtml(materialsSummaryOf(rows)))
+    // The files dropped on this list, for the "From" line: each says which list in its own fields.
+    val fileNames = parseDesignFormFiles(params).filter { it.variantIndex == scope.modeIndex }.map { it.name }
+    respondHtml(materialsSummaryHtml(scope, materialsSummaryOf(rows), fileNames))
 }
 
 /**

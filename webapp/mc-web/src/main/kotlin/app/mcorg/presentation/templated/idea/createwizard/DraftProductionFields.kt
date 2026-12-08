@@ -64,7 +64,14 @@ private const val MODE_INDEX_TOKEN = "__MODE_INDEX__"
  * names show up at all — including on the first block, which has to be nameable once there is
  * something to distinguish it from.
  */
-fun FlowContent.draftProductionFields(data: DesignFormData, itemNames: Map<String, String>) {
+fun FlowContent.draftProductionFields(
+    data: DesignFormData,
+    itemNames: Map<String, String>,
+    /** The way to show open, by its index: the one "It can be built another way" just added. */
+    openWay: Int? = null,
+    /** Whether the list in Materials just became the first way's (board WA4), said on [openWay]. */
+    baseListHandedOver: Boolean = false,
+) {
     val modes = data.productionModes.orEmpty().ifEmpty { listOf(DesignFormProductionMode()) }
     val versionRange = data.versionRange ?: MinecraftVersionRange.Unbounded
 
@@ -72,7 +79,7 @@ fun FlowContent.draftProductionFields(data: DesignFormData, itemNames: Map<Strin
     val hasRates = modes.any { it.rates.isNotEmpty() }
 
     div("design-makes-fields") {
-        id = "draft-productions"
+        id = DESIGN_PRODUCTIONS_ID
         attributes["data-mode-count"] = modes.size.toString()
 
 
@@ -103,8 +110,7 @@ fun FlowContent.draftProductionFields(data: DesignFormData, itemNames: Map<Strin
         // keeps the order the ways were added in, because their fields, search and upload hang off
         // it. `[position]` carries the order shown, and it is what is saved.
         val lone = modes.size == 1
-        val indexed = modes.withIndex().toList()
-        val shown = WAY_KINDS.flatMap { kind -> indexed.filter { it.value.kind == kind } }
+        val shown = waysInOrder(modes)
         div("production-ways-groups") {
             id = "production-modes"
             if (lone) classes = classes + "production-ways-groups--alone"
@@ -119,6 +125,9 @@ fun FlowContent.draftProductionFields(data: DesignFormData, itemNames: Map<Strin
                                 showName = !lone,
                                 position = shown.indexOfFirst { it.index == index },
                                 versionRange = versionRange, itemNames = itemNames,
+                                open = lone || index == openWay,
+                                namingHint = baseListHandedOver && index == openWay,
+                                openOnArrival = index == openWay,
                             )
                         }
                     }
@@ -134,10 +143,9 @@ fun FlowContent.draftProductionFields(data: DesignFormData, itemNames: Map<Strin
         // Raw <template> because kotlinx.html only offers `template` on PhrasingContent, and this
         // sits in flow content. The rendered fragment carries its own wrapping <div>, which is why
         // the script picks the block out by class rather than taking firstElementChild.
-        // One template per kind, both server-rendered, because they differ by more than a flag: the
-        // build-time block carries a whole materials upload whose hx-* attributes have to be the
-        // real ones. Building either in JS would mean maintaining the markup twice.
-        IdeaModeKind.entries.forEach { kind ->
+        // A way to run it only: a way to build it is added by the server (MCO-804), because its
+        // list has a row in Materials, and the first one takes the list already there (board WA4).
+        IdeaModeKind.RUNTIME.let { kind ->
             unsafe {
                 raw(
                     "<template id=\"production-mode-template-${kind.name}\">" +
@@ -176,17 +184,32 @@ fun FlowContent.draftProductionFields(data: DesignFormData, itemNames: Map<Strin
                 ghostButton {
                     type = ButtonType.button
                     id = "add-build-time-mode"
-                    attributes["onclick"] = "addProductionMode('BUILD_TIME')"
+                    // The form comes back with the way added, and Materials with a row for it
+                    // (MCO-804): the first time, the list already dropped becomes the first way's.
+                    hxPost(ADD_WAY_TO_BUILD_IT_URL)
+                    hxInclude("closest form")
+                    // The answer is partials: these ways, Materials and the files.
+                    hxSwap("none")
                     +"It can be built another way"
                 }
-                p("form-help-text") { +"Other materials, like 4 modules or one. Each way gets its own .litematic." }
+                p("form-help-text") { +"Other materials, like 4 modules or one. Its .litematic goes in Materials." }
             }
         }
-
-        script {
-            unsafe { raw(productionScript()) }
-        }
+        // productionScript() is the form's, not this block's: the block is swapped in again when a
+        // way to build it is added, and its listeners would be added twice.
     }
+}
+
+const val DESIGN_PRODUCTIONS_ID = "draft-productions"
+const val ADD_WAY_TO_BUILD_IT_URL = "/designs/create/ways"
+
+/**
+ * The ways in the order they are shown and saved: ways to run it first, then ways to build it, each
+ * in the author's order. The index is each way's place in [modes], which its fields hang off.
+ */
+internal fun waysInOrder(modes: List<DesignFormProductionMode>): List<IndexedValue<DesignFormProductionMode>> {
+    val indexed = modes.withIndex().toList()
+    return WAY_KINDS.flatMap { kind -> indexed.filter { it.value.kind == kind } }
 }
 
 /**
@@ -206,6 +229,10 @@ private fun FlowContent.productionModeBlock(
     /** Catalog names for the draft's ids — see [draftItemRequirementFields] (MCO-445). */
     itemNames: Map<String, String>,
     open: Boolean = !showName,
+    /** "Name the first way too": the list in Materials just became the first way's (board WA4). */
+    namingHint: Boolean = false,
+    /** The way just added by the server, to open once it is in the page. */
+    openOnArrival: Boolean = false,
 ) {
     val isBuildTime = mode.kind == IdeaModeKind.BUILD_TIME
     details("production-mode") {
@@ -213,6 +240,9 @@ private fun FlowContent.productionModeBlock(
         attributes["data-mode-index"] = index
         if (!showName) classes = classes + "production-mode--alone"
         if (open) attributes["open"] = ""
+        // Opened again once it is in the page (design-ways.js): swapped in while the old rows are
+        // still there, it joins a name group with an open member and the browser closes it.
+        if (openOnArrival) attributes["data-way-open"] = ""
 
         // The comparison, recomputed from the fields below on change (design-ways.js). No badge and
         // no side bar for its kind (MCO-659): the heading above the rows says it in words.
@@ -249,6 +279,7 @@ private fun FlowContent.productionModeBlock(
                         placeholder = mode.kind.namePlaceholder()
                     }
                 }
+                if (namingHint) p("form-help-text") { +"Name the first way too. The list you dropped is its list now." }
             } else {
                 // Carries the existing name rather than blanking it. A mode can be named and then
                 // become the only one — delete the rates from "Slowed" and "Max speed" is alone — and
@@ -292,56 +323,8 @@ private fun FlowContent.productionModeBlock(
 
             productionUses(index, mode, versionRange, itemNames)
 
-            // A build-time variant costs different materials from its siblings, which is the whole
-            // reason it is a separate mode (MCO-463). Its list comes from its own `.litematic` — the
-            // 4-module farm is its own download — so the upload is per block rather than one batch at
-            // submit: each request stays inside ReceiveSchematicStep's whole-upload file and byte
-            // budget instead of multiplying it by the number of variants, and one unparseable file
-            // costs that variant rather than the whole design.
-            if (isBuildTime) {
-                div("production-mode__materials") {
-                    p("form-help-text") { +"What building it this way costs — drop this variant's .litematic:" }
-                    input(type = InputType.file, classes = "form-control") {
-                        // Named, and named the same as the base list's input. A control with no `name`
-                        // is not submitted at all, so HTMX posted an empty multipart and the endpoint
-                        // answered 422 — caught in a browser, invisible to a render test asserting the
-                        // hx-post URL. Sharing the name is safe because the endpoint reads only the
-                        // list its `?mode=` names, whatever else the request carries.
-                        name = "litematicFile"
-                        accept = ".litematic"
-                        // Several, for the same reason the base list takes several: a design that
-                        // spans dimensions is more than one file (MCO-414), and every one of them is
-                        // part of what *this* variant costs.
-                        multiple = true
-                        hxPost(MaterialListScope(index).uploadUrl)
-                        hxInclude("#mode-materials-$index")
-                        // Emptied once sent: an unchanged selection fires no change event, so after a Cancel the
-                        // same files could not be picked again, and the bytes would ride along with every later post.
-                        attributes["hx-on::after:request"] = "this.value = ''"
-                        hxTarget("#mode-materials-$index")
-                        hxSwap("outerHTML")
-                        hxTrigger("change")
-                        attributes["hx-encoding"] = "multipart/form-data"
-                    }
-                    // Its own slot: an upload's message goes to the nearest slot above the input
-                    // (form-errors.js), which would otherwise be the base list's.
-                    fieldError("litematicFile")
-                    litematicReviewSlot(MaterialListScope(index))
-
-                    // Collapsed by default, and it has to be: four variants of a large farm is four
-                    // three-hundred-row lists, and the comparison worth seeing — 400 cobblestone
-                    // against 1,600 — is in the summary rather than the rows.
-                    details("production-mode__materials-disclosure") {
-                        summary {
-                            span("production-mode__materials-count") {
-                                id = "mode-materials-summary-$index"
-                                +materialsSummary(mode.requirements)
-                            }
-                        }
-                        draftMaterialList(MaterialListScope(index), mode.requirements, itemNames)
-                    }
-                }
-            }
+            // A way to build it keeps its list, its files and its uploads in Materials, one row per
+            // way (MCO-804, board WA3); here it says only what it makes and uses.
 
             // The way's last line (board WA2). Move up is the only way to change the order, and the
             // first way in its list has none (CSS). Remove is offered on a way once there are two, and
@@ -564,29 +547,13 @@ internal fun whatItMakesAlso(modes: List<DesignFormProductionMode>): List<String
 }
 
 /**
- * The one line an author reads to tell two variants apart without expanding either.
- *
- * Deliberately leads with the total rather than the item count: "1,600 cobblestone" next to
- * "400 cobblestone" is the check that catches the likely mistake here, which is dropping the same
- * file into two variants when four downloads have near-identical names.
- */
-private fun materialsSummary(requirements: Map<String, Int>): String {
-    if (requirements.isEmpty()) return "No materials yet"
-    val largest = requirements.maxByOrNull { it.value }!!
-    val name = largest.key.substringAfter(':').replace('_', ' ')
-    val rest = requirements.size - 1
-    val total = "%,d".format(Locale.ROOT, largest.value)
-    return if (rest == 0) "$total $name" else "$total $name, and $rest more"
-}
-
-/**
  * Adding a rate row and adding a mode, client-side.
  *
  * The item comes from a real catalog search now (MCO-417), one combo per mode, so an id that is not
  * an item cannot be entered rather than being caught at publish. `ValidateIdeaProductionsStep`
  * still checks ids server-side — drafts saved before this could carry anything.
  */
-private fun productionScript() = """
+internal fun productionScript() = """
     /**
      * Makes the picked item's row in its mode and puts the cursor in its rate (MCO-442). [uses] adds
      * to what the mode uses rather than what it makes (MCO-452): same row, another field.
@@ -673,56 +640,6 @@ private fun productionScript() = """
     });
 
     /**
-     * Recomputes a build-time variant's one-line summary from the rows currently in its list.
-     *
-     * Runs after an upload swaps rows in and after a Remove, because the summary is the only part
-     * of a collapsed list anyone reads — a stale one would say 400 cobblestone next to a list
-     * holding 1,600, which is exactly the comparison it exists to support.
-     */
-    function refreshModeMaterials(index) {
-        var list = document.getElementById('mode-materials-' + index);
-        var summary = document.getElementById('mode-materials-summary-' + index);
-        if (!list || !summary) return;
-
-        var rows = list.querySelectorAll('input[type=hidden][name^="modeRequirements["]');
-        if (rows.length === 0) { summary.textContent = 'No materials yet'; return; }
-
-        var largestName = '';
-        var largest = -1;
-        rows.forEach(function (input) {
-            var qty = parseInt(input.value, 10);
-            if (isNaN(qty) || qty <= largest) return;
-            largest = qty;
-            var match = input.name.match(/\[([^\]]+)\]$/);
-            largestName = match ? match[1].split(':').pop().replace(/_/g, ' ') : '';
-        });
-        if (largest < 0) { summary.textContent = 'No materials yet'; return; }
-
-        var total = largest.toLocaleString('en-US');
-        var rest = rows.length - 1;
-        summary.textContent = rest === 0
-            ? total + ' ' + largestName
-            : total + ' ' + largestName + ', and ' + rest + ' more';
-    }
-
-    // An upload swaps rows into one variant's list; htmx tells us which. htmx 4 fires after:settle
-    // on the swap target (after:swap goes to the element that sent the request).
-    document.body.addEventListener('htmx:after:settle', function (event) {
-        var id = event.target && event.target.id;
-        if (id && id.indexOf('mode-materials-') === 0) {
-            refreshModeMaterials(id.substring('mode-materials-'.length));
-        }
-    });
-
-    document.addEventListener('click', function (event) {
-        if (!event.target || event.target.tagName !== 'BUTTON') return;
-        var block = event.target.closest('.production-mode');
-        if (!block) return;
-        // After the row is actually gone, not before.
-        setTimeout(function () { refreshModeMaterials(block.dataset.modeIndex); }, 0);
-    });
-
-    /**
      * Takes a way out, with its outputs and materials. The last one left loses its Remove: a design
      * with one way has no ways to speak of, which is how the server draws it too.
      */
@@ -773,8 +690,7 @@ private fun productionScript() = """
         });
 
         // Cloned from the server-rendered template so the new mode's search combo is identical to
-        // the existing ones — including the hx-vals carrying this draft's version range. One
-        // template per kind: the build-time one brings its own materials upload.
+        // the existing ones — including the hx-vals carrying this draft's version range.
         var template = document.getElementById('production-mode-template-' + (kind || 'RUNTIME'));
         if (!template) return;
         var markup = template.innerHTML.split('$MODE_INDEX_TOKEN').join(index);

@@ -196,6 +196,93 @@
     color: var(--text-muted);
 }
 
+/* --- Materials by way (MCO-804, board WA3): one ruled row per way to build it --- */
+
+.matways {
+    display: flex;
+    flex-direction: column;
+}
+
+.matway {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding: var(--space-3) 0;
+    border-top: 1px solid var(--border);
+}
+
+.matways > .matway:last-child {
+    border-bottom: 1px solid var(--border);
+}
+
+.matway__name {
+    font-family: var(--font-ui);
+    font-size: var(--text-sm);
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+.matway__name--unset {
+    font-weight: 500;
+    color: var(--text-muted);
+}
+
+/* An empty slot (a message, a review, a list with no rows yet) takes no room until it holds
+   something. */
+.matway > div:empty,
+.matway > .form-error:empty,
+.matway > .wizard-item-list:not(:has(li)) {
+    display: none;
+}
+
+/* At phone width the count and Show materials share a line only while they fit. */
+.matway .materials-summary__head {
+    flex-wrap: wrap;
+}
+
+.matway .materials-summary__count {
+    white-space: nowrap;
+}
+
+/* The row is ruled already; its summary is not set off again. */
+.matway .materials-summary {
+    padding-top: 0;
+    border-top: 0;
+}
+
+.material-drop--way {
+    padding: var(--space-3);
+    gap: var(--space-2);
+}
+
+/* As for the one list: once a way's list has rows its zone shrinks to its button, and the list
+   folds behind Show materials. */
+.matway:has(.wizard-item-list li) .material-drop {
+    align-items: flex-start;
+    padding: 0;
+    border: 0;
+    background: none;
+}
+
+.matway:has(.wizard-item-list li) .material-drop__title,
+.matway:has(.wizard-item-list li) .material-drop__choose {
+    display: none;
+}
+
+.matway:has(.wizard-item-list li) .material-drop__again {
+    display: inline-flex;
+}
+
+.matway:has(.wizard-item-list li) .material-actions {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+}
+
+.matway:has(.wizard-item-list li):not(.matway--open) .wizard-item-list {
+    display: none;
+}
+
 /* --- Disclosures: set off by rules, not boxed (board F1) --- */
 
 .idea-form__section {
@@ -1030,29 +1117,8 @@
     display: none;
 }
 
-/* MCO-463 — a build-time variant's own list, inside its row. Its kind is the heading above the
-   rows, not a side bar (MCO-803, MCO-659). */
-.production-mode__materials {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-1);
-}
-
-.production-mode__materials-disclosure > summary {
-    cursor: pointer;
-    font-family: var(--font-ui);
-    font-size: var(--text-sm);
-    color: var(--text-muted);
-    padding: var(--space-1) 0;
-}
-
-/* The comparison line, so it reads as data rather than as chrome. */
-.production-mode__materials-count {
-    color: var(--text-primary);
-}
-
-/* Four variants of a large farm is four 300-row lists; bound each one rather than letting the
-   form run to several screens per variant. */
+/* MCO-463 — a way to build it's own list, in its Materials row (MCO-804). Four variants of a large
+   farm is four 300-row lists; bound each one rather than letting the form run to several screens. */
 .production-mode__materials-list {
     max-height: 18rem;
     overflow-y: auto;
