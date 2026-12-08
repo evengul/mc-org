@@ -365,8 +365,8 @@ object RoadmapToBuild {
      * a group heading would cut it away from its parent.
      *
      * Ordered as 5A draws it: the farms feeding the most goals first, then one group per
-     * goal in panel order, then farms that feed only other farms. [emptyFinals] are the
-     * drawn goals no farm feeds alone — stated, not omitted, as the supply column does.
+     * goal in panel order, then farms that feed only other farms. A goal no farm feeds alone has
+     * no group: the graph's rail beside that panel already says so.
      */
     fun groupsOf(toBuild: ToBuild, drawn: List<RoadmapNode>): Grouped? {
         if (toBuild.rows.isEmpty() || toBuild.ordered.isNotEmpty()) return null
@@ -381,16 +381,14 @@ object RoadmapToBuild {
                     .thenBy { group -> group.supplies.firstOrNull()?.let { panelOrder.indexOf(it) }?.takeIf { it >= 0 } ?: Int.MAX_VALUE }
                     .thenBy { it.supplies.joinToString() }
             )
-        val alone = groups.filter { it.supplies.size == 1 }.mapTo(mutableSetOf()) { it.supplies.single() }
         return Grouped(
             // "planned", "building", "paused" — the label without its glyph, for "ALL PLANNED".
             stateWord = toBuild.rows.first().label.substringAfter(' '),
             groups = groups,
-            emptyFinals = panelOrder.filter { it !in alone },
         )
     }
 
-    data class Grouped(val stateWord: String, val groups: List<Group>, val emptyFinals: List<String>)
+    data class Grouped(val stateWord: String, val groups: List<Group>)
 
     // ---- copy -----------------------------------------------------------------------------
 

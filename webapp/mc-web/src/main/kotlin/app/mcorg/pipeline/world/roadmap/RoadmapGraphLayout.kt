@@ -127,7 +127,6 @@ object RoadmapGraphLayout {
     private const val SUB_LINE_HEIGHT = 18
 
     /** Breathing room after a run that drew nothing, so two "· none" headers do not stack. */
-    private const val EMPTY_GROUP_GAP = 10
 
     /**
      * The intake rail sits just left of the panel, and every rope lands on it — see [IntakeRail].
@@ -197,7 +196,8 @@ object RoadmapGraphLayout {
 
     enum class NodeKind { SEQUENCE, START, SUPPLY, BUNDLE, HAND, TERMINAL, UPCOMING }
 
-    data class SubLine(val text: String, val tone: Tone = Tone.MUTED)
+    /** [amount], when set, is drawn before [text] in a fixed column so it is never truncated. */
+    data class SubLine(val text: String, val tone: Tone = Tone.MUTED, val amount: String? = null)
 
     data class GraphNode(
         val key: String,
@@ -368,8 +368,6 @@ object RoadmapGraphLayout {
             )
             y += GROUP_HEADER_OFFSET + GROUP_GAP
 
-            if (group.producers.isEmpty()) y += EMPTY_GROUP_GAP
-
             val (drawnProducers, bundle) = splitProducers(group.producers, TOP_PER_GROUP)
             drawnProducers.forEach { producer ->
                 val lines = producerSubLines(producer, group.terminalId, drawnTerminals, stacks)
@@ -428,7 +426,7 @@ object RoadmapGraphLayout {
                 // fact, and the node has room for one amber line, not two.
                 val upcomingShare = upcomingShareOf(hand)
                 when {
-                    upcomingShare != null -> add(SubLine("$upcomingShare% of it will come from upcoming farms", Tone.AMBER))
+                    upcomingShare != null -> add(SubLine(upcomingShareText(upcomingShare), Tone.AMBER))
                     hand.concentration != null -> add(SubLine(hand.concentration, Tone.AMBER))
                 }
                 addAll(splitSubLines(hand.itemsByTerminal, drawnTerminals))
@@ -690,9 +688,9 @@ object RoadmapGraphLayout {
      * Splits [producers] into one run per drawn goal plus a run for the farms feeding
      * several, in panel order.
      *
-     * An empty run is kept rather than dropped: "FEEDS COPPER LIBRARY ONLY · NONE" is a fact about
-     * the world — everything reaching that panel is shared with another — and a silently missing
-     * group reads as a farm the page forgot.
+     * A panel no farm feeds alone gets no run. The fact is already on the panel's rail ("No farm
+     * feeds it", or a supplier count with every rope coming from the shared run), so an empty
+     * "Feeds X only · none" header cost a row of the column to repeat it.
      */
     internal fun groupByDestination(producers: List<Producer>, drawn: List<RoadmapNode>): List<ColumnGroup> {
         val drawnIds = drawn.map { it.projectId }
@@ -717,17 +715,13 @@ object RoadmapGraphLayout {
         // there to give.
         return buildList {
             drawn.forEach { terminal ->
-                val group = single[terminal.projectId].orEmpty()
+                val group = single[terminal.projectId] ?: return@forEach
                 add(
                     ColumnGroup(
                         terminalId = terminal.projectId,
                         header = "Feeds ${terminal.projectName} only",
-                        note = if (group.isEmpty()) {
-                            "none"
-                        } else {
-                            "${group.size} ${if (group.size == 1) "farm" else "farms"} · " +
-                                "${format(group.sumOf { it.items })} items"
-                        },
+                        note = "${group.size} ${if (group.size == 1) "farm" else "farms"} · " +
+                            "${format(group.sumOf { it.items })} items",
                         producers = group,
                     )
                 )
@@ -909,11 +903,15 @@ object RoadmapGraphLayout {
             .ifEmpty { listOf(SubLine(producerSummary(producer, stacks))) }
     }
 
-    /** "17,760 to Copper Library", one line per goal the node feeds, in panel order. */
+    /**
+     * "17,760  Copper Library", one line per goal the node feeds, in panel order. Number first: the
+     * node is a fixed width and the line truncates at its end, so the name, not the count, is what
+     * a long goal name costs. The rope to the panel already says "to".
+     */
     private fun splitSubLines(split: Map<Int, Long>, drawn: List<RoadmapNode>): List<SubLine> =
         drawn.mapNotNull { terminal ->
             split[terminal.projectId]?.takeIf { it > 0 }
-                ?.let { SubLine("${format(it)} to ${terminal.projectName}") }
+                ?.let { SubLine(terminal.projectName, amount = format(it)) }
         }
 
     /**
@@ -922,6 +920,16 @@ object RoadmapGraphLayout {
      */
     internal fun quantityText(count: Long, itemName: String, stacks: StackSizes): String =
         Quantity(count, stacks.of(itemName)).rounded().toText()
+
+    /**
+     * A PRODUCING cell's numbers, each with its own word: "1,234 items · 3 lines". The bare
+     * "1,234 · 3" needed the section note to say which number was which.
+     */
+    internal fun producingMeta(items: Long, lines: Int): String =
+        "${format(items)} items · $lines ${if (lines == 1) "line" else "lines"}"
+
+    /** "17% from upcoming farms": short enough for the by-hand node's fixed width. */
+    internal fun upcomingShareText(share: Long): String = "$share% from upcoming farms"
 
     /** The share of the hand list the farms still to build would take, or null when it rounds to nothing. */
     internal fun upcomingShareOf(hand: HandGathered): Long? {
