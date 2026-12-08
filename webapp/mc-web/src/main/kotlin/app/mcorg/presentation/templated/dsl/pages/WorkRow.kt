@@ -19,6 +19,7 @@ import app.mcorg.engine.plan.Activity
 import app.mcorg.pipeline.resources.FeedsLabel
 import app.mcorg.engine.plan.SupplySource
 import kotlinx.html.BUTTON
+import app.mcorg.presentation.hxSwap
 import kotlinx.html.DIV
 import kotlinx.html.stream.createHTML
 import kotlinx.html.ButtonType
@@ -546,6 +547,26 @@ internal fun splitKind(name: String): Pair<String, String> {
     return name.substring(0, open) to name.substring(open + 1)
 }
 
+/**
+ * The box chips sit in. Every [smallJobChip] goes in one, because the chip's swap lives here.
+ *
+ * A chip replaces itself, and a 554-material plan draws 579 of them, so each saying
+ * `hx-target="#<its own id>" hx-swap="outerHTML"` was 44 KB of the page (MCO-655). The chip
+ * now names no target, which in htmx is the element that sent the request, and this box carries
+ * `hx-swap` once for every chip inside it, nested boxes included.
+ *
+ * Measured in htmx 4 with `implicitInheritance`, and the reason this box carries no `hx-target`:
+ * an `hx-target` on any ancestor is inherited by every chip below it, and an inherited
+ * `hx-target="this"` names that ancestor rather than the chip. Either way one tick would replace
+ * the whole box. `SmallJobChipTargetTest` walks a whole page for such an ancestor.
+ */
+internal fun FlowContent.smallJobChips(classes: String = "small-jobs__chips", block: DIV.() -> Unit) {
+    div(classes) {
+        hxSwap("outerHTML")
+        block()
+    }
+}
+
 /** One chip: tick, name, what is left. Ticking logs the remainder, which is what done means. */
 internal fun FlowContent.smallJobChip(worldId: Int, projectId: Int, state: WorkRowState) {
     button(classes = chipClasses(state)) { chipBody(worldId, projectId, state) }
@@ -577,8 +598,7 @@ private fun BUTTON.chipBody(worldId: Int, projectId: Int, state: WorkRowState) {
             attributes["hx-patch"] = "/worlds/$worldId/projects/$projectId/plan/progress"
             attributes["hx-vals"] =
                 """{"itemId": "${state.activity.item.id}", "amount": ${if (state.done) -state.need else state.remaining}, "required": ${state.need}, "chip": true}"""
-            attributes["hx-target"] = "#${state.rowId}"
-            attributes["hx-swap"] = "outerHTML"
+            // No hx-target or hx-swap: the chip replaces itself, as its box says (smallJobChips).
         }
 
         span("small-job__tick") { if (state.done) +"✓" }

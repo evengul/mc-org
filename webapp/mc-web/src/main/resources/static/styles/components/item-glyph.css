@@ -10,6 +10,13 @@
     vertical-align: -0.125em;
     color: var(--text-primary);
     flex: none;
+    /* The paint every drawing shares. A glyph is a <use> of a sprite symbol, whose content
+       inherits these, so a symbol carries only its geometry and its exceptions (MCO-655). */
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 3;
+    stroke-linecap: round;
+    stroke-linejoin: round;
 }
 
 /* No rule covers this id — deliberately conspicuous so a gap is reported, not absorbed. */

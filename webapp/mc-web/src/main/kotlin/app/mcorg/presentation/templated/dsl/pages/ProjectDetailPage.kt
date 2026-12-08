@@ -902,14 +902,14 @@ private fun FlowContent.smallJobsStrip(worldId: Int, projectId: Int, jobs: List<
         // "Tick off as you go" is an instruction a tracked project's chips cannot follow.
         val followed = jobs.firstOrNull()?.followed != null
         span("small-jobs__label") { +(if (followed) "Small jobs · counted from chests" else "Small jobs · tick off as you go") }
-        div("small-jobs__chips") {
+        smallJobChips {
             shown.forEach { smallJobChip(worldId, projectId, it) }
             if (hidden > 0) {
                 details("small-jobs__rest") {
                     summary {
                         span(buttonClasses(ButtonVariant.GHOST, small = true)) { +"$hidden more" }
                     }
-                    div("small-jobs__chips") {
+                    smallJobChips {
                         jobs.drop(SMALL_JOB_CHIPS).forEach { smallJobChip(worldId, projectId, it) }
                     }
                 }

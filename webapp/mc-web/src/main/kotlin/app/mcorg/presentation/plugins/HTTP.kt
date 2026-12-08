@@ -3,6 +3,7 @@ package app.mcorg.presentation.plugins
 import app.mcorg.config.AppConfig
 import app.mcorg.domain.Production
 import app.mcorg.presentation.templated.dsl.AssetBundle
+import app.mcorg.item.ItemGlyphSprites
 import app.mcorg.presentation.templated.dsl.ScriptBundle
 import app.mcorg.presentation.templated.dsl.StylesheetBundle
 import io.ktor.http.*
@@ -152,6 +153,8 @@ fun Application.configureHTTP() {
                 when (outgoingContent.contentType?.withoutParameters()) {
                     ContentType.Text.CSS -> bundleCaching(StylesheetBundle, call.request.path(), unbundledMaxAge = ONE_DAY)
                     ContentType.Text.JavaScript -> bundleCaching(ScriptBundle, call.request.path(), unbundledMaxAge = 15 * 60)
+                    ContentType.Image.SVG -> glyphSpriteCaching(call.request.path())
+                        ?: staticFileCaching(call.request.path(), outgoingContent.contentType)
                     else -> staticFileCaching(call.request.path(), outgoingContent.contentType)
                 }
             }
@@ -197,9 +200,16 @@ internal fun staticFileCaching(path: String, contentType: ContentType?): Caching
  * by one keeps the max-age it always had; only the styleguide links those now.
  */
 private fun bundleCaching(bundle: AssetBundle, path: String, unbundledMaxAge: Int): CachingOptions =
-    when (bundle.versionOf(path)) {
-        null -> CachingOptions(CacheControl.MaxAge(maxAgeSeconds = unbundledMaxAge))
-        bundle.current().version ->
-            CachingOptions(CacheControl.MaxAge(maxAgeSeconds = ONE_YEAR, visibility = CacheControl.Visibility.Public))
+    versionedCaching(bundle.versionOf(path), bundle.current().version)
+        ?: CachingOptions(CacheControl.MaxAge(maxAgeSeconds = unbundledMaxAge))
+
+/** The glyph sprite, by the same rule. Null for any other SVG, which then gets [staticFileCaching]'s day. */
+private fun glyphSpriteCaching(path: String): CachingOptions? =
+    versionedCaching(ItemGlyphSprites.versionOf(path), ItemGlyphSprites.sprite.version)
+
+private fun versionedCaching(requested: String?, current: String): CachingOptions? =
+    when (requested) {
+        null -> null
+        current -> CachingOptions(CacheControl.MaxAge(maxAgeSeconds = ONE_YEAR, visibility = CacheControl.Visibility.Public))
         else -> CachingOptions(CacheControl.NoCache(null))
     }
