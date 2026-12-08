@@ -2,6 +2,7 @@ package app.mcorg.presentation.plugins
 
 import app.mcorg.pipeline.RequestCost
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.content.OutgoingContent
 import io.ktor.server.application.*
 import io.ktor.util.AttributeKey
 import kotlinx.coroutines.withContext
@@ -56,12 +57,20 @@ internal fun serverTimingValue(cost: RequestCost, now: Long = System.nanoTime())
  * (`inboundLogLine`).
  */
 val ServerTiming = createRouteScopedPlugin("ServerTiming") {
-    onCallRespond { call, _ ->
+    onCallRespond { call, body ->
         val cost = call.attributes.getOrNull(REQUEST_COST) ?: return@onCallRespond
-        if (!sendsServerTiming(call.response.status())) return@onCallRespond
+        if (!sendsServerTiming(statusOf(call, body))) return@onCallRespond
         call.response.headers.append("Server-Timing", serverTimingValue(cost))
     }
 }
+
+/**
+ * The status this response will go out with. `respondRedirect` and `respond(HttpStatusCode)` pass
+ * the status as the message and only set it on the response later in the send pipeline, so the
+ * response's own status is still empty when this hook runs.
+ */
+private fun statusOf(call: ApplicationCall, body: Any): HttpStatusCode? =
+    body as? HttpStatusCode ?: (body as? OutgoingContent)?.status ?: call.response.status()
 
 /** False for refusals and redirects, which a parent plugin may have sent before the route ran. */
 internal fun sendsServerTiming(status: HttpStatusCode?): Boolean =

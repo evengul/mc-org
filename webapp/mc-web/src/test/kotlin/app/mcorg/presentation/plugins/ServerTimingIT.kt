@@ -117,6 +117,16 @@ class ServerTimingIT : WithUser() {
         assertNull(response.headers["Server-Timing"])
     }
 
+    @Test
+    fun `the sign-in redirect for a signed-out caller carries no header`() = testApplication {
+        val client = setupRoutes()
+
+        val response = client.get("/worlds/$worldId/projects/$projectId")
+
+        assertEquals(HttpStatusCode.Found, response.status)
+        assertNull(response.headers["Server-Timing"])
+    }
+
     private data class Timing(val raw: String, val statements: Int, val derivations: Int)
 
     private fun timing(response: HttpResponse): Timing {
