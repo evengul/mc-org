@@ -7,8 +7,10 @@ CLI. Grants and behaviour measured 2026-12-08.
 
 ## Neon
 
-**Grant:** the whole account, **write mode**, destructive tools included. Project
-`sweet-dust-00910797`; `master` (`br-sweet-base-a241rhcz`) is its **default** branch.
+**Grant:** every project the account can reach, in **write mode**, destructive tools included.
+The account sees two organizations (Seam, `org-autumn-shadow-89948856`, and an unrelated one),
+so `list_projects` needs `org_id`. Always pass `project_id` `sweet-dust-00910797`.
+`master` (`br-sweet-base-a241rhcz`) is its **default** branch.
 
 **The trap:** the SQL tools (`run_sql`, `run_sql_transaction`, `explain_sql_statement`,
 `inspect_database`, `list_slow_queries`, `get_connection_string`) treat an omitted `branch_id`
