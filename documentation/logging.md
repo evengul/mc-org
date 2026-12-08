@@ -159,6 +159,37 @@ them before then: create the new token, `flyctl secrets set` it, and revoke the 
 When Axiom is unreachable or its MCP token has expired, `flyctl logs -a mcorg --no-tail` still
 reads the last lines from Fly directly.
 
+### The CPU quota series
+
+The shipper also copies three of Fly's metrics into the same dataset, once a minute, from Fly's
+Prometheus `federate` endpoint (MCO-654): `fly_instance_cpu_balance`, `fly_instance_cpu_baseline`
+and `fly_instance_cpu_throttle` for every machine in the `mcorg` app. Fly has no alerting on its
+own metrics and keeps them for about 15 days, so this is what makes throttling alertable and its
+history outlive that. Each sample is one event with `source` = `fly-metrics`, `metric`, `value`,
+`fly.app.name`, `fly.app.instance` and `fly.region`, and no `message`. Queries over log lines
+filter on `message`, so they never see them.
+
+```
+['mcorg']
+| where source == "fly-metrics" and metric == "fly_instance_cpu_balance"
+| summarize min(value) by bin(_time, 5m), ['fly.app.instance']
+```
+
+What the numbers mean, measured on 2026-12-08 against the arn and fra machines:
+
+- **`balance` is in units of 10 ms.** An idle `shared-cpu-1x` gains about 6 per second (its
+  6.25% baseline, less the 0.2–0.4% it uses) and tops out at 50,000, which is Fly's documented
+  500 s. A deploy restarts the machine at about 5,000 (50 s, not the 5 s Fly's docs say), and the
+  JVM's boot spends about 10 s of that. It takes about two hours to refill.
+- **`baseline` is the fraction of a core**: 0.0625 for a shared vCPU, 1.0 for `performance`
+  (the `ingest-scheduler` machine). A `performance` machine reports a balance of about 80,000
+  that means nothing, since it is never throttled.
+- **`throttle` is a counter of time spent throttled.** It resets when the machine restarts. In the
+  11 days Fly still held on 2026-12-08 it never left 0.
+- **`federate` returns each series' latest sample, however old.** A stopped machine keeps
+  reporting the sample it last had, with that sample's time, so the same event can arrive more
+  than once. Group by `_time` and instance when counting.
+
 ## Alerts
 
 Axiom monitors on the `mcorg` dataset are the only alerting Seam has. Fly's health check on
