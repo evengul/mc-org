@@ -20,12 +20,21 @@ import io.ktor.http.Url
 import io.ktor.http.setCookie
 import io.ktor.server.routing.route
 import io.ktor.server.testing.testApplication
+import app.mcorg.config.Database
+import app.mcorg.config.DatabaseConnectionProvider
+import app.mcorg.pipeline.auth.SignInDatabaseWarmUp
+import kotlinx.coroutines.Dispatchers
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.extension.ExtendWith
 import java.net.URLEncoder
+import java.sql.Connection
+import java.sql.DriverManager
+import java.sql.SQLTransientConnectionException
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
@@ -52,6 +61,37 @@ class MicrosoftSignInIT {
         AppConfig.xboxAuthBaseUrl = wiremock.httpBaseUrl
         AppConfig.xstsAuthBaseUrl = wiremock.httpBaseUrl
         AppConfig.minecraftBaseUrl = wiremock.httpBaseUrl
+
+        // The warm-up runs before the callback continues, so a connection count read after the
+        // response is not a race (MCO-771).
+        SignInDatabaseWarmUp.dispatcher = Dispatchers.Unconfined
+    }
+
+    @AfterEach
+    fun restore() {
+        SignInDatabaseWarmUp.dispatcher = Dispatchers.IO
+        DatabaseTestExtension.installProvider()
+    }
+
+    /** Connections opened since [countConnections]; [failFirst] makes the first one throw. */
+    private val connectionsOpened = AtomicInteger()
+
+    private fun countConnections(failFirst: Boolean = false) {
+        connectionsOpened.set(0)
+        Database.setProvider(object : DatabaseConnectionProvider {
+            override fun getConnection(): Connection {
+                if (connectionsOpened.incrementAndGet() == 1 && failFirst) {
+                    throw SQLTransientConnectionException("Pool - Connection is not available")
+                }
+                return DriverManager.getConnection(
+                    DatabaseTestExtension.getJdbcUrl(),
+                    DatabaseTestExtension.getUsername(),
+                    DatabaseTestExtension.getPassword(),
+                )
+            }
+
+            override fun close() = Unit
+        })
     }
 
     @Test
@@ -138,6 +178,7 @@ class MicrosoftSignInIT {
         routing { route("/auth") { authRouter() } }
 
         stubMicrosoftTokenEndpoint()
+        countConnections()
 
         // The login-CSRF shape: the attacker sends the victim a callback URL carrying the
         // attacker's own authorization code. They cannot set a cookie on the victim's browser for
@@ -152,6 +193,8 @@ class MicrosoftSignInIT {
         )
         // Rejected *before* the exchange — the whole point, since the code is single-use.
         wireMock.verifyThat(0, WireMock.postRequestedFor(WireMock.urlEqualTo("/consumers/oauth2/v2.0/token")))
+        // Nor does it wake the database (MCO-771).
+        assertEquals(0, connectionsOpened.get(), "a forged callback must not open a connection")
     }
 
     @Test
@@ -161,6 +204,7 @@ class MicrosoftSignInIT {
         routing { route("/auth") { authRouter() } }
 
         stubMicrosoftTokenEndpoint()
+        countConnections()
 
         val response = client.get("/auth/oidc/microsoft-redirect?code=attacker-code&state=someone-elses-nonce:/") {
             withNonceCookie(this)
@@ -169,6 +213,49 @@ class MicrosoftSignInIT {
         assertEquals(HttpStatusCode.Found, response.status)
         assertEquals("/auth/sign-in?error=invalid_state", response.headers["Location"])
         wireMock.verifyThat(0, WireMock.postRequestedFor(WireMock.urlEqualTo("/consumers/oauth2/v2.0/token")))
+        assertEquals(0, connectionsOpened.get(), "a nonce-mismatched callback must not open a connection")
+    }
+
+    // --- MCO-771: the database wakes while the upstream chain runs -------------------------------
+
+    @Test
+    fun `a genuine callback opens a connection before the upstream chain, even when it then fails`() = testApplication {
+        // The positive control for the two zero counts above: Microsoft refuses the code, so the
+        // chain stops before any step reaches the database, and the one connection is the warm-up.
+        val client = createClient { followRedirects = false }
+        routing { route("/auth") { authRouter() } }
+        wireMock.register(WireMock.post("/consumers/oauth2/v2.0/token").willReturn(WireMock.aResponse().withStatus(400)))
+        countConnections()
+
+        val response = client.get("/auth/oidc/microsoft-redirect?code=code123&state=${state("/")}") {
+            withNonceCookie(this)
+        }
+
+        assertEquals(HttpStatusCode.Found, response.status)
+        assertNull(response.setCookie().find { it.name == AUTH_COOKIE })
+        assertEquals(1, connectionsOpened.get(), "the warm-up should have opened exactly one connection")
+    }
+
+    @Test
+    fun `a failed warm-up does not change the sign-in`() = testApplication {
+        val client = createClient { followRedirects = false }
+        routing { route("/auth") { authRouter() } }
+        stubMicrosoftTokenEndpoint()
+        stubXboxAuthEndpoint()
+        stubXstsAuthEndpoint()
+        stubMinecraftTokenEndpoint()
+        stubMinecraftProfileEndpoint()
+        // The first checkout is the warm-up's, since it runs before the chain does.
+        countConnections(failFirst = true)
+
+        val response = client.get("/auth/oidc/microsoft-redirect?code=code123&state=${state("/worlds/4")}") {
+            withNonceCookie(this)
+        }
+
+        assertEquals(HttpStatusCode.Found, response.status)
+        assertEquals("/worlds/4", response.headers["Location"])
+        assertNotNull(response.setCookie().find { it.name == AUTH_COOKIE && it.value.isNotEmpty() })
+        assertTrue(connectionsOpened.get() > 1, "the sign-in's own steps should have opened connections after the failed one")
     }
 
     @Test

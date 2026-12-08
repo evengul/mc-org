@@ -28,6 +28,13 @@ import io.ktor.client.request.forms.*
 import io.ktor.http.*
 import io.ktor.server.application.*
 import io.ktor.server.response.*
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineName
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 
@@ -56,6 +63,9 @@ suspend fun ApplicationCall.handleSignIn() {
         respondRedirect(SignInError.INVALID_STATE.url)
         return
     }
+
+    // Below the nonce check, so a forged callback cannot wake the database (MCO-771).
+    SignInDatabaseWarmUp.start()
 
     // Validated *after* decoding, which is the point: it is the decode that turns
     // `%2F%2Fevil.example` back into the scheme-relative `//evil.example` a browser would follow
@@ -99,6 +109,47 @@ suspend fun ApplicationCall.handleSignIn() {
         val token = CreateTokenStep.run(user)
         AddCookieStep(response.cookies, getHost() ?: "false").run(token)
         UpdateLastSignInStep.run(user.minecraftUsername)
+    }
+}
+
+/**
+ * Opens a database connection while the sign-in's upstream chain runs, instead of after it (MCO-771).
+ *
+ * The callback spends seconds on Microsoft, Xbox, XSTS and Minecraft before its first query. The
+ * production pool keeps no idle connection (`minimumIdle = 0`, MCO-164) and Neon suspends an idle
+ * compute, so after a quiet spell that first query also waited for Neon to wake. Checking out a
+ * connection when the callback starts overlaps the wake with the upstream calls; the connection
+ * goes back to the pool, where `CreateUserIfNotExistsStep` finds it.
+ *
+ * Only on the callback, after its nonce check: `/sign-in` is where every signed-out request lands,
+ * bots included, and a forged callback would otherwise wake the database for free.
+ *
+ * Fire-and-forget on its own scope, not the call's: when the database is down, Hikari waits up to
+ * `connectionTimeout` (30 s) for a connection, and the response must not wait with it. A failure
+ * is only logged; the real step meets the same error and reports it.
+ */
+internal object SignInDatabaseWarmUp {
+    private val logger: Logger = LoggerFactory.getLogger(SignInDatabaseWarmUp::class.java)
+    private val scope = CoroutineScope(SupervisorJob() + CoroutineName("seam-sign-in-db-warm-up"))
+    private const val WARM_UP_TIMEOUT_SECONDS = 10
+
+    /** Tests set [Dispatchers.Unconfined], so the checkout has happened when [start] returns. */
+    @Volatile
+    internal var dispatcher: CoroutineDispatcher = Dispatchers.IO
+
+    fun start() {
+        scope.launch(dispatcher) {
+            try {
+                // A round trip, not only the checkout: through Neon's pooler (PgBouncer, transaction
+                // mode) a client connection need not hold a server connection until it sends something.
+                Database.getConnection().use { it.isValid(WARM_UP_TIMEOUT_SECONDS) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // The class only: a driver's message can carry the host and user (documentation/logging.md).
+                logger.debug("Sign-in database warm-up failed: {}", e::class.java.simpleName)
+            }
+        }
     }
 }
 
