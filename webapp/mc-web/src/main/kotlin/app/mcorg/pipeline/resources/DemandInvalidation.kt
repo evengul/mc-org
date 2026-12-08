@@ -94,7 +94,8 @@ import org.slf4j.LoggerFactory
  * | World farm supply                            | [InvalidateDemandSuppliedByStep], above           |
  * | World version                                | `UpdateWorldVersionStep`, in the same statement    |
  * | Preferred wood species (two doors)           | `UpdatePreferredWoodSpeciesStep`, in the same statement |
- * | A project's targets, collected counts, plan overrides and links | Trigger `invalidate_project_demand` (V2_73_0) |
+ * | A project's targets, plan overrides and links | Trigger `invalidate_project_demand` (V2_73_0) |
+ * | A target's collected count                   | Trigger `invalidate_project_demand_for_target_progress` (V2_111_0, MCO-816): an intermediate's count is no input |
  * | Re-ingested game data for the same version   | Ingestion epoch read, hashed, stored and compared ([GetWorldDemandCoverageStep]) |
  * | The planner, cost model, or this derivation  | [DemandFingerprint.REVISION], stored and compared |
  *
@@ -121,6 +122,12 @@ import org.slf4j.LoggerFactory
  *
  * ### Accepted staleness
  *
+ * - **A count written while its item is being made a target.** The progress trigger (V2_111_0)
+ *   invalidates only for a target's count, and its check cannot see a `resource_gathering` row
+ *   another transaction has inserted but not committed. A derivation that read its inputs between
+ *   the two commits stores a plan missing that count until the project's next invalidation. It
+ *   takes a press on an intermediate line racing someone adding that item as a target; the mod's
+ *   sync cannot hit it, because it only writes counts for target rows it can see.
  * - **Renaming a farm or a linked project.** Both names are in the fingerprint (the supply label),
  *   so the project page re-derives, but the demand rows come out identical, so nothing here
  *   invalidates. A linked project's state does not matter at all: a link supplies its item

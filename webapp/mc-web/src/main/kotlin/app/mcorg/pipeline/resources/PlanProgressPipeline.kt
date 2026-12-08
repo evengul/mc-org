@@ -101,8 +101,14 @@ suspend fun ApplicationCall.handleUpdatePlanProgress() {
 
         // Re-derive the plan to compute project-wide totals for the OOB header.
         // Failure is non-fatal: null plan means we skip the OOB header update.
-        val plan: GatheringPlan? = when (val r = GenerateGatheringPlanStep.process(GatheringPlanInput(projectId, worldId))) {
-            is Result.Success -> r.value
+        // Its demand is stored after the response rather than before it (MCO-816): nothing below
+        // reads `project_demand`, and the write was a quarter of the press. DemandWriteBehind says
+        // why storing late is still correct.
+        val plan: GatheringPlan? = when (val r = GenerateGatheringPlanStep.derive(GatheringPlanInput(projectId, worldId))) {
+            is Result.Success -> {
+                r.value.write?.let(DemandWriteBehind::store)
+                r.value.plan
+            }
             is Result.Failure -> null
         }
 

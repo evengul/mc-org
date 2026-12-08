@@ -14,9 +14,10 @@ import java.util.Locale
 /**
  * The materialised per-project demand view (MCO-316) — writing it, and knowing when it is stale.
  *
- * Reading it is [GetWorldDemandStep]. The two halves are split because they run on different
- * pages: demand is *written* wherever a plan gets derived anyway (the project page), and *read*
- * by the roadmap, which must not derive a plan per project to draw a table.
+ * Its readers query it directly, each for the slice it needs (the roadmap's graph data and totals,
+ * farm supply edges, the mod's storage view). The two halves run on different pages: demand is
+ * *written* wherever a plan gets derived anyway (the project page), and *read* by the roadmap,
+ * which must not derive a plan per project to draw a table.
  */
 
 /** What a project's demand was derived from, hashed. Cheap to recompute; the planner is not. */
@@ -248,45 +249,6 @@ data class SaveProjectDemandStep(
             }
         }.process(rows)
     }
-}
-
-/**
- * Every project's stored demand for one world, for the roadmap.
- *
- * Projects whose demand has never been derived simply have no rows. That is visible rather than
- * wrong: the roadmap draws the edges it can prove, and opening the project derives and stores
- * the rest. See [GetWorldDemandCoverageStep] for what the screen can say about the gap.
- */
-data class GetWorldDemandStep(val worldId: Int) :
-    Step<Unit, AppFailure.DatabaseError, List<ProjectDemand>> {
-    override suspend fun process(input: Unit): Result<AppFailure.DatabaseError, List<ProjectDemand>> =
-        DatabaseSteps.query<Unit, List<ProjectDemand>>(
-            sql = SafeSQL.select(
-                """
-                SELECT d.project_id, d.item_id, d.item_name, d.quantity, d.activity_group, d.node_status
-                FROM project_demand d
-                JOIN projects p ON p.id = d.project_id
-                WHERE p.world_id = ?
-                """.trimIndent()
-            ),
-            parameterSetter = { statement, _ -> statement.setInt(1, worldId) },
-            resultMapper = { resultSet ->
-                buildList {
-                    while (resultSet.next()) {
-                        add(
-                            ProjectDemand(
-                                projectId = resultSet.getInt("project_id"),
-                                itemId = resultSet.getString("item_id"),
-                                itemName = resultSet.getString("item_name"),
-                                quantity = resultSet.getLong("quantity"),
-                                group = resultSet.getString("activity_group"),
-                                status = resultSet.getString("node_status"),
-                            )
-                        )
-                    }
-                }
-            },
-        ).process(Unit)
 }
 
 /**
