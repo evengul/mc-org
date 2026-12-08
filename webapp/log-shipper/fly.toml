@@ -13,7 +13,7 @@
 # No [http_service]: nothing connects to it, and without one the machine is never auto-stopped.
 # Deploy with --no-public-ips on first launch for the same reason.
 app = 'mcorg-log-shipper'
-primary_region = 'arn'
+primary_region = 'fra'
 
 [build]
   dockerfile = 'Dockerfile'
