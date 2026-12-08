@@ -123,6 +123,12 @@ val ApiReporterAuthPlugin = createRouteScopedPlugin("ApiReporterAuthPlugin") {
         // Reporter first: it is the common case, and it settles the world without a lookup.
         when (val reporter = LookupReporterTokenStep.process(hash)) {
             is Result.Success -> {
+                // A ban stops the tokens its user minted (MCO-791); a demotion does not (MCO-556).
+                // A demoted admin is still a trusted member of the world, a banned user is not. A
+                // token whose minter was deleted has nobody left to ban, and keeps working, as
+                // `V2_68_0` intends.
+                val minterId = reporter.value.minterId
+                if (minterId != null && call.refusedByBanGate(minterId)) return@onUnansweredCall
                 call.attributes.put(REPORTER_WORLD_ID_KEY, reporter.value.worldId)
                 call.attributes.put(REPORTER_TOKEN_ID_KEY, reporter.value.tokenId)
                 return@onUnansweredCall

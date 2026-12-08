@@ -24,8 +24,11 @@ import java.util.UUID
 
 // ── Reporter authentication ──────────────────────────────────────────────────
 
-/** A live reporter token resolved to the single world it speaks for. */
-data class ReporterAuth(val tokenId: Long, val worldId: Int)
+/**
+ * A live reporter token resolved to the single world it speaks for, and the user who minted it.
+ * [minterId] is null when that user has since been deleted (`created_by` is `ON DELETE SET NULL`).
+ */
+data class ReporterAuth(val tokenId: Long, val worldId: Int, val minterId: Int?)
 
 /**
  * Resolves a live reporter token by hash. Deliberately a different table from `api_token`, so this
@@ -36,13 +39,18 @@ object LookupReporterTokenStep : Step<String, AppFailure.DatabaseError, Reporter
         DatabaseSteps.query<String, ReporterAuth?>(
             sql = SafeSQL.select(
                 """
-                SELECT id, world_id
+                SELECT id, world_id, created_by
                 FROM reporter_token
                 WHERE token_hash = ? AND revoked_at IS NULL AND expires_at > CURRENT_TIMESTAMP
                 """.trimIndent()
             ),
             parameterSetter = { st, hash -> st.setString(1, hash) },
-            resultMapper = { if (it.next()) ReporterAuth(it.getLong("id"), it.getInt("world_id")) else null },
+            resultMapper = {
+                if (it.next()) {
+                    val minter = it.getInt("created_by").takeUnless { _ -> it.wasNull() }
+                    ReporterAuth(it.getLong("id"), it.getInt("world_id"), minter)
+                } else null
+            },
         ).process(input).flatMap {
             if (it == null) Result.failure(AppFailure.DatabaseError.NotFound) else Result.success(it)
         }

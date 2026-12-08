@@ -1,5 +1,6 @@
 package app.mcorg.api
 
+import app.mcorg.config.CacheManager
 import app.mcorg.config.Database
 import app.mcorg.domain.model.minecraft.MinecraftVersion
 import app.mcorg.domain.model.user.Role
@@ -512,6 +513,78 @@ class ReporterContentsIT : WithUser() {
         assertTrue(body.contains("\"unavailable\""), body)
     }
 
+    // MCO-791: a ban is not a demotion. A banned user's reporter tokens stop; a demoted one's do not.
+    @Test
+    fun `a reporter token whose minter is banned cannot report, and stores nothing`() = testApplication {
+        routing { install(AuthPlugin); apiV1Routes() }
+        val worldId = createWorld("reporter-banned-minter")
+        val projectId = createProject(worldId)
+        val a = tagContainer(worldId, projectId, 0, 64, 0)
+        val minter = createExtraUser()
+        addWorldMember(worldId, minter.id, Role.ADMIN)
+        val token = mintReporterToken(worldId, minter.id)
+
+        addRole(minter.id, "banned")
+        CacheManager.bannedUsers.invalidate(minter.id)
+        val response = push(token, container(a, iron to 12L))
+
+        val body = response.bodyAsText()
+        assertEquals(HttpStatusCode.Forbidden, response.status, body)
+        assertTrue(body.contains("\"forbidden\""), body)
+        assertEquals(0, storedContentRows(worldId), "a refused push must not write container contents")
+    }
+
+    @Test
+    fun `a reporter token whose minter was demoted keeps reporting`() = testApplication {
+        routing { install(AuthPlugin); apiV1Routes() }
+        val worldId = createWorld("reporter-demoted-minter")
+        val projectId = createProject(worldId)
+        val a = tagContainer(worldId, projectId, 0, 64, 0)
+        val minter = createExtraUser()
+        addWorldMember(worldId, minter.id, Role.ADMIN)
+        val token = mintReporterToken(worldId, minter.id)
+
+        // MCO-556: the token speaks for the world, and a demoted admin is still a trusted member.
+        setWorldRole(worldId, minter.id, Role.MEMBER)
+        CacheManager.bannedUsers.invalidate(minter.id)
+        val response = push(token, container(a, iron to 12L))
+
+        assertEquals(HttpStatusCode.OK, response.status, response.bodyAsText())
+        assertEquals(12, storage(worldId).single { it.itemId == iron }.measured)
+    }
+
+    @Test
+    fun `a reporter token whose minter's ban lookup fails cannot report`() = testApplication {
+        routing { install(AuthPlugin); apiV1Routes() }
+        val worldId = createWorld("reporter-ban-lookup")
+        val minter = createExtraUser()
+        val token = mintReporterToken(worldId, minter.id)
+
+        val response = withBrokenBanLookup(minter.id) { push(token) }
+
+        val body = response.bodyAsText()
+        assertEquals(HttpStatusCode.ServiceUnavailable, response.status, body)
+        assertTrue(body.contains("\"unavailable\""), body)
+    }
+
+    @Test
+    fun `a reporter token whose minter was deleted keeps reporting`() = testApplication {
+        routing { install(AuthPlugin); apiV1Routes() }
+        val worldId = createWorld("reporter-deleted-minter")
+        val token = mintReporterToken(worldId)
+        // The state `ON DELETE SET NULL` leaves behind, without deleting the shared test user.
+        runBlocking {
+            DatabaseSteps.update<Unit>(
+                sql = SafeSQL.update("UPDATE reporter_token SET created_by = NULL WHERE world_id = ?"),
+                parameterSetter = { st, _ -> st.setInt(1, worldId) },
+            ).process(Unit)
+        }
+
+        val response = push(token)
+
+        assertEquals(HttpStatusCode.OK, response.status, response.bodyAsText())
+    }
+
     @Test
     fun `a player token must name a world, because nothing else says which`() = testApplication {
         routing { install(AuthPlugin); apiV1Routes() }
@@ -654,13 +727,46 @@ class ReporterContentsIT : WithUser() {
         token
     }
 
-    private fun mintReporterToken(worldId: Int): String = runBlocking {
+    private fun mintReporterToken(worldId: Int, minterId: Int = user.id): String = runBlocking {
         val token = ApiCrypto.newToken()
         CreateReporterTokenStep.process(
-            CreateReporterTokenInput(worldId, ApiCrypto.sha256Hex(token), "test reporter", user.id)
+            CreateReporterTokenInput(worldId, ApiCrypto.sha256Hex(token), "test reporter", minterId)
         )
         token
     }
+
+    private fun addWorldMember(worldId: Int, userId: Int, role: Role) = runBlocking {
+        DatabaseSteps.update<Unit>(
+            sql = SafeSQL.insert(
+                "INSERT INTO world_members (user_id, world_id, display_name, world_role) VALUES (?, ?, ?, ?)"
+            ),
+            parameterSetter = { st, _ ->
+                st.setInt(1, userId); st.setInt(2, worldId); st.setString(3, "minter-$userId"); st.setInt(4, role.level)
+            },
+        ).process(Unit)
+    }
+
+    private fun setWorldRole(worldId: Int, userId: Int, role: Role) = runBlocking {
+        DatabaseSteps.update<Unit>(
+            sql = SafeSQL.update("UPDATE world_members SET world_role = ? WHERE world_id = ? AND user_id = ?"),
+            parameterSetter = { st, _ -> st.setInt(1, role.level); st.setInt(2, worldId); st.setInt(3, userId) },
+        ).process(Unit)
+    }
+
+    /** Container contents rows in [worldId], read straight from the table rather than the rollup. */
+    private fun storedContentRows(worldId: Int): Int =
+        Database.getConnection().use { conn ->
+            conn.prepareStatement(
+                """
+                SELECT COUNT(*) FROM container_contents cc
+                JOIN container_tags ct ON ct.id = cc.container_tag_id
+                WHERE ct.world_id = ?
+                """.trimIndent()
+            ).use { st ->
+                st.setInt(1, worldId)
+                st.executeQuery().use { rs -> rs.next(); rs.getInt(1) }
+            }
+        }
 
     private fun createWorld(name: String): Int = runBlocking {
         (CreateWorldStep(user).process(
