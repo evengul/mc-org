@@ -15,7 +15,7 @@
 //                                 that id. For a plain (non-htmx) post that takes a while.
 //
 // A behaviour that belongs to one feature keeps a namespaced hook in that feature's file
-// (`data-task-add-toggle`, `data-tab-group`, …) rather than growing this list.
+// (`data-task-add-toggle`, `data-farm-cancel`, …) rather than growing this list.
 
 document.addEventListener('click', function (e) {
   const target = e.target;

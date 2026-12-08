@@ -75,7 +75,7 @@ test-enforced:
   inventing one: `data-open-dialog="<id>"`, `data-close-dialog`, `data-close-on-backdrop` (on the
   dialog), `data-remove-closest="<selector>"`, `data-submit-progress="<id>"` (on a form). A
   behaviour of one feature gets a namespaced hook in its own file (`data-task-add-toggle`,
-  `data-tab-group`). Every `data-` name a template emits must be read by some bundle script or
+  `data-project-edit`). Every `data-` name a template emits must be read by some bundle script or
   stylesheet. *(`createwizard/` is exempt until MCO-549, and `hxOnSuccess`/`hx-on`/`js:` values
   until MCO-790.)*
 
@@ -277,12 +277,6 @@ modal(id = "create-project-modal", title = "Create Project") {
 
 Open one with a button carrying `data-open-dialog="<id>"`; a button inside closes it with
 `data-close-dialog` (both `dom-actions.js`). A script calls `showModal()` / `close()` itself.
-
-## Tabs (`Tabs.kt`)
-
-`tabStrip(tabs = listOf(TabItem(...)), activeValue, hxTarget)`.
-Its only caller is the invitations filter on world settings (`settings/InvitationsTab.kt`). Settings pages are one stacked page with the danger zone last, not tabs (docs-ia, "Settings
-Pages"). The world's own sections are `worldTabs`, not this.
 
 ## Task list (`TaskList.kt`)
 
