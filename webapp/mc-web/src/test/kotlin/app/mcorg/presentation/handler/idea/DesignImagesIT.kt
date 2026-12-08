@@ -349,6 +349,21 @@ class DesignImagesIT : WithUser() {
     }
 
     @Test
+    fun `a point in the middle is stored as no point`() = testApplication {
+        val design = createDesign(IdeaVisibility.PRIVATE)
+        addTallImage(design)
+        val image = images(design).single()
+        val client = app()
+        client.post("/designs/$design/images/${image.id}/focus?y=20") { addAuthCookie(this) }
+
+        val response = client.post("/designs/$design/images/${image.id}/focus?y=50") { addAuthCookie(this) }
+
+        assertEquals(HttpStatusCode.OK, response.status)
+        assertNull(images(design).single().focalY)
+        assertFalse("Back to the middle" in response.bodyAsText())
+    }
+
+    @Test
     fun `a point that is not a number finds nothing and changes nothing`() = testApplication {
         val design = createDesign(IdeaVisibility.PRIVATE)
         addTallImage(design)

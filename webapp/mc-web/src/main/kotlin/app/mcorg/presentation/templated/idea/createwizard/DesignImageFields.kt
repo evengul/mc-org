@@ -104,7 +104,7 @@ private fun FlowContent.headpieceField(ideaId: Int, headpiece: DesignImage?) {
         p("form-help-text") {
             +"Shown on the card and at the top of the design's page."
             if (headpiece?.pageUrl() != null) {
-                +" Both cut it to fit: tap or drag on the image to choose the part they keep in view."
+                +" Where they cut it to fit, they keep the part you tap or drag to on the image."
             }
         }
         fieldError(DESIGN_IMAGE_FIELD)
@@ -181,7 +181,7 @@ private fun FlowContent.focusSetter(ideaId: Int, headpiece: DesignImage, url: St
 
 /** What the slider says it is set to; design-image-focus.js says the same as it moves. */
 private fun focusText(focalY: Int?): String = when (focalY) {
-    null, 50 -> "The middle"
+    null -> "The middle"
     0 -> "The top"
     100 -> "The bottom"
     else -> "$focalY% down"

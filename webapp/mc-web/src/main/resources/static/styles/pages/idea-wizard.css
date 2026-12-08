@@ -318,15 +318,31 @@
     background: var(--bg-raised);
 }
 
+/* A line in paper borders, so it reads on a busy screenshot, and a tab at the left edge to grab. */
 .design-images__focus-line {
     position: absolute;
     left: 0;
     right: 0;
     top: var(--focus-y, 50%);
-    border-top: 2px solid var(--accent);
-    box-shadow: 0 0 0 1px var(--bg-raised);
-    transform: translateY(-1px);
+    height: 2px;
+    background: var(--accent);
+    border-block: 1px solid var(--bg-raised);
+    box-sizing: content-box;
+    transform: translateY(-2px);
     pointer-events: none;
+}
+
+.design-images__focus-line::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 50%;
+    width: 16px;
+    height: 16px;
+    border: 2px solid var(--bg-raised);
+    border-radius: 50%;
+    background: var(--accent);
+    transform: translate(-25%, -50%);
 }
 
 .design-images__actions {

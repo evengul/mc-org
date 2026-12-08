@@ -6,8 +6,11 @@
 // and the browser cancels the gesture, which puts the line back. A mouse or a pen can drag.
 //
 // The line is placed by `--focus-y`, the same value the design page's band reads, so what is drawn
-// here and what is stored agree. Only the vertical is set: the band and the card are cut top and
-// bottom, and keep the middle across.
+// here and what is stored agree. Only the vertical is set; across, the middle is kept. A landscape
+// image's card is cut at the sides, so there the point moves the phone's band alone.
+//
+// Up and down move the line up and down, though up lowers the value: the value is "how far down",
+// and aria-valuetext says it in those words.
 //
 // Delegated from the document, so the fields an htmx swap draws need no wiring.
 
@@ -43,11 +46,15 @@ function show(frame, y) {
     frame.setAttribute('aria-valuetext', describe(y));
 }
 
-// Resolves once the response has been swapped in.
+// The swap replaces the slider; focus moves to the one drawn in its place, so the arrow keys
+// still work after a tap and after a run of key presses.
 function send(frame, y) {
     const url = frame.dataset.focusUrl + '?y=' + y;
     queue = queue.catch(function () {}).then(function () {
         return htmx.ajax('POST', url, { target: '#design-images', swap: 'outerHTML' });
+    }).then(function () {
+        const drawn = document.querySelector(FOCUS);
+        if (drawn) drawn.focus({ preventScroll: true });
     });
     return queue;
 }
@@ -57,6 +64,8 @@ document.addEventListener('pointerdown', function (event) {
     if (!frame || event.button !== 0) return;
     // No text selection, no image drag, no scroll: the gesture is the line's.
     event.preventDefault();
+    // preventDefault also stops the click focusing it; the arrow keys should work next.
+    frame.focus({ preventScroll: true });
     frame.setPointerCapture(event.pointerId);
     frame.__focusDragging = true;
     frame.__focusBefore = Number(frame.getAttribute('aria-valuenow'));
@@ -101,11 +110,5 @@ document.addEventListener('keydown', function (event) {
     show(frame, y);
     // A run of key presses is one change: sent once they stop.
     clearTimeout(keyTimer);
-    keyTimer = setTimeout(function () {
-        // The swap replaces the slider; a keyboard user keeps their place on the new one.
-        send(frame, y).then(function () {
-            const drawn = document.querySelector(FOCUS);
-            if (drawn) drawn.focus();
-        });
-    }, KEY_DELAY_MS);
+    keyTimer = setTimeout(function () { send(frame, y); }, KEY_DELAY_MS);
 });

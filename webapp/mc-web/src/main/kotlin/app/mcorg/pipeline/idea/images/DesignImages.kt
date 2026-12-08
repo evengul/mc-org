@@ -251,7 +251,9 @@ class SetDesignImageFocusStep(
     data class Focus(val imageId: Int, val focalY: Int?)
 
     override suspend fun process(input: Focus): Result<AppFailure, Unit> {
-        val focalY = input.focalY?.coerceIn(0, 100)
+        // 50 is the middle, which is what no point means: stored as no point, so the form does not
+        // offer "Back to the middle" for an image already there.
+        val focalY = input.focalY?.coerceIn(0, 100)?.takeUnless { it == 50 }
         val image = when (val read = GetDesignImagesStep.process(ideaId)) {
             is Result.Failure -> return read
             is Result.Success -> read.value.firstOrNull { it.id == input.imageId && it.offered }
