@@ -29,6 +29,13 @@ import io.ktor.server.request.path
  *
  * `cdn.jsdelivr.net` is here for the SRI-pinned htmx script in `Layout.kt`. Everything else
  * is served from this origin, including fonts and icons — icons are inline SVG, not fetched.
+ *
+ * **No `report-uri` / `report-to`, deliberately (MCO-430).** A report endpoint is a route that
+ * anyone can post to without signing in, so it would need its own `rateLimited` block and storage
+ * for what it collects — a new unauthenticated write path to catch violations at a scale where
+ * there are almost none. A directive that turns out too tight is found in the browser console
+ * instead: MCO-415 ships its tightened policy as `Content-Security-Policy-Report-Only` first and
+ * reads the console before enforcing it.
  */
 internal fun contentSecurityPolicy(fileStorageEndpoint: String): String = listOf(
     "default-src 'self'",
@@ -69,11 +76,30 @@ internal fun storageOrigin(endpoint: String): String = try {
 private val CONTENT_SECURITY_POLICY: String by lazy { contentSecurityPolicy(AppConfig.fileStorage.endpoint) }
 
 /**
- * A year, with subdomains, and preload-eligible. Production only: sending HSTS from a local
- * `http://localhost` run would pin the browser to HTTPS for a host that does not serve it, and
- * the fix for that is clearing site data rather than editing code.
+ * A year, with subdomains, and **not** preload-eligible: the list requires the `preload` token, and
+ * it is left out on purpose. Without it the header is undone by sending a shorter max-age; with it,
+ * browsers ship the domain hard-coded as HTTPS-only, and removal takes months of browser releases.
+ * Adding it is the owner's call, not a tidy-up.
+ *
+ * Production only: sending HSTS from a local `http://localhost` run would pin the browser to HTTPS
+ * for a host that does not serve it, and the fix for that is clearing site data rather than
+ * editing code.
  */
 private const val STRICT_TRANSPORT_SECURITY = "max-age=31536000; includeSubDomains"
+
+/**
+ * Browser features no page of Seam uses, switched off for this origin and anything it might frame
+ * (MCO-430). The app calls no `navigator.*` API, embeds no iframe, and its one third-party script
+ * (htmx, from jsDelivr) asks for none of these — so the policy costs nothing and means an injected
+ * script cannot prompt for the camera, the microphone or a location in Seam's name.
+ *
+ * Only feature names Chrome recognises: an unknown one logs "Unrecognized feature" on every page,
+ * noise in the console MCO-415 reads for CSP violations. Clipboard and fullscreen are left alone:
+ * neither reaches a device, a sensor or a location, which is what the list above is for.
+ */
+internal const val PERMISSIONS_POLICY =
+    "accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), " +
+        "midi=(), payment=(), usb=()"
 
 /**
  * Response headers applied to everything (MCO-356).
@@ -91,6 +117,7 @@ private fun Application.installSecurityHeaders() {
         // Send the path to same-origin navigations, only the origin cross-site. Query strings on
         // this app can carry redirect targets and user codes (documentation/logging.md).
         headers.append("Referrer-Policy", "strict-origin-when-cross-origin", safeOnly = false)
+        headers.append("Permissions-Policy", PERMISSIONS_POLICY, safeOnly = false)
         if (AppConfig.env == Production) {
             headers.append(HttpHeaders.StrictTransportSecurity, STRICT_TRANSPORT_SECURITY, safeOnly = false)
         }

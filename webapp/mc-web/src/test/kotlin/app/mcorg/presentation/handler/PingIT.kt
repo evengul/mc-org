@@ -5,8 +5,7 @@ import app.mcorg.config.Database
 import app.mcorg.config.DatabaseConnectionProvider
 import app.mcorg.domain.Test as TestEnv
 import app.mcorg.presentation.plugins.MACHINE_SECRET_HEADER
-import app.mcorg.presentation.plugins.configureEdgeOriginGate
-import app.mcorg.presentation.plugins.configurePreviewGate
+import app.mcorg.presentation.plugins.configureFrontDoor
 import app.mcorg.presentation.router.configureAppRouter
 import app.mcorg.test.postgres.DatabaseTestExtension
 import io.ktor.client.request.get
@@ -110,8 +109,7 @@ class PingIT {
         try {
             testApplication {
                 application {
-                    configureEdgeOriginGate()
-                    configurePreviewGate()
+                    configureFrontDoor()
                     configureAppRouter()
                 }
                 val client = createClient { followRedirects = false }

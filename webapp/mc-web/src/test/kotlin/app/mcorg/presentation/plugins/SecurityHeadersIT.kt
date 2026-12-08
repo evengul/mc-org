@@ -42,6 +42,7 @@ class SecurityHeadersIT {
                 "X-Content-Type-Options",
                 "X-Frame-Options",
                 "Referrer-Policy",
+                "Permissions-Policy",
                 "Strict-Transport-Security",
             ).associateWith { response.headers[it] }
         )
@@ -53,6 +54,7 @@ class SecurityHeadersIT {
             assertEquals("nosniff", headers["X-Content-Type-Options"])
             assertEquals("DENY", headers["X-Frame-Options"])
             assertEquals("strict-origin-when-cross-origin", headers["Referrer-Policy"])
+            assertEquals(PERMISSIONS_POLICY, headers["Permissions-Policy"])
             assertTrue(headers["Content-Security-Policy"] != null, "a CSP should be sent")
         }
     }
@@ -94,7 +96,17 @@ class SecurityHeadersIT {
     }
 
     @Test
-    fun `HSTS is sent in production only`() {
+    fun `Permissions-Policy switches off the powerful features (MCO-430)`() {
+        headersOf(Local) { headers ->
+            val policy = headers["Permissions-Policy"]!!
+            listOf("camera=()", "microphone=()", "geolocation=()", "payment=()", "usb=()").forEach {
+                assertTrue(it in policy, "expected $it; was: $policy")
+            }
+        }
+    }
+
+    @Test
+    fun `HSTS is sent in production only, and without preload`() {
         // Sending it from a local http listener pins the browser to HTTPS for a host that does
         // not serve it, and the remedy is clearing site data rather than a code change.
         headersOf(Local) { headers ->
@@ -103,6 +115,8 @@ class SecurityHeadersIT {
         headersOf(Production) { headers ->
             val hsts = headers["Strict-Transport-Security"]
             assertTrue(hsts != null && "max-age=31536000" in hsts, "was: $hsts")
+            // preload is close to irreversible; adding it is a decision, not a tidy-up (MCO-430).
+            assertTrue("preload" !in hsts!!, "was: $hsts")
         }
     }
 
