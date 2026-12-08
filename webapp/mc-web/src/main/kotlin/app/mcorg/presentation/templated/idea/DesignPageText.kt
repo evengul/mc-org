@@ -1,5 +1,6 @@
 package app.mcorg.presentation.templated.idea
 
+import app.mcorg.domain.idea.ITEMS_CHECKED_FROM
 import app.mcorg.domain.idea.SharingNeed
 import app.mcorg.domain.idea.hasWithChanges
 import app.mcorg.domain.idea.noteOrNull
@@ -56,8 +57,8 @@ private fun VersionSpan.onWords(): String {
 
 /**
  * The hint under the world select: which worlds the list holds, and what a "with changes" mark on
- * one of them means. "Lists the worlds you run on 1.13 or later. A world marked “with changes”
- * needs the changes described above." It points at the mark rather than naming versions a second
+ * one of them means. "Lists the worlds you run on 1.21 or later. A world marked “with changes”
+ * needs the changes described above." Versions no world can be on are left out of it. It points at the mark rather than naming versions a second
  * time, since the list already says which world needs changes.
  */
 internal fun importHintText(versions: DesignVersions?, limitedToShares: Boolean = false): String {
@@ -65,8 +66,14 @@ internal fun importHintText(versions: DesignVersions?, limitedToShares: Boolean 
     val worlds = if (limitedToShares) "Lists the worlds you run that it is shared with" else "Lists the worlds you run"
     if (versions !is DesignVersions.Some || versions.ranges.isEmpty()) return "$worlds."
 
-    val on = mergeTouching(versions.ranges).joinToString(", or ") { it.onWords() }
-    val listed = "$worlds${if (limitedToShares) ", " else " "}$on."
+    // No world can be on a version before ITEMS_CHECKED_FROM, since none is ingested: a From below
+    // it excludes nothing, and a range that ends before it holds no world at all.
+    val reachable = versions.ranges
+        .filter { span -> span.to.let { it == null || it >= ITEMS_CHECKED_FROM } }
+        .map { span -> span.from.let { if (it != null && it < ITEMS_CHECKED_FROM) span.copy(from = null) else span } }
+    val spans = mergeTouching(reachable)
+    val listed = if (spans.isEmpty() || spans.any { it.from == null && it.to == null }) "$worlds."
+        else "$worlds${if (limitedToShares) ", " else " "}${spans.joinToString(", or ") { it.onWords() }}."
     if (!versions.hasWithChanges) return listed
 
     // "Described above" only when the note is there to be above; a private design may lack it.

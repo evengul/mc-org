@@ -166,7 +166,7 @@ class DesignPageIT : WithUser() {
         assertContains(body, "Before 1.21 there is no crafter.")
         assertContains(body, "R2 current · 1.21.4<")
         assertContains(body, "R2 older · 1.20.1 · with changes<")
-        assertContains(body, "Lists the worlds you run on 1.13 or later. A world marked “with changes” needs the changes described above.")
+        assertContains(body, "Lists the worlds you run. A world marked “with changes” needs the changes described above.")
         assertContains(body, "<option value=\"$current\"")
     }
 

@@ -92,14 +92,14 @@ class DesignPageTextTest {
 
     @Test
     fun `the import hint names the whole span, and where the changes are needed`() {
-        assertEquals("Lists the worlds you run on 1.13 or later. A world marked “with changes” needs the changes described above.", importHintText(piglin))
+        assertEquals("Lists the worlds you run. A world marked “with changes” needs the changes described above.", importHintText(piglin))
     }
 
     /** Review finding: there is no note above to point at until its author writes one. */
     @Test
     fun `with no note, the hint does not point at one`() {
         assertEquals(
-            "Lists the worlds you run on 1.13 or later. A world marked “with changes” needs changes to work.",
+            "Lists the worlds you run. A world marked “with changes” needs changes to work.",
             importHintText(piglin.copy(note = null)),
         )
     }
@@ -108,13 +108,25 @@ class DesignPageTextTest {
     @Test
     fun `the new numbering follows on from the last 1-x release`() {
         val across = DesignVersions.Some(listOf(span("26.1", null), span("1.13", "1.21.11", changes = true)), note = "n")
-        assertEquals("Lists the worlds you run on 1.13 or later. A world marked “with changes” needs the changes described above.", importHintText(across))
+        assertEquals("Lists the worlds you run. A world marked “with changes” needs the changes described above.", importHintText(across))
+    }
+
+    /** Owner, 2026-12-08: no world is on a version before 1.18, so a From below it says nothing. */
+    @Test
+    fun `versions no world can be on are left out of the hint`() {
+        assertEquals("Lists the worlds you run on 1.20.6 or earlier.", importHintText(DesignVersions.Some(listOf(span("1.13", "1.20.6")))))
+        assertEquals("Lists the worlds you run on 1.18 or later.", importHintText(DesignVersions.Some(listOf(span("1.18", null)))))
+        assertEquals(
+            "Lists the worlds you run on 1.21 or later.",
+            importHintText(DesignVersions.Some(listOf(span("1.13", "1.17"), span("1.21", null)))),
+            "a range wholly before 1.18 holds no world",
+        )
     }
 
     @Test
     fun `a gap is named as two spans in the import hint`() {
         val gap = DesignVersions.Some(listOf(span("1.17", "1.21.4"), span("1.21.6", null)))
-        assertEquals("Lists the worlds you run on 1.17 to 1.21.4, or on 1.21.6 or later.", importHintText(gap))
+        assertEquals("Lists the worlds you run on 1.21.4 or earlier, or on 1.21.6 or later.", importHintText(gap))
     }
 
     @Test
