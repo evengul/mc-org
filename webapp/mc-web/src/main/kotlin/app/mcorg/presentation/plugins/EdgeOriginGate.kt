@@ -41,8 +41,9 @@ private val UNGATED_PATHS = setOf("/test/ping")
  * when `EDGE_ORIGIN_SECRET` is configured a request without it is refused before routing. Required
  * in PRODUCTION (see ConfigLoader); unset in TEST and LOCAL, which are not behind Cloudflare.
  *
- * Installed ahead of the preview gate and everything else, so nothing — static assets included —
- * is served to a caller that went around the edge.
+ * Installed ahead of the preview gate and routing, so nothing — static assets included — is served
+ * to a caller that went around the edge. Only the security headers run before it, so its 403
+ * carries them too; see [configureFrontDoor].
  */
 fun Application.configureEdgeOriginGate() {
     intercept(ApplicationCallPipeline.Plugins) {
