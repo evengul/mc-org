@@ -217,6 +217,29 @@ class GetIdeasIT : WithUser() {
         assertContains(body, Regex("""href="/designs\?category=STORAGE"[^>]*>Clear search"""), "clearing keeps the category")
     }
 
+    /** MCO-484, D3 and R1: the Duping filter, in the URL with counts, and "dupes blocks" on the card. */
+    @Test
+    fun `the duping filter leaves dupers out, keeps its place in the URL, and counts the whole library`() = testApplication {
+        design("Ice Farm", createdBy = user.id, dupesTnt = true)
+        design("Sand Duper", createdBy = user.id, dupesBlocks = true)
+        design("Crop Farm", createdBy = user.id)
+        designsRoute()
+
+        val all = client.page("/designs").flat()
+        val noBlocks = client.page("/designs?duping=no-block-duping").flat()
+        val none = client.page("/designs?duping=none").flat()
+
+        assertContains(all, "Farm · 1.21+ · dupes blocks · by Mossbottom", message = "a block duper says so on its card")
+        assertContains(all, "Farm · 1.21+ · by Mossbottom", message = "TNT duping does not show on a card")
+        assertContains(noBlocks, "Ice Farm")
+        assertFalse(noBlocks.contains("Sand Duper"))
+        assertContains(none, "Crop Farm")
+        assertFalse(none.contains("Ice Farm"))
+        assertContains(noBlocks, Regex("""name="duping" class="designs-duping__input visually-hidden" value="no-block-duping" checked[^>]*> ?No block duping <span class="designs-category__count">2</span>"""))
+        assertContains(noBlocks, Regex("""value="none"[^>]*> ?No duping <span class="designs-category__count">1</span>"""))
+        assertContains(noBlocks, "change from:.designs-duping__input")
+    }
+
     @Test
     fun `only the categories that occur get a button`() = testApplication {
         design("Iron Farm", createdBy = user.id)

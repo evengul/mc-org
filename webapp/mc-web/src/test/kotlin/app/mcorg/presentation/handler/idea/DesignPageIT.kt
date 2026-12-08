@@ -1,5 +1,8 @@
 package app.mcorg.presentation.handler.idea
 
+import app.mcorg.domain.model.idea.VersionSpan
+import app.mcorg.domain.model.idea.DesignVersions
+import app.mcorg.domain.idea.DesignVersionsJson
 import app.mcorg.config.CacheManager
 import app.mcorg.domain.model.idea.IdeaCategory
 import app.mcorg.domain.model.idea.IdeaDifficulty
@@ -127,7 +130,7 @@ class DesignPageIT : WithUser() {
         assertContains(body, "name=\"worldId\"")
         assertContains(body, "<option value=\"$worldId\"")
         assertContains(body, ">Review import<")
-        assertContains(body, "Worlds you run, on 1.21 or later.")
+        assertContains(body, "Lists the worlds you run on 1.21 or later.")
     }
 
     @Test
@@ -138,6 +141,48 @@ class DesignPageIT : WithUser() {
         val body = app().get("/designs/$ideaId") { addAuthCookie(this) }.bodyAsText()
 
         assertFalse(body.contains("<option value=\"$tooOld\""), "a 1.20.1 world cannot take a 1.21+ design")
+    }
+
+    /** MCO-454, the canvas's R2: a line per range, the note, and the with-changes worlds listed and marked. */
+    @Test
+    fun `a range that needs changes reads as its own line, and its worlds are offered with a mark`() = testApplication {
+        val current = createWorld("R2 current", "1.21.4")
+        val older = createWorld("R2 older", "1.20.1")
+        val range = DesignVersionsJson.encode(
+            DesignVersions.Some(
+                listOf(
+                    VersionSpan(from = MinecraftVersion.Release(1, 21, 0)),
+                    VersionSpan(from = MinecraftVersion.Release(1, 13, 0), to = MinecraftVersion.Release(1, 20, 6), withChanges = true),
+                ),
+                note = "Before 1.21 there is no crafter.",
+            )
+        )
+        val ideaId = createIdea(user, range = range)
+
+        val body = app().get("/designs/$ideaId") { addAuthCookie(this) }.bodyAsText().replace(Regex(""">\s+<"""), "><")
+
+        assertContains(body, """<span class="design-facts__range">1.21 and later</span>""")
+        assertContains(body, """<span class="design-facts__range design-facts__range--changes">1.13 to 1.20.6, with changes</span>""")
+        assertContains(body, "Before 1.21 there is no crafter.")
+        assertContains(body, "R2 current · 1.21.4<")
+        assertContains(body, "R2 older · 1.20.1 · with changes<")
+        assertContains(body, "Lists the worlds you run. A world marked “with changes” needs the changes described above.")
+        assertContains(body, "<option value=\"$current\"")
+    }
+
+    /** MCO-484, D1: a Dupes row only when it dupes something. */
+    @Test
+    fun `the facts list says what a design dupes, and nothing when it dupes nothing`() = testApplication {
+        val plain = createIdea(user)
+        val duper = createIdea(user)
+        markDupes(duper, tnt = true, blocks = true)
+
+        val client = app()
+        assertFalse(client.get("/designs/$plain") { addAuthCookie(this) }.bodyAsText().contains("<dt>Dupes</dt>"))
+        assertContains(
+            client.get("/designs/$duper") { addAuthCookie(this) }.bodyAsText().replace(Regex(""">\s+<"""), "><"),
+            "<dt>Dupes</dt><dd>TNT and blocks</dd>",
+        )
     }
 
     @Test
@@ -391,6 +436,17 @@ class DesignPageIT : WithUser() {
             parameterSetter = { stmt, id -> stmt.setInt(1, id) },
             resultMapper = { rs -> rs.next(); rs.getString(1) },
         ).process(ideaId) as Result.Success).value
+    }
+
+    private fun markDupes(ideaId: Int, tnt: Boolean, blocks: Boolean) = runBlocking {
+        DatabaseSteps.update<Unit>(
+            sql = SafeSQL.update("UPDATE ideas SET dupes_tnt = ?, dupes_blocks = ? WHERE id = ?"),
+            parameterSetter = { stmt, _ ->
+                stmt.setBoolean(1, tnt)
+                stmt.setBoolean(2, blocks)
+                stmt.setInt(3, ideaId)
+            }
+        ).process(Unit)
     }
 
     private fun createIdea(

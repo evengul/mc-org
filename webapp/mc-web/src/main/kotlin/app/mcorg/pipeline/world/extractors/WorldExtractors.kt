@@ -22,6 +22,8 @@ fun ResultSet.toWorld() = World(
     updatedAt = getTimestamp("updated_at").toInstant().atZone(java.time.ZoneOffset.UTC),
     farmScaleThreshold = getInt("farm_scale_threshold"),
     preferredWoodSpecies = getString("preferred_wood_species"),
+    suggestTntDupers = getBoolean("suggest_tnt_dupers"),
+    suggestBlockDupers = getBoolean("suggest_block_dupers"),
     projectTally = toProjectTally(),
 )
 

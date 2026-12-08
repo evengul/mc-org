@@ -3,7 +3,8 @@ package app.mcorg.pipeline.idea
 import app.mcorg.domain.model.idea.Author
 import app.mcorg.domain.model.idea.IdeaCategory
 import app.mcorg.domain.model.idea.IdeaVisibility
-import app.mcorg.domain.model.minecraft.MinecraftVersionRange
+import app.mcorg.domain.idea.DesignVersionsJson
+import app.mcorg.domain.model.idea.DesignVersions
 import app.mcorg.pipeline.DatabaseSteps
 import app.mcorg.pipeline.Result
 import app.mcorg.pipeline.SafeSQL
@@ -27,7 +28,7 @@ data class DesignSummary(
     /** Null until someone answers "Who made it" (MCO-640); [Author.Unknown] is an answer. */
     val author: Author?,
     /** Null until the design says which versions it works in (MCO-640). */
-    val versionRange: MinecraftVersionRange?,
+    val versions: DesignVersions?,
     val visibility: IdeaVisibility,
     /**
      * The worlds it is shared with that the viewer may name (MCO-774): every one for its creator,
@@ -47,6 +48,9 @@ data class DesignSummary(
     val headpiece: DesignImage? = null,
     /** The post it came from (MCO-455). Searched, so a pasted link finds the design taken from it. */
     val sourceUrl: String? = null,
+    /** What it copies (MCO-484): the Designs page's Duping filter, and "dupes blocks" on the card. */
+    val dupesTnt: Boolean = false,
+    val dupesBlocks: Boolean = false,
 )
 
 /** One item one mode makes. [name] is the catalog's, suffix and all; [ratePerHour] is null when unmeasured. */
@@ -82,6 +86,7 @@ object GetDesignSummariesStep : Step<DesignLibraryInput, AppFailure.DatabaseErro
         sql = SafeSQL.select(
             """
             SELECT i.id, i.name, i.category, i.author, i.minecraft_version_range, i.visibility,
+                   i.dupes_tnt, i.dupes_blocks,
                    i.created_by, i.created_at, i.source_url,
                    ARRAY(
                        SELECT w.name
@@ -134,8 +139,7 @@ object GetDesignSummariesStep : Step<DesignLibraryInput, AppFailure.DatabaseErro
                             name = rs.getString("name"),
                             category = IdeaCategory.valueOf(rs.getString("category")),
                             author = rs.getString("author")?.let { json.decodeFromString(Author.serializer(), it) },
-                            versionRange = rs.getString("minecraft_version_range")
-                                ?.let { json.decodeFromString(MinecraftVersionRange.serializer(), it) },
+                            versions = DesignVersionsJson.decodeOrNull(rs.getString("minecraft_version_range")),
                             visibility = IdeaVisibility.entries.firstOrNull { it.name == rs.getString("visibility") }
                                 ?: IdeaVisibility.PRIVATE,
                             sharedWith = (rs.getArray("shared_with").array as Array<*>).map { it as String },
@@ -146,6 +150,8 @@ object GetDesignSummariesStep : Step<DesignLibraryInput, AppFailure.DatabaseErro
                             materialCount = rs.getInt("material_count"),
                             itemCount = rs.getLong("item_count"),
                             sourceUrl = rs.getString("source_url"),
+                            dupesTnt = rs.getBoolean("dupes_tnt"),
+                            dupesBlocks = rs.getBoolean("dupes_blocks"),
                         )
                     )
                 }

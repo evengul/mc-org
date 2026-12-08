@@ -148,10 +148,9 @@ class DraftProductionFieldsTest {
     fun `the search respects the draft's version range`() {
         // Otherwise it offers items the idea claims not to work with.
         val html = markup(
-            """{"versionRange":{
-                    "type":"app.mcorg.domain.model.minecraft.MinecraftVersionRange.LowerBounded",
-                    "from":{"type":"app.mcorg.domain.model.minecraft.MinecraftVersion.Release","major":1,"minor":21,"patch":0}
-                },
+            """{"versions":{"type":"some","ranges":[
+                    {"from":{"type":"app.mcorg.domain.model.minecraft.MinecraftVersion.Release","major":1,"minor":21,"patch":0}}
+                ]},
                 "productionModes":[{"name":"","rates":{}}]}"""
         )
 

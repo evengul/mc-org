@@ -22,6 +22,9 @@ import app.mcorg.domain.idea.creditsFirst
 import app.mcorg.domain.idea.SharingNeed
 import app.mcorg.domain.idea.firstItemUsedFasterThanMade
 import app.mcorg.domain.idea.sharingNeeds
+import app.mcorg.domain.idea.noteOrNull
+import app.mcorg.domain.model.idea.DesignVersions
+import app.mcorg.domain.model.idea.VersionFit
 import app.mcorg.presentation.hxSwap
 import app.mcorg.presentation.hxTarget
 import app.mcorg.presentation.templated.dsl.HeaderBack
@@ -124,7 +127,12 @@ private fun FlowContent.designFacts(idea: Idea, canManage: Boolean, sharedWith: 
             dt { +"Category" }
             dd { +idea.category.label() }
             dt { +"Works in" }
-            dd { +worksInText(idea.worksInVersionRange) }
+            dd { worksIn(idea.worksIn) }
+            // Only when it dupes something (MCO-484, D1): most designs don't, and a row saying so is noise.
+            dupesText(idea.dupesTnt, idea.dupesBlocks)?.let { dupes ->
+                dt { +"Dupes" }
+                dd { +dupes }
+            }
             // Where it came from (MCO-455), so a design taken from a post can be traced back to it.
             if (sourceUrl != null) {
                 dt { +"Source" }
@@ -139,6 +147,17 @@ private fun FlowContent.designFacts(idea: Idea, canManage: Boolean, sharedWith: 
             p("design-facts__description") { +idea.description }
         }
     }
+}
+
+/**
+ * One line per range, a with-changes one muted, then the note in body text (MCO-454, R2): "1.21 and
+ * later", "1.13 to 1.20.6, with changes", "Before 1.21 the hoppers …".
+ */
+private fun FlowContent.worksIn(versions: DesignVersions?) {
+    worksInLines(versions).forEach { line ->
+        span(if (line.withChanges) "design-facts__range design-facts__range--changes" else "design-facts__range") { +line.text }
+    }
+    versions?.noteOrNull()?.let { note -> p("design-facts__version-note") { +note } }
 }
 
 private const val VISIBILITY_ID = "design-visibility"
@@ -164,7 +183,7 @@ private fun FlowContent.designImport(idea: Idea, worlds: List<ImportWorld>, runs
                 +if (runsAnyWorld && limitedToShares) {
                     "It can go into a world it is shared with, if you run that world and it is on a version this works in. None of yours is."
                 } else if (runsAnyWorld) {
-                    "None of the worlds you run is on a version it works in, ${worksInText(idea.worksInVersionRange).replaceFirstChar(Char::lowercase)}."
+                    "None of the worlds you run is on a version it works in, ${worksInText(idea.worksIn).replaceFirstChar(Char::lowercase)}."
                 } else {
                     "You don't run a world yet. Once you do, it can go in from here."
                 }
@@ -183,7 +202,9 @@ private fun FlowContent.designImport(idea: Idea, worlds: List<ImportWorld>, runs
                 worlds.forEach { world ->
                     option {
                         value = world.id.toString()
-                        +"${world.name} · ${world.version.short()}"
+                        // A world the design needs changes for is still listed, and says so (MCO-454, R2).
+                        +if (world.fit == VersionFit.WITH_CHANGES) "${world.name} · ${world.version.short()} · with changes"
+                        else "${world.name} · ${world.version.short()}"
                     }
                 }
             }
@@ -191,7 +212,7 @@ private fun FlowContent.designImport(idea: Idea, worlds: List<ImportWorld>, runs
                 type = ButtonType.submit
                 +"Review import"
             }
-            p("form-help-text") { +importHintText(idea.worksInVersionRange, limitedToShares) }
+            p("form-help-text") { +importHintText(idea.worksIn, limitedToShares) }
         }
     }
 }
@@ -390,7 +411,7 @@ private fun SECTION.worldSharing(idea: Idea, worlds: List<WorldShare>) {
 /** What MCO-640's list still misses, from what the page has already read. */
 internal fun DesignPageData.sharingNeeds(): List<SharingNeed> = sharingNeeds(
     hasMaterials = materials.isNotEmpty() || productionModes.any { it.isBuildTime && it.requirements.isNotEmpty() },
-    hasVersionRange = idea.worksInVersionRange != null,
+    versions = idea.worksIn,
     hasCredit = idea.author != null,
     hasSource = schematics.sourceUrl != null,
     creditedToCreator = idea.author.creditsFirst(schematics.creatorName),

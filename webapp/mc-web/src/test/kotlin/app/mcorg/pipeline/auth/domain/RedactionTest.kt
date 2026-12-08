@@ -111,6 +111,19 @@ class RedactionTest {
     }
 
     @Test
+    fun `ImportCaveats hides the design's note and the world's name`() {
+        val rendered = app.mcorg.pipeline.project.ImportCaveats(
+            worldName = "SEEDED-WORLD-NAME",
+            changesOn = app.mcorg.domain.model.minecraft.MinecraftVersion.Release(1, 20, 4),
+            note = secret,
+            excludedDupes = "blocks",
+        ).toString()
+
+        assertRedacted(rendered, "SEEDED-WORLD-NAME")
+        assertContains(rendered, "1.20.4")
+    }
+
+    @Test
     fun `Uhs hides the user hash on its own`() {
         assertRedacted(Uhs(secret).toString())
     }

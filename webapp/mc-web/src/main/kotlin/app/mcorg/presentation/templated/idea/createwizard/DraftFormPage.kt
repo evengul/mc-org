@@ -14,7 +14,16 @@ import app.mcorg.pipeline.idea.form.DesignFormData
 import app.mcorg.pipeline.idea.form.SHARING_PARAM
 import app.mcorg.presentation.templated.idea.itemDisplayName
 import app.mcorg.pipeline.idea.validators.CreditAnswer
-import app.mcorg.domain.model.minecraft.MinecraftVersionRange
+import app.mcorg.domain.idea.firstOverlap
+import app.mcorg.domain.idea.hasWithChanges
+import app.mcorg.domain.idea.noteOrNull
+import app.mcorg.domain.model.idea.DesignVersions
+import app.mcorg.domain.model.idea.VersionSpan
+import app.mcorg.pipeline.idea.form.VERSION_NOTE_PARAM
+import app.mcorg.pipeline.idea.form.VERSION_RANGE_PARAM
+import app.mcorg.pipeline.idea.form.WORKS_IN_PARAM
+import app.mcorg.presentation.templated.idea.dupesPhrase
+import app.mcorg.presentation.templated.idea.short
 import app.mcorg.presentation.templated.idea.creditPhrase
 import app.mcorg.pipeline.failure.userMessage
 import app.mcorg.presentation.hxPost
@@ -172,7 +181,7 @@ private fun FlowContent.designFormContent(
         )
         aboutItSection(form, messages, open = form.openImages || refused("description", "difficulty", "categoryData"))
         optionalSection("Versions and credit", versionsAndCreditSummary(data), open = refused(*VERSIONS_AND_CREDIT_PARAMS.toTypedArray()) || sharingRefused) {
-            draftVersionFields(data, supportedVersions)
+            draftVersionFields(data, supportedVersions, messages)
             hr("idea-form__rule")
             draftAuthorFields(data, defaultAuthorName)
             designSourceField(form.sourceUrl)
@@ -208,7 +217,12 @@ private fun FlowContent.designFormContent(
  * (MCO-454, MCO-484: duping) add their rows here without touching the form's frame.
  */
 private fun FlowContent.whatItMakesSection(data: DesignFormData, itemNames: Map<String, String>, open: Boolean) {
-    optionalSection("What it makes and uses", whatItMakesSummary(data.productionModes.orEmpty(), itemNames), open = open) {
+    optionalSection(
+        "What it makes and uses",
+        whatItMakesSummary(data.productionModes.orEmpty(), itemNames),
+        also = whatItMakesAlso(data.productionModes.orEmpty()),
+        open = open,
+    ) {
         draftProductionFields(data, itemNames)
     }
 }
@@ -219,9 +233,10 @@ private fun FlowContent.whatItMakesSection(data: DesignFormData, itemNames: Map<
  * [whatItMakesSection].
  */
 private fun FlowContent.aboutItSection(form: DesignForm, messages: FieldMessages, open: Boolean) {
-    optionalSection("About it", aboutItSummary(form), open = open) {
+    optionalSection("About it", aboutItSummary(form), also = aboutItAlso(form), open = open) {
         designImageFields(form.ideaId, form.images)
         draftDescriptionField(form.data, messages)
+        draftDupingFields(form.data)
         draftDifficultyField(form.data, messages)
         draftCategorySchemaFields(form.data)
     }
@@ -229,16 +244,38 @@ private fun FlowContent.aboutItSection(form: DesignForm, messages: FieldMessages
 
 /** What "About it" holds, readable while it is collapsed: "1 image · 1 link", or what it asks for. */
 internal fun aboutItSummary(form: DesignForm): String {
+    val parts = aboutItParts(form).mapNotNull { it.filled }
+    return if (parts.isEmpty()) "Image, description, duping, difficulty, links" else parts.joinToString(" · ").replaceFirstChar { it.uppercase() }
+}
+
+/**
+ * What "About it" can still hold, once something in it is filled: "Also: image, description,
+ * duping". Without it, a section with a link in it no longer says it is where duping is set, and
+ * a world's suggestions read that answer (owner, 2026-12-08). Empty while the summary itself
+ * names every field, and once every field is answered.
+ */
+internal fun aboutItAlso(form: DesignForm): List<String> {
+    val parts = aboutItParts(form)
+    if (parts.all { it.filled == null }) return emptyList()
+    return parts.filter { it.filled == null }.map { it.name }
+}
+
+/** One field of "About it": its name, and what the summary says about it once it has an answer. */
+private data class SummaryPart(val name: String, val filled: String?)
+
+private fun aboutItParts(form: DesignForm): List<SummaryPart> {
     val data = form.data
     val links = (data.categoryData?.get("references") as? CategoryValue.MultiSelectValue)
         ?.values?.count { it.isNotBlank() } ?: 0
-    val parts = listOfNotNull(
-        form.images.size.takeIf { it > 0 }?.let { if (it == 1) "1 image" else "$it images" },
-        "description".takeIf { !data.description.isNullOrBlank() },
-        "difficulty".takeIf { data.difficulty != null },
-        links.takeIf { it > 0 }?.let { if (it == 1) "1 link" else "$it links" },
+    return listOf(
+        SummaryPart("image", form.images.size.takeIf { it > 0 }?.let { if (it == 1) "1 image" else "$it images" }),
+        SummaryPart("description", "description".takeIf { !data.description.isNullOrBlank() }),
+        // Unticked is an answer ("it doesn't dupe"), but not one the summary can show without
+        // printing it on every design, so it is listed as something the section holds.
+        SummaryPart("duping", dupesPhrase(data.dupesTnt, data.dupesBlocks)?.let { "dupes $it" }),
+        SummaryPart("difficulty", "difficulty".takeIf { data.difficulty != null }),
+        SummaryPart("links", links.takeIf { it > 0 }?.let { if (it == 1) "1 link" else "$it links" }),
     )
-    return if (parts.isEmpty()) "Image, description, difficulty, links" else parts.joinToString(" · ").replaceFirstChar { it.uppercase() }
 }
 
 /**
@@ -246,13 +283,32 @@ internal fun aboutItSummary(form: DesignForm): String {
  * sharing needs is missing, which, in words.
  */
 internal fun saveHint(data: DesignFormData, needsSource: Boolean = false): String {
+    val versions = data.versions
     val missing = listOfNotNull(
-        "the versions it was built for".takeIf { data.versionRange == null },
+        "the versions it was built for".takeIf { versions == null },
+        "a note on what changes between versions".takeIf { versions != null && versions.hasWithChanges && versions.noteOrNull() == null },
         "who made it, or that you don't know".takeIf { data.author == null },
         "a link to where it came from".takeIf { needsSource },
     )
-    return if (missing.isEmpty()) "A saved design is private until you share it."
-    else "To share it later, it needs ${missing.dropLast(1).joinToString(", ").let { if (it.isEmpty()) "" else "$it and " }}${missing.last()}."
+    // Its own sentence, since it has to say which two (MCO-454, board VA3).
+    val overlap = versions?.firstOverlap()?.let { (earlier, later) ->
+        "To share it later, its ranges can't overlap: ${later.rangeWords()} starts inside ${earlier.rangeWords()}."
+    }
+    val needs = if (missing.isEmpty()) null
+        else "To share it later, it needs ${missing.dropLast(1).joinToString(", ").let { if (it.isEmpty()) "" else "$it and " }}${missing.last()}."
+    return listOfNotNull(overlap, needs).joinToString(" ").ifEmpty { "A saved design is private until you share it." }
+}
+
+/** "1.21.3 to the latest", "1.17 to 1.21.4", "up to 1.19": a range as the overlap sentence names it. */
+private fun VersionSpan.rangeWords(): String {
+    val from = from
+    val to = to
+    return when {
+        from != null && to != null -> if (from == to) from.short() else "${from.short()} to ${to.short()}"
+        from != null -> "${from.short()} to the latest"
+        to != null -> "up to ${to.short()}"
+        else -> "every version"
+    }
 }
 
 /**
@@ -272,6 +328,8 @@ private fun FlowContent.optionalSection(
     title: String,
     hint: String,
     open: Boolean = false,
+    /** What the section holds that [hint] doesn't mention: "Also: image, duping". */
+    also: List<String> = emptyList(),
     block: FlowContent.() -> Unit,
 ) {
     details("idea-form__section") {
@@ -279,29 +337,25 @@ private fun FlowContent.optionalSection(
         summary("idea-form__section-summary") {
             h2("idea-form__section-title") { +title }
             span("idea-form__section-hint") { +hint }
+            if (also.isNotEmpty()) span("idea-form__section-also") { +"Also: ${also.joinToString(", ")}" }
         }
         div("idea-form__section-body") { block() }
     }
 }
 
 private val VERSIONS_AND_CREDIT_PARAMS =
-    setOf(CreditAnswer.PARAM, CreditAnswer.NAMES_PARAM, "versionRangeType", "versionFrom", "versionTo", SOURCE_PARAM)
+    setOf(CreditAnswer.PARAM, CreditAnswer.NAMES_PARAM, WORKS_IN_PARAM, VERSION_RANGE_PARAM, VERSION_NOTE_PARAM, SOURCE_PARAM)
 
 /**
- * What the "Versions and credit" section holds, readable while it is collapsed (boards F1, F2, F6):
- * "1.21 and later · author unknown", or "All versions · credit not set" on a new design. A credit
- * nobody has given is said to be unset, never guessed (MCO-453, MCO-640).
+ * What the "Versions and credit" section holds, readable while it is collapsed (boards F1, F2, F6,
+ * VA1, VA2): "1.21+, 1.13–1.20.6 with changes · author unknown", or "Versions not chosen · credit
+ * not set" on a new design. Neither is guessed (MCO-453, MCO-640).
  */
-internal fun versionsAndCreditSummary(data: DesignFormData): String =
-    (data.versionRange ?: MinecraftVersionRange.Unbounded).summaryText() + " · " +
-        (data.author?.creditPhrase() ?: "credit not set")
-
-private fun MinecraftVersionRange.summaryText(): String = when (this) {
-    MinecraftVersionRange.Unbounded -> "All versions"
-    is MinecraftVersionRange.LowerBounded -> "${from.short()} and later"
-    is MinecraftVersionRange.UpperBounded -> "${to.short()} and earlier"
-    is MinecraftVersionRange.Bounded -> "${from.short()} to ${to.short()}"
+internal fun versionsAndCreditSummary(data: DesignFormData): String {
+    val versions = when (val v = data.versions) {
+        null -> "Versions not chosen"
+        DesignVersions.All -> "All versions"
+        is DesignVersions.Some -> v.short()
+    }
+    return versions + " · " + (data.author?.creditPhrase() ?: "credit not set")
 }
-
-/** "1.21" rather than "1.21.0", as versions are written everywhere else a player reads them. */
-private fun MinecraftVersion.short(): String = toString().removeSuffix(".0")

@@ -254,6 +254,13 @@
     color: var(--text-muted);
 }
 
+/* What a partly filled section still holds, under its summary (owner, 2026-12-08). */
+.idea-form__section-also {
+    font-family: var(--font-body);
+    font-size: var(--text-xs);
+    color: var(--text-muted);
+}
+
 .idea-form__section-body {
     display: flex;
     flex-direction: column;
@@ -1035,6 +1042,132 @@
     justify-content: center;
     border: 1px dashed var(--border-strong);
     font-family: var(--font-ui);
+    font-size: var(--text-xs);
+    color: var(--text-muted);
+}
+
+/* --- Works in (MCO-454, boards VA1 to VA3) --- */
+
+.design-works-in > legend,
+.design-duping > legend {
+    padding: 0;
+}
+
+.design-works-in {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+/* The rows stay in the form while All versions is pressed, so switching back keeps them; only
+   "some" is parsed. Shown with :has so it needs no script. */
+.design-works-in:not(:has(input[name="worksIn"][value="some"]:checked)) .version-ranges {
+    display: none;
+}
+
+.version-ranges {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.version-range {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding: var(--space-3) 0;
+    border-top: 1px solid var(--border);
+}
+
+.version-range:last-child {
+    border-bottom: 1px solid var(--border);
+}
+
+.version-range__bounds {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    gap: var(--space-2);
+    align-items: end;
+}
+
+.version-range__bound {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-width: 0;
+}
+
+.version-range__to {
+    display: flex;
+    align-items: center;
+    height: 44px;
+    font-family: var(--font-ui);
+    font-size: var(--text-sm);
+    color: var(--text-muted);
+}
+
+/* Works in's error slots hold nothing until a save is refused; empty, they would be flex gaps. */
+.design-works-in .form-error:empty {
+    display: none;
+}
+
+.version-range__foot {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
+.version-ranges__add {
+    align-self: flex-start;
+}
+
+.version-ranges__note {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    margin-top: var(--space-2);
+}
+
+/* --- Duping (MCO-484, board D1) --- */
+
+.design-duping {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    border: 0;
+    min-width: 0;
+}
+
+.design-duping__choice {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-2);
+    min-height: 44px;
+    cursor: pointer;
+}
+
+.design-duping__choice input {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+    margin: 0;
+    accent-color: var(--accent);
+}
+
+.design-duping__text {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    font-family: var(--font-body);
+    font-size: var(--text-sm);
+    color: var(--text-primary);
+}
+
+.design-duping__detail {
     font-size: var(--text-xs);
     color: var(--text-muted);
 }

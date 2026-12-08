@@ -1,5 +1,9 @@
 package app.mcorg.presentation.handler.project
 
+import io.ktor.http.isSuccess
+import app.mcorg.domain.model.idea.VersionSpan
+import app.mcorg.domain.model.idea.DesignVersions
+import app.mcorg.domain.idea.DesignVersionsJson
 import app.mcorg.domain.model.minecraft.MinecraftVersion
 import app.mcorg.event.IdeaImported
 import app.mcorg.event.ProjectCreated
@@ -217,6 +221,78 @@ class ImportIdeaReviewIT : WithUser() {
         // The form has to carry the world through — the action URL has no room for it.
         assertContains(body, "name=\"worldId\"")
         assertEquals(before, countProjects(), "review must not create anything")
+    }
+
+    // ---- MCO-454 / MCO-484: what the design needs here, and what it dupes -------------
+
+    @Test
+    fun `a world in a with-changes range is reviewed, with the note over the project name`() = testApplication {
+        setupRoutes()
+        val changed = createIdea("Crafter Farm")
+        addRequirement(changed, "minecraft:oak_planks", 16)
+        setVersions(
+            changed,
+            DesignVersions.Some(
+                listOf(
+                    VersionSpan(from = MinecraftVersion.Release(1, 21, 5)),
+                    VersionSpan(from = MinecraftVersion.Release(1, 13, 0), to = MinecraftVersion.Release(1, 21, 4), withChanges = true),
+                ),
+                note = "Before 1.21.5 there is no crafter.",
+            ),
+        )
+
+        val response = client.get("/designs/$changed/import/review?worldId=$worldId") { addAuthCookie(this) }
+
+        assertEquals(HttpStatusCode.OK, response.status)
+        val body = response.bodyAsText()
+        assertContains(body, "Needs changes on 1.21.4:")
+        assertContains(body, "Before 1.21.5 there is no crafter.")
+        assertTrue(body.indexOf("import-review-changes") < body.indexOf("import-review-name"), "over the project name")
+    }
+
+    @Test
+    fun `a world outside every range is refused, a gap included`() = testApplication {
+        setupRoutes()
+        val gap = createIdea("Gap Farm")
+        addRequirement(gap, "minecraft:oak_planks", 16)
+        setVersions(
+            gap,
+            DesignVersions.Some(
+                listOf(
+                    VersionSpan(from = MinecraftVersion.Release(1, 17, 0), to = MinecraftVersion.Release(1, 21, 3)),
+                    VersionSpan(from = MinecraftVersion.Release(1, 21, 5)),
+                ),
+            ),
+        )
+
+        val response = client.get("/designs/$gap/import/review?worldId=$worldId") { addAuthCookie(this) }
+
+        assertFalse(response.status.isSuccess())
+        assertFalse(response.bodyAsText().contains("Create project"))
+    }
+
+    @Test
+    fun `a duper into a world that leaves it out is reviewed, with one sentence`() = testApplication {
+        setupRoutes()
+        val duper = createIdea("Sand Duper")
+        addRequirement(duper, "minecraft:oak_planks", 16)
+        setDupes(duper, tnt = false, blocks = true)
+
+        try {
+            val allowed = client.get("/designs/$duper/import/review?worldId=$worldId") { addAuthCookie(this) }.bodyAsText()
+            assertFalse(allowed.contains("import-review-dupes"), "a world that suggests block dupers says nothing")
+
+            setWorldDupers(tnt = true, blocks = false)
+            val response = client.get("/designs/$duper/import/review?worldId=$worldId") { addAuthCookie(this) }
+
+            assertEquals(HttpStatusCode.OK, response.status)
+            assertContains(
+                response.bodyAsText(),
+                "This design dupes blocks, and Idea Import IT World leaves those out of its suggestions. Importing it here is still your call.",
+            )
+        } finally {
+            setWorldDupers(tnt = true, blocks = true)
+        }
     }
 
     @Test
@@ -1181,6 +1257,38 @@ class ImportIdeaReviewIT : WithUser() {
             }
         ).process(Unit)
         (result as Result.Success).value
+    }
+
+    private fun setVersions(ideaId: Int, versions: DesignVersions) = runBlocking {
+        DatabaseSteps.update<Unit>(
+            SafeSQL.update("UPDATE ideas SET minecraft_version_range = ?::jsonb WHERE id = ?"),
+            parameterSetter = { stmt, _ ->
+                stmt.setString(1, DesignVersionsJson.encode(versions))
+                stmt.setInt(2, ideaId)
+            }
+        ).process(Unit)
+    }
+
+    private fun setDupes(ideaId: Int, tnt: Boolean, blocks: Boolean) = runBlocking {
+        DatabaseSteps.update<Unit>(
+            SafeSQL.update("UPDATE ideas SET dupes_tnt = ?, dupes_blocks = ? WHERE id = ?"),
+            parameterSetter = { stmt, _ ->
+                stmt.setBoolean(1, tnt)
+                stmt.setBoolean(2, blocks)
+                stmt.setInt(3, ideaId)
+            }
+        ).process(Unit)
+    }
+
+    private fun setWorldDupers(tnt: Boolean, blocks: Boolean) = runBlocking {
+        DatabaseSteps.update<Unit>(
+            SafeSQL.update("UPDATE world SET suggest_tnt_dupers = ?, suggest_block_dupers = ? WHERE id = ?"),
+            parameterSetter = { stmt, _ ->
+                stmt.setBoolean(1, tnt)
+                stmt.setBoolean(2, blocks)
+                stmt.setInt(3, worldId)
+            }
+        ).process(Unit)
     }
 
     private fun seedItems(items: List<Pair<String, String>>) = runBlocking {

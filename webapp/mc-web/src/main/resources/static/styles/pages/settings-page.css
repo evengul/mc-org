@@ -117,6 +117,39 @@
     gap: var(--space-1);
 }
 
+/* A question answered by several boxes (MCO-484): the legend reads as the other fields' labels. */
+.settings-form__checks {
+    margin: 0;
+    padding: 0;
+    border: none;
+    min-inline-size: 0;
+}
+
+.settings-form__legend {
+    padding: 0;
+    margin-bottom: var(--space-1);
+    font-size: var(--text-sm);
+    font-weight: 500;
+    color: var(--text-primary);
+}
+
+.settings-form .settings-form__check {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    gap: var(--space-2);
+    font-family: var(--font-body);
+    font-weight: 400;
+}
+
+.settings-form__check input {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+    margin: 0;
+    accent-color: var(--accent);
+}
+
 .settings-form__save {
     display: flex;
     align-items: center;

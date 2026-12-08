@@ -4,6 +4,7 @@ import app.mcorg.config.AppConfig
 import app.mcorg.config.Database
 import app.mcorg.domain.Production
 import app.mcorg.domain.model.idea.Author
+import app.mcorg.domain.model.idea.DesignVersions
 import app.mcorg.domain.model.idea.IdeaCategory
 import app.mcorg.domain.model.idea.IdeaDifficulty
 import app.mcorg.domain.model.minecraft.MinecraftVersion
@@ -332,7 +333,7 @@ private fun seedIdea(name: String, description: String, produces: Map<String, In
         labels = emptyList(),
         author = Author.SingleAuthor("Seam demo"),
         subAuthors = emptyList(),
-        versionRange = MinecraftVersionRange.Unbounded,
+        versions = DesignVersions.All,
         testData = null,
         itemRequirements = requirements,
         productionModes = listOf(IdeaProductionModeInput(name = "", rates = produces)),

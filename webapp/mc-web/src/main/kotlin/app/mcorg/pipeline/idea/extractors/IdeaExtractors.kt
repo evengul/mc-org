@@ -7,7 +7,7 @@ import app.mcorg.domain.model.idea.IdeaDifficulty
 import app.mcorg.domain.model.idea.IdeaVisibility
 import app.mcorg.domain.model.idea.RatingSummary
 import app.mcorg.domain.model.idea.schema.CategoryValue
-import app.mcorg.domain.model.minecraft.MinecraftVersionRange
+import app.mcorg.domain.idea.DesignVersionsJson
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
@@ -29,11 +29,13 @@ fun ResultSet.toIdea(): Idea {
             total = getInt("rating_count")
         ),
         difficulty = getString("difficulty")?.let { IdeaDifficulty.valueOf(it) },
-        worksInVersionRange = getString("minecraft_version_range")?.let { Json.decodeFromString(MinecraftVersionRange.serializer(), it) },
+        worksIn = getString("minecraft_version_range")?.let { DesignVersionsJson.decode(it) },
         testData = emptyList(),
         categoryData = Json.decodeFromString(MapSerializer(String.serializer(), CategoryValue.serializer()), getString("category_data")),
         createdBy = getInt("created_by"),
         createdAt = getTimestamp("created_at").toInstant().atZone(ZoneId.systemDefault()),
-        visibility = IdeaVisibility.valueOf(getString("visibility"))
+        visibility = IdeaVisibility.valueOf(getString("visibility")),
+        dupesTnt = getBoolean("dupes_tnt"),
+        dupesBlocks = getBoolean("dupes_blocks"),
     )
 }

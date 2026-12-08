@@ -1,11 +1,18 @@
 package app.mcorg.pipeline.idea.single
 
+import app.mcorg.domain.model.idea.VersionFit
 import app.mcorg.domain.model.minecraft.MinecraftVersion
 import app.mcorg.pipeline.DatabaseSteps
 import app.mcorg.pipeline.SafeSQL
 
 /** A world the design can go into, as the import panel's select lists it. */
-data class ImportWorld(val id: Int, val name: String, val version: MinecraftVersion)
+data class ImportWorld(
+    val id: Int,
+    val name: String,
+    val version: MinecraftVersion,
+    /** How the design fits this world's version; the caller sets it, and leaves out OUTSIDE (MCO-454). */
+    val fit: VersionFit = VersionFit.AS_PUBLISHED,
+)
 
 /**
  * The worlds a player runs (owner or admin, `world_role <= 10`); the caller keeps those on a

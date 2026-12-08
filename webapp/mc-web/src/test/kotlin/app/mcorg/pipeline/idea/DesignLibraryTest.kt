@@ -1,5 +1,6 @@
 package app.mcorg.pipeline.idea
 
+import app.mcorg.domain.model.idea.DesignVersions
 import app.mcorg.domain.model.idea.Author
 import app.mcorg.domain.model.idea.IdeaCategory
 import app.mcorg.domain.model.idea.IdeaVisibility
@@ -26,12 +27,14 @@ class DesignLibraryTest {
         outputs: List<DesignOutput> = emptyList(),
         modeCount: Int = outputs.map { it.modeId }.distinct().size,
         sharedWith: List<String> = emptyList(),
+        dupesTnt: Boolean = false,
+        dupesBlocks: Boolean = false,
     ) = DesignSummary(
         id = id,
         name = name,
         category = category,
         author = Author.Unknown,
-        versionRange = MinecraftVersionRange.LowerBounded(MinecraftVersion.Release(minor = 21, patch = 0)),
+        versions = DesignVersions.fromRange(MinecraftVersionRange.LowerBounded(MinecraftVersion.Release(minor = 21, patch = 0))),
         visibility = visibility,
         sharedWith = sharedWith,
         createdBy = createdBy,
@@ -40,6 +43,8 @@ class DesignLibraryTest {
         outputs = outputs,
         materialCount = 0,
         itemCount = 0,
+        dupesTnt = dupesTnt,
+        dupesBlocks = dupesBlocks,
     )
 
     private fun out(item: String, name: String, rate: Int?, mode: Int = 1) =
@@ -227,5 +232,51 @@ class DesignLibraryTest {
 
         assertEquals(DesignFilters("Gravel", IdeaCategory.FARM, Shelf.YOURS, unknownAuthorOnly = true), filters)
         assertEquals(DesignFilters(), DesignFilters.parse(parametersOf("query" to listOf(" "), "category" to listOf("NOPE"))))
+    }
+
+    // --- Duping (MCO-484, D3) ---
+
+    private val dupers = listOf(
+        design(1, "Ice farm", dupesTnt = true),
+        design(2, "Sand duper", dupesTnt = true, dupesBlocks = true),
+        design(3, "Carpet duper", dupesBlocks = true),
+        design(4, "Crop farm"),
+    )
+
+    @Test
+    fun `no block duping keeps TNT dupers and leaves block dupers out`() {
+        val view = assertIs<DesignLibraryView.Shelves>(
+            DesignLibrary.view(dupers, DesignFilters(duping = DupingFilter.NO_BLOCK_DUPING), viewerId = me)
+        )
+        assertEquals(listOf("Ice farm", "Crop farm"), view.yours.map { it.name })
+    }
+
+    @Test
+    fun `no duping leaves every duper out, under a search too`() {
+        val view = assertIs<DesignLibraryView.Search>(
+            DesignLibrary.view(dupers, DesignFilters(query = "farm", duping = DupingFilter.NO_DUPING), viewerId = me)
+        )
+        assertEquals(listOf("Crop farm"), view.matches.map { it.design.name })
+    }
+
+    @Test
+    fun `the duping counts are the whole library's, whatever is picked`() {
+        val view = DesignLibrary.view(dupers, DesignFilters(duping = DupingFilter.NO_DUPING), viewerId = me)
+        assertEquals(
+            listOf(
+                DupingCount(DupingFilter.ANY, 4),
+                DupingCount(DupingFilter.NO_BLOCK_DUPING, 2),
+                DupingCount(DupingFilter.NO_DUPING, 1),
+            ),
+            view.duping,
+        )
+    }
+
+    @Test
+    fun `duping is kept in the URL, and Any is the default`() {
+        assertEquals(DupingFilter.NO_BLOCK_DUPING, DesignFilters.parse(parametersOf("duping" to listOf("no-block-duping"))).duping)
+        assertEquals(DupingFilter.NO_DUPING, DesignFilters.parse(parametersOf("duping" to listOf("none"))).duping)
+        assertEquals(DupingFilter.ANY, DesignFilters.parse(parametersOf("duping" to listOf(""))).duping)
+        assertEquals(DupingFilter.ANY, DesignFilters.parse(parametersOf("duping" to listOf("nope"))).duping)
     }
 }

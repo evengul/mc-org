@@ -9,7 +9,6 @@ import app.mcorg.storage.FileKind
 import app.mcorg.pipeline.idea.createfragments.handleGetCreateCategoryFields
 import app.mcorg.pipeline.idea.createfragments.handleGetItemRequirementFields
 import app.mcorg.pipeline.idea.createfragments.handleGetCreditNameField
-import app.mcorg.pipeline.idea.createfragments.handleGetVersionFields
 import app.mcorg.pipeline.idea.createfragments.handleAcceptLitematicReview
 import app.mcorg.pipeline.idea.createfragments.handleParseLitematica
 import app.mcorg.pipeline.idea.form.handleCreateDesign
@@ -76,16 +75,13 @@ class IdeaHandler {
                     post {
                         call.handleCreateDesign()
                     }
-                    // Fragment endpoints the create form swaps in as you change category, add a credit name
-                    // or version range. Not legacy — the single-page form drives all of these.
+                    // Fragment endpoints the create form swaps in as you change category or add a credit
+                    // name. Not legacy — the single-page form drives all of these.
                     get("/fields/{category}") {
                         call.handleGetCreateCategoryFields()
                     }
                     get("/credit-name-field") {
                         call.handleGetCreditNameField()
-                    }
-                    get("/version-fields") {
-                        call.handleGetVersionFields()
                     }
                     get("/item-requirement-field") {
                         call.handleGetItemRequirementFields()

@@ -1,5 +1,6 @@
 package app.mcorg.pipeline.idea.single
 
+import app.mcorg.domain.idea.DesignVersionsJson
 import app.mcorg.domain.idea.SharingNeed
 import app.mcorg.domain.idea.creditsFirst
 import app.mcorg.domain.idea.sharingNeeds
@@ -91,7 +92,7 @@ val GetIdeaSharingNeedsStep = DatabaseSteps.query<Int, List<SharingNeed>>(
         """
         SELECT
             EXISTS(SELECT 1 FROM idea_item_requirements r WHERE r.idea_id = i.id) AS has_materials,
-            i.minecraft_version_range IS NOT NULL AS has_version_range,
+            i.minecraft_version_range::text AS minecraft_version_range,
             i.author IS NOT NULL AS has_author,
             i.author::text AS author,
             i.source_url IS NOT NULL AS has_source,
@@ -114,7 +115,8 @@ val GetIdeaSharingNeedsStep = DatabaseSteps.query<Int, List<SharingNeed>>(
         rs.next()
         sharingNeeds(
             hasMaterials = rs.getBoolean("has_materials"),
-            hasVersionRange = rs.getBoolean("has_version_range"),
+            // Decoded, not tested for NULL: overlapping ranges and a missing note are needs too (MCO-454).
+            versions = rs.getString("minecraft_version_range")?.let { DesignVersionsJson.decode(it) },
             hasCredit = rs.getBoolean("has_author"),
             hasSource = rs.getBoolean("has_source"),
             creditedToCreator = rs.getString("author")

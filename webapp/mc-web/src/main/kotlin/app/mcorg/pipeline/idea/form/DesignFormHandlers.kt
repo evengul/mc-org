@@ -107,7 +107,7 @@ private suspend fun ApplicationCall.saveDesign(ideaId: Int?) {
         }
         val needs = sharingNeeds(
             data.hasMaterials,
-            hasVersionRange = data.versionRange != null,
+            versions = data.versions,
             hasCredit = data.author != null,
             hasSource = sourceUrl != null,
             // "I did" as this form answers it, not a guess from the stored name.

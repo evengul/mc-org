@@ -418,6 +418,17 @@ internal fun whatItMakesSummary(modes: List<DesignFormProductionMode>, itemNames
 }
 
 /**
+ * What "What it makes and uses" can still hold once it lists something (owner, 2026-12-08): a farm
+ * that makes something and uses nothing on record does not say that uses go here. One that only
+ * uses says "Makes nothing listed" already, and an empty one is named by its title.
+ */
+internal fun whatItMakesAlso(modes: List<DesignFormProductionMode>): List<String> {
+    val makes = modes.any { it.rates.isNotEmpty() }
+    val uses = modes.any { it.uses.isNotEmpty() }
+    return if (makes && !uses) listOf("what it uses") else emptyList()
+}
+
+/**
  * The one line an author reads to tell two variants apart without expanding either.
  *
  * Deliberately leads with the total rather than the item count: "1,600 cobblestone" next to

@@ -511,3 +511,9 @@ a.import-review__build-time-option:hover {
     /* Not a link, so it must not read as one to a pointer either. */
     cursor: default;
 }
+
+/* MCO-454 / MCO-484 — what the design needs in this world, or does that it leaves out. Above the
+   project name, and never blocking. */
+.import-review__caveat {
+    max-width: 80ch;
+}

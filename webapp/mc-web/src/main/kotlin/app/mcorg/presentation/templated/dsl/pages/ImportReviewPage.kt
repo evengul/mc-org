@@ -1,5 +1,7 @@
 package app.mcorg.presentation.templated.dsl.pages
 
+import app.mcorg.pipeline.project.ImportCaveats
+import app.mcorg.presentation.templated.idea.short
 import app.mcorg.presentation.templated.dsl.pageHeading
 import app.mcorg.presentation.hxPost
 import app.mcorg.presentation.hxSwap
@@ -160,6 +162,8 @@ fun importReviewPage(
     stackSizes: StackSizes = StackSizes.UNKNOWN,
     /** The door the review was reached by. */
     origin: ImportOrigin,
+    /** What the design needs here, or does that this world leaves out (MCO-454, MCO-484). */
+    caveats: ImportCaveats = ImportCaveats.NONE,
 ): String = pageShell(
     pageTitle = "Review import",
     user = user,
@@ -204,6 +208,8 @@ fun importReviewPage(
                         value = fieldValue
                     }
                 }
+
+                importCaveats(caveats)
 
                 div("import-review__name-field") {
                     label {
@@ -270,6 +276,35 @@ fun importReviewPage(
                     }
                 }
             }
+        }
+    }
+}
+
+/**
+ * Over the project name, and neither stops the import.
+ *
+ * * One amber callout when the world is in a with-changes range (MCO-454, R3): "Needs changes on
+ *   1.20.4:" and the design's note.
+ * * One sentence when the design dupes what this world leaves out of its suggestions (MCO-484, R4).
+ */
+private fun FlowContent.importCaveats(caveats: ImportCaveats) {
+    caveats.changesOn?.let { version ->
+        div("callout import-review__caveat") {
+            id = "import-review-changes"
+            div("callout__body") {
+                p {
+                    span("callout__lead") { +"Needs changes on ${version.short()}:" }
+                    caveats.note?.let { +" $it" }
+                }
+            }
+        }
+    }
+    // A sentence, not a callout: the world's setting is about suggestions, and nothing is wrong.
+    caveats.excludedDupes?.let { dupes ->
+        p("import-review__lead import-review__caveat") {
+            id = "import-review-dupes"
+            +"This design dupes $dupes, and ${caveats.worldName} leaves those out of its suggestions. "
+            +"Importing it here is still your call."
         }
     }
 }

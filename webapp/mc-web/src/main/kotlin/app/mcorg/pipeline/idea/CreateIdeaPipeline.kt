@@ -5,7 +5,8 @@ import app.mcorg.domain.model.idea.IdeaCategory
 import app.mcorg.domain.model.idea.IdeaDifficulty
 import app.mcorg.domain.model.idea.PerformanceTestData
 import app.mcorg.domain.model.idea.schema.CategoryValue
-import app.mcorg.domain.model.minecraft.MinecraftVersionRange
+import app.mcorg.domain.idea.DesignVersionsJson
+import app.mcorg.domain.model.idea.DesignVersions
 import app.mcorg.pipeline.Result
 import app.mcorg.pipeline.Step
 import app.mcorg.pipeline.DatabaseSteps
@@ -29,7 +30,7 @@ data class CreateIdeaInput(
     val author: Author?,
     val subAuthors: List<Author>,
     /** Null until a range is chosen (MCO-640). */
-    val versionRange: MinecraftVersionRange?,
+    val versions: DesignVersions?,
     val testData: PerformanceTestData?,
     val itemRequirements: Map<String, Int>,
     /**
@@ -39,6 +40,9 @@ data class CreateIdeaInput(
      */
     val productionModes: List<IdeaProductionModeInput> = emptyList(),
     val categoryData: Map<String, CategoryValue>,
+    /** What it copies (MCO-484). False is "it doesn't". */
+    val dupesTnt: Boolean = false,
+    val dupesBlocks: Boolean = false,
 )
 
 data class CreateIdeaStep(val userId: Int) : Step<CreateIdeaInput, AppFailure.DatabaseError, Int> {
@@ -49,7 +53,7 @@ data class CreateIdeaStep(val userId: Int) : Step<CreateIdeaInput, AppFailure.Da
                     override suspend fun process(input: CreateIdeaInput): Result<AppFailure.DatabaseError, Int> {
                         // Serialize complex fields to JSON
                         val authorJson = input.author?.let { Json.encodeToString(Author.serializer(), it) }
-                        val versionRangeJson = input.versionRange?.let { Json.encodeToString(MinecraftVersionRange.serializer(), it) }
+                        val versionRangeJson = input.versions?.let { DesignVersionsJson.encode(it) }
                         val categoryDataJson = Json.encodeToString(MapSerializer(String.serializer(), CategoryValue.serializer()), input.categoryData)
 
                         // Insert idea
@@ -58,9 +62,9 @@ data class CreateIdeaStep(val userId: Int) : Step<CreateIdeaInput, AppFailure.Da
                             INSERT INTO ideas (
                                 name, description, category, author, sub_authors, labels,
                                 difficulty, minecraft_version_range, category_data, created_by,
-                                created_at, updated_at
+                                dupes_tnt, dupes_blocks, created_at, updated_at
                             )
-                            VALUES (?, ?, ?, ?::jsonb, ?::jsonb[], ?, ?, ?::jsonb, ?::jsonb, ?, NOW(), NOW())
+                            VALUES (?, ?, ?, ?::jsonb, ?::jsonb[], ?, ?, ?::jsonb, ?::jsonb, ?, ?, ?, NOW(), NOW())
                             RETURNING id
                         """),
                             parameterSetter = { statement, _ ->
@@ -81,6 +85,8 @@ data class CreateIdeaStep(val userId: Int) : Step<CreateIdeaInput, AppFailure.Da
                                 statement.setString(8, versionRangeJson)
                                 statement.setString(9, categoryDataJson)
                                 statement.setInt(10, userId)
+                                statement.setBoolean(11, input.dupesTnt)
+                                statement.setBoolean(12, input.dupesBlocks)
                             },
                             connection
                         ).process(input)

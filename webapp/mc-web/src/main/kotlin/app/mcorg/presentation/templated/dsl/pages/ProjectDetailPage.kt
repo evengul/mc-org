@@ -1,5 +1,6 @@
 package app.mcorg.presentation.templated.dsl.pages
 
+import app.mcorg.presentation.templated.idea.short
 import app.mcorg.presentation.templated.dsl.itemName
 import app.mcorg.presentation.templated.dsl.ItemSize
 import app.mcorg.presentation.templated.dsl.sectionHeading
@@ -1379,6 +1380,7 @@ private fun FlowContent.alternativeDesign(suggestion: FarmSuggestion, selectable
 private fun FlowContent.designSelect(suggestion: FarmSuggestion, selectable: Boolean) {
     if (!selectable) {
         span("plan-farm-scale__design-name") { +suggestion.ideaName }
+        withChangesNote(suggestion)
         return
     }
     label("plan-farm-scale__select") {
@@ -1389,6 +1391,14 @@ private fun FlowContent.designSelect(suggestion: FarmSuggestion, selectable: Boo
             value = suggestion.ideaId.toString()
         }
         span("plan-farm-scale__design-name") { +suggestion.ideaName }
+        withChangesNote(suggestion)
+    }
+}
+
+/** "with changes on 1.20.4" after the name (MCO-454): it works here, but not as published. */
+private fun FlowContent.withChangesNote(suggestion: FarmSuggestion) {
+    suggestion.withChangesOn?.let { version ->
+        span("plan-farm-scale__changes") { +"with changes on ${version.short()}" }
     }
 }
 

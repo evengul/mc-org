@@ -1,5 +1,8 @@
 package app.mcorg.presentation.handler.project
 
+import app.mcorg.domain.idea.DesignVersionsJson
+import app.mcorg.domain.model.idea.DesignVersions
+import app.mcorg.domain.model.idea.VersionSpan
 import app.mcorg.domain.model.minecraft.Item
 import app.mcorg.domain.model.minecraft.MinecraftVersion
 import app.mcorg.domain.model.minecraft.ServerData
@@ -227,6 +230,63 @@ class FarmSuggestionIT : WithUser() {
         assertContains(body, "231k Cobblestone farm", message = "one bad row must not take every suggestion with it")
 
         deleteIdea(broken)
+    }
+
+    /** MCO-454: a world in a with-changes range is never hidden from suggestions, and says so. */
+    @Test
+    fun `a design that needs changes in this world is suggested with its caveat`() = testApplication {
+        setupRoutes()
+        val versions = DesignVersionsJson.encode(
+            DesignVersions.Some(
+                listOf(
+                    VersionSpan(from = MinecraftVersion.Release(1, 95, 0)),
+                    VersionSpan(from = MinecraftVersion.Release(1, 90, 0), to = MinecraftVersion.Release(1, 94, 9), withChanges = true),
+                ),
+                note = "Before 1.95 the hoppers face the other way.",
+            )
+        )
+        val changed = createIdea("Older Cobble Farm", ownerId = user.id, public = false, range = versions)
+        addProduction(changed, cobblestone.id, 950_000)
+
+        val body = client.get("/worlds/$worldId/projects/$projectId") { addAuthCookie(this) }.bodyAsText()
+
+        assertContains(body, "Older Cobble Farm")
+        assertContains(body, "with changes on 1.94")
+
+        deleteIdea(changed)
+    }
+
+    /** MCO-484: the world's setting leaves dupers out of its suggestions, and nothing else. */
+    @Test
+    fun `a world that leaves dupers out is not suggested them, and dupers are suggested by default`() = testApplication {
+        setupRoutes()
+        val tntDuper = createIdea("TNT Cobble Farm", ownerId = user.id, public = false)
+        addProduction(tntDuper, cobblestone.id, 990_000)
+        markDupes(tntDuper, tnt = true, blocks = false)
+        val blockDuper = createIdea("Cobble Duper", ownerId = user.id, public = false)
+        addProduction(blockDuper, cobblestone.id, 980_000)
+        markDupes(blockDuper, tnt = false, blocks = true)
+
+        try {
+            val byDefault = client.get("/worlds/$worldId/projects/$projectId") { addAuthCookie(this) }.bodyAsText()
+            assertContains(byDefault, "TNT Cobble Farm")
+            assertContains(byDefault, "Cobble Duper")
+
+            setSuggestedDupers(tnt = true, blocks = false)
+            val noBlocks = client.get("/worlds/$worldId/projects/$projectId") { addAuthCookie(this) }.bodyAsText()
+            assertContains(noBlocks, "TNT Cobble Farm")
+            assertFalse(noBlocks.contains("Cobble Duper"))
+            assertContains(noBlocks, "231k Cobblestone farm", message = "a design that dupes nothing is never left out")
+
+            setSuggestedDupers(tnt = false, blocks = true)
+            val noTnt = client.get("/worlds/$worldId/projects/$projectId") { addAuthCookie(this) }.bodyAsText()
+            assertFalse(noTnt.contains("TNT Cobble Farm"))
+            assertContains(noTnt, "Cobble Duper")
+        } finally {
+            setSuggestedDupers(tnt = true, blocks = true)
+            deleteIdea(tntDuper)
+            deleteIdea(blockDuper)
+        }
     }
 
     @Test
@@ -466,6 +526,28 @@ class FarmSuggestionIT : WithUser() {
                 stmt.setInt(1, modeId)
                 stmt.setString(2, itemId)
                 stmt.setInt(3, rate)
+            }
+        ).process(Unit)
+    }
+
+    private fun markDupes(ideaId: Int, tnt: Boolean, blocks: Boolean) = runBlocking {
+        DatabaseSteps.update<Unit>(
+            sql = SafeSQL.update("UPDATE ideas SET dupes_tnt = ?, dupes_blocks = ? WHERE id = ?"),
+            parameterSetter = { stmt, _ ->
+                stmt.setBoolean(1, tnt)
+                stmt.setBoolean(2, blocks)
+                stmt.setInt(3, ideaId)
+            }
+        ).process(Unit)
+    }
+
+    private fun setSuggestedDupers(tnt: Boolean, blocks: Boolean) = runBlocking {
+        DatabaseSteps.update<Unit>(
+            sql = SafeSQL.update("UPDATE world SET suggest_tnt_dupers = ?, suggest_block_dupers = ? WHERE id = ?"),
+            parameterSetter = { stmt, _ ->
+                stmt.setBoolean(1, tnt)
+                stmt.setBoolean(2, blocks)
+                stmt.setInt(3, worldId)
             }
         ).process(Unit)
     }

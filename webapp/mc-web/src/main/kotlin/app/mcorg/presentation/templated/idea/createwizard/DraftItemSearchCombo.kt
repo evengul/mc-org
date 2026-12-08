@@ -1,5 +1,6 @@
 package app.mcorg.presentation.templated.idea.createwizard
 
+import app.mcorg.domain.idea.toParams
 import app.mcorg.domain.model.minecraft.MinecraftVersionRange
 import kotlinx.html.FlowContent
 import kotlinx.html.InputType
@@ -75,22 +76,7 @@ fun FlowContent.draftItemSearchCombo(
  * Mirrors what `handleSearchItems` feeds to `ValidateIdeaMinecraftVersionStep`.
  */
 fun MinecraftVersionRange.toSearchVals(): String {
-    val type = when (this) {
-        is MinecraftVersionRange.Bounded -> "bounded"
-        is MinecraftVersionRange.LowerBounded -> "lowerBounded"
-        is MinecraftVersionRange.UpperBounded -> "upperBounded"
-        else -> "unbounded"
-    }
-    val from = when (this) {
-        is MinecraftVersionRange.Bounded -> from.toString()
-        is MinecraftVersionRange.LowerBounded -> from.toString()
-        else -> ""
-    }
-    val to = when (this) {
-        is MinecraftVersionRange.Bounded -> to.toString()
-        is MinecraftVersionRange.UpperBounded -> to.toString()
-        else -> ""
-    }
+    val (type, from, to) = toParams()
     return "js:{q: this.value, versionRangeType: '$type', versionFrom: '$from', versionTo: '$to'}"
 }
 

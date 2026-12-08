@@ -1,6 +1,9 @@
 package app.mcorg.domain.idea
 
 import app.mcorg.domain.model.idea.Author
+import app.mcorg.domain.model.idea.DesignVersions
+import app.mcorg.domain.model.idea.VersionSpan
+import app.mcorg.domain.model.minecraft.MinecraftVersion
 
 /**
  * Something a design needs before it can be shared with the community (MCO-640, decided in the
@@ -18,6 +21,12 @@ enum class SharingNeed(val phrase: String) {
 
     /** One the author chose. "All versions" counts when they chose it; not having chosen does not. */
     VERSION_RANGE("a version range"),
+
+    /** Ranges that overlap say two things about one version (MCO-454). A gap is two ranges that don't. */
+    VERSION_OVERLAP("version ranges that don't overlap"),
+
+    /** A range "with changes" says the changes are in the note, so the note must say them (MCO-454). */
+    VERSION_NOTE("a note on what changes between versions"),
 
     /** A name, or "unknown" as a deliberate answer (MCO-453). */
     CREDIT("who made it"),
@@ -39,7 +48,7 @@ enum class SharingNeed(val phrase: String) {
 /** What is missing before a design with these answers can be shared, in the order the list reads. */
 fun sharingNeeds(
     hasMaterials: Boolean,
-    hasVersionRange: Boolean,
+    versions: DesignVersions?,
     hasCredit: Boolean,
     hasSource: Boolean,
     /** Credited "I did": its creator is the first name on the credit, and needs no source. */
@@ -47,7 +56,9 @@ fun sharingNeeds(
     usesMoreThanItMakes: Boolean,
 ): List<SharingNeed> = buildList {
     if (!hasMaterials) add(SharingNeed.MATERIALS)
-    if (!hasVersionRange) add(SharingNeed.VERSION_RANGE)
+    if (versions == null) add(SharingNeed.VERSION_RANGE)
+    if (versions?.firstOverlap() != null) add(SharingNeed.VERSION_OVERLAP)
+    if (versions != null && versions.hasWithChanges && versions.noteOrNull() == null) add(SharingNeed.VERSION_NOTE)
     if (!hasCredit) add(SharingNeed.CREDIT)
     if (!hasSource && !creditedToCreator) add(SharingNeed.SOURCE)
     if (usesMoreThanItMakes) add(SharingNeed.RATES)
@@ -81,3 +92,23 @@ fun firstItemUsedFasterThanMade(modes: List<Pair<Map<String, Int?>, Map<String, 
 
 /** "Needs: a material list, a version range". */
 fun List<SharingNeed>.needsSentence(): String = "Needs: " + joinToString(", ") { it.phrase }
+
+/**
+ * The first two ranges that overlap, the one that starts later second, or null. "1.21.3 to the
+ * latest starts inside 1.17 to 1.21.4."
+ */
+fun DesignVersions.firstOverlap(): Pair<VersionSpan, VersionSpan>? {
+    if (this !is DesignVersions.Some) return null
+    val sorted = ranges.sortedWith(compareBy<VersionSpan, MinecraftVersion?>(nullsFirst(DesignVersions.versionOrder)) { it.from })
+    for (i in sorted.indices) for (j in i + 1 until sorted.size) {
+        if (sorted[i].overlaps(sorted[j])) return sorted[i] to sorted[j]
+    }
+    return null
+}
+
+/** Whether any range works only with changes, which the note then has to say. */
+val DesignVersions.hasWithChanges: Boolean
+    get() = this is DesignVersions.Some && ranges.any { it.withChanges }
+
+/** The note, when there is one worth showing. */
+fun DesignVersions.noteOrNull(): String? = (this as? DesignVersions.Some)?.note?.trim()?.takeIf { it.isNotEmpty() }

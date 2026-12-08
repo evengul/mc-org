@@ -9,9 +9,9 @@ import app.mcorg.pipeline.idea.validators.ValidateIdeaCategoryDataStep
 import app.mcorg.pipeline.idea.validators.ValidateIdeaCategoryStep
 import app.mcorg.pipeline.idea.validators.ValidateIdeaDescriptionStep
 import app.mcorg.pipeline.idea.validators.ValidateIdeaDifficultyStep
-import app.mcorg.pipeline.idea.validators.ValidateIdeaMinecraftVersionStep
 import app.mcorg.pipeline.idea.validators.ValidateIdeaNameStep
 import app.mcorg.pipeline.idea.validators.ValidateIdeaProductionsStep
+import app.mcorg.domain.model.minecraft.MinecraftVersion
 import io.ktor.http.Parameters
 
 /**
@@ -28,18 +28,15 @@ data class ValidateDesignFormInput(val params: Parameters, val selfName: String)
 
 object ValidateDesignFormStep : Step<ValidateDesignFormInput, AppFailure, List<ValidationFailure>> {
     override suspend fun process(input: ValidateDesignFormInput): Result<AppFailure, List<ValidationFailure>> {
-        val params = input.params
+        // Item ids are checked against the versions Works in claims, widest first (MCO-454).
+        val params = input.params.scopedToWorksIn()
         val errors = buildList {
             (ValidateIdeaNameStep.process(params) as? Result.Failure)?.let { add(it.error) }
             (ValidateIdeaDescriptionStep.process(params) as? Result.Failure)?.let { add(it.error) }
             (ValidateIdeaDifficultyStep.process(params) as? Result.Failure)?.let { add(it.error) }
             (ValidateIdeaAuthorStep(input.selfName).process(params) as? Result.Failure)?.let { add(it.error) }
 
-            // No range type is no answer. The step itself defaults a missing type to "lowerBounded"
-            // for the item search that shares it, so it is only asked once there is an answer.
-            if (!params["versionRangeType"].isNullOrBlank()) {
-                (ValidateIdeaMinecraftVersionStep.process(params) as? Result.Failure)?.let { addAll(it.error) }
-            }
+            addAll(worksInFailures(params))
 
             // A non-numeric or negative rate is dropped while the form is parsed, and a design that
             // produces nothing is the normal case rather than an error. What *is* rejected is a
@@ -53,5 +50,28 @@ object ValidateDesignFormStep : Step<ValidateDesignFormInput, AppFailure, List<V
             }
         }
         return Result.success(errors)
+    }
+}
+
+/**
+ * What is malformed in Works in (MCO-454): a version that is not one, and a range that ends before
+ * it starts. Neither is ever read as "all versions". Overlapping ranges and a missing note are not
+ * here: they save, and sharing asks for them ([sharingNeeds]).
+ */
+internal fun worksInFailures(params: Parameters): List<ValidationFailure> {
+    if (params[WORKS_IN_PARAM] != "some") return emptyList()
+    return postedVersionRanges(params).flatMap { row ->
+        fun read(value: String) = value.takeIf { it.isNotEmpty() }?.let { runCatching { MinecraftVersion.Release.fromString(it) }.getOrNull() }
+        val fromField = "$VERSION_RANGE_PARAM[${row.index}][from]"
+        val toField = "$VERSION_RANGE_PARAM[${row.index}][to]"
+        val from = read(row.from)
+        val to = read(row.to)
+        buildList {
+            if (row.from.isNotEmpty() && from == null) add(ValidationFailure.CustomValidation(fromField, "That isn't a version."))
+            if (row.to.isNotEmpty() && to == null) add(ValidationFailure.CustomValidation(toField, "That isn't a version."))
+            if (from != null && to != null && to < from) {
+                add(ValidationFailure.CustomValidation(toField, "A range can't end before it starts."))
+            }
+        }
     }
 }

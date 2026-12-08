@@ -4,7 +4,7 @@ import app.mcorg.domain.model.idea.Author
 import app.mcorg.domain.model.idea.IdeaCategory
 import app.mcorg.domain.model.idea.IdeaDifficulty
 import app.mcorg.domain.model.idea.schema.CategoryValue
-import app.mcorg.domain.model.minecraft.MinecraftVersionRange
+import app.mcorg.domain.idea.DesignVersionsJson
 import app.mcorg.pipeline.DatabaseSteps
 import app.mcorg.pipeline.SafeSQL
 import kotlinx.serialization.builtins.ListSerializer
@@ -32,6 +32,7 @@ val GetDesignFormDataStep = DatabaseSteps.query<Int, DesignFormData?>(
             i.author::text AS author,
             i.minecraft_version_range::text AS minecraft_version_range,
             i.category_data::text AS category_data,
+            i.dupes_tnt, i.dupes_blocks,
             COALESCE(
                 -- Base list only; build-time modes carry theirs alongside the mode
                 -- (MCO-463, V2_61_0), and json_object_agg over both would collapse four
@@ -81,8 +82,9 @@ val GetDesignFormDataStep = DatabaseSteps.query<Int, DesignFormData?>(
             difficulty = rs.getString("difficulty")?.let { IdeaDifficulty.valueOf(it) },
             category = IdeaCategory.valueOf(rs.getString("category")),
             author = rs.getString("author")?.let { rowJson.decodeFromString(Author.serializer(), it) },
-            versionRange = rs.getString("minecraft_version_range")
-                ?.let { rowJson.decodeFromString(MinecraftVersionRange.serializer(), it) },
+            versions = rs.getString("minecraft_version_range")?.let { DesignVersionsJson.decode(it) },
+            dupesTnt = rs.getBoolean("dupes_tnt"),
+            dupesBlocks = rs.getBoolean("dupes_blocks"),
             categoryData = rowJson.decodeFromString(
                 MapSerializer(String.serializer(), CategoryValue.serializer()),
                 rs.getString("category_data") ?: "{}",

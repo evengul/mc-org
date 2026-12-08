@@ -1,5 +1,9 @@
 package app.mcorg.presentation.handler.idea
 
+import app.mcorg.domain.model.minecraft.MinecraftVersion
+import app.mcorg.domain.model.idea.VersionSpan
+import app.mcorg.domain.idea.DesignVersionsJson
+import app.mcorg.domain.model.idea.DesignVersions
 import app.mcorg.config.CacheManager
 import app.mcorg.domain.model.idea.Author
 import app.mcorg.domain.model.idea.IdeaCategory
@@ -74,7 +78,50 @@ class DesignSaveIT : WithUser() {
         assertEquals(1, Regex("<form").findAll(body).count(), "a nested form orphans the submit button")
         // Nothing is answered for the author: no difficulty and no version range are picked.
         assertTrue(Regex("""<option value="" selected[^>]*>Not set</option>""").containsMatchIn(body), "difficulty starts as Not set")
-        assertTrue(Regex("""<option value=""[^>]*selected[^>]*>Not chosen yet""").containsMatchIn(body), "no version range is chosen")
+        assertTrue(!Regex("""name="worksIn"[^>]*checked""").containsMatchIn(body), "neither All nor Some versions is pressed (VA1)")
+    }
+
+    /** MCO-454 and MCO-484: ranges, their qualifiers, the note and the duping boxes, saved and drawn again. */
+    @Test
+    fun `Works in ranges, the note and duping are saved and drawn back on the form`() = testApplication {
+        val author = createExtraUser()
+        val client = app()
+        val response = client.submitForm(
+            url = "/designs/create",
+            formParameters = form(
+                "name" to "Piglin farm", "category" to "FARM",
+                "worksIn" to "some",
+                "versionRange[0][from]" to "1.21.0", "versionRange[0][to]" to "", "versionRange[0][changes]" to "published",
+                "versionRange[1][from]" to "1.13.0", "versionRange[1][to]" to "1.20.6", "versionRange[1][changes]" to "changes",
+                "versionNote" to "Before 1.21 there is no crafter.",
+                "dupesBlocks" to "on",
+            ),
+        ) { addAuthCookie(this, author); htmx() }
+
+        assertEquals(HttpStatusCode.OK, response.status)
+        val ideaId = Regex("""^/designs/(\d+)$""").find(response.headers["HX-Redirect"].orEmpty())?.groupValues?.get(1)?.toInt()
+        assertNotNull(ideaId)
+        val stored = idea(ideaId)
+        assertEquals(
+            DesignVersions.Some(
+                listOf(
+                    VersionSpan(MinecraftVersion.Release(1, 21, 0), null),
+                    VersionSpan(MinecraftVersion.Release(1, 13, 0), MinecraftVersion.Release(1, 20, 6), withChanges = true),
+                ),
+                note = "Before 1.21 there is no crafter.",
+            ),
+            stored.worksIn,
+        )
+        assertTrue(stored.dupesBlocks)
+        assertTrue(!stored.dupesTnt)
+
+        val formPage = client.get("/designs/$ideaId/edit") { addAuthCookie(this, author) }.bodyAsText()
+        assertTrue(Regex("""name="worksIn"[^>]*value="some"[^>]*checked|name="worksIn"[^>]*checked[^>]*value="some"""").containsMatchIn(formPage))
+        assertTrue(Regex("""name="versionRange\[1]\[changes]"[^>]*value="changes"[^>]*checked""").containsMatchIn(formPage))
+        assertContains(formPage, "1.21+, 1.13–1.20.6 with changes · credit not set")
+        assertContains(formPage, ">Before 1.21 there is no crafter.<")
+        assertTrue(Regex("""name="dupesBlocks"[^>]*checked""").containsMatchIn(formPage))
+        assertContains(formPage, "Older, items not checked")
     }
 
     @Test
@@ -116,7 +163,7 @@ class DesignSaveIT : WithUser() {
         assertEquals(author.id, idea.createdBy)
         assertNull(idea.difficulty, "no difficulty (MCO-447)")
         assertNull(idea.author, "no credit, rather than the person saving")
-        assertNull(idea.worksInVersionRange, "no range, rather than All versions")
+        assertNull(idea.worksIn, "no range, rather than All versions")
     }
 
     @Test
@@ -377,6 +424,31 @@ class DesignSaveIT : WithUser() {
         assertEquals(IdeaVisibility.PRIVATE, idea(ideaId).visibility)
     }
 
+    /** MCO-454: overlapping ranges, and a with-changes range without its note, save but do not share. */
+    @Test
+    fun `sharing is refused for overlapping ranges, and for changes nobody described`() = testApplication {
+        val owner = createExtraUser("idea_creator")
+        val ideaId = design(owner, complete = true)
+        setVersions(
+            ideaId,
+            DesignVersions.Some(
+                listOf(
+                    VersionSpan(MinecraftVersion.Release(1, 17, 0), MinecraftVersion.Release(1, 21, 4)),
+                    VersionSpan(MinecraftVersion.Release(1, 21, 3), null, withChanges = true),
+                ),
+            ),
+        )
+
+        val response = app().patch("/designs/$ideaId/public") { addAuthCookie(this, owner); htmx() }
+
+        assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
+        assertContains(
+            response.bodyAsText(),
+            "Before it can be shared, it needs version ranges that don't overlap and a note on what changes between versions.",
+        )
+        assertEquals(IdeaVisibility.PRIVATE, idea(ideaId).visibility)
+    }
+
     @Test
     fun `All versions counts as a chosen range, and unknown as an answer to Who made it`() = testApplication {
         val owner = createExtraUser("idea_creator")
@@ -412,6 +484,16 @@ class DesignSaveIT : WithUser() {
 
     // --- Helpers ---------------------------------------------------------------------------------
 
+    private fun setVersions(ideaId: Int, versions: DesignVersions) = runBlocking {
+        DatabaseSteps.update<Int>(
+            sql = SafeSQL.update("UPDATE ideas SET minecraft_version_range = ?::jsonb WHERE id = ?"),
+            parameterSetter = { stmt, id ->
+                stmt.setString(1, DesignVersionsJson.encode(versions))
+                stmt.setInt(2, id)
+            }
+        ).process(ideaId)
+    }
+
     private companion object {
         const val SOURCE = "https://discord.com/channels/1/2/3"
     }
@@ -431,7 +513,7 @@ class DesignSaveIT : WithUser() {
             name = if (complete) "Complete farm" else "Bare farm",
             category = IdeaCategory.FARM,
             author = author,
-            versionRange = versionRange,
+            versions = versionRange?.let(DesignVersions::fromRange),
             itemRequirements = materials,
             productionModes = modes,
         )
@@ -460,7 +542,7 @@ class DesignSaveIT : WithUser() {
         val fields = linkedMapOf(
             "name" to "Complete farm",
             "category" to "FARM",
-            "versionRangeType" to "unbounded",
+            "worksIn" to "all",
             "credit" to "other",
             "creditNames" to "Mossbottom",
             "itemRequirements[minecraft:stone]" to "64",

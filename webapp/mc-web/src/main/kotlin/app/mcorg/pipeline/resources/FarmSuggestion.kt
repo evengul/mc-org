@@ -16,6 +16,11 @@ data class FarmSuggestion(
     val ideaName: String,
     val produces: List<CoveredDemand>,
     val alsoRemoves: List<CoveredDemand>,
+    /**
+     * The world's version, when the design works there only with changes (MCO-454): the line says
+     * "with changes on 1.20.4" after the name. Never a reason to leave it out.
+     */
+    val withChangesOn: MinecraftVersion? = null,
 ) {
     /** Total demand this design takes off the plan — the ranking key, and the honest headline. */
     val unitsRemoved: Long = produces.sumOf { it.quantity } + alsoRemoves.sumOf { it.quantity }
@@ -60,6 +65,8 @@ data class IdeaProducer(
     val ideaName: String,
     /** itemId -> best rate across the idea's modes, null when never measured. */
     val rates: Map<String, Int?>,
+    /** The world's version, when the design needs changes to work in it (MCO-454). */
+    val withChangesOn: MinecraftVersion? = null,
 )
 
 /**
@@ -175,6 +182,7 @@ object FarmSuggestions {
         return FarmSuggestion(
             ideaId = ideaId,
             ideaName = ideaName,
+            withChangesOn = withChangesOn,
             produces = direct
                 .map { demand.getValue(it).toCovered(rates[it]) }
                 .sortedByDescending { it.quantity },
