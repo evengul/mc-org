@@ -23,6 +23,7 @@ import app.mcorg.pipeline.failure.AppFailure
 import app.mcorg.pipeline.failure.ValidationFailure
 import app.mcorg.pipeline.minecraft.GetItemSourceGraphForVersionStep
 import app.mcorg.pipeline.project.commonsteps.GetProjectByIdStep
+import app.mcorg.pipeline.project.loadPlannerRegion
 import app.mcorg.pipeline.resources.commonsteps.GetAllResourceGatheringItemsStep
 import app.mcorg.pipeline.resources.commonsteps.GetProgressForProjectStep
 import app.mcorg.pipeline.task.commonsteps.GetActionTasksForProjectStep
@@ -460,76 +461,9 @@ internal suspend fun ApplicationCall.listRerenderFragment(
 ): String? {
     // The checklist page is also built from resources, and answers its own changes (MCO-740).
     if (isFromChecklist()) return checklistFragmentFor(worldId, projectId, outOfBand = outOfBand)
-    val project = when (val r = GetProjectByIdStep.process(projectId)) {
-        is Result.Success -> r.value
-        is Result.Failure -> {
-            defaultHandleError(r.error)
-            return null
-        }
-    }
-    // A read that fails is an error response, not an empty list: this answers every change made
-    // on the plan, and an empty plan sent with a 200 reads as "your resources are gone".
-    val resources = when (val r = GetAllResourceGatheringItemsStep.process(projectId)) {
-        is Result.Success -> r.value
-        is Result.Failure -> {
-            defaultHandleError(r.error)
-            return null
-        }
-    }
-    val tasks = when (val r = GetActionTasksForProjectStep.process(projectId)) {
-        is Result.Success -> r.value
-        is Result.Failure -> {
-            defaultHandleError(r.error)
-            return null
-        }
-    }
-    val plan = when (val r = derived?.let { forPage(it) } ?: derivePlanForPage(projectId, worldId)) {
-        is Result.Success -> r.value
-        is Result.Failure -> {
-            defaultHandleError(r.error)
-            return null
-        }
-    }
-    val progressMap = GetProgressForProjectStep.process(projectId).getOrNull() ?: emptyMap()
-    // Two different questions, deliberately two sources (MCO-461):
-    //  - what the world already covers, for suppressing a suggestion (#417) — no threshold,
-    //    because a farm that covers an item makes a second design for it pointless at any size
-    //  - what this project *waits on*, for the prerequisite line — thresholded and
-    //    cycle-ordered, because that is an ordering claim and shares the roadmap's rules
-    val coveredByPlannedFarms = pendingFarmSuppliesFor(worldId, projectId, plan)
-    val prerequisiteFarms = prerequisiteFarmsFor(worldId, projectId)
-
-    // The same three the full page computes. This re-render is the one place they change for a
-    // reason other than a page load: resolving an open tag turns a tag with no id anything can
-    // produce into real demand a design may well cover (MCO-294), and it was the moment the
-    // roll-up would otherwise silently fall back to the default threshold (MCO-401).
-    val farmScaleThreshold = GetFarmScaleThresholdStep.process(worldId).getOrNull()
-        ?: World.DEFAULT_FARM_SCALE_THRESHOLD
-    val user = getUser()
-    // MCO-407, and the same reason as the rest of this block: resolving a tag can turn a
-    // dismissed item into new demand, and the roll-up and the suggestions must read the same
-    // dismissal list when it does.
-    val farmDismissals = farmDismissalsFor(worldId)
-    val farmSuggestions = farmSuggestionsFor(
-        plan, farmScaleThreshold, user.id, projectId, worldId, coveredByPlannedFarms,
-        project.importedFromIdea?.id, farmDismissals.itemIds(),
-    )
-    val isAdmin = ValidateWorldMemberRole<Unit>(user, Role.ADMIN, worldId).process(Unit) is Result.Success
-
-    val built = builtExtrasFor(project)
-    return gatheringPlannerFragment(
-        project, resources, tasks, plan, progressMap,
-        // Same table, so the same measurements — a re-render that dropped them would blank the
-        // Chests column every time the plan chain swapped.
-        (GetProjectMeasurementsStep.process(projectId).getOrNull() ?: ProjectMeasurements.NONE),
-        prerequisiteFarms, farmScaleThreshold,
-        farmSuggestions, versionGapsForPlan(projectId, plan), isAdmin, farmDismissals,
-        FarmRuns.forPlan(worldId, projectId, plan, progressMap),
-        isRenewableInWorld(worldId),
-        stackSizesForWorld(worldId),
-        outOfBand = outOfBand,
-        productions = built.productions, farmAsks = built.asks,
-    ) + overallProgressOobFragment(resources, plan, progressMap)
+    val region = loadPlannerRegion(worldId, projectId, derived?.let { forPage(it) }) ?: return null
+    return region.fragment(outOfBand = outOfBand) +
+        overallProgressOobFragment(region.resources, region.plan, region.progressMap)
 }
 
 /**
@@ -552,25 +486,6 @@ internal suspend fun recommendedMemberFor(projectId: Int, worldId: Int, nodeId: 
     val tag = node.item as? MinecraftTag ?: return null
     return TagMemberRanking.recommended(graph, tag.content, costModel = costModel)?.id
 }
-
-/**
- * The plan for rendering the project page or its plan fragment. No targets
- * ([AppFailure.ValidationError]) and no ingested graph for the world's version
- * ([AppFailure.DatabaseError.NotFound]) are "no plan", which the page shows as its empty state;
- * anything else is a failure to report, not an empty plan to show.
- */
-internal suspend fun derivePlanForPage(projectId: Int, worldId: Int): Result<AppFailure, GatheringPlan?> =
-    forPage(GenerateGatheringPlanStep.process(GatheringPlanInput(projectId, worldId)))
-
-/** [derivePlanForPage]'s reading of a derivation's result: the empty states are "no plan". */
-internal fun forPage(derived: Result<AppFailure, GatheringPlan>): Result<AppFailure, GatheringPlan?> =
-    when (derived) {
-        is Result.Success -> Result.success(derived.value)
-        is Result.Failure -> when (derived.error) {
-            is AppFailure.ValidationError, is AppFailure.DatabaseError.NotFound -> Result.success(null)
-            else -> Result.failure(derived.error)
-        }
-    }
 
 /**
  * Derives the gathering plan and returns it, or null on any failure (graceful).

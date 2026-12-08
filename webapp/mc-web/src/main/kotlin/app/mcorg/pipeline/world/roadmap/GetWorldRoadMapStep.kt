@@ -3,7 +3,6 @@ package app.mcorg.pipeline.world.roadmap
 import app.mcorg.domain.model.project.ProjectResourceEdge
 import app.mcorg.domain.model.project.ProjectState
 import app.mcorg.domain.model.world.Roadmap
-import app.mcorg.domain.model.world.World
 import app.mcorg.domain.model.world.RoadmapCycle
 import app.mcorg.domain.model.world.RoadmapCycleOrder
 import app.mcorg.domain.model.world.RoadmapEdge
@@ -18,9 +17,10 @@ import app.mcorg.pipeline.project.commonsteps.GetFarmSupplyEdgesStep
 import app.mcorg.pipeline.project.commonsteps.GetProjectEdgesStep
 import app.mcorg.pipeline.resources.GatheringPlanInput
 import app.mcorg.pipeline.resources.GenerateGatheringPlanStep
-import app.mcorg.pipeline.resources.GetFarmScaleThresholdStep
 import app.mcorg.pipeline.resources.GetWorldDemandCoverageStep
 import app.mcorg.pipeline.resources.PlannerDispatcher
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import java.sql.ResultSet
 
@@ -51,16 +51,13 @@ import java.sql.ResultSet
  */
 data class GetWorldRoadMapStep(val worldId: Int) : Step<Unit, AppFailure, Roadmap> {
 
-    override suspend fun process(input: Unit): Result<AppFailure, Roadmap> {
-        val worldName = when (val r = getWorldName()) {
-            is Result.Success -> r.value ?: return Result.failure(AppFailure.DatabaseError.NotFound)
-            is Result.Failure -> return r
-        }
-
-        val projects = when (val r = getProjects()) {
-            is Result.Success -> r.value
-            is Result.Failure -> return r
-        }
+    override suspend fun process(input: Unit): Result<AppFailure, Roadmap> = coroutineScope {
+        // Everything but the farm edges depends on the world id alone, so it goes out together
+        // (MCO-822). The farm edges read materialised demand, so they wait for [fillMissingDemand].
+        val worldRead = async { getWorld() }
+        val projectsRead = async { getProjects() }
+        val declaredEdgesRead = async { GetProjectEdgesStep(worldId).process(Unit) }
+        val resolvedOrdersRead = async { getResolvedOrders() }
 
         // Farm edges read materialised demand (MCO-316), which is written wherever a plan is
         // derived — the project page. A project nobody has opened has none, and would silently
@@ -68,15 +65,26 @@ data class GetWorldRoadMapStep(val worldId: Int) : Step<Unit, AppFailure, Roadma
         // assembles itself". So derive the missing ones here, once each: the write-through in
         // GenerateGatheringPlanStep means the next load finds them stored.
         fillMissingDemand()
+        val farmEdgesRead = async { GetFarmSupplyEdgesStep(worldId).process(Unit) }
 
-        val declaredEdges = when (val r = GetProjectEdgesStep(worldId).process(Unit)) {
-            is Result.Success -> r.value
-            is Result.Failure -> return r
+        val world = when (val r = worldRead.await()) {
+            is Result.Success -> r.value ?: return@coroutineScope Result.failure(AppFailure.DatabaseError.NotFound)
+            is Result.Failure -> return@coroutineScope r
         }
 
-        val farmEdges = when (val r = GetFarmSupplyEdgesStep(worldId).process(Unit)) {
+        val projects = when (val r = projectsRead.await()) {
             is Result.Success -> r.value
-            is Result.Failure -> return r
+            is Result.Failure -> return@coroutineScope r
+        }
+
+        val declaredEdges = when (val r = declaredEdgesRead.await()) {
+            is Result.Success -> r.value
+            is Result.Failure -> return@coroutineScope r
+        }
+
+        val farmEdges = when (val r = farmEdgesRead.await()) {
+            is Result.Success -> r.value
+            is Result.Failure -> return@coroutineScope r
         }
 
         // Same (consumer, producer, item) can arrive from more than one source; the roadmap
@@ -87,17 +95,17 @@ data class GetWorldRoadMapStep(val worldId: Int) : Step<Unit, AppFailure, Roadma
         // Pairs someone has already ordered by hand. GetFarmSupplyEdgesStep has removed the
         // matching edges, so they are no longer cycles — but the choice has to stay visible, or
         // it could never be changed.
-        val resolvedOrders = when (val r = getResolvedOrders()) {
+        val resolvedOrders = when (val r = resolvedOrdersRead.await()) {
             is Result.Success -> r.value
             is Result.Failure -> emptyList()
         }
 
         // MCO-401's line, used here only to tell a footnote-sized loop from a real question
-        // (MCO-460). Falls back to the default rather than failing the page.
-        val farmScaleThreshold = GetFarmScaleThresholdStep.process(worldId).getOrNull()
-            ?: World.DEFAULT_FARM_SCALE_THRESHOLD
-
-        return Result.success(buildRoadmap(worldName, projects, edges, resolvedOrders, farmScaleThreshold))
+        // (MCO-460).
+        Result.success(
+            buildRoadmap(world.name, projects, edges, resolvedOrders, world.farmScaleThreshold)
+                .copy(minecraftVersion = world.version)
+        )
     }
 
     /**
@@ -129,11 +137,20 @@ data class GetWorldRoadMapStep(val worldId: Int) : Step<Unit, AppFailure, Roadma
         }
     }
 
-    private suspend fun getWorldName(): Result<AppFailure.DatabaseError, String?> =
-        DatabaseSteps.query<Unit, String?>(
-            sql = SafeSQL.select("SELECT name FROM world WHERE id = ?"),
+    /** The world's name, version and farm-scale threshold, in one read (MCO-822). Null when there is no such world. */
+    private data class RoadmapWorld(val name: String, val version: String?, val farmScaleThreshold: Int)
+
+    private suspend fun getWorld(): Result<AppFailure.DatabaseError, RoadmapWorld?> =
+        DatabaseSteps.query<Unit, RoadmapWorld?>(
+            sql = SafeSQL.select("SELECT name, version, farm_scale_threshold FROM world WHERE id = ?"),
             parameterSetter = { statement, _ -> statement.setInt(1, worldId) },
-            resultMapper = { if (it.next()) it.getString("name") else null }
+            resultMapper = {
+                if (it.next()) {
+                    RoadmapWorld(it.getString("name"), it.getString("version"), it.getInt("farm_scale_threshold"))
+                } else {
+                    null
+                }
+            }
         ).process(Unit)
 
     private suspend fun getProjects(): Result<AppFailure.DatabaseError, List<ProjectRecord>> =

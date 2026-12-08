@@ -17,7 +17,16 @@ import app.mcorg.presentation.utils.getWorldId
 import app.mcorg.presentation.templated.dsl.pages.planHasGathering
 import app.mcorg.pipeline.resources.derivePlanForPage
 import app.mcorg.pipeline.resources.commonsteps.GetAllResourceGatheringItemsStep
+import app.mcorg.domain.model.project.Project
+import app.mcorg.domain.model.resources.ResourceGatheringItem
+import app.mcorg.domain.model.task.ActionTask
+import app.mcorg.pipeline.project.GetProjectPageWorldStep
+import app.mcorg.pipeline.project.ProjectPageWorld
+import app.mcorg.pipeline.resources.GetDemandStateStep
+import app.mcorg.pipeline.resources.PreloadedPlanInputs
 import io.ktor.http.HttpStatusCode
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import io.ktor.server.application.ApplicationCall
 
 /**
@@ -38,20 +47,36 @@ private suspend fun ApplicationCall.movePlanItem(
     val direction = MoveDirection.of(receiveDirection())
         ?: return respondBadRequest()
 
-    val project = when (val r = GetProjectByIdStep.process(projectId)) {
-        is Result.Success -> r.value
-        is Result.Failure -> return defaultHandleError(r.error)
+    val worldId = getWorldId()
+
+    // The order is not an input to derivation, so the plan derived here is also the plan after the
+    // move, and the render takes it rather than deriving again (MCO-815). Its inputs are read the
+    // way the planner region reads them (MCO-822): the demand state first and alone (MCO-584), then
+    // everything keyed by the ids together, the `world` row once for the derivation and the render.
+    val demandState = GetDemandStateStep(projectId).process(Unit).getOrNull()
+    val (projectRead, tasksRead, resourcesRead, world) = coroutineScope {
+        val project = async { GetProjectByIdStep.process(projectId) }
+        val tasks = async { GetActionTasksForProjectStep.process(projectId) }
+        val resources = async { GetAllResourceGatheringItemsStep.process(projectId) }
+        val world = async { GetProjectPageWorldStep.process(worldId).getOrNull() }
+        MoveReads(project.await(), tasks.await(), resources.await(), world.await())
     }
-    val tasks = when (val r = GetActionTasksForProjectStep.process(projectId)) {
-        is Result.Success -> r.value
-        is Result.Failure -> return defaultHandleError(r.error)
+    val project = when (projectRead) {
+        is Result.Success -> projectRead.value
+        is Result.Failure -> return defaultHandleError(projectRead.error)
+    }
+    val tasks = when (tasksRead) {
+        is Result.Success -> tasksRead.value
+        is Result.Failure -> return defaultHandleError(tasksRead.error)
     }
 
     // The same rule the page uses to decide whether a Gathering block is drawn, so a press never
-    // swaps with a block the player cannot see. The order is not an input to derivation, so this
-    // plan is also the plan after the move, and the render takes it rather than deriving again.
-    val resources = GetAllResourceGatheringItemsStep.process(projectId).getOrNull().orEmpty()
-    val plan = when (val r = derivePlanForPage(projectId, getWorldId())) {
+    // swaps with a block the player cannot see.
+    val resources = resourcesRead.getOrNull().orEmpty()
+    val preloaded = world?.version?.let { version ->
+        resourcesRead.getOrNull()?.let { items -> PreloadedPlanInputs(demandState, version, world.woodSpecies, items) }
+    }
+    val plan = when (val r = derivePlanForPage(projectId, worldId, preloaded)) {
         is Result.Success -> r.value
         is Result.Failure -> return defaultHandleError(r.error)
     }
@@ -74,10 +99,17 @@ private suspend fun ApplicationCall.movePlanItem(
     }
 
     when (val saved = SavePlanOrderStep(projectId).process(moved)) {
-        is Result.Success -> respondGatheringPlannerContent(arrange = true, derived = Result.success(plan))
+        is Result.Success -> respondGatheringPlannerContent(arrange = true, derived = Result.success(plan), knownWorld = world)
         is Result.Failure -> defaultHandleError(saved.error)
     }
 }
+
+private data class MoveReads(
+    val project: Result<AppFailure, Project>,
+    val tasks: Result<AppFailure, List<ActionTask>>,
+    val resources: Result<AppFailure, List<ResourceGatheringItem>>,
+    val world: ProjectPageWorld?,
+)
 
 private fun ApplicationCall.receiveDirection(): String? = request.queryParameters["direction"]
 

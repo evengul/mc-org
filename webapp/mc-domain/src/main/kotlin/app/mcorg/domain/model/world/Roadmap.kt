@@ -39,6 +39,8 @@ data class Roadmap(
      * edge touches them: out of the plan, but listed so the choice can be seen and undone.
      */
     val gatheringInstead: List<RoadmapNode> = emptyList(),
+    /** The world's Minecraft version, read with its name (MCO-822); null when it has none. */
+    val minecraftVersion: String? = null,
 ) {
     /**
      * Gets all root nodes (projects with no dependencies)

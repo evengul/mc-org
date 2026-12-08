@@ -1,6 +1,8 @@
 package app.mcorg.presentation.handler.project
 
 import app.mcorg.domain.model.minecraft.MinecraftVersion
+import app.mcorg.config.Database
+import app.mcorg.config.DatabaseConnectionProvider
 import app.mcorg.pipeline.DatabaseSteps
 import app.mcorg.pipeline.Result
 import app.mcorg.pipeline.SafeSQL
@@ -13,6 +15,7 @@ import app.mcorg.test.WithUser
 import app.mcorg.test.postgres.DatabaseTestExtension
 import io.ktor.client.HttpClient
 import io.ktor.client.request.forms.submitForm
+import io.ktor.client.request.get
 import io.ktor.client.request.patch
 import io.ktor.client.request.post
 import io.ktor.client.statement.HttpResponse
@@ -29,6 +32,10 @@ import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.extension.ExtendWith
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import java.lang.reflect.InvocationTargetException
+import java.lang.reflect.Proxy
+import java.sql.Connection
+import java.sql.DriverManager
 
 /**
  * MCO-815: a mutation on the project page derives the plan at most once. A derivation is about
@@ -42,6 +49,10 @@ import kotlin.test.assertNotNull
  * The world runs on a small fake version, seeded below, so the plan is real: an open tag for the
  * tag answer to resolve, and a recipe for the pin to override. Without a graph the tag route
  * returns before it ever reaches the plan, and its count would read 1 whatever the code did.
+ *
+ * MCO-822: the routes that draw the planner region, and the roadmap, read the `world` row once. It
+ * was read up to five times a request, a column at a time. Counted from the SQL each request
+ * prepares, through a provider that records it, because `Server-Timing` counts statements, not tables.
  */
 @Tag("database")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -160,6 +171,102 @@ class MutationDerivationCountIT : WithUser() {
         }
 
         assertOneDerivation(response)
+    }
+
+    // ---- MCO-822: one read of the world row ----------------------------------------------------
+
+    @Test
+    fun `detail-content reads the world row once`() = testApplication {
+        val client = setupRoutes()
+        val pid = projectWithPlan()
+
+        assertWorldReadOnce { client.get("/worlds/$worldId/projects/$pid/detail-content") { addAuthCookie(this) } }
+    }
+
+    @Test
+    fun `the project page reads the world row once`() = testApplication {
+        val client = setupRoutes()
+        val pid = projectWithPlan()
+
+        assertWorldReadOnce { client.get("/worlds/$worldId/projects/$pid") { addAuthCookie(this) } }
+    }
+
+    @Test
+    fun `an ignore toggle reads the world row once for its re-render`() = testApplication {
+        val client = setupRoutes()
+        val pid = projectWithPlan()
+        val rid = resourceIdOf(pid)
+
+        assertWorldReadOnce {
+            client.patch("/worlds/$worldId/projects/$pid/resources/gathering/$rid/ignore") { addAuthCookie(this) }
+        }
+    }
+
+    @Test
+    fun `a task move reads the world row once for its derivation and its re-render`() = testApplication {
+        val client = setupRoutes()
+        val pid = projectWithPlan()
+        task(pid, "first", 0)
+        val second = task(pid, "second", 1)
+
+        assertWorldReadOnce {
+            client.patch("/worlds/$worldId/projects/$pid/tasks/$second/move?direction=up") { addAuthCookie(this) }
+        }
+    }
+
+    @Test
+    fun `the roadmap reads the world row once`() = testApplication {
+        val client = setupRoutes()
+        projectWithPlan()
+        // The first view derives the demand of every project nobody has opened, and a derivation
+        // reads the version itself. That is the derivation's business; the page's own reads are
+        // what is pinned, so the second view is counted.
+        assertEquals(HttpStatusCode.OK, client.get("/worlds/$worldId/roadmap") { addAuthCookie(this) }.status)
+
+        assertWorldReadOnce { client.get("/worlds/$worldId/roadmap") { addAuthCookie(this) } }
+    }
+
+    /** A statement whose main table is the world row itself, not `world_members` or a join to it. */
+    private val readsWorldRow = Regex("""\bFROM\s+world\b(?!_)""", RegexOption.IGNORE_CASE)
+
+    private suspend fun assertWorldReadOnce(request: suspend () -> HttpResponse) {
+        val prepared = java.util.Collections.synchronizedList(mutableListOf<String>())
+        Database.setProvider(recordingProvider(prepared))
+        val response = try {
+            request()
+        } finally {
+            DatabaseTestExtension.installProvider()
+        }
+        assertEquals(HttpStatusCode.OK, response.status)
+        val worldReads = prepared.filter { readsWorldRow.containsMatchIn(it) }
+        assertEquals(1, worldReads.size, "reads of the world row:\n" + worldReads.joinToString("\n---\n"))
+    }
+
+    /** The test container's connections, each recording the SQL it prepares into [prepared]. */
+    private fun recordingProvider(prepared: MutableList<String>) = object : DatabaseConnectionProvider {
+        override fun getConnection(): Connection {
+            val real = DriverManager.getConnection(
+                DatabaseTestExtension.getJdbcUrl(), DatabaseTestExtension.getUsername(), DatabaseTestExtension.getPassword(),
+            )
+            return Proxy.newProxyInstance(Connection::class.java.classLoader, arrayOf(Connection::class.java)) { _, method, args ->
+                if (method.name == "prepareStatement" && args?.firstOrNull() is String) prepared += args[0] as String
+                try {
+                    method.invoke(real, *(args ?: emptyArray()))
+                } catch (e: InvocationTargetException) {
+                    throw e.targetException
+                }
+            } as Connection
+        }
+
+        override fun close() = Unit
+    }
+
+    private fun resourceIdOf(projectId: Int): Int = runBlocking {
+        (DatabaseSteps.query<Unit, Int>(
+            sql = SafeSQL.select("SELECT id FROM resource_gathering WHERE project_id = ? ORDER BY id LIMIT 1"),
+            parameterSetter = { stmt, _ -> stmt.setInt(1, projectId) },
+            resultMapper = { rs -> rs.next(); rs.getInt("id") },
+        ).process(Unit) as Result.Success).value
     }
 
     private fun assertOneDerivation(response: HttpResponse) {

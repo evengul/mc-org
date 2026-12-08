@@ -20,36 +20,51 @@ import app.mcorg.pipeline.failure.AppFailure
  * Decorates a page that already renders: every failure degrades to "no numbers on the terminal
  * panel", never to no page. Same posture as the plan's own decorations.
  */
-data class GetRoadmapGraphDataStep(val terminalProjectId: Int) :
-    Step<Unit, AppFailure.DatabaseError, RoadmapGraphData> {
+data class GetRoadmapGraphDataStep(val terminalProjectIds: Set<Int>) :
+    Step<Unit, AppFailure.DatabaseError, Map<Int, RoadmapGraphData>> {
 
-    override suspend fun process(input: Unit): Result<AppFailure.DatabaseError, RoadmapGraphData> =
-        DatabaseSteps.query<Unit, RoadmapGraphData>(
-            sql = SafeSQL.select(
-                """
-                SELECT
-                  COALESCE(SUM(d.quantity) FILTER (WHERE d.node_status = 'SUPPLIED'), 0)    AS from_farms,
-                  COALESCE(SUM(d.quantity) FILTER (WHERE d.node_status = 'RAW_GATHER'), 0)  AS by_hand,
-                  COUNT(*) FILTER (WHERE d.activity_group = 'CRAFT')                        AS craft_rows,
-                  COUNT(*) FILTER (WHERE d.activity_group = 'NEEDS_ATTENTION')              AS open_questions
-                FROM project_demand d
-                WHERE d.project_id = ?
-                """.trimIndent()
-            ),
-            parameterSetter = { statement, _ -> statement.setInt(1, terminalProjectId) },
-            resultMapper = { rs ->
-                if (rs.next()) {
-                    RoadmapGraphData(
-                        fromFarms = rs.getLong("from_farms"),
-                        byHand = rs.getLong("by_hand"),
-                        craftRows = rs.getInt("craft_rows"),
-                        openQuestions = rs.getInt("open_questions"),
-                    )
-                } else {
-                    RoadmapGraphData.EMPTY
+    /**
+     * Every drawn goal's totals in one statement (MCO-822): it was one per goal, in series. A goal
+     * with no stored demand has no row, and reads as [RoadmapGraphData.EMPTY].
+     */
+    override suspend fun process(input: Unit): Result<AppFailure.DatabaseError, Map<Int, RoadmapGraphData>> =
+        if (terminalProjectIds.isEmpty()) {
+            Result.success(emptyMap())
+        } else {
+            DatabaseSteps.query<Unit, Map<Int, RoadmapGraphData>>(
+                sql = SafeSQL.select(
+                    """
+                    SELECT
+                      d.project_id,
+                      COALESCE(SUM(d.quantity) FILTER (WHERE d.node_status = 'SUPPLIED'), 0)    AS from_farms,
+                      COALESCE(SUM(d.quantity) FILTER (WHERE d.node_status = 'RAW_GATHER'), 0)  AS by_hand,
+                      COUNT(*) FILTER (WHERE d.activity_group = 'CRAFT')                        AS craft_rows,
+                      COUNT(*) FILTER (WHERE d.activity_group = 'NEEDS_ATTENTION')              AS open_questions
+                    FROM project_demand d
+                    WHERE d.project_id = ANY(?)
+                    GROUP BY d.project_id
+                    """.trimIndent()
+                ),
+                parameterSetter = { statement, _ ->
+                    statement.setArray(1, statement.connection.createArrayOf("integer", terminalProjectIds.toTypedArray()))
+                },
+                resultMapper = { rs ->
+                    buildMap {
+                        while (rs.next()) {
+                            put(
+                                rs.getInt("project_id"),
+                                RoadmapGraphData(
+                                    fromFarms = rs.getLong("from_farms"),
+                                    byHand = rs.getLong("by_hand"),
+                                    craftRows = rs.getInt("craft_rows"),
+                                    openQuestions = rs.getInt("open_questions"),
+                                ),
+                            )
+                        }
+                    }
                 }
-            }
-        ).process(input)
+            ).process(input)
+        }
 }
 
 data class RoadmapGraphData(
@@ -67,36 +82,44 @@ data class RoadmapGraphData(
 data class HandMaterial(val itemId: String, val name: String, val quantity: Long)
 
 /**
- * Everything [terminalProjectId] leaves to gather by hand, one row per material.
+ * Everything each of [terminalProjectIds] leaves to gather by hand, one row per material.
  *
  * All of them rather than the largest two: with more than one goal the by-hand node
  * speaks for all of them at once (MCO-563), and neither its material count nor its two largest
  * materials can be added up from per-project answers — a material both projects need would be
  * counted twice. [handGatheredOf] combines the rows instead.
  */
-data class GetHandMaterialsStep(val terminalProjectId: Int) :
-    Step<Unit, AppFailure.DatabaseError, List<HandMaterial>> {
+data class GetHandMaterialsStep(val terminalProjectIds: Set<Int>) :
+    Step<Unit, AppFailure.DatabaseError, Map<Int, List<HandMaterial>>> {
 
-    override suspend fun process(input: Unit): Result<AppFailure.DatabaseError, List<HandMaterial>> =
-        DatabaseSteps.query<Unit, List<HandMaterial>>(
-            sql = SafeSQL.select(
-                """
-                SELECT d.item_id, d.item_name, d.quantity
-                FROM project_demand d
-                WHERE d.project_id = ?
-                  AND d.node_status = 'RAW_GATHER'
-                """.trimIndent()
-            ),
-            parameterSetter = { statement, _ -> statement.setInt(1, terminalProjectId) },
-            resultMapper = { rs ->
-                buildList {
+    /** Every drawn goal's rows in one statement (MCO-822); a goal with none is absent. */
+    override suspend fun process(input: Unit): Result<AppFailure.DatabaseError, Map<Int, List<HandMaterial>>> =
+        if (terminalProjectIds.isEmpty()) {
+            Result.success(emptyMap())
+        } else {
+            DatabaseSteps.query<Unit, Map<Int, List<HandMaterial>>>(
+                sql = SafeSQL.select(
+                    """
+                    SELECT d.project_id, d.item_id, d.item_name, d.quantity
+                    FROM project_demand d
+                    WHERE d.project_id = ANY(?)
+                      AND d.node_status = 'RAW_GATHER'
+                    """.trimIndent()
+                ),
+                parameterSetter = { statement, _ ->
+                    statement.setArray(1, statement.connection.createArrayOf("integer", terminalProjectIds.toTypedArray()))
+                },
+                resultMapper = { rs ->
+                    val byProject = mutableMapOf<Int, MutableList<HandMaterial>>()
                     while (rs.next()) {
                         val name = rs.getString("item_name")
-                        add(HandMaterial(rs.getString("item_id") ?: name, name, rs.getLong("quantity")))
+                        byProject.getOrPut(rs.getInt("project_id")) { mutableListOf() }
+                            .add(HandMaterial(rs.getString("item_id") ?: name, name, rs.getLong("quantity")))
                     }
+                    byProject
                 }
-            }
-        ).process(input)
+            ).process(input)
+        }
 }
 
 /** A project's declared gathering: how much is collected of how much is required. */

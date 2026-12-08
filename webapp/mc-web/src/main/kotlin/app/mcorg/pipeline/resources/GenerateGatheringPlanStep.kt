@@ -65,6 +65,31 @@ data class PreloadedPlanInputs(
 )
 
 /**
+ * The plan for rendering the project page or its plan region. No targets
+ * ([AppFailure.ValidationError]) and no ingested graph for the world's version
+ * ([AppFailure.DatabaseError.NotFound]) are "no plan", which the page shows as its empty state;
+ * anything else is a failure to report, not an empty plan to show.
+ *
+ * [preloaded] is what the caller has already read (MCO-814), under the rule on [PreloadedPlanInputs].
+ */
+internal suspend fun derivePlanForPage(
+    projectId: Int,
+    worldId: Int,
+    preloaded: PreloadedPlanInputs? = null,
+): Result<AppFailure, GatheringPlan?> =
+    forPage(GenerateGatheringPlanStep.process(GatheringPlanInput(projectId, worldId, preloaded = preloaded)))
+
+/** [derivePlanForPage]'s reading of a derivation's result: the empty states are "no plan". */
+internal fun forPage(derived: Result<AppFailure, GatheringPlan>): Result<AppFailure, GatheringPlan?> =
+    when (derived) {
+        is Result.Success -> Result.success(derived.value)
+        is Result.Failure -> when (derived.error) {
+            is AppFailure.ValidationError, is AppFailure.DatabaseError.NotFound -> Result.success(null)
+            else -> Result.failure(derived.error)
+        }
+    }
+
+/**
  * Derives a [GatheringPlan] for a project's resource gathering without persisting it.
  *
  * Execution order:
