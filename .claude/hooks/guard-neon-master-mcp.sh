@@ -25,7 +25,8 @@
 #           since it may resolve to the default branch.
 #   allow — control-plane and schema reads (list_*, describe_*, get_* except credentials,
 #           search, docs, logs, consumption), forking (create_branch, create_snapshot), the
-#           prepare_* steps that work on a temporary child branch, and anything aimed at a
+#           prepare_* steps that work on a temporary child branch (and discarding one with
+#           complete_database_migration apply_changes=false), and anything aimed at a
 #           branch or endpoint that is not master (wt/*, preview branches).
 #
 # In auto mode a hook's "ask" goes to the permission prompt rather than the classifier
@@ -107,6 +108,12 @@ case "$tool" in
       if [ "$mentions_master" = "true" ]; then ask "it names master"
       else ask "no branch_id, so it runs on the default branch, which is master"; fi
     fi
+    exit 0 ;;
+
+  complete_database_migration)
+    # apply_changes false only deletes the temporary child prepare_database_migration made.
+    [ "$(j '.apply_changes')" = "false" ] && exit 0
+    [ "$mentions_master" = "true" ] && deny "it would apply a migration to master; migrations reach master through Flyway on deploy"
     exit 0 ;;
 
   call_api)

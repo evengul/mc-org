@@ -197,6 +197,11 @@ when the PR carries the **`preview`** label.
 - **Uploaded files live in R2 (Garage locally), served by signed URL, never by the app** —
   [documentation/file-storage.md](documentation/file-storage.md). Store with `StoreFileStep`, put
   `FileStorage.signedUrl(file)` in the HTML only after the route has checked who may see it.
+- **Production is reached through the Neon, Fly and Axiom connectors, not CLIs** —
+  [documentation/connectors.md](documentation/connectors.md): what each is granted, the
+  fields that matter in Axiom, and the CLIs that stay (CI, hooks, the log fallback). **A Neon
+  SQL tool without `branch_id` runs on master**; `guard-neon-master-mcp.sh` refuses
+  credentials and writes for master and asks before SQL on it.
 - **Every environment variable is listed in [documentation/configuration.md](documentation/configuration.md)**
   — what it does, which environments require it, its default, and where it is set. `readConfig()`
   in `mc-web/.../config/ConfigLoader.kt` is the only place in `src/main` that calls
@@ -221,9 +226,14 @@ when the PR carries the **`preview`** label.
   Sourcing `local.env` and building that URL in one shell command can trip the
   worktree-isolation guard. If it does, put the two lines in a throwaway script and run
   that instead — same result, and it keeps the password out of the transcript.
+
+  In a worktree, the Neon connector's `run_sql` does the same with no password at all: find
+  the branch's `br-…` id with `list_branches` (`search: "wt/<git-branch>"`) and **always pass
+  it**, because without it the query runs on master.
 - **To check which DB you actually have**, compare the host in `local.env`'s `DB_URL`
-  against `neonctl connection-string <branch> --project-id sweet-dust-00910797`; a
-  worktree's host differs from `master`'s. The startup log names the pool profile and the
+  with the `ep-…` endpoint the Neon connector's `list_branch_computes` gives for your
+  `wt/<branch>`. A worktree's host differs from `master`'s. Unlike
+  `neonctl connection-string`, this mints no password. The startup log names the pool profile and the
   environment (`... with the local profile (ENV=Local)`), which since MCO-335 is keyed off
   `ENV` rather than a hostname substring.
 

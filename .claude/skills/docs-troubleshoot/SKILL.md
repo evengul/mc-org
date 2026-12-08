@@ -209,16 +209,17 @@ Fix: check migration version numbers are sequential and unique. Backup DB before
 
 ### 502 Bad Gateway (Fly.io)
 
-```bash
-fly logs  # look for stack traces, common causes:
-          # - Database connection failed (wrong DB_URL/credentials)
-          # - Missing required environment variable
-          # - Unhandled exception in handler
-```
+Read the logs in Axiom (connector, dataset `mcorg`), not `fly logs`. The app's level is in the
+`message` text, so filter with `message has_cs " ERROR "`. Common causes:
+- Database connection failed (wrong DB_URL/credentials)
+- Missing required environment variable (`readConfig()` exits at startup and names it)
+- Unhandled exception in handler
+
+Fall back to `flyctl logs -a mcorg --no-tail` only when Axiom itself is unreachable.
 
 ### Application health check
 
-```bash
-fly status
-curl https://your-app.fly.dev/test/ping
-```
+Fly connector: `list_machines` / `list_machine_events` for app `mcorg` (`fly status` without a
+CLI), then `curl https://app.seam.gg/test/ping`. One failed health check per machine start is
+normal while the JVM boots. Field meanings and measured noise are in
+`documentation/connectors.md`.
