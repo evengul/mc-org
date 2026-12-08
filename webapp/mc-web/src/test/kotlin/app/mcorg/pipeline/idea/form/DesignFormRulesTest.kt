@@ -1,6 +1,7 @@
 package app.mcorg.pipeline.idea.form
 
 import app.mcorg.domain.idea.SharingNeed
+import app.mcorg.domain.idea.creditsFirst
 import app.mcorg.domain.idea.firstItemUsedFasterThanMade
 import app.mcorg.domain.idea.sharingNeeds
 import app.mcorg.domain.model.idea.Author
@@ -15,6 +16,7 @@ import io.ktor.http.parametersOf
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -128,9 +130,34 @@ class DesignFormRulesTest {
     fun `sharing needs a material list, a chosen range and an answer to Who made it`() {
         assertEquals(
             listOf(SharingNeed.MATERIALS, SharingNeed.VERSION_RANGE, SharingNeed.CREDIT),
-            sharingNeeds(hasMaterials = false, hasVersionRange = false, hasCredit = false, usesMoreThanItMakes = false),
+            sharingNeeds(hasMaterials = false, hasVersionRange = false, hasCredit = false, hasSource = true, creditedToCreator = false, usesMoreThanItMakes = false),
         )
-        assertEquals(emptyList(), sharingNeeds(hasMaterials = true, hasVersionRange = true, hasCredit = true, usesMoreThanItMakes = false))
+        assertEquals(emptyList(), sharingNeeds(hasMaterials = true, hasVersionRange = true, hasCredit = true, hasSource = true, creditedToCreator = false, usesMoreThanItMakes = false))
+    }
+
+    @Test
+    fun `sharing needs a source unless it is credited I did (MCO-455)`() {
+        assertEquals(
+            listOf(SharingNeed.SOURCE),
+            sharingNeeds(hasMaterials = true, hasVersionRange = true, hasCredit = true, hasSource = false, creditedToCreator = false, usesMoreThanItMakes = false),
+        )
+        assertEquals(
+            emptyList(),
+            sharingNeeds(hasMaterials = true, hasVersionRange = true, hasCredit = true, hasSource = false, creditedToCreator = true, usesMoreThanItMakes = false),
+        )
+    }
+
+    @Test
+    fun `I did is the creator's name first on the credit, and never an unknown or missing one (MCO-455)`() {
+        assertTrue(Author.SingleAuthor("mcname").creditsFirst("mcname"))
+        assertTrue(
+            Author.Team(listOf(Author.TeamAuthor("Other", 1, "", emptyList()), Author.TeamAuthor("mcname", 0, "", emptyList())))
+                .creditsFirst("mcname")
+        )
+        assertFalse(Author.SingleAuthor("Mossbottom").creditsFirst("mcname"))
+        assertFalse(Author.Unknown.creditsFirst("mcname"))
+        assertFalse((null as Author?).creditsFirst("mcname"))
+        assertFalse(Author.SingleAuthor("mcname").creditsFirst(null))
     }
 
     @Test
@@ -173,7 +200,7 @@ class DesignFormRulesTest {
         assertEquals("minecraft:bone_meal", DesignFormData(productionModes = modes).itemUsedFasterThanMade)
         assertEquals(
             listOf(SharingNeed.RATES),
-            sharingNeeds(hasMaterials = true, hasVersionRange = true, hasCredit = true, usesMoreThanItMakes = true),
+            sharingNeeds(hasMaterials = true, hasVersionRange = true, hasCredit = true, hasSource = true, creditedToCreator = false, usesMoreThanItMakes = true),
         )
     }
 

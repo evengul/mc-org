@@ -19,7 +19,11 @@ import io.ktor.server.routing.post
 import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
 import kotlinx.coroutines.runBlocking
+import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.BeforeAll
+import app.mcorg.storage.FileStorage
+import app.mcorg.storage.S3FileStore
+import app.mcorg.test.storage.GarageContainer
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
@@ -42,8 +46,15 @@ class DesignLitematicUploadIT : WithUser() {
     private lateinit var litematicBytes: ByteArray
     private lateinit var fileItems: Map<String, Int>
 
+    @AfterAll
+    fun resetFileStorage() {
+        FileStorage.useForTests(null)
+    }
+
     @BeforeAll
     fun readFixture() {
+        // The design form's upload keeps the files it parses (MCO-455), so it needs a bucket.
+        FileStorage.useForTests(S3FileStore(GarageContainer.config))
         litematicBytes = javaClass.getResourceAsStream("/litematica-test.litematic")!!.readBytes()
         fileItems = runBlocking {
             (SchematicParseGate.shared.parse(listOf(litematicBytes)) as Result.Success).value.single().items
