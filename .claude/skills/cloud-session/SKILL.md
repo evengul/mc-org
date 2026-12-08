@@ -7,8 +7,8 @@ description: >-
   start` does nothing, or the DB on localhost:5432 refuses connections; when the planner,
   `/verify` or `cost-diagnostics` needs Minecraft data (cloud-setup.sh --ingest,
   INGEST_VERSIONS); when screenshots of the running app are needed without playwright-cli; or
-  when a skill says `gh`, `EnterWorktree`, `neonctl` or `playwright-cli` and the session has
-  none of them.
+  when a skill says `gh`, `EnterWorktree`, `neonctl`, `flyctl` or `playwright-cli` and the
+  session has none of them (production goes through the Neon, Fly and Axiom connectors).
 user-invocable: false
 ---
 
@@ -128,9 +128,21 @@ you added. The dataset is `SEED_PROJECTS` / `SEED_IDEAS` in `cli/SeedDemo.kt`.
 | `gh pr list --search` | `gh api -X GET search/issues -f q='repo:evengul/mc-org is:pr …'` (search is all `gh` does here) |
 | `gh run watch`, polling | `subscribe_pr_activity`; `send_later` for a later check |
 | `playwright-cli` | `screenshot.js`, or a Node Playwright script |
-| `neonctl`, `flyctl` | not installed and not needed |
+| `neonctl`, `flyctl` | not installed. For production, use the connectors (below) |
 | `ss` | not installed; `curl -s -o /dev/null -w '%{http_code}' localhost:8080` (000 = nothing listening) |
 | the `postgres` MCP server (`.mcp.json`) | fails to connect: it `docker run`s before the hook has started Docker, and its `localhost` is the MCP container's own. Use `psql -h localhost -U postgres` (`PGPASSWORD=supersecret`) |
 
 The `start`, `commit`, `verify` and `deliver` skills each have a "Cloud session" section that
 maps their own steps.
+
+## Production: the Neon, Fly and Axiom connectors
+
+The account's claude.ai connectors reach production from a cloud session as well as locally;
+nothing here needs a CLI. What each is for, and what it is not, is in
+[documentation/connectors.md](../../../documentation/connectors.md). The two rules that bite:
+
+- **A Neon SQL tool without `branch_id` runs on master**, the production branch.
+  `guard-neon-master-mcp.sh` refuses credentials and writes for master and asks the owner
+  before SQL on it. This session's own database is the localhost postgres, not Neon.
+- **Fly's MCP tools appear only in a session started after the connector was authorized.**
+  A session that sees only `*_sprite` and `checkpoint_*` tools predates the grant.

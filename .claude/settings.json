@@ -92,6 +92,16 @@
             "statusMessage": "Checking the command does not touch Neon master..."
           }
         ]
+      },
+      {
+        "matcher": "mcp__.*[Nn]eon.*__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash -c 'r=\"$CLAUDE_PROJECT_DIR\"; [ -d \"$r/webapp\" ] || r=\"$r/mc-org\"; exec \"$r/.claude/hooks/guard-neon-master-mcp.sh\"'",
+            "statusMessage": "Checking the Neon call does not touch master..."
+          }
+        ]
       }
     ]
   }

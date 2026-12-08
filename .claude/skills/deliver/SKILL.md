@@ -39,7 +39,8 @@ cases, red CI, Linear). The machinery differs:
   and confirm it merged before doing anything else.
 - **5.** `actions_list` `list_workflow_runs` on `prod.yml` for the merge
   commit; `actions_get` for its status. There is no background `gh run
-  watch`: check back with `send_later` instead of a loop.
+  watch`: check back with `send_later` instead of a loop. The Axiom check
+  after a green deploy is the same: the connector works in a cloud session.
 - **6.** Unchanged (Linear MCP).
 - **7–8.** Nothing to clean up: no worktree, no Neon branch, no main
   checkout. Stop the dev server you started, `unsubscribe_pr_activity`, and
@@ -201,6 +202,33 @@ the migration ran and the deploy didn't. Read the failure
 (`gh run view <run-id> --log-failed`) and report it to the owner at once, with
 which step failed and a proposed fix. The fix is a new issue and a new PR,
 not a revert you make on your own.
+
+**Green is not proof that production is healthy.** Wait about five minutes after
+the run finishes, then check production through the Axiom connector, from the
+run's **`run_started_at`** onward (`startTime` = that timestamp). Not
+`updated_at`: the deploy step restarts the machine while the run is still going,
+so a window that starts when the run ends misses the start (measured
+2026-12-08: start at 20:59:11, run finished 20:59:40).
+
+```
+['mcorg']
+| where message has_cs " ERROR " or message has_cs "Application started"
+    or (['log.level'] == "error" and message !has_cs "Health check")
+| extend kind = case(message has_cs "Application started", "start",
+                     message has_cs " ERROR ", "app-error", "fly-error")
+| summarize n = count(), sample = any(substring(message, 0, 200)) by kind, ['fly.app.process_group']
+```
+
+- `start` with group `app`: one per web machine (one today, 2026-12-08; the Fly
+  connector's `list_machines` for `mcorg` gives the current number). Fewer, and a
+  machine did not come up on the new image.
+- `app-error` or `fly-error`: report each one to the owner, with its sample line.
+  One failed health check per machine start is boot noise, which is why
+  health-check lines are excluded (`documentation/connectors.md`).
+- Then `checkMonitors`. An alert opened since the deploy goes in the report.
+
+A clean result is one line in the report ("production: 2 starts, no errors in
+5 min"). A dirty one is reported the same way a red run is.
 
 ## 6. Linear
 

@@ -44,7 +44,8 @@ while the row exists.
   limited only for a reader who is not signed in), and the expensive ones are
   bounded on their own terms — schematic parses are capped in size and run two at a time (MCO-426).
   Six people have accounts. The signal that brings this back is a signed-in user (or a stolen
-  session) measurably loading the app — in `flyctl logs` or Neon's active time — not a hypothetical.
+  session) measurably loading the app — in Axiom's `mcorg` dataset or Neon's active time
+  (`get_branch_consumption`, see [connectors.md](connectors.md)) — not a hypothetical.
   When it comes, the key is the user id, not the address.
 - **`/integrations/*` and `/test/ready`.** Gated by `WEBHOOK_ADMIN_SECRET`; a caller without it is
   refused before any work.

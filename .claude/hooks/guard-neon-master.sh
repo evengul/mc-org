@@ -12,9 +12,14 @@
 #
 # The hole this closes: `neonctl connection-string master` mints working *write*
 # credentials on demand. Nothing else stands between that and a stray UPDATE on
-# production data. Neon's protected-branch flag on master guards deletion and would
-# enforce an IP allowlist, but no allowlist is configured, so today it does not
-# restrict connections at all.
+# production data. Neon's protected-branch flag is not an option: the project's plan
+# does not include it (`update_branch protected=true` answered HTTP 422 on 2026-12-08),
+# so master can be reset or deleted by anyone holding an API key, and there is no IP
+# allowlist.
+#
+# The Neon MCP server reaches the same branch without any shell command; those calls
+# are guarded by guard-neon-master-mcp.sh. Both read master's identifiers from
+# neon-master.env.
 #
 # What it blocks
 # --------------
@@ -38,11 +43,10 @@
 
 set -uo pipefail
 
-# master's compute endpoint. Stable for the life of the endpoint; if Neon ever
-# reissues it, `neonctl connection-string master --project-id "$PROJECT"` prints
-# the new host and this constant is the one line to update.
-HOST="ep-withered-truth-a2d65fv7"
-PROJECT="sweet-dust-00910797"
+# master's compute endpoint and project, shared with the MCP guard.
+. "$(dirname "$0")/neon-master.env"
+HOST="$NEON_MASTER_ENDPOINT"
+PROJECT="$NEON_MASTER_PROJECT"
 
 input=$(cat)
 command=$(printf '%s' "$input" | jq -r '.tool_input.command // empty' 2>/dev/null)

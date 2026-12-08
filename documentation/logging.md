@@ -157,7 +157,9 @@ Both tokens it holds were created with a one-year expiry (2027-12-07, set on 202
 them before then: create the new token, `flyctl secrets set` it, and revoke the old one.
 
 When Axiom is unreachable or its MCP token has expired, `flyctl logs -a mcorg --no-tail` still
-reads the last lines from Fly directly.
+reads the last lines from Fly directly. It stays a CLI on purpose: the Fly connector has no logs
+tool, and the fallback must not depend on Axiom. [connectors.md](connectors.md) covers querying
+the dataset through the Axiom connector, including which field holds the app's own log level.
 
 ## Alerts
 
@@ -178,9 +180,10 @@ email notifier, **Seam alerts**, at `alerts@seam.gg`, which a Cloudflare Email R
 The first ingest monitor is the one that matters. It catches every way the nightly ingest can go wrong,
 including the ones nothing logs: a run that never fired, a process that hung past the watchdog, or a
 shipper that stopped delivering (an expired token, a crashed `mcorg-log-shipper`). So when it fires,
-first check whether *any* `mcorg` lines are reaching Axiom. Then check
-`flyctl machine status <ingest-scheduler id> -a mcorg` for the exit code, and the
-`minecraft_version_ingestion` ledger for the version marked `FAILED`. The second ingest monitor reports the
+first check whether *any* `mcorg` lines are reaching Axiom. Then read the `ingest-scheduler`
+machine's exit code: the Fly connector's `list_machine_events` for app `mcorg`, or
+`flyctl machine status <ingest-scheduler id> -a mcorg` (see [connectors.md](connectors.md)).
+Then check the `minecraft_version_ingestion` ledger for the version marked `FAILED`. The second ingest monitor reports the
 same failures as soon as the line is written, and the stuck-lock line names the
 `pg_terminate_backend` call that recovers it. The ingest exits 0 when the version list has nothing
 new, and it still logs the success line, so a quiet night does not fire it.
