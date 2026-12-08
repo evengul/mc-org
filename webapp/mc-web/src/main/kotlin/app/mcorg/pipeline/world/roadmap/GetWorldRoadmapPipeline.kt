@@ -9,7 +9,6 @@ import app.mcorg.pipeline.minecraft.StackSizes
 import app.mcorg.pipeline.resources.GetUnfinishedProductionsStep
 import app.mcorg.pipeline.resources.ScenarioDemand
 import app.mcorg.pipeline.world.ValidateWorldMemberRole
-import app.mcorg.pipeline.world.commonsteps.GetWorldStep
 import app.mcorg.pipeline.world.commonsteps.UpdateWorldLastOpenedStep
 import app.mcorg.pipeline.world.roadmap.ordering.GetManualOrderingsStep
 import app.mcorg.presentation.handler.handlePipeline
@@ -19,6 +18,10 @@ import app.mcorg.presentation.utils.getUser
 import app.mcorg.presentation.utils.getWorldId
 import app.mcorg.presentation.utils.respondHtml
 import io.ktor.server.application.ApplicationCall
+import app.mcorg.domain.model.minecraft.MinecraftVersion
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import java.util.Locale
 
 /**
@@ -37,17 +40,20 @@ import java.util.Locale
 suspend fun ApplicationCall.handleGetWorldRoadmap() {
     val user = getUser()
     val worldId = getWorldId()
-    // Best-effort, as on the Projects tab: the Worlds page's "opened Xh ago" and its sort read
-    // this. The roadmap is what a world opens to (MCO-474), so it has to be recorded here too.
-    UpdateWorldLastOpenedStep(user.id).process(worldId)
-    val isAdmin = ValidateWorldMemberRole<Unit>(user, Role.ADMIN, worldId).process(Unit) is Result.Success
+    // Neither of these needs the roadmap, so they go out alongside it (MCO-822).
+    coroutineScope {
+        // Best-effort, as on the Projects tab: the Worlds page's "opened Xh ago" and its sort read
+        // this. The roadmap is what a world opens to (MCO-474), so it has to be recorded here too.
+        launch { UpdateWorldLastOpenedStep(user.id).process(worldId) }
+        val isAdmin = async { ValidateWorldMemberRole<Unit>(user, Role.ADMIN, worldId).process(Unit) is Result.Success }
 
-    handlePipeline(
-        onSuccess = { roadmap: Roadmap ->
-            respondHtml(roadmapGraphPage(user, graphViewOf(roadmap), isWorldAdmin = isAdmin))
+        handlePipeline(
+            onSuccess = { roadmap: Roadmap ->
+                respondHtml(roadmapGraphPage(user, graphViewOf(roadmap), isWorldAdmin = isAdmin.await()))
+            }
+        ) {
+            GetWorldRoadMapStep(worldId).run(Unit)
         }
-    ) {
-        GetWorldRoadMapStep(worldId).run(Unit)
     }
 }
 
@@ -59,53 +65,66 @@ suspend fun ApplicationCall.handleGetWorldRoadmap() {
  * what. Only each goal's plan totals need reads of their own, and those degrade to
  * zeroes rather than failing the page.
  */
-internal suspend fun graphViewOf(roadmap: Roadmap): RoadmapGraphView {
-    // Every project the world drains into, not the one that won a tie-break (MCO-563). Only the
-    // ones drawn as panels need numbers of their own.
+internal suspend fun graphViewOf(roadmap: Roadmap): RoadmapGraphView = coroutineScope {
+    // The reads go out in two waves (MCO-822): everything keyed by the world id at once, then what
+    // is keyed by the goals drawn. Each degrades to empty on its own, as it did read in series.
     // Each project's planned demand, farm and hand alike: what ranks the goals, and what
     // lets a build that is nothing but hand work count as one. Degrades to ranking by supply lines.
-    val demand = GetWorldDemandTotalsStep(roadmap.worldId).process(Unit).getOrNull().orEmpty()
-    val terminals = RoadmapGraphLayout.terminalsOf(roadmap, demand)
-    val drawn = terminals.take(RoadmapGraphLayout.MAX_TERMINALS)
-    val drawnIds = drawn.mapTo(mutableSetOf()) { it.projectId }
+    val demandRead = async { GetWorldDemandTotalsStep(roadmap.worldId).process(Unit).getOrNull().orEmpty() }
     // The roster reads `project_dependencies` directly rather than filtering [roadmap.edges]:
     // the derived edge set carries no row ids and no reasons, so it can say that a hand-made
     // ordering exists but not which row to remove. Degrades to an empty roster rather than
     // failing the page, exactly as the goals' totals do.
-    val manualOrderings = GetManualOrderingsStep(roadmap.worldId).process(Unit).getOrNull().orEmpty()
+    val manualOrderingsRead = async { GetManualOrderingsStep(roadmap.worldId).process(Unit).getOrNull().orEmpty() }
+    // "Building" is read from progress rather than declared state (MCO-579).
+    val startedRead = async { GetStartedProjectsStep(roadmap.worldId).process(Unit).getOrNull().orEmpty() }
+    // One item's figure is in shulker boxes (MCO-726, Q5); plain counts where a stack size is unknown.
+    val stackSizesRead = async { GetStackSizesByNameStep.process(roadmap.worldId).getOrNull() ?: StackSizes.UNKNOWN }
+    // Whatever makes something; the rows of TO BUILD that are not farms have nothing to gather instead.
+    val farmsRead = async { GetFarmIdsStep(roadmap.worldId).process(Unit).getOrNull().orEmpty() }
+    // Decommissioned farms have no edges, so nothing below would ever mention them (MCO-541).
+    val stoppedFarmsRead = async { GetStoppedFarmsStep(roadmap.worldId).process(Unit).getOrNull().orEmpty() }
+    val productionsRead = async { GetUnfinishedProductionsStep(roadmap.worldId).process(Unit).getOrNull().orEmpty() }
+    val gatheredRead = async { GetGatherProgressStep(roadmap.worldId).process(Unit).getOrNull().orEmpty() }
+    val makesNothingRead = async { GetMakesNothingStep(roadmap.worldId).process(Unit).getOrNull().orEmpty() }
+
+    // Every project the world drains into, not the one that won a tie-break (MCO-563). Only the
+    // ones drawn as panels need numbers of their own.
+    val demand = demandRead.await()
+    val terminals = RoadmapGraphLayout.terminalsOf(roadmap, demand)
+    val drawn = terminals.take(RoadmapGraphLayout.MAX_TERMINALS)
+    val drawnIds = drawn.mapTo(mutableSetOf()) { it.projectId }
+    // One statement each for every drawn goal, not one per goal (MCO-822).
+    val graphDataRead = async { GetRoadmapGraphDataStep(drawnIds).process(Unit).getOrNull().orEmpty() }
+    val handMaterialsRead = async { GetHandMaterialsStep(drawnIds).process(Unit).getOrNull().orEmpty() }
+    val demandItemsRead = async { GetDemandItemIdsStep(drawnIds).process(Unit).getOrNull().orEmpty() }
+    val manualOrderings = manualOrderingsRead.await()
     // The column is about the goals drawn; the grid below is about the whole world, so a
     // farm feeding nothing drawn still appears in some section.
     val columnProducers = producersOf(roadmap, drawnIds)
     val allProducers = allProducersOf(roadmap)
 
-    val graphData = drawn.associate { terminal ->
-        terminal.projectId to (GetRoadmapGraphDataStep(terminal.projectId).process(Unit).getOrNull() ?: RoadmapGraphData.EMPTY)
-    }
+    val graphDataByGoal = graphDataRead.await()
+    val graphData = drawn.associate { terminal -> terminal.projectId to (graphDataByGoal[terminal.projectId] ?: RoadmapGraphData.EMPTY) }
 
     // The farms still to build are a set rather than a queue (MCO-571): a TO BUILD table, and a band
     // for whatever order really exists among them — a numbered list when that order is total (5B). The same in every world (MCO-544, frame 5A) — a
     // world where nothing produces yet is the same page with no supply column, not a second page.
-    // "Building" is read from progress rather than declared state (MCO-579).
-    val started = GetStartedProjectsStep(roadmap.worldId).process(Unit).getOrNull().orEmpty()
+    val started = startedRead.await()
     val toBuild = RoadmapToBuild.of(roadmap, terminals, started)
     val producing = columnProducers.isNotEmpty()
 
-    // One item's figure is in shulker boxes (MCO-726, Q5); plain counts where a stack size is unknown.
-    val stackSizes = GetStackSizesByNameStep.process(roadmap.worldId).getOrNull() ?: StackSizes.UNKNOWN
-
-    // Whatever makes something; the rows of TO BUILD that are not farms have nothing to gather instead.
-    val farms = GetFarmIdsStep(roadmap.worldId).process(Unit).getOrNull().orEmpty()
-
-    // Decommissioned farms have no edges, so nothing above would ever mention them (MCO-541).
-    val stoppedFarms = GetStoppedFarmsStep(roadmap.worldId).process(Unit).getOrNull().orEmpty()
+    val stackSizes = stackSizesRead.await()
+    val farms = farmsRead.await()
+    val stoppedFarms = stoppedFarmsRead.await()
 
     // "upcoming" and "by hand after them", and what each stopped farm costs (MCO-572): differences
     // between hand lists, so each needs a plan derived as if farms were built. Cached; see
     // [ScenarioDemand]. The split is drawn whichever layout the world gets — a fresh world is where
     // most of its hand list is already spoken for by farms the user has just created.
     val building = toBuild.rows.mapTo(mutableSetOf()) { it.projectId }
-    val productions = GetUnfinishedProductionsStep(roadmap.worldId).process(Unit).getOrNull().orEmpty()
-    val demandItems = GetDemandItemIdsStep(drawnIds).process(Unit).getOrNull().orEmpty()
+    val productions = productionsRead.await()
+    val demandItems = demandItemsRead.await()
     // A total order (5B) also asks for each prefix of it built — "hand list left after" each step.
     val chain = toBuild.chain?.map { it.projectId }.orEmpty()
     val prefixes = HandListSplit.chainPrefixes(chain, drawnIds, productions, demandItems)
@@ -129,7 +148,7 @@ internal suspend fun graphViewOf(roadmap: Roadmap): RoadmapGraphView {
         )
     }
 
-    val gathered = GetGatherProgressStep(roadmap.worldId).process(Unit).getOrNull().orEmpty()
+    val gathered = gatheredRead.await()
     val terminalStats = drawn.associate { terminal ->
         val data = graphData.getValue(terminal.projectId)
         val percent = gathered[terminal.projectId]?.percent ?: 0
@@ -146,8 +165,9 @@ internal suspend fun graphViewOf(roadmap: Roadmap): RoadmapGraphView {
             split = splits[terminal.projectId],
         )
     }
+    val handMaterials = handMaterialsRead.await()
     val handGathered = handGatheredOf(
-        drawn.associate { it.projectId to GetHandMaterialsStep(it.projectId).process(Unit).getOrNull().orEmpty() }
+        drawn.associate { it.projectId to handMaterials[it.projectId].orEmpty() }
     )?.let { hand ->
         hand.copy(upcoming = splits.values.sumOf { it?.upcoming ?: 0L })
     }
@@ -168,8 +188,10 @@ internal suspend fun graphViewOf(roadmap: Roadmap): RoadmapGraphView {
         )
     }
 
-    // The heading's "Minecraft 1.21.4". Degrades to no version rather than failing the page.
-    val version = GetWorldStep.process(roadmap.worldId).getOrNull()?.version?.toString()
+    // The heading's "Minecraft 1.21.4", read with the world's name (MCO-822), and printed as the
+    // parsed version prints itself. Degrades to no version rather than failing the page.
+    val version = roadmap.minecraftVersion
+        ?.let { runCatching { MinecraftVersion.fromString(it).toString() }.getOrNull() }
 
     // A project with no edge in either direction is in nobody's chain. Split by state:
     // an unfinished one is work you can do whenever, a *finished* one that supplies
@@ -193,14 +215,14 @@ internal suspend fun graphViewOf(roadmap: Roadmap): RoadmapGraphView {
 
     // DONE is the rest of the finished projects: they declare nothing and feed nothing. The player
     // either adds what they make or says they make nothing (MCO-727).
-    val makesNothing = GetMakesNothingStep(roadmap.worldId).process(Unit).getOrNull().orEmpty()
+    val makesNothing = makesNothingRead.await()
     val producerIds = producerRows.mapTo(mutableSetOf()) { it.projectId }
     val doneRows = roadmap.nodes
         .filter { it.state == ProjectState.DONE && it.projectId !in producerIds && it.projectId !in farms }
         .sortedBy { it.projectName }
         .map { RoadmapGraphView.DoneRow(it.projectId, it.projectName, makesNothing = it.projectId in makesNothing) }
 
-    return RoadmapGraphView(
+    RoadmapGraphView(
         roadmap = roadmap,
         graph = graph,
         toBuild = toBuild,
