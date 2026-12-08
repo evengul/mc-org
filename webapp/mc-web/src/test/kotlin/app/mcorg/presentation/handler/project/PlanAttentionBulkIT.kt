@@ -10,6 +10,15 @@ import app.mcorg.pipeline.resources.GenerateGatheringPlanStep
 import app.mcorg.pipeline.resources.GetDemandStateStep
 import app.mcorg.pipeline.resources.handleBulkAnswerFoldedQuestions
 import app.mcorg.pipeline.resources.writeAnswers
+import app.mcorg.pipeline.resources.PlanOverride
+import app.mcorg.pipeline.resources.UpsertPlanOverrideStep
+import app.mcorg.pipeline.resources.WrittenAnswers
+import app.mcorg.config.Database
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlin.test.assertIs
+import kotlin.test.fail
 import app.mcorg.pipeline.resources.handleGetBulkAnswerControl
 import app.mcorg.pipeline.resources.handleGetNodePicker
 import app.mcorg.pipeline.resources.handleResolveTagMember
@@ -308,6 +317,54 @@ class PlanAttentionBulkIT : WithUser() {
 
         assertEquals(demandState(pid).generation, written.storeUnder)
         assertTrue(written.storeUnder!! > readGeneration, "the answers' own writes bump the generation")
+    }
+
+    @Test
+    fun `answers wait for another write to the same tag instead of deadlocking with it`() = runBlocking {
+        // Every other writer locks an override row, then the demand state row through the trigger.
+        // A bulk answer that took the state row first deadlocked against one of them (MCO-823 review).
+        val pid = questionProject()
+        val tag = foldedTags.first()
+        val existing = (UpsertPlanOverrideStep(pid).process(PlanOverride.TagMember(tag, "minecraft:charcoal"))
+            as Result.Success).value
+        val readGeneration = demandState(pid).generation
+
+        Database.getConnection().use { other ->
+            other.autoCommit = false
+            other.prepareStatement("SELECT id FROM resource_gathering_plan_override WHERE id = ? FOR UPDATE").use {
+                it.setInt(1, existing)
+                it.executeQuery().close()
+            }
+            val bulk = async(Dispatchers.IO) { writeAnswers(pid, mapOf(tag to "minecraft:coal"), readGeneration) }
+            awaitSomeoneWaitingOnALock()
+
+            // The other writer's own trigger now wants the state row.
+            other.prepareStatement(
+                "UPDATE resource_gathering_plan_override SET superseded_at = now() WHERE id = ?"
+            ).use {
+                it.setInt(1, existing)
+                it.executeUpdate()
+            }
+            other.commit()
+
+            val written = assertIs<Result.Success<WrittenAnswers>>(bulk.await()).value
+            assertEquals(null, written.storeUnder, "the other writer's bump is not ours to store past")
+            assertTrue(written.invalidated)
+        }
+        assertEquals(mapOf(tag to "minecraft:coal"), liveOverrides(pid))
+    }
+
+    private suspend fun awaitSomeoneWaitingOnALock() {
+        repeat(100) {
+            val waiting = (DatabaseSteps.query<Unit, Int>(
+                sql = SafeSQL.select("SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock'"),
+                parameterSetter = { _, _ -> },
+                resultMapper = { rs -> rs.next(); rs.getInt(1) },
+            ).process(Unit) as Result.Success).value
+            if (waiting > 0) return
+            delay(50)
+        }
+        fail("the bulk answer never waited on the other writer's row lock")
     }
 
     @Test

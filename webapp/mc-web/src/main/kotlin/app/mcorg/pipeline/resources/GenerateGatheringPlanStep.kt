@@ -267,11 +267,14 @@ object GenerateGatheringPlanStep : Step<GatheringPlanInput, AppFailure, Gatherin
     /**
      * Stores an [AnsweredDerivation] once its answers are written, under [generation]: what the
      * project's demand generation became through the answers' own writes. The caller vouches that
-     * nothing else invalidated the project between the derivation's read and those writes (the
-     * row lock in [LockDemandGenerationStep]); the compare-and-set still refuses anything after.
+     * nothing else invalidated the project between the derivation's read and those writes
+     * (`writeAnswers`); the compare-and-set still refuses anything after.
+     *
+     * The stored fingerprint the derivation read is dropped: the answers' writes nulled it, so an
+     * answered plan that hashes to the old one is still a write, not a skip.
      */
     internal suspend fun storeAfterAnswers(derivation: AnsweredDerivation, generation: Long) {
-        derivation.write?.let { store(it.copy(generation = generation)) }
+        derivation.write?.let { store(it.copy(generation = generation, storedFingerprint = null)) }
     }
 
     private fun planOf(derivation: Derivation): Result<AppFailure, GatheringPlan> =

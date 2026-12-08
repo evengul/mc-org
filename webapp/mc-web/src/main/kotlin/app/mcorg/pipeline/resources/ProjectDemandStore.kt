@@ -134,43 +134,7 @@ data class GetDemandStateStep(val projectId: Int) : Step<Unit, AppFailure.Databa
         ).process(Unit)
 }
 
-/**
- * A project's demand generation, locked until the end of [tx] (MCO-823): for a caller that derived
- * *before* writing inputs of its own, and stores that derivation after them.
- *
- * Such a write bumps the generation itself (the V2_73_0 triggers), so the generation the
- * derivation read no longer matches and [SaveProjectDemandStep] would refuse the store. Holding
- * this lock across the writes lets the caller tell its own bumps from anyone else's: if this
- * returns the generation the derivation read, nothing invalidated the project in between, and
- * the generation after the writes ([ReadDemandGenerationStep], in the same transaction) is the
- * one to store under. An invalidation waiting on the lock lands after the commit, bumps past it,
- * and the store's compare-and-set refuses as usual.
- *
- * An upsert rather than `SELECT … FOR UPDATE`, because a project with no state row has nothing
- * to lock: the stub it inserts (generation 0, no fingerprint) reads exactly as no row does
- * ([GetDemandStateStep]), and a concurrent invalidation's own insert then waits on it.
- */
-data class LockDemandGenerationStep(
-    val projectId: Int,
-    val tx: TransactionConnection,
-) : Step<Unit, AppFailure.DatabaseError, Long> {
-    override suspend fun process(input: Unit): Result<AppFailure.DatabaseError, Long> =
-        DatabaseSteps.query<Unit, Long>(
-            sql = SafeSQL.insert(
-                """
-                INSERT INTO project_demand_state (project_id, fingerprint, derived_at, generation)
-                VALUES (?, NULL, NULL, 0)
-                ON CONFLICT (project_id) DO UPDATE SET generation = project_demand_state.generation
-                RETURNING generation
-                """.trimIndent()
-            ),
-            parameterSetter = { statement, _ -> statement.setInt(1, projectId) },
-            resultMapper = { it.next(); it.getLong("generation") },
-            transactionConnection = tx,
-        ).process(input)
-}
-
-/** The demand generation as [tx] sees it: after [LockDemandGenerationStep], the caller's own writes included. */
+/** The demand generation as [tx] sees it, the caller's own writes included (MCO-823). */
 data class ReadDemandGenerationStep(
     val projectId: Int,
     val tx: TransactionConnection,

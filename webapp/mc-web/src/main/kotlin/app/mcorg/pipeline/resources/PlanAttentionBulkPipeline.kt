@@ -95,18 +95,28 @@ private val bulkAnswerer: TagAnswerer = { plan, graph, costModel ->
         .associate { it.tagId to it.memberId }
 }
 
-/** The rows the bulk answer wrote, and the demand generation to store its plan under; null: don't. */
-internal data class WrittenAnswers(val ids: List<Int>, val storeUnder: Long?)
+/**
+ * The rows the bulk answer wrote, and the demand generation to store its plan under; [storeUnder]
+ * null: don't. [invalidated] says why: someone else changed the project's inputs after the
+ * derivation read them, so its plan is not of the current inputs either.
+ */
+internal data class WrittenAnswers(val ids: List<Int>, val storeUnder: Long?, val invalidated: Boolean = false)
 
 /**
  * Writes [answers] as tag-member overrides in one transaction, and hands the derivation that chose
  * them its store (MCO-823).
  *
  * The answers were chosen from a plan derived before they existed, and each write bumps the
- * project's demand generation, so that derivation's own generation can no longer be stored under.
- * The lock tells our bumps from anyone else's ([LockDemandGenerationStep]): when the generation is
- * still [readGeneration], the one after our writes is ours to store under. When it moved, someone
- * invalidated the project after the derivation read its inputs, and its plan is not stored (MCO-584).
+ * project's demand generation (V2_73_0's trigger), so that derivation's own generation can no
+ * longer be stored under. What can: the generation after the writes, when the writes' own bumps
+ * account for all of the difference from [readGeneration]. Anything more is someone else's
+ * invalidation, and the plan is not stored (MCO-584).
+ *
+ * The bumps are counted rather than fenced with a lock on the state row taken first: every other
+ * writer locks an override row and then, through the trigger, the state row, and taking them the
+ * other way round deadlocks against a single answer or an undo on the same tag. Once the first
+ * write's trigger has run, this transaction holds the state row until it commits, so nothing can
+ * bump it between that and the read below; a bump before it shows up as a difference.
  *
  * `plannerPick` is set to the same member that is being written — by construction these rows agree
  * with the recommendation, which is what makes them readable later as "took the offer" rather than
@@ -120,23 +130,22 @@ internal suspend fun writeAnswers(
     DatabaseSteps.transaction<Map<String, String>, WrittenAnswers> { tx ->
         object : Step<Map<String, String>, AppFailure.DatabaseError, WrittenAnswers> {
             override suspend fun process(input: Map<String, String>): Result<AppFailure.DatabaseError, WrittenAnswers> {
-                val before = when (val r = LockDemandGenerationStep(projectId, tx).process(Unit)) {
-                    is Result.Success -> r.value
-                    is Result.Failure -> return r
-                }
                 val upsert = UpsertPlanOverrideStep(projectId)
-                val ids = input.map { (tagId, memberId) ->
+                val written = input.map { (tagId, memberId) ->
                     val choice = PlanOverride.TagMember(itemId = tagId, memberItemId = memberId, plannerPick = memberId)
                     when (val r = upsert.upsertIn(tx, choice)) {
-                        is Result.Success -> r.value.id
+                        is Result.Success -> r.value
                         is Result.Failure -> return r
                     }
                 }
-                if (readGeneration == null || before != readGeneration) {
-                    return Result.success(WrittenAnswers(ids, storeUnder = null))
+                val ids = written.map { it.id }
+                if (readGeneration == null) return Result.success(WrittenAnswers(ids, storeUnder = null))
+                val after = when (val r = ReadDemandGenerationStep(projectId, tx).process(Unit)) {
+                    is Result.Success -> r.value
+                    is Result.Failure -> return r
                 }
-                return ReadDemandGenerationStep(projectId, tx).process(Unit)
-                    .mapSuccess { WrittenAnswers(ids, storeUnder = it) }
+                val ours = after - written.sumOf { it.bumps } == readGeneration
+                return Result.success(WrittenAnswers(ids, storeUnder = after.takeIf { ours }, invalidated = !ours))
             }
         }
     }.process(answers)
@@ -179,10 +188,14 @@ suspend fun ApplicationCall.handleBulkAnswerFoldedQuestions() {
 
     // One derivation (MCO-823): its first engine run finds the folded questions and their picks,
     // its second draws the plan with them answered. Not stored until the answers are.
-    val derived = GenerateGatheringPlanStep
-        .deriveAnswering(GatheringPlanInput(projectId, worldId), bulkAnswerer)
-        .getOrNull()
-    if (derived == null || derived.answers.isEmpty()) {
+    val derived = when (val r = GenerateGatheringPlanStep.deriveAnswering(GatheringPlanInput(projectId, worldId), bulkAnswerer)) {
+        is Result.Success -> r.value
+        is Result.Failure -> {
+            defaultHandleError(r.error)
+            return
+        }
+    }
+    if (derived.answers.isEmpty()) {
         respondBadRequest("There are no folded questions left to answer.")
         return
     }
