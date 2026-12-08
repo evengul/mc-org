@@ -13,8 +13,7 @@ import app.mcorg.pipeline.DatabaseSteps
 import app.mcorg.pipeline.SafeSQL
 import app.mcorg.pipeline.failure.AppFailure
 import app.mcorg.pipeline.idea.commonsteps.IdeaProductionModeInput
-import app.mcorg.pipeline.idea.commonsteps.giveBaseListToFirstWay
-import app.mcorg.pipeline.idea.commonsteps.replaceBaseRequirements
+import app.mcorg.pipeline.idea.commonsteps.listsToSave
 import app.mcorg.pipeline.idea.commonsteps.replaceIdeaProductionModes
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
@@ -122,9 +121,10 @@ data class CreateIdeaStep(val userId: Int) : Step<CreateIdeaInput, AppFailure.Da
                         // Skipped when build-time modes carry their own lists: those replace the
                         // base list rather than adding to it (MCO-463), and keeping both would
                         // leave a list belonging to none of the variants. The base list is then the
-                        // first way's instead (MCO-802).
-                        val ways = input.productionModes.giveBaseListToFirstWay(input.itemRequirements)
-                        if (input.itemRequirements.isNotEmpty() && !ways.modes.replaceBaseRequirements()) {
+                        // first way's instead (MCO-802). When only one way has a list, that list is
+                        // the base list (MCO-805).
+                        val lists = input.productionModes.listsToSave(input.itemRequirements)
+                        if (lists.baseList.isNotEmpty()) {
                             val requirementResult = DatabaseSteps.batchUpdate<Pair<String, Int>>(
                                 SafeSQL.insert("""
                                     INSERT INTO idea_item_requirements (idea_id, item_id, quantity) VALUES (?, ?, ?)
@@ -136,14 +136,14 @@ data class CreateIdeaStep(val userId: Int) : Step<CreateIdeaInput, AppFailure.Da
                                 },
                                 chunkSize = 500,
                                 transactionConnection = connection
-                            ).process(input.itemRequirements.entries.map { it.key to it.value })
+                            ).process(lists.baseList.toList())
 
                             if (requirementResult is Result.Failure) {
                                 return requirementResult
                             }
                         }
 
-                        val productions = replaceIdeaProductionModes(ideaId, ways.modes, connection)
+                        val productions = replaceIdeaProductionModes(ideaId, lists.modes, connection)
                         if (productions is Result.Failure) {
                             return productions
                         }
