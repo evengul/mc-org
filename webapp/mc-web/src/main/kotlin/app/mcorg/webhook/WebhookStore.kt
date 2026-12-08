@@ -85,6 +85,9 @@ object WebhookStore {
      */
     private const val CLAIM_LEASE_MINUTES = 5
 
+    /** `last_error` of a row failed because its subscription switched itself off. */
+    const val DEACTIVATED_ERROR = "Subscription deactivated"
+
     /**
      * Atomically claims up to [limit] due rows and returns them, oldest first and grouped by
      * subscription. Joined with the subscription's callback URL + secret so the poller has
@@ -317,6 +320,16 @@ object WebhookStore {
      * row, so the old `active` is read in the same statement: a subscription switched off by hand in
      * SQL while its delivery was failing is not reported as auto-deactivated. The count keeps
      * one row in the result when the subscription was deleted meanwhile, which is not an error.
+     *
+     * Switching off also fails everything still queued for the subscription, with
+     * [DEACTIVATED_ERROR] (MCO-797). Turning it back on then starts from an empty queue rather than
+     * replaying a backlog of stale events, and the rows are pruned like any other failed row instead
+     * of sitting `PENDING` forever behind a claim that skips inactive subscriptions. It is the same
+     * statement as the deactivation, so no claim can take a row in between: a row a claim locked
+     * first is re-read as `IN_FLIGHT` and skipped here, a row locked here first is skipped by the
+     * claim's `SKIP LOCKED`, and a claim that starts later sees the subscription inactive. Claims
+     * whose lease has expired are failed too, since any poller may already take those back.
+     * A live claim is left to its poller, whose outcome write is fenced on `IN_FLIGHT`.
      */
     suspend fun recordSubscriptionFailure(subscriptionId: Int, deactivateThreshold: Int) {
         val deactivated = DatabaseSteps.update<Unit>(
@@ -331,7 +344,19 @@ object WebhookStore {
                         updated_at = CURRENT_TIMESTAMP
                     FROM old
                     WHERE s.id = old.id
-                    RETURNING old.active AS was_active, s.active AS is_active
+                    RETURNING s.id, old.active AS was_active, s.active AS is_active
+                ), retired AS (
+                    -- Runs although the SELECT below never reads it: Postgres executes every
+                    -- data-modifying CTE exactly once.
+                    UPDATE webhook_deliveries d
+                    SET status = 'FAILED', last_error = ?, claimed_at = NULL, updated_at = CURRENT_TIMESTAMP
+                    FROM updated u
+                    WHERE d.subscription_id = u.id
+                      AND u.was_active AND NOT u.is_active
+                      AND (d.status = 'PENDING'
+                           OR (d.status = 'IN_FLIGHT'
+                               AND d.claimed_at < CURRENT_TIMESTAMP - INTERVAL '$CLAIM_LEASE_MINUTES minutes'))
+                    RETURNING d.id
                 )
                 SELECT (COUNT(*) FILTER (WHERE was_active AND NOT is_active))::int FROM updated
                 """.trimIndent()
@@ -339,6 +364,7 @@ object WebhookStore {
             parameterSetter = { statement, _ ->
                 statement.setInt(1, subscriptionId)
                 statement.setInt(2, deactivateThreshold)
+                statement.setString(3, DEACTIVATED_ERROR)
             },
         ).process(Unit).logged("recordSubscriptionFailure(sub=$subscriptionId)")
         if (deactivated is Result.Success && deactivated.value > 0) {

@@ -23,7 +23,7 @@ or more event envelopes as JSON.
 | User-Agent | `Seam (+https://app.seam.gg)` — informational, do not gate on it (was Ktor's default `Ktor client` before 2026-09-08) |
 | Request timeout | 5s |
 | Attempts | 3 — immediate, then +30s, then +5min |
-| Auto-deactivation | after 10 consecutive failures for a subscription |
+| Auto-deactivation | after 10 consecutive failures for a subscription; events still queued for it are dropped, never replayed |
 
 ### Callback URL
 
@@ -198,7 +198,8 @@ Anything else — non-2xx, a connection error, or exceeding the 5s timeout — c
 
 1. The row's attempt count increments and it is rescheduled: +30s, then +5min.
 2. After 3 attempts the row is marked `FAILED` and is not delivered again.
-3. Independently, 10 **consecutive** failures deactivate the subscription entirely.
+3. Independently, 10 **consecutive** failures deactivate the subscription entirely, and the events
+   still queued for it are dropped. Turning it back on does not send them (MCO-797).
 
 That last one is the sharp edge: **a receiver that 500s on every event will be silently switched
 off upstream**, and reconnecting is a manual step. Returning 2xx for an event you do not care
@@ -350,9 +351,16 @@ old one instead:
 UPDATE webhook_subscriptions SET active = true, consecutive_failures = 0 WHERE id = <id>;
 ```
 
-Reviving it also sends its backlog. Rows that were `PENDING` when it switched off stay `PENDING`,
-because the claim and the prune both skip an inactive subscription, so the receiver gets every
-event queued since then, however old.
+**Reviving it does not replay anything** (MCO-797). The statement that switches a subscription off
+also fails every delivery still queued for it: each `PENDING` row, and each `IN_FLIGHT` row whose
+claim has expired, becomes `FAILED` with `last_error = 'Subscription deactivated'`, and
+`pruneOldDeliveries` deletes it 30 days later like any other failed row. A revived subscription starts
+from an empty queue and receives only events published after it was switched back on. Events from
+the time it was off are not delivered, so a receiver that needs them has to rebuild its state another
+way. A delivery that was being sent at the moment of deactivation finishes normally. If that send
+fails, the row goes back to `PENDING` and is sent on revival. Only the automatic switch-off clears
+the queue. A subscription switched off by hand in SQL keeps its `PENDING` rows, and reviving it
+sends them.
 
 No alert watches for silence. An idle app delivers nothing, by design (autosuspend), so a missing
 delivery line is not a fault.
