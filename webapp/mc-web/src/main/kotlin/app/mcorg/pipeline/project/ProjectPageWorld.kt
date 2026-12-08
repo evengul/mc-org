@@ -4,11 +4,9 @@ import app.mcorg.pipeline.DatabaseSteps
 import app.mcorg.pipeline.SafeSQL
 
 /**
- * Every column of the `world` row that the project page and its plan derivation read (MCO-814).
- *
- * Before this the page read the row six times, one column each: the version three times (the
- * derivation, renewability, the design suggestions), the wood species, the name and the
- * farm-scale threshold. Null when there is no such row.
+ * Every column of the `world` row that the project page and its plan derivation read (MCO-814),
+ * in one statement: the name, the version (for the derivation, renewability, stack sizes and the
+ * design suggestions), the wood species and the farm-scale threshold. Null when there is no such row.
  */
 data class ProjectPageWorld(
     val name: String,

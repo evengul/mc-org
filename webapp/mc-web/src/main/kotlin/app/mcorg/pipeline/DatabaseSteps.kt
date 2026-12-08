@@ -215,8 +215,7 @@ object DatabaseSteps {
                                 is Result.Failure -> rollbackQuietly(connection)
                             }
                         }
-                        if (result is Result.Success) tx.committed()
-                        result
+                        result.also { if (it is Result.Success) tx.committed() }
                     }
                 } catch (e: CancellationException) {
                     throw e
@@ -347,5 +346,12 @@ data class TransactionConnection(val connection: Connection) {
         afterCommit += action
     }
 
-    internal fun committed() = afterCommit.forEach { it() }
+    /** A hook that throws is logged, never reported as the transaction failing: it has committed. */
+    internal fun committed() = afterCommit.forEach { action ->
+        try {
+            action()
+        } catch (e: Exception) {
+            logger.warn("An after-commit action failed: {}", e.javaClass.simpleName)
+        }
+    }
 }

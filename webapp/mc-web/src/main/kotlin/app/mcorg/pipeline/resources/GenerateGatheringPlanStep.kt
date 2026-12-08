@@ -45,9 +45,8 @@ data class GatheringPlanInput(
 )
 
 /**
- * Inputs a caller has already read, so the derivation does not read them again (MCO-814). The
- * project page reads the world row and the project's rows for itself, and before this the
- * derivation read both a second time.
+ * Inputs a caller has already read, so the derivation does not read them again (MCO-814): the
+ * project page needs the world row and the project's rows for itself.
  *
  * **[demandState] must have been read before everything else in here.** The derivation stores its
  * plan only if the generation is unchanged since before its inputs were read (MCO-584); an input
@@ -189,9 +188,6 @@ object GenerateGatheringPlanStep : Step<GatheringPlanInput, AppFailure, Gatherin
         // Steps 1b-3 and 6-8's reads depend on nothing but the ids and the version, so they go out
         // together (MCO-814). All of them come after the generation read above, which is the only
         // ordering MCO-584 needs. A failure in any one fails the derivation, as it did in series.
-        // A caller that handed in the rows already knows when nothing is left to plan, which is
-        // every finished farm's page; the reads only the planner needs are then not sent.
-        val nothingToPlan = preloaded != null && preloaded.items.none { !it.ignored && it.required > it.collected }
         val reads = coroutineScope {
             // 1b. When that version's game data last finished ingesting, stored with the plan. Read
             // from the ledger rather than the TTL cache, which also refreshes the cache so step 2
@@ -206,10 +202,14 @@ object GenerateGatheringPlanStep : Step<GatheringPlanInput, AppFailure, Gatherin
                 val epoch = GetItemSourceGraphForVersionStep.freshEpoch(versionString)
                 epoch to chargeEngine { GetItemSourceGraphForVersionStep.cached(versionString) }
             }
-            // 3. Load all resource_gathering rows for this project
-            val itemsRead = async {
-                preloaded?.items?.let { Result.success(it) } ?: GetAllResourceGatheringItemsStep.process(input.projectId)
-            }
+            // 3. Load all resource_gathering rows for this project. Awaited before the reads below:
+            // with nothing left to plan, which is every finished farm, only the planner needs them,
+            // and they are not sent.
+            val itemsResult = preloaded?.items?.let { Result.success(it) }
+                ?: GetAllResourceGatheringItemsStep.process(input.projectId)
+            val nothingToPlan = itemsResult.getOrNull()
+                ?.none { !it.ignored && it.required > it.collected }
+                ?: true
             // 6. The world's running farms, and the assumed ones, for the supplied map.
             val runningRead = async {
                 if (nothingToPlan) return@async Result.success(emptyList())
@@ -232,10 +232,14 @@ object GenerateGatheringPlanStep : Step<GatheringPlanInput, AppFailure, Gatherin
             }
             // 8's input: which tree this world farms.
             val woodRead = async {
-                if (preloaded != null) Result.success(preloaded.woodSpecies) else GetPreferredWoodSpeciesStep.process(input.worldId)
+                when {
+                    preloaded != null -> Result.success(preloaded.woodSpecies)
+                    nothingToPlan -> Result.success(null)
+                    else -> GetPreferredWoodSpeciesStep.process(input.worldId)
+                }
             }
             DerivationReads(
-                graphRead.await(), itemsRead.await(), runningRead.await(), assumedRead.await(),
+                graphRead.await(), itemsResult, runningRead.await(), assumedRead.await(),
                 overridesRead.await(), woodRead.await(),
             )
         }
