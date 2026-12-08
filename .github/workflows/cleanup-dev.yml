@@ -9,6 +9,15 @@ on:
 
 permissions: {}
 
+# The same group as dev.yml's deploy-dev job. Merging a PR while its preview is still
+# deploying would otherwise tear it down mid-deploy, and the deploy then recreates the
+# Fly app with no Neon branch behind it (mcorg-dev-609). In the group, the cleanup
+# waits for a running deploy to finish and replaces one still queued.
+# Workflow level, not per job: a group holds one pending entry, so two pending jobs
+# would cancel each other.
+concurrency:
+  group: pr-${{ github.event.number }}
+
 env:
   FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }} # You can generate a Fly API token in your account settings
 
