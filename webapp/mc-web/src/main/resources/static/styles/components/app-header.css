@@ -9,6 +9,34 @@
     position: sticky;
     top: 0;
     z-index: 100;
+    view-transition-name: app-header;
+}
+
+/* --- Between pages (MCO-821) ---
+   Every navigation is a full page load. Opting into cross-document view transitions lets the
+   browser hold the named frame (this header, the world tabs) in place and cross-fade the rest,
+   instead of blanking and redrawing it. It is a browser feature, so it costs no request.
+
+   The opt-in sits here rather than in reset.css or design-tokens.css because those two are
+   vendored by seam-server-dashboard, and this is the webapp's behaviour, not a token.
+
+   Under reduced motion there is no opt-in at all, so navigation is the plain swap it always was.
+   htmx swaps inside a page are same-document and never start a view transition (htmx's
+   `transitions` config is off), so this does not touch them. Browsers without the feature
+   ignore the at-rule. */
+
+@media (prefers-reduced-motion: no-preference) {
+    @view-transition {
+        navigation: auto;
+    }
+}
+
+/* The system's base duration (--transition-base) instead of the browser's 250ms. A token cannot
+   be used here: --transition-base is a shorthand with its easing. */
+::view-transition-group(*),
+::view-transition-old(*),
+::view-transition-new(*) {
+    animation-duration: 150ms;
 }
 
 /* --- Desktop layout --- */

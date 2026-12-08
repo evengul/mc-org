@@ -464,7 +464,16 @@ Minimal. Functional tool.
 |---------|-----------|
 | Progress bar fill | 200ms ease on width change |
 | Modal | 150ms fade-in + scale 0.97 → 1.0 |
-| Page transitions | None |
+| Between pages | Header and world tabs held in place, the rest cross-fades in 150ms (MCO-821) |
+
+**Between pages** is the browser's cross-document view transition, opted into in
+`components/app-header.css`. The named frame is `view-transition-name: app-header` on
+`.app-header` and `world-tabs` on `.world-tabs`, set by class. A name must appear at most once per
+page, or Chromium drops the whole transition, so name only shell elements a page draws once. Under
+`prefers-reduced-motion: reduce` there is no opt-in and navigation is a plain load. htmx swaps are
+same-document and unaffected (htmx's `transitions` config is off). Chromium and Safari 18.2+ draw
+it; other browsers load pages as before. *(This row said "Page transitions: None" until
+2026-12-08.)*
 
 This table used to carry a fifth row — "Resource counter increment: scale flash 1 → 1.1 → 1,
 100ms". The `.counter-flash` class and its `@keyframes` existed in `resource-row.css`, but
