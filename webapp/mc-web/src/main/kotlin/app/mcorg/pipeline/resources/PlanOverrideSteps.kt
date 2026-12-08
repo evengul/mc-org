@@ -115,10 +115,16 @@ class UpsertPlanOverrideStep(
 
     private data class LiveRow(val id: Int, val chosen: String?)
 
-    override suspend fun process(input: PlanOverride): Result<AppFailure.DatabaseError, Int> {
-        val step = DatabaseSteps.transaction<PlanOverride, Int> { tx ->
-            object : Step<PlanOverride, AppFailure.DatabaseError, Int> {
-                override suspend fun process(choice: PlanOverride): Result<AppFailure.DatabaseError, Int> {
+    /** The live row's id, and whether this call wrote it: a repeat answer only touches the row it had. */
+    data class Upserted(val id: Int, val inserted: Boolean)
+
+    override suspend fun process(input: PlanOverride): Result<AppFailure.DatabaseError, Int> =
+        upsert(input).mapSuccess { it.id }
+
+    suspend fun upsert(input: PlanOverride): Result<AppFailure.DatabaseError, Upserted> {
+        val step = DatabaseSteps.transaction<PlanOverride, Upserted> { tx ->
+            object : Step<PlanOverride, AppFailure.DatabaseError, Upserted> {
+                override suspend fun process(choice: PlanOverride): Result<AppFailure.DatabaseError, Upserted> {
                     val live = when (val r = selectLive(tx).process(choice)) {
                         is Result.Success -> r.value
                         is Result.Failure -> return r
@@ -126,7 +132,7 @@ class UpsertPlanOverrideStep(
 
                     if (live != null && live.chosen == choice.chosen) {
                         return when (val r = touch(tx).process(live.id)) {
-                            is Result.Success -> Result.success(live.id)
+                            is Result.Success -> Result.success(Upserted(live.id, inserted = false))
                             is Result.Failure -> r
                         }
                     }
@@ -137,7 +143,7 @@ class UpsertPlanOverrideStep(
                             is Result.Failure -> return r
                         }
                     }
-                    return insert(tx).process(choice)
+                    return insert(tx).process(choice).mapSuccess { Upserted(it, inserted = true) }
                 }
             }
         }
@@ -210,6 +216,35 @@ class UpsertPlanOverrideStep(
         },
         transactionConnection = tx,
     )
+}
+
+/**
+ * Records `planner_pick` on an override row written without one — the pin route, which writes
+ * first and learns the pick from the derivation after (MCO-815). Only a null pick is filled, so a
+ * row's recorded pick still belongs to the moment it was answered. The demand trigger ignores
+ * this column, so recording it does not undo the derivation it came from.
+ */
+class RecordPlannerPickStep(private val overrideId: Int) : Step<String, AppFailure.DatabaseError, Int> {
+    override suspend fun process(input: String): Result<AppFailure.DatabaseError, Int> {
+        val result = DatabaseSteps.update<String>(
+            sql = SafeSQL.update(
+                "UPDATE resource_gathering_plan_override SET planner_pick = ? WHERE id = ? AND planner_pick IS NULL"
+            ),
+            parameterSetter = { ps, pick ->
+                ps.setString(1, pick)
+                ps.setInt(2, overrideId)
+            },
+        ).process(input)
+        // Best-effort, like the demand write-through: the pin itself is already stored, and a row
+        // left without its pick reads as "unknown", never as agreement. No exception passed: see
+        // documentation/logging.md.
+        if (result is Result.Failure) logger.warn("Could not record planner_pick on override {}", overrideId)
+        return result
+    }
+
+    private companion object {
+        val logger: org.slf4j.Logger = org.slf4j.LoggerFactory.getLogger(RecordPlannerPickStep::class.java)
+    }
 }
 
 /**

@@ -38,6 +38,7 @@ suspend fun ApplicationCall.handleDismissReadyOffer() {
         is Result.Failure -> return defaultHandleError(r.error)
     }
     // The totals the header's meter shows, so the offer is dismissed against what it was made on.
+    // The signature is not an input to derivation, so the render reuses this plan.
     val plan = when (val r = derivePlanForPage(projectId, getWorldId())) {
         is Result.Success -> r.value
         is Result.Failure -> return defaultHandleError(r.error)
@@ -57,5 +58,5 @@ suspend fun ApplicationCall.handleDismissReadyOffer() {
     ).process(facts.signature)
     if (saved is Result.Failure) return defaultHandleError(saved.error)
 
-    respondGatheringPlannerContent()
+    respondGatheringPlannerContent(derived = Result.success(plan))
 }

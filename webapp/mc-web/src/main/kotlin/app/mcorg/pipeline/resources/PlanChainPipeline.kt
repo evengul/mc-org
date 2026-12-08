@@ -256,21 +256,25 @@ suspend fun ApplicationCall.handlePinSource() {
         return
     }
 
-    // MCO-506: what the planner had chosen for this node *before* the pin, so the row records
-    // the disagreement and not just the answer. Read from the plan as it stands now — after the
-    // write it is unrecoverable.
-    val plannerPick = deriveOrNull(projectId, worldId)?.nodes?.get(nodeId)?.source?.getKey()
-
-    // Persist the override
-    when (val r = UpsertPlanOverrideStep(projectId).process(PlanOverride.Source(nodeId, sourceKey, plannerPick))) {
+    // Persist the override first, so the one derivation below reads it from where every later
+    // read will (MCO-815).
+    val upserted = when (val r = UpsertPlanOverrideStep(projectId).upsert(PlanOverride.Source(nodeId, sourceKey))) {
         is Result.Failure -> {
             defaultHandleError(r.error)
             return
         }
-        is Result.Success -> { /* continue */ }
+        is Result.Success -> r.value
     }
 
-    respondAfterOverride(worldId, projectId, targetItemId, params["origin"])
+    // MCO-506: what the planner picks for this node with the pin left out, so the row records the
+    // disagreement and not just the answer. The same derivation's second engine run, rather than a
+    // derivation before the write: one set of reads gives both the pick and the plan to render.
+    val derived = GenerateGatheringPlanStep.processLeavingOutPin(GatheringPlanInput(projectId, worldId), nodeId)
+    if (upserted.inserted) {
+        derived.plannerPick?.let { RecordPlannerPickStep(upserted.id).process(it) }
+    }
+
+    respondAfterOverride(worldId, projectId, targetItemId, params["origin"], derived = derived.plan)
 }
 
 /**
@@ -376,6 +380,7 @@ private suspend fun ApplicationCall.respondDrillRerender(
     projectId: Int,
     targetItemId: String,
     extra: String = "",
+    derived: Result<AppFailure, GatheringPlan>? = null,
 ) {
     val project = when (val r = GetProjectByIdStep.process(projectId)) {
         is Result.Success -> r.value
@@ -385,7 +390,7 @@ private suspend fun ApplicationCall.respondDrillRerender(
         }
     }
 
-    val plan = deriveOrNull(projectId, worldId)
+    val plan = if (derived != null) derived.getOrNull() else deriveOrNull(projectId, worldId)
     val targetTree = plan?.drillTreeFor(targetItemId)
 
     if (plan == null || targetTree == null) {
@@ -412,7 +417,8 @@ private suspend fun ApplicationCall.respondDrillRerender(
 /**
  * After persisting an override, re-render whichever surface the user is on: the inline List
  * lens when the change came from there (origin=list), otherwise the full drill chain. [extra] is
- * sent alongside, for an out-of-band toast.
+ * sent alongside, for an out-of-band toast. [derived] is the plan the caller already derived after
+ * its write, from [GenerateGatheringPlanStep.process]; null derives it here.
  */
 private suspend fun ApplicationCall.respondAfterOverride(
     worldId: Int,
@@ -420,14 +426,20 @@ private suspend fun ApplicationCall.respondAfterOverride(
     targetItemId: String,
     origin: String?,
     extra: String = "",
+    derived: Result<AppFailure, GatheringPlan>? = null,
 ) {
-    if (origin == "list") respondListRerender(worldId, projectId, extra)
-    else respondDrillRerender(worldId, projectId, targetItemId, extra)
+    if (origin == "list") respondListRerender(worldId, projectId, extra, derived)
+    else respondDrillRerender(worldId, projectId, targetItemId, extra, derived)
 }
 
 /** Re-renders the List-lens fragment (#project-content) — used after an inline resolution. */
-private suspend fun ApplicationCall.respondListRerender(worldId: Int, projectId: Int, extra: String = "") {
-    respondHtml((listRerenderFragment(worldId, projectId) ?: return) + extra)
+private suspend fun ApplicationCall.respondListRerender(
+    worldId: Int,
+    projectId: Int,
+    extra: String = "",
+    derived: Result<AppFailure, GatheringPlan>? = null,
+) {
+    respondHtml((listRerenderFragment(worldId, projectId, derived = derived) ?: return) + extra)
 }
 
 /**
@@ -438,11 +450,13 @@ private suspend fun ApplicationCall.respondListRerender(worldId: Int, projectId:
  * re-render — MCO-507's undo toast, swapped out-of-band — can concatenate rather than respond
  * twice. [outOfBand] is the other way round: the re-render is the sidecar, for a change made
  * somewhere else on the page that the plan is derived from (MCO-585, a resource's source).
+ * [derived] is a plan already derived after the caller's write (MCO-815); null derives it here.
  */
 internal suspend fun ApplicationCall.listRerenderFragment(
     worldId: Int,
     projectId: Int,
     outOfBand: Boolean = false,
+    derived: Result<AppFailure, GatheringPlan>? = null,
 ): String? {
     // The checklist page is also built from resources, and answers its own changes (MCO-740).
     if (isFromChecklist()) return checklistFragmentFor(worldId, projectId, outOfBand = outOfBand)
@@ -469,7 +483,7 @@ internal suspend fun ApplicationCall.listRerenderFragment(
             return null
         }
     }
-    val plan = when (val r = derivePlanForPage(projectId, worldId)) {
+    val plan = when (val r = derived?.let { forPage(it) } ?: derivePlanForPage(projectId, worldId)) {
         is Result.Success -> r.value
         is Result.Failure -> {
             defaultHandleError(r.error)
@@ -526,16 +540,15 @@ internal suspend fun ApplicationCall.listRerenderFragment(
  * when they answered: equal to their answer means they agreed with the ranking, different means the
  * ranking was wrong here.
  *
- * Resolved through the same node lookup and the same [UnitCostModel] that [handleGetNodePicker]
- * renders from, so the recorded pick is the option the picker marked as best. Null when the plan
- * or graph is unavailable, or the node is not a tag — never guessed.
+ * Ranked with the same [UnitCostModel] that [handleGetNodePicker] renders from, so the recorded pick
+ * is the option the picker marked as best. The tag is read from the graph rather than from a plan
+ * (MCO-815): a plan's tag node holds the graph's own [MinecraftTag], members and all, so deriving
+ * one first only to look the tag up again was a second derivation per answer. Null when the graph
+ * is unavailable or the node is not a tag — never guessed.
  */
 internal suspend fun recommendedMemberFor(projectId: Int, worldId: Int, nodeId: String): String? {
     val (graph, costModel) = graphAndCostModel(worldId, projectId) ?: return null
-    val plan = deriveOrNull(projectId, worldId) ?: return null
-    val node = plan.drillTreeFor(nodeId)?.let { findNodeById(it, nodeId) }
-        ?: synthesizeTagNode(nodeId, graph)
-        ?: return null
+    val node = synthesizeTagNode(nodeId, graph) ?: return null
     val tag = node.item as? MinecraftTag ?: return null
     return TagMemberRanking.recommended(graph, tag.content, costModel = costModel)?.id
 }
@@ -547,11 +560,15 @@ internal suspend fun recommendedMemberFor(projectId: Int, worldId: Int, nodeId: 
  * anything else is a failure to report, not an empty plan to show.
  */
 internal suspend fun derivePlanForPage(projectId: Int, worldId: Int): Result<AppFailure, GatheringPlan?> =
-    when (val r = GenerateGatheringPlanStep.process(GatheringPlanInput(projectId, worldId))) {
-        is Result.Success -> Result.success(r.value)
-        is Result.Failure -> when (r.error) {
+    forPage(GenerateGatheringPlanStep.process(GatheringPlanInput(projectId, worldId)))
+
+/** [derivePlanForPage]'s reading of a derivation's result: the empty states are "no plan". */
+internal fun forPage(derived: Result<AppFailure, GatheringPlan>): Result<AppFailure, GatheringPlan?> =
+    when (derived) {
+        is Result.Success -> Result.success(derived.value)
+        is Result.Failure -> when (derived.error) {
             is AppFailure.ValidationError, is AppFailure.DatabaseError.NotFound -> Result.success(null)
-            else -> Result.failure(r.error)
+            else -> Result.failure(derived.error)
         }
     }
 

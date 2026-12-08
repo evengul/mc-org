@@ -48,7 +48,8 @@ private suspend fun ApplicationCall.movePlanItem(
     }
 
     // The same rule the page uses to decide whether a Gathering block is drawn, so a press never
-    // swaps with a block the player cannot see.
+    // swaps with a block the player cannot see. The order is not an input to derivation, so this
+    // plan is also the plan after the move, and the render takes it rather than deriving again.
     val resources = GetAllResourceGatheringItemsStep.process(projectId).getOrNull().orEmpty()
     val plan = when (val r = derivePlanForPage(projectId, getWorldId())) {
         is Result.Success -> r.value
@@ -73,7 +74,7 @@ private suspend fun ApplicationCall.movePlanItem(
     }
 
     when (val saved = SavePlanOrderStep(projectId).process(moved)) {
-        is Result.Success -> respondGatheringPlannerContent(arrange = true)
+        is Result.Success -> respondGatheringPlannerContent(arrange = true, derived = Result.success(plan))
         is Result.Failure -> defaultHandleError(saved.error)
     }
 }
