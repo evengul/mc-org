@@ -344,8 +344,8 @@ private fun FlowContent.productionModeBlock(
             }
 
             // The way's last line (board WA2). Move up is the only way to change the order, and the
-            // first way in its list has none (CSS). Remove stays as it was until MCO-805: offered on a
-            // way once there are two, and taken from the last one left.
+            // first way in its list has none (CSS). Remove is offered on a way once there are two, and
+            // taken from the last one left.
             div("production-mode__acts") {
                 secondaryButton(small = true, classes = "production-mode__up") {
                     type = ButtonType.button

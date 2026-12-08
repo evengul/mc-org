@@ -958,8 +958,8 @@
     display: none;
 }
 
-/* MCO-463 — a build-time variant's own list, inside its row until MCO-804 moves it to Materials.
-   Its kind is the heading above the rows, not a side bar (MCO-803, MCO-659). */
+/* MCO-463 — a build-time variant's own list, inside its row. Its kind is the heading above the
+   rows, not a side bar (MCO-803, MCO-659). */
 .production-mode__materials {
     display: flex;
     flex-direction: column;
