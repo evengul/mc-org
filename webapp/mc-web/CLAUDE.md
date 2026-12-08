@@ -101,6 +101,13 @@ compiler-generated `toString()` prints every field, so a type without one is a s
   in the feature's `extractors/` file; an inline `resultMapper` lambda is fine for a shape read
   in one place.
 - Connection pool: HikariCP (`config/Database.kt`; the timeouts are documented in place)
+- **Pooled vs direct (MCO-348):** production's app connects through Neon's pooler (PgBouncer,
+  transaction mode). Anything that holds session state across statements must not: Flyway and
+  the ingestion both hold a session advisory lock for their whole run, and through the pooler a
+  killed client hands its server session back to the pool with the lock still held. They run on
+  the direct endpoint everywhere, including in worktrees. Any new job that relies on a long-held lock,
+  a session `SET` or `LISTEN` belongs with them. Startup parameters are rejected by the
+  pooler outright. The full table is in `documentation/configuration.md` § pooler vs direct.
 
 ## Build
 

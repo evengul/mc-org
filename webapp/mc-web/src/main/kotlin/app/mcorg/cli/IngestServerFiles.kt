@@ -67,17 +67,17 @@ fun main() {
  *
  * **This kills the process; it does not reliably free the lock.** An earlier version of this
  * comment claimed it did, reasoning that Postgres drops session-scoped advisory locks when the
- * connection drops. That holds on a *direct* connection — which is what the deployed
- * `ingest-scheduler` uses, so the nightly run is fine. It does not hold through a transaction
- * pooler: the lock lives on a server connection in PgBouncer's pool, and killing the client leaves
- * that server connection to be returned to the pool with its session state intact. Per
- * documentation/configuration.md the manual `ingest-machine.sh --once` smoke test goes through the
- * pooler, so a watchdog kill *there* can strand lock 7331 on a backend nothing will come back for.
+ * connection drops. That holds on a *direct* connection only. Through a transaction pooler the
+ * lock lives on a server connection in PgBouncer's pool, and killing the client returns that
+ * server connection to the pool with its session state intact, stranding lock 7331 on a backend
+ * nothing will come back for. That is why every ingestion path connects to Neon's direct endpoint:
+ * the deployed `ingest-scheduler`, `ingest-machine.sh --once` and `ingest-locally.sh` (MCO-348,
+ * documentation/configuration.md § pooler vs direct).
  *
- * That is the case `withIngestionLock` now detects rather than skipping past: a lock held longer
- * than a healthy run can possibly last is logged as stuck, with the pid to
- * `pg_terminate_backend`, and fails the run so the exit code shows it. Recovering it is still a
- * manual step — see MCO-348, which is where closing the direct/pooled asymmetry belongs.
+ * Should a run ever reach the pooler anyway, `withIngestionLock` detects the result rather than
+ * skipping past it: a lock held longer than a healthy run can possibly last is logged as stuck,
+ * with the pid to `pg_terminate_backend`, and fails the run so the exit code shows it. Recovering
+ * it is a manual step.
  */
 private fun startWallClockWatchdog() {
     val watchdog = Thread {

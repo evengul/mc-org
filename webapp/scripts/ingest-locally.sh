@@ -35,5 +35,10 @@ seam_wait_for_cloud_setup
 # seam_install skips only when nothing it builds from changed since the last install (MCO-658).
 seam_install
 
-echo "Ingesting Minecraft server data into $DB_URL ..."
+# The ingest holds session advisory lock 7331 for the whole run, so a worktree's
+# pooled Neon URL is swapped for the direct endpoint, as the deployed scheduler
+# uses (MCO-348). A no-op on localhost.
+DB_URL="${DB_URL/-pooler./.}"
+
+echo "Ingesting Minecraft server data into ${DB_URL%%\?*} ..."
 exec mvn -pl mc-web exec:java@ingest-server-files

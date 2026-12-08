@@ -81,10 +81,16 @@ class HikariDatabaseProvider(private val isProduction: Boolean) : DatabaseConnec
         val config = Database.Config.get()
         // Name the profile *and* the env: the old message said "for PRODUCTION environment" on
         // every non-localhost run, which read as "you are connected to production" (MCO-335).
+        // The host and whether it is Neon's pooler are named because session-scoped state (the
+        // ingestion advisory lock, a SET) is only dependable on the direct endpoint, and the log
+        // is the one place a run can later be attributed to either (MCO-348).
+        val host = jdbcHost(config.url)
         logger.info(
-            "Initializing HikariCP connection pool with the {} profile (ENV={})",
+            "Initializing HikariCP connection pool with the {} profile (ENV={}) against {} ({})",
             if (isProduction) "shared" else "local",
             AppConfig.env,
+            host,
+            if (isNeonPooler(host)) "pooled" else "direct",
         )
 
         dataSource = HikariDataSource(HikariConfig().apply {
@@ -147,10 +153,10 @@ class HikariDatabaseProvider(private val isProduction: Boolean) : DatabaseConnec
             // value on the same backend pid. Production is unaffected where it matters, because
             // Flyway and the ingest-scheduler both run on the *direct* endpoint (the production
             // DB_URL variable has no -pooler; only fly.toml's app env does), so no migration can
-            // be cancelled by a timeout the app set. What does inherit it is
-            // `ingest-machine.sh --once`, which goes through the pooler. Harmless at 30s today.
-            // The robust fix, if this ever needs to be exact, is per-statement (SET LOCAL inside
-            // the transaction, or setQueryTimeout) since only that is transaction-scoped.
+            // be cancelled by a timeout the app set. `ingest-machine.sh` derives the direct
+            // endpoint from fly.toml's pooled one for the same reason (MCO-348). The robust fix,
+            // if this ever needs to be exact, is per-statement (SET LOCAL inside the
+            // transaction, or setQueryTimeout) since only that is transaction-scoped.
             connectionInitSql = "SET statement_timeout = '${STATEMENT_TIMEOUT_SECONDS}s'"
 
             // Connection testing. Left as an explicit query rather than Hikari's preferred
@@ -194,6 +200,17 @@ class HikariDatabaseProvider(private val isProduction: Boolean) : DatabaseConnec
         val maxLifetime: Long
     )
 }
+
+/** The host[:port] of a `jdbc:postgresql://host[:port]/db?params` URL. Credentials are never in it. */
+internal fun jdbcHost(url: String): String =
+    url.substringAfter("://").substringBefore('/').substringBefore('?')
+
+/**
+ * Whether [host] is a Neon pooler endpoint. Neon names the pooled endpoint after the direct one
+ * with `-pooler` appended to the endpoint id, which is also how the scripts derive one from the
+ * other.
+ */
+internal fun isNeonPooler(host: String): Boolean = host.substringBefore('.').endsWith("-pooler")
 
 object Database {
     private val logger = LoggerFactory.getLogger(Database::class.java)

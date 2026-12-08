@@ -75,6 +75,18 @@ read_fly_env() {
 DB_URL="$(read_fly_env DB_URL)"
 DB_USER="$(read_fly_env DB_USER)"
 
+# fly.toml names the web app's *pooled* endpoint. The ingestion holds session
+# advisory lock 7331 for its whole run, and through the pooler a watchdog kill
+# can return the session to the pool with the lock still held, stranding it
+# (IngestServerFiles.kt). So both modes take the direct endpoint, as prod.yml's
+# ingest-scheduler does (MCO-348). The direct host is the pooled one without
+# `-pooler`; refuse to go on if that rule stops holding.
+DB_URL="${DB_URL/-pooler./.}"
+if [[ "$DB_URL" == *-pooler* ]]; then
+  echo "Error: could not derive the direct endpoint from $DB_URL" >&2
+  exit 1
+fi
+
 ENV_ARGS=(
   --env "DB_URL=$DB_URL"
   --env "DB_USER=$DB_USER"

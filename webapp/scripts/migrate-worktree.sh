@@ -42,6 +42,13 @@ if [[ -f .mvn/maven.config ]] && [[ -z "$(find .m2/repository/app/mcorg -name '*
     exit 1
 fi
 
+# Flyway holds a session advisory lock on its schema-history table for the whole
+# migration, so it goes to Neon's direct endpoint, never the pooler (MCO-348).
+# local.env keeps the pooled URL, which is what the worktree's app should use: it
+# behaves like production's, including the pooler refusing startup parameters.
+# The direct host is the pooled host without `-pooler`; on localhost this is a no-op.
+DB_URL="${DB_URL/-pooler./.}"
+
 # Redacted host echo so it's obvious which branch is being migrated.
 echo "Migrating: ${DB_URL%%\?*}"
 mvn flyway:migrate -pl mc-web

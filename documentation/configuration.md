@@ -155,17 +155,30 @@ Three sites name the production database, and **two of them are deliberately dif
 | --- | --- | --- | --- |
 | `webapp/fly.toml` | `ep-withered-truth-a2d65fv7-pooler` | pooled (PgBouncer) | the web app |
 | GitHub `production` var `DB_URL` | `ep-withered-truth-a2d65fv7` | direct | Flyway migrations, and the deployed `ingest-scheduler` machine |
-| `webapp/scripts/ingest-machine.sh` | *derived from `fly.toml`* | pooled | the manual `--once` smoke test |
+| `webapp/scripts/ingest-machine.sh` | *derived from `fly.toml`, `-pooler` removed* | direct | the manual `--once` smoke test |
 
 Same Neon compute (`br-sweet-base-a241rhcz`, the `master` branch), different connection modes.
-Direct for migrations is correct — DDL and session-scoped advisory locks do not want a transaction
-pooler in between.
+
+**The rule: only the web app's request pool goes through the pooler.** Anything that holds a
+session-scoped lock across statements goes direct: Flyway (an advisory lock on its schema-history
+table for the whole migration) and the ingestion (advisory lock 7331 for the whole run). Through a
+transaction pooler the backend can change between statements, and a client killed mid-run returns
+its server session to the pool with the lock still held, which strands it (`IngestServerFiles.kt`,
+the watchdog). The pooler also rejects startup parameters and does not see `ALTER DATABASE ... SET`
+defaults (MCO-347, `Database.kt`). The direct host is the pooled host without `-pooler`, which is how
+the scripts derive one from the other.
+
+Worktrees follow the same rule. `worktree-db.sh` writes the branch's *pooled* URL to `local.env`, so
+the worktree's app behaves like production's. `migrate-worktree.sh`, the provisioning-time migrate
+in `worktree-db.sh`, and `ingest-locally.sh` strip `-pooler` for their own run.
+
+The pool's startup line names the host and whether it is `pooled` or `direct`, so a run in the
+logs can be attributed to one or the other.
 
 `ingest-machine.sh` used to hardcode a third endpoint, `ep-icy-wood-a2vogqwy-pooler`, which no
 longer exists; MCO-334 replaced that with a read of `fly.toml`, so the repo now spells the host
-once. Note the remaining asymmetry: `--once` goes through the pooler while the *deployed* scheduler
-goes direct, so the smoke test is not a byte-for-byte rehearsal of the nightly run. That gap is
-where MCO-348 (session advisory locks through PgBouncer) lives — resolve it there, not here.
+once. *(Until MCO-348 `--once` used that pooled value as it was, so the smoke test was not a
+rehearsal of the nightly run, which goes direct.)*
 
 ## Adding a variable
 
