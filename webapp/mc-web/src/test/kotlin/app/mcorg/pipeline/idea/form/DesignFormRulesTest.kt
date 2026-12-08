@@ -220,20 +220,20 @@ class DesignFormRulesTest {
     fun `sharing needs a material list, a chosen range and an answer to Who made it`() {
         assertEquals(
             listOf(SharingNeed.MATERIALS, SharingNeed.VERSION_RANGE, SharingNeed.CREDIT),
-            sharingNeeds(hasMaterials = false, versions = null, hasCredit = false, hasSource = true, creditedToCreator = false, usesMoreThanItMakes = false),
+            sharingNeeds(hasMaterials = false, versions = null, hasCredit = false, hasSource = true, creditedToCreator = false, usesMoreThanItMakes = false, unnamedWays = false),
         )
-        assertEquals(emptyList(), sharingNeeds(hasMaterials = true, versions = DesignVersions.All, hasCredit = true, hasSource = true, creditedToCreator = false, usesMoreThanItMakes = false))
+        assertEquals(emptyList(), sharingNeeds(hasMaterials = true, versions = DesignVersions.All, hasCredit = true, hasSource = true, creditedToCreator = false, usesMoreThanItMakes = false, unnamedWays = false))
     }
 
     @Test
     fun `sharing needs a source unless it is credited I did (MCO-455)`() {
         assertEquals(
             listOf(SharingNeed.SOURCE),
-            sharingNeeds(hasMaterials = true, versions = DesignVersions.All, hasCredit = true, hasSource = false, creditedToCreator = false, usesMoreThanItMakes = false),
+            sharingNeeds(hasMaterials = true, versions = DesignVersions.All, hasCredit = true, hasSource = false, creditedToCreator = false, usesMoreThanItMakes = false, unnamedWays = false),
         )
         assertEquals(
             emptyList(),
-            sharingNeeds(hasMaterials = true, versions = DesignVersions.All, hasCredit = true, hasSource = false, creditedToCreator = true, usesMoreThanItMakes = false),
+            sharingNeeds(hasMaterials = true, versions = DesignVersions.All, hasCredit = true, hasSource = false, creditedToCreator = true, usesMoreThanItMakes = false, unnamedWays = false),
         )
     }
 
@@ -290,7 +290,7 @@ class DesignFormRulesTest {
         assertEquals("minecraft:bone_meal", DesignFormData(productionModes = modes).itemUsedFasterThanMade)
         assertEquals(
             listOf(SharingNeed.RATES),
-            sharingNeeds(hasMaterials = true, versions = DesignVersions.All, hasCredit = true, hasSource = true, creditedToCreator = false, usesMoreThanItMakes = true),
+            sharingNeeds(hasMaterials = true, versions = DesignVersions.All, hasCredit = true, hasSource = true, creditedToCreator = false, usesMoreThanItMakes = true, unnamedWays = false),
         )
     }
 

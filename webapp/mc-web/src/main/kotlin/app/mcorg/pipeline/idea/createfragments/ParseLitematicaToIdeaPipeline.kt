@@ -17,6 +17,8 @@ import app.mcorg.presentation.utils.getUser
 import app.mcorg.presentation.templated.idea.createwizard.MaterialListScope
 import app.mcorg.presentation.templated.idea.createwizard.draftMaterialListHtml
 import app.mcorg.presentation.templated.idea.createwizard.litematicReviewOob
+import app.mcorg.domain.idea.unnamedWayName
+import app.mcorg.logging.redacted
 import app.mcorg.presentation.templated.idea.createwizard.litematicReviewSlotClearedOob
 import app.mcorg.presentation.plugins.UPLOAD_TOO_LARGE_MESSAGE
 import app.mcorg.presentation.utils.respondHtml
@@ -57,7 +59,8 @@ suspend fun ApplicationCall.handleParseLitematica() {
     val input = receiveMultipart()
 
     handlePipeline(
-        onSuccess = { (listed, files, kept) ->
+        onSuccess = { (upload, files, kept) ->
+            val listed = upload.listed
             // The files themselves join the form's list of kept files (MCO-455), whichever list
             // their materials went into.
             val keptPartial = designFilesAddedPartial(kept, scope.modeIndex)
@@ -71,7 +74,7 @@ suspend fun ApplicationCall.handleParseLitematica() {
                 val names = GetItemDisplayNamesStep.process(ids).getOrNull().orEmpty()
                 respondHtml(
                     draftMaterialListHtml(scope, listed, names) +
-                        litematicReviewOob(scope, sections, files.size, names) +
+                        litematicReviewOob(scope, sections, files.size, names, upload.wayName) +
                         keptPartial
                 )
             }
@@ -81,7 +84,7 @@ suspend fun ApplicationCall.handleParseLitematica() {
         val parsed = ParseLitematicaStep.run(upload.files)
         // Stored only once they parse: a file that is not a schematic is refused, never kept.
         val kept = StageSchematicsStep(ownerId).run(upload.files.map { (name, bytes) -> DroppedSchematic(name, bytes) })
-        Triple(upload.listed, parsed, kept)
+        Triple(upload, parsed, kept)
     }
 }
 
@@ -154,7 +157,11 @@ internal fun mergeMaterialRows(listed: Map<String, Int>, uploaded: Map<String, I
 private data class LitematicUpload(
     val files: List<Pair<String?, ByteArray>>,
     val listed: Map<String, Int>,
-)
+    /** The way the files were dropped on, as its review's Add names it (board WR1). Null for one list. */
+    val wayName: String? = null,
+) {
+    override fun toString() = "LitematicUpload(files=${files.size}, listed=${listed.size}, wayName=${redacted(wayName)})"
+}
 
 /**
  * Every `.litematic` in the upload (MCO-414).
@@ -168,7 +175,15 @@ private data class GetContentStep(val scope: MaterialListScope) : Step<MultiPart
         // The whole form rides along, so only this list's own fields are read. A field named twice
         // is summed rather than one copy winning: that is the state this request exists to undo.
         val listed = LinkedHashMap<String, Int>()
+        var wayName: String? = null
+        var wayPosition: Int? = null
         val read = input.readLitematicParts { part ->
+            scope.modeIndex?.let { index ->
+                when (part.name) {
+                    "productionMode[$index][name]" -> wayName = part.value.trim().take(120).ifEmpty { null }
+                    "productionMode[$index][position]" -> wayPosition = part.value.trim().toIntOrNull()
+                }
+            }
             val itemId = scope.itemIdOf(part.name ?: return@readLitematicParts) ?: return@readLitematicParts
             val count = part.value.trim().toIntOrNull()?.takeIf { it > 0 } ?: return@readLitematicParts
             listed[itemId] = addQuantities(listed[itemId] ?: 0, count)
@@ -198,7 +213,13 @@ private data class GetContentStep(val scope: MaterialListScope) : Step<MultiPart
             files.any { it.second.isEmpty() } -> Result.failure(
                 AppFailure.customValidationError("litematicFile", "Litematica file is empty")
             )
-            else -> Result.success(LitematicUpload(files, listed))
+            else -> Result.success(
+                LitematicUpload(
+                    files, listed,
+                    // An unnamed way is named as the form shows it, and as it will be saved (MCO-804).
+                    wayName = scope.modeIndex?.let { wayName ?: wayPosition?.let { unnamedWayName(it + 1) } },
+                )
+            )
         }
     }
 }

@@ -60,6 +60,8 @@ fun litematicReviewOob(
     sections: List<ReviewSection>,
     fileCount: Int,
     itemNames: Map<String, String>,
+    /** The way to build it the list is for, named on Add: "Add 1 section to 1 module" (board WR1). */
+    wayName: String? = null,
 ): String = createHTML().div("litematic-review-slot") {
     id = scope.reviewSlotId
     hxOutOfBands("true")
@@ -78,10 +80,12 @@ fun litematicReviewOob(
                 hxTarget("#${scope.listId}")
                 hxSwap("outerHTML")
                 attributes["hx-encoding"] = "multipart/form-data"
+                // Two counts, so a recount keeps the way's name between them.
                 +"Add "
-                span("litematic-review__add-count") {
-                    +addLabel(sections.size, sections.sumOf { s -> s.items.values.sumOf { it.toLong() } })
-                }
+                span("litematic-review__add-sections") { +sectionsLabel(sections.size) }
+                wayName?.let { +" to $it" }
+                +" · "
+                span("litematic-review__add-items") { +"${count(sections.sumOf { s -> s.items.values.sumOf { it.toLong() } })} items" }
             }
             ghostButton {
                 type = ButtonType.button
@@ -137,15 +141,14 @@ private fun FlowContent.reviewSection(
     }
 }
 
-private fun addLabel(sections: Int, items: Long) =
-    "$sections ${plural(sections, "section", "sections")} · ${count(items)} items"
+private fun sectionsLabel(sections: Int) = "$sections ${plural(sections, "section", "sections")}"
 
 private fun plural(n: Int, one: String, many: String) = if (n == 1) one else many
 
 private fun count(n: Long) = "%,d".format(Locale.ROOT, n)
 
 /**
- * Keeps "Add 2 sections · 2,778 items" true as boxes are ticked. A section counts when it is
+ * Keeps "Add 2 sections · 2,778 items" (or "Add 2 sections to 1 module · …") true as boxes are ticked. A section counts when it is
  * ticked and has a ticked row left, which is the same rule `acceptedReviewItems` applies.
  */
 private val REVIEW_COUNT_SCRIPT = """
@@ -157,6 +160,6 @@ private val REVIEW_COUNT_SCRIPT = """
         sections++;
         rows.forEach(function (r) { items += parseInt(r.value, 10) || 0; });
     });
-    this.querySelector('.litematic-review__add-count').textContent =
-        sections + (sections === 1 ? ' section' : ' sections') + ' · ' + items.toLocaleString('en-US') + ' items';
+    this.querySelector('.litematic-review__add-sections').textContent = sections + (sections === 1 ? ' section' : ' sections');
+    this.querySelector('.litematic-review__add-items').textContent = items.toLocaleString('en-US') + ' items';
 """.trimIndent()

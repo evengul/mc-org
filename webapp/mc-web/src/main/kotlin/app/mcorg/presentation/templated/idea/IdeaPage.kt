@@ -20,6 +20,7 @@ import app.mcorg.presentation.hxPost
 import app.mcorg.presentation.templated.dsl.ButtonVariant
 import app.mcorg.presentation.templated.dsl.linkButton
 import app.mcorg.domain.idea.creditsFirst
+import app.mcorg.domain.idea.isUnnamedWayName
 import app.mcorg.domain.idea.SharingNeed
 import app.mcorg.domain.idea.firstItemUsedFasterThanMade
 import app.mcorg.domain.idea.sharingNeeds
@@ -417,6 +418,7 @@ internal fun DesignPageData.sharingNeeds(): List<SharingNeed> = sharingNeeds(
     hasSource = schematics.sourceUrl != null,
     creditedToCreator = idea.author.creditsFirst(schematics.creatorName),
     usesMoreThanItMakes = firstItemUsedFasterThanMade(productionModes.map { it.rates to it.uses }) != null,
+    unnamedWays = productionModes.size > 1 && productionModes.any { isUnnamedWayName(it.name) },
 )
 
 // --- Comments ---------------------------------------------------------------------------------

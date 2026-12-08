@@ -28,6 +28,7 @@ import kotlinx.html.label
 import kotlinx.html.li
 import kotlinx.html.p
 import kotlinx.html.ul
+import app.mcorg.pipeline.idea.schematics.DesignFormFile
 
 
 /**
@@ -42,7 +43,13 @@ import kotlinx.html.ul
  * [itemNames] is the catalog's name for each id the form holds (MCO-445). [summary] is the summary
  * as of this render; it is re-rendered by the server whenever the list changes.
  */
-fun FlowContent.draftItemRequirementFields(data: DesignFormData, itemNames: Map<String, String>, summary: MaterialsSummary) {
+fun FlowContent.draftItemRequirementFields(
+    data: DesignFormData,
+    itemNames: Map<String, String>,
+    summary: MaterialsSummary,
+    /** The .litematic files the form lists, for the summary's "From …" line. */
+    files: List<DesignFormFile> = emptyList(),
+) {
     val versionRange = data.versionRange ?: MinecraftVersionRange.Unbounded
     val rows = data.itemRequirements.orEmpty()
 
@@ -50,7 +57,7 @@ fun FlowContent.draftItemRequirementFields(data: DesignFormData, itemNames: Map<
         id = DESIGN_MATERIALS_ID
         span("form-label") { +"Materials" }
 
-        materialsSummaryBlock(summary)
+        materialsSummaryBlock(MaterialListScope(null), summary, files.filter { it.variantIndex == null }.map { it.name })
 
         // --- Item list ---
         draftMaterialList(MaterialListScope(null), rows, itemNames)
@@ -73,7 +80,7 @@ fun FlowContent.draftItemRequirementFields(data: DesignFormData, itemNames: Map<
                 hxInclude("#draft-item-list")
                 // Emptied once sent: an unchanged selection fires no change event, so after a Cancel the
                 // same files could not be picked again, and the bytes would ride along with every later post.
-                attributes["hx-on::after:request"] = "this.value = ''"
+                attributes[CLEAR_AFTER_REQUEST] = ""
                 hxTarget("#draft-item-list")
                 hxSwap("outerHTML")
                 hxTrigger("change")
@@ -152,24 +159,27 @@ data class MaterialsSummary(val countLine: String, val mostLine: String) {
 }
 
 /**
- * The summary over the list. Re-rendered by `POST /designs/create/materials-summary` with the
+ * The summary over a list. Re-rendered by `POST /designs/create/materials-summary` with the
  * list's rows whenever the list changes (`materials-changed`, fired by the form's script), so the
  * counts and the "Most:" stacks are always the server's, in the one format the design page uses.
+ *
+ * [fileNames] are the files dropped on this list: "From cobble-4-modules.litematic." (board WA3).
  */
-fun FlowContent.materialsSummaryBlock(summary: MaterialsSummary) {
+fun FlowContent.materialsSummaryBlock(scope: MaterialListScope, summary: MaterialsSummary, fileNames: List<String>) {
     div("materials-summary") {
-        materialsSummaryContent(summary)
+        materialsSummaryContent(scope, summary, fileNames)
     }
 }
 
-fun materialsSummaryHtml(summary: MaterialsSummary): String =
-    createHTML().div("materials-summary") { materialsSummaryContent(summary) }
+fun materialsSummaryHtml(scope: MaterialListScope, summary: MaterialsSummary, fileNames: List<String>): String =
+    createHTML().div("materials-summary") { materialsSummaryContent(scope, summary, fileNames) }
 
-private fun DIV.materialsSummaryContent(summary: MaterialsSummary) {
-    id = MATERIALS_SUMMARY_ID
-    hxPost("/designs/create/materials-summary")
+private fun DIV.materialsSummaryContent(scope: MaterialListScope, summary: MaterialsSummary, fileNames: List<String>) {
+    id = scope.summaryId
+    hxPost(scope.summaryUrl)
     hxTrigger("materials-changed")
-    hxInclude("#draft-item-list")
+    // The files ride along for the "From" line: which list each was dropped on is in its fields.
+    hxInclude("#${scope.listId}, #$DESIGN_FILES_LIST_ID")
     // Its own target: without one it inherits the form's #idea-form and replaces the whole form.
     hxTarget("this")
     hxSwap("outerHTML")
@@ -178,13 +188,28 @@ private fun DIV.materialsSummaryContent(summary: MaterialsSummary) {
         span("materials-summary__count") { +summary.countLine }
         ghostButton(classes = "materials-summary__toggle") {
             type = ButtonType.button
-            attributes["aria-controls"] = "draft-item-list"
-            attributes["onclick"] = "toggleMaterialList(this)"
+            attributes["aria-controls"] = scope.listId
+            if (scope.modeIndex == null) attributes["onclick"] = "toggleMaterialList(this)"
+            else attributes["data-way-materials-toggle"] = ""
             +"Show materials"
         }
     }
-    span("materials-summary__most") { +summary.mostLine }
+    span("materials-summary__most") { +listOfNotNull(fromLine(fileNames), summary.mostLine.ifEmpty { null }).joinToString(" ") }
 }
+
+/** "From a.litematic." or "From a.litematic and b.litematic.", or null with no file (board WA3). */
+internal fun fromLine(fileNames: List<String>): String? = when (fileNames.size) {
+    0 -> null
+    1 -> "From ${fileNames.single()}."
+    else -> "From ${fileNames.dropLast(1).joinToString(", ")} and ${fileNames.last()}."
+}
+
+/**
+ * On a file input that posts by htmx: emptied once its request answers, whatever the answer
+ * (design-ways.js). An unchanged selection fires no change event, so after a Cancel the same files
+ * could not be picked again, and the bytes would ride along with every later post.
+ */
+const val CLEAR_AFTER_REQUEST = "data-clear-after-request"
 
 /** The form's own materials script: the summary refresh, Show materials, and Add by hand. */
 fun materialsScript() = """

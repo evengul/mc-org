@@ -14,11 +14,11 @@ import io.ktor.http.Parameters
  *
  * Two things are rejected here, and both were previously silent:
  *
- * 1. **Two modes resolving to the same name.** `idea_production_modes` carries
- *    `UNIQUE (idea_id, name)`, and a blank name is stored as
- *    [IdeaProductionMode.DEFAULT_MODE_NAME] — so two unnamed modes collide just as surely as two
- *    called "Max speed". Reaching the insert turns that into a 23505 and a rolled-back publish with
- *    no field-level message, which reads as "the site is broken" rather than "name the second one".
+ * 1. **Two modes with the same name.** `idea_production_modes` carries `UNIQUE (idea_id, name)`,
+ *    so two ways called "Max speed" collide. (Unnamed ways do not: since MCO-804 each is saved as
+ *    "Way 2", by where it stands, and a lone one as [IdeaProductionMode.DEFAULT_MODE_NAME].)
+ *    Reaching the insert turns that into a 23505 and a rolled-back publish with no field-level
+ *    message, which reads as "the site is broken" rather than "name the second one".
  *
  * 2. **An item id that is not in the catalog.** The item field is free text and the client prepends
  *    `minecraft:` to anything without a colon, so "Blue Ice" becomes `minecraft:Blue Ice` and stores
@@ -86,7 +86,9 @@ data class ValidateIdeaProductionsStep(
     }
 
     private fun duplicateNameErrors(modes: Map<String, Pair<String, List<String>>>): List<ValidationFailure> {
-        val resolved = modes.mapValues { (_, mode) -> mode.first.trim().ifBlank { IdeaProductionMode.DEFAULT_MODE_NAME } }
+        // An unnamed way is saved as "Way 2", by where it stands, once there is more than one
+        // (MCO-804), and a lone one as the default: blank names cannot collide.
+        val resolved = modes.mapValues { (_, mode) -> mode.first.trim() }.filterValues { it.isNotEmpty() }
         return resolved.values
             .groupingBy { it }
             .eachCount()
@@ -94,11 +96,7 @@ data class ValidateIdeaProductionsStep(
             .keys
             .map { name ->
                 val index = resolved.entries.first { it.value == name }.key
-                val message = if (name == IdeaProductionMode.DEFAULT_MODE_NAME) {
-                    "Give each way of running this a name — more than one is unnamed, and they cannot all be the default."
-                } else {
-                    "Two ways of running this are both called \"$name\". Names have to differ."
-                }
+                val message = "Two ways are both called \"$name\". Names have to differ."
                 ValidationFailure.CustomValidation("productionMode[$index][name]", message)
             }
     }

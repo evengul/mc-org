@@ -95,18 +95,6 @@ class DraftProductionFieldsTest {
     }
 
     @Test
-    fun `a build-time variant's saved materials read as names too (MCO-445)`() {
-        val html = markup(
-            """{"productionModes":[{"name":"","rates":{}},
-                {"name":"4 modules","kind":"BUILD_TIME","rates":{},"requirements":{"minecraft:cobblestone":1600}}]}""",
-            itemNames = mapOf("minecraft:cobblestone" to "Cobblestone (Block)"),
-        )
-
-        assertContains(html, ">Cobblestone × 1600<")
-        assertContains(html, "name=\"modeRequirements[1][minecraft:cobblestone]\"")
-    }
-
-    @Test
     fun `a rate row carries the item id the add script de-duplicates on`() {
         // Without it, re-adding an item that came back from a saved draft appends a second hidden
         // input with the same name — and the parser takes the first, so the correction is lost.
@@ -159,18 +147,16 @@ class DraftProductionFieldsTest {
     }
 
     @Test
-    fun `a new mode is cloned from a server-rendered template, not built in JS`() {
-        // The template carries a real combo — same hx-vals, same version range — so a mode added
-        // client-side searches exactly like the ones rendered with the page.
-        //
-        // One template per kind since MCO-463: the build-time block brings a whole materials upload
-        // with its own hx-* attributes, so the two differ by more than a flag.
+    fun `a new way to run it is cloned from a server-rendered template, not built in JS`() {
+        // The template carries a real combo — same hx-vals, same version range — so a way added
+        // client-side searches exactly like the ones rendered with the page. A way to build it is
+        // added by the server instead (MCO-804): it brings a row in Materials.
         val html = render("""{"productionModes":[{"name":"","rates":{}}]}""")
 
         assertContains(html, "id=\"production-mode-template-RUNTIME\"")
-        assertContains(html, "id=\"production-mode-template-BUILD_TIME\"")
+        assertFalse(html.contains("production-mode-template-BUILD_TIME"))
         assertContains(html, "__MODE_INDEX__")
-        assertContains(html, "htmx.process(block)")
+        assertContains(html, "hx-post=\"$ADD_WAY_TO_BUILD_IT_URL\"")
     }
 
     // ---------------------------------------------------------------------------------------
@@ -184,36 +170,31 @@ class DraftProductionFieldsTest {
     ]}"""
 
     @Test
-    fun `a build-time variant gets its own litematic upload, scoped to that mode`() {
-        // Per mode rather than one batch at submit: each request stays inside the whole-upload file
-        // and byte budget instead of multiplying it by the variant count.
+    fun `a way's block holds no drop zone, review or list, which are in Materials (MCO-804)`() {
         val html = markup(fourVariants)
 
-        assertContains(html, "/designs/create/litematic?mode=0")
-        assertContains(html, "/designs/create/litematic?mode=1")
-        assertContains(html, "#mode-materials-0")
-        assertContains(html, "#mode-materials-1")
+        assertFalse(html.contains("type=\"file\""), "no upload in What it makes")
+        assertFalse(html.contains("litematic-review"), "no review slot")
+        assertFalse(html.contains("modeRequirements["), "no list")
+        // The closed row still says how much each list holds (MCO-803).
+        assertContains(html, "2 materials, 1,856 items")
     }
 
     @Test
-    fun `the variant's file input is named, or nothing is uploaded at all`() {
-        // Found in a browser, not here: the input first shipped with no `name`, and a form control
-        // without one is never submitted — so HTMX posted an empty multipart and the endpoint
-        // answered 422. A render test asserting only the hx-post URL passed the whole time.
-        val html = markup(fourVariants)
-        val uploads = Regex("""<input type="file"[^>]*>""").findAll(html).toList()
+    fun `the way just added opens with the hint that the dropped list is the first way's (WA4)`() {
+        val data = form("""{"productionModes":[
+            {"name":"","kind":"BUILD_TIME","rates":{"minecraft:cobblestone":924000},"requirements":{"minecraft:cobblestone":400}},
+            {"name":"","kind":"BUILD_TIME","rates":{}}]}""")
+        val html = createHTML().div { draftProductionFields(data, emptyMap(), openWay = 1, baseListHandedOver = true) }
+            .replace(Regex("<template[\\s\\S]*?</template>"), "")
+        val blocks = html.split("<details class=\"production-mode\"").drop(1)
 
-        assertEquals(2, uploads.size, "one upload per build-time variant")
-        uploads.forEach { assertContains(it.value, "name=\"litematicFile\"") }
-    }
-
-    @Test
-    fun `each variant's materials are submitted under its own index`() {
-        val html = markup(fourVariants)
-
-        assertContains(html, "modeRequirements[0][minecraft:cobblestone]")
-        assertContains(html, "modeRequirements[1][minecraft:cobblestone]")
-        assertContains(html, "modeRequirements[1][minecraft:hopper]")
+        assertFalse(blocks[0].substringBefore(">").contains("open"), "the first way closes")
+        assertContains(blocks[1].substringBefore(">"), "open")
+        assertContains(blocks[1], "Name the first way too. The list you dropped is its list now.")
+        assertFalse(blocks[0].contains("Name the first way too"))
+        assertContains(blocks[0], "Way 1, not named yet")
+        assertContains(blocks[1], "Way 2, not named yet")
     }
 
     @Test

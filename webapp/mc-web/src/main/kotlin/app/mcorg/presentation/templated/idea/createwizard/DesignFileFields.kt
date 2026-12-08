@@ -1,7 +1,9 @@
 package app.mcorg.presentation.templated.idea.createwizard
 
 import app.mcorg.domain.model.idea.IdeaModeKind
+import app.mcorg.domain.model.idea.IdeaProductionMode
 import app.mcorg.pipeline.idea.form.DesignFormData
+import app.mcorg.pipeline.idea.form.savedWayNames
 import app.mcorg.pipeline.idea.schematics.DESIGN_FILE_PARAM
 import app.mcorg.pipeline.idea.schematics.DesignFormFile
 import app.mcorg.pipeline.idea.schematics.FILES_AT_SOURCE_PARAM
@@ -133,7 +135,15 @@ fun designFilesAddedPartial(files: List<DesignFormFile>, modeIndex: String?): St
 private fun DesignFormFile.variantIndexIn(data: DesignFormData): String? {
     variantIndex?.let { return it }
     val name = variant ?: return null
-    return data.productionModes.orEmpty()
-        .indexOfFirst { it.kind == IdeaModeKind.BUILD_TIME && it.name.trim() == name }
-        .takeIf { it >= 0 }?.toString()
+    val modes = data.productionModes.orEmpty()
+    // By the name it is saved as, so a file of an unnamed way ("Way 2") finds it (MCO-804).
+    val saved = modes.savedWayNames()
+    return modes.indices
+        // A lone way reads back unnamed and is saved as Default.
+        .firstOrNull { modes[it].kind == IdeaModeKind.BUILD_TIME && saved[it].ifEmpty { IdeaProductionMode.DEFAULT_MODE_NAME } == name }
+        ?.toString()
 }
+
+/** The files with the index of the way each was dropped on, as [data] holds the ways. */
+fun List<DesignFormFile>.placedIn(data: DesignFormData): List<DesignFormFile> =
+    map { it.copy(variantIndex = it.variantIndexIn(data)) }

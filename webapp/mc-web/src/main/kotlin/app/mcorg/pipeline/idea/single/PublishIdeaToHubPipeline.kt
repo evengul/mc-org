@@ -105,7 +105,14 @@ val GetIdeaSharingNeedsStep = DatabaseSteps.query<Int, List<SharingNeed>>(
                 JOIN idea_production_rates r ON r.mode_id = u.mode_id AND r.item_id = u.item_id
                 JOIN idea_production_modes m ON m.id = u.mode_id
                 WHERE m.idea_id = i.id AND u.rate_per_hour > r.rate_per_hour
-            ) AS uses_more_than_it_makes
+            ) AS uses_more_than_it_makes,
+            -- isUnnamedWayName, in SQL: more than one way, and one still carries the stand-in name
+            -- an unnamed way is saved as (MCO-804).
+            (SELECT COUNT(*) FROM idea_production_modes m WHERE m.idea_id = i.id) > 1
+                AND EXISTS(
+                    SELECT 1 FROM idea_production_modes m
+                    WHERE m.idea_id = i.id AND m.name ~ '^Way [1-9][0-9]*$'
+                ) AS unnamed_ways
         FROM ideas i
         WHERE i.id = ?
         """.trimIndent()
@@ -123,6 +130,7 @@ val GetIdeaSharingNeedsStep = DatabaseSteps.query<Int, List<SharingNeed>>(
                 ?.let { sharingNeedsJson.decodeFromString(Author.serializer(), it) }
                 .creditsFirst(rs.getString("creator_name")),
             usesMoreThanItMakes = rs.getBoolean("uses_more_than_it_makes"),
+            unnamedWays = rs.getBoolean("unnamed_ways"),
         )
     }
 )

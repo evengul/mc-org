@@ -1,6 +1,7 @@
 package app.mcorg.presentation.handler
 
 import app.mcorg.pipeline.idea.form.handleGetMaterialsSummary
+import app.mcorg.pipeline.idea.form.handleAddWayToBuildIt
 import app.mcorg.pipeline.idea.images.handleAddDesignImage
 import app.mcorg.pipeline.idea.images.handleFocusDesignImage
 import app.mcorg.pipeline.idea.images.handlePlaceDesignImage
@@ -90,6 +91,10 @@ class IdeaHandler {
                     // The Materials summary, re-rendered as the list changes (MCO-645).
                     post("/materials-summary") {
                         call.handleGetMaterialsSummary()
+                    }
+                    // "It can be built another way": the ways and Materials, with one more (MCO-804).
+                    post("/ways") {
+                        call.handleAddWayToBuildIt()
                     }
                     route("/litematic") {
                         limitSchematicUploads()

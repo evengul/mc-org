@@ -28,6 +28,12 @@ data class MaterialListScope(val modeIndex: String?) {
     val uploadUrl: String
         get() = if (modeIndex == null) "/designs/create/litematic" else "/designs/create/litematic?mode=$modeIndex"
 
+    /** The summary over this list, and where it is re-rendered from. */
+    val summaryId: String get() = if (modeIndex == null) MATERIALS_SUMMARY_ID else "$MATERIALS_SUMMARY_ID-$modeIndex"
+
+    val summaryUrl: String
+        get() = if (modeIndex == null) "/designs/create/materials-summary" else "/designs/create/materials-summary?mode=$modeIndex"
+
     val acceptUrl: String
         get() = if (modeIndex == null) "/designs/create/litematic/accept" else "/designs/create/litematic/accept?mode=$modeIndex"
 

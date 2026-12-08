@@ -1,6 +1,8 @@
 package app.mcorg.presentation.handler.idea
 
+import app.mcorg.domain.idea.SharingNeed
 import app.mcorg.domain.model.idea.IdeaModeKind
+import app.mcorg.pipeline.idea.single.GetIdeaSharingNeedsStep
 import app.mcorg.domain.model.idea.IdeaProductionMode
 import app.mcorg.domain.model.user.TokenProfile
 import app.mcorg.pipeline.DatabaseSteps
@@ -36,6 +38,8 @@ import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.extension.ExtendWith
 import java.util.UUID
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 import kotlin.test.assertNull
 import kotlin.test.fail
 
@@ -224,7 +228,136 @@ class DesignBuiltAnotherWayIT : WithUser() {
         assertNull(variants(designId).getValue(baseFile))
     }
 
+    // --- MCO-804: Materials by way ---------------------------------------------------------------
+
+    @Test
+    fun `pressing It can be built another way hands the dropped list to the first way, in Materials (WA4)`() = testApplication {
+        val owner = createExtraUser()
+        val baseFile = stage(owner)
+        val client = app()
+
+        val response = client.submitForm(
+            "/designs/create/ways",
+            form(
+                "name" to "Cobble farm",
+                "category" to "FARM",
+                "itemRequirements[minecraft:stone]" to "64",
+                "productionMode[0][kind]" to "RUNTIME",
+                "productionMode[0][name]" to "",
+                "productionMode[0][position]" to "0",
+                "productionRate[0][minecraft:cobblestone]" to "924000",
+                "designFile" to baseFile.toString(),
+                "designFileName[$baseFile]" to "cobble.litematic",
+            ),
+        ) { addAuthCookie(this, owner); header("HX-Request", "true") }
+        val html = response.bodyAsText()
+
+        assertEquals(HttpStatusCode.OK, response.status, html)
+        val materials = html.substringAfter("hx-target=\"#design-materials\"").substringBefore("</template>")
+        assertTrue(materials.contains("One list for each way to build it."), materials)
+        assertTrue(materials.contains("name=\"modeRequirements[0][minecraft:stone]\" value=\"64\""), "the list is the first way's")
+        assertFalse(materials.contains("itemRequirements["), "no list that is no way's")
+        assertTrue(materials.contains("Way 1, not named yet") && materials.contains("Way 2, not named yet"))
+        val ways = html.substringAfter("hx-target=\"#draft-productions\"").substringBefore("</template>")
+        assertTrue(ways.contains("name=\"productionMode[0][kind]\" value=\"BUILD_TIME\""), "the first way is a way to build it")
+        assertTrue(ways.contains("name=\"productionMode[1][kind]\" value=\"BUILD_TIME\""))
+        assertTrue(ways.contains("Name the first way too. The list you dropped is its list now."))
+        val files = html.substringAfter("hx-target=\"#design-files-list\"").substringBefore("</template>")
+        assertTrue(files.contains("name=\"designFileVariant[$baseFile]\" value=\"0\""), "its file goes with it")
+    }
+
+    @Test
+    fun `unnamed ways save as Way 1 and Way 2, and a file dropped on Way 2 is stored as Way 2's`() = testApplication {
+        val owner = createExtraUser()
+        val first = stage(owner)
+        val second = stage(owner)
+        val client = app()
+
+        val designId = save(
+            owner,
+            form(
+                "name" to "Cobble farm",
+                "category" to "FARM",
+                "productionMode[0][kind]" to "BUILD_TIME",
+                "productionMode[0][name]" to "",
+                "productionMode[0][position]" to "0",
+                "modeRequirements[0][minecraft:stone]" to "256",
+                "productionMode[1][kind]" to "BUILD_TIME",
+                "productionMode[1][name]" to "",
+                "productionMode[1][position]" to "1",
+                "modeRequirements[1][minecraft:stone]" to "64",
+                "designFile" to first.toString(),
+                "designFileName[$first]" to "four.litematic",
+                "designFileVariant[$first]" to "0",
+                "designFile" to second.toString(),
+                "designFileName[$second]" to "one.litematic",
+                "designFileVariant[$second]" to "1",
+            ),
+            client,
+        )
+
+        assertEquals(listOf("Way 1", "Way 2"), modes(designId).map { it.name })
+        assertEquals(mapOf(first to "Way 1", second to "Way 2"), variants(designId))
+        assertEquals(listOf(SharingNeed.WAY_NAMES), sharingNeedsOf(designId).filter { it == SharingNeed.WAY_NAMES })
+
+        // The edit form reads the stand-ins back as unnamed, and resaving keeps them.
+        val edit = client.get("/designs/$designId/edit") { addAuthCookie(this, owner) }.bodyAsText()
+        assertTrue(edit.contains("Way 2, not named yet"), "a stand-in is not shown as a chosen name")
+        assertTrue(edit.contains("Unnamed ways save as Way 1 and Way 2. To share it, each way needs a name."))
+        val resaved = client.submitForm("/designs/$designId/edit", formFields(edit)) { addAuthCookie(this, owner); header("HX-Request", "true") }
+        assertEquals(HttpStatusCode.OK, resaved.status, resaved.bodyAsText())
+        assertEquals(listOf("Way 1", "Way 2"), modes(designId).map { it.name })
+        assertEquals(mapOf(first to "Way 1", second to "Way 2"), variants(designId))
+    }
+
+    @Test
+    fun `named ways need no name to be shared`() = testApplication {
+        val owner = createExtraUser()
+        val designId = save(
+            owner,
+            form(
+                "name" to "Cobble farm",
+                "category" to "FARM",
+                "productionMode[0][kind]" to "BUILD_TIME",
+                "productionMode[0][name]" to "4 modules",
+                "modeRequirements[0][minecraft:stone]" to "256",
+                "productionMode[1][kind]" to "BUILD_TIME",
+                "productionMode[1][name]" to "1 module",
+                "modeRequirements[1][minecraft:stone]" to "64",
+            ),
+        )
+
+        assertFalse(SharingNeed.WAY_NAMES in sharingNeedsOf(designId))
+    }
+
+    @Test
+    fun `a way's summary reads its own list and says which file it came from`() = testApplication {
+        val owner = createExtraUser()
+        val file = UUID.randomUUID()
+        val response = app().submitForm(
+            "/designs/create/materials-summary?mode=1",
+            form(
+                "modeRequirements[0][minecraft:stone]" to "999",
+                "modeRequirements[1][minecraft:cobblestone]" to "1600",
+                "designFile" to file.toString(),
+                "designFileName[$file]" to "one.litematic",
+                "designFileVariant[$file]" to "1",
+            ),
+        ) { addAuthCookie(this, owner); header("HX-Request", "true") }
+        val html = response.bodyAsText()
+
+        assertEquals(HttpStatusCode.OK, response.status, html)
+        assertTrue(html.contains("id=\"draft-materials-summary-1\""), html)
+        assertTrue(html.contains("1 material · 1600 items") || html.contains("1 material · 1,600 items"), html)
+        assertTrue(html.contains("From one.litematic."), html)
+    }
+
     // --- Helpers ---------------------------------------------------------------------------------
+
+    private fun sharingNeedsOf(designId: Int): List<SharingNeed> = runBlocking {
+        GetIdeaSharingNeedsStep.process(designId).getOrThrow()
+    }
+
 
     private suspend fun ApplicationTestBuilder.save(owner: TokenProfile, form: Parameters, client: HttpClient = app()): Int {
         val saved = client.submitForm("/designs/create", form) { addAuthCookie(this, owner); header("HX-Request", "true") }

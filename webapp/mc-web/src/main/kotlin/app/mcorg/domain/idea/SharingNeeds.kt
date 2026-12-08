@@ -19,6 +19,13 @@ enum class SharingNeed(val phrase: String) {
     /** Importing a design with no materials creates an empty project. */
     MATERIALS("a material list"),
 
+    /**
+     * A name for each way, once there is more than one (MCO-804). An unnamed way is saved as
+     * "Way 2" ([unnamedWayName]), which says nothing to someone choosing between them. Next to
+     * Materials, since a way to build it is one of its lists.
+     */
+    WAY_NAMES("a name for each way"),
+
     /** One the author chose. "All versions" counts when they chose it; not having chosen does not. */
     VERSION_RANGE("a version range"),
 
@@ -54,8 +61,11 @@ fun sharingNeeds(
     /** Credited "I did": its creator is the first name on the credit, and needs no source. */
     creditedToCreator: Boolean,
     usesMoreThanItMakes: Boolean,
+    /** More than one way, and one of them is unnamed: saved as [unnamedWayName]. */
+    unnamedWays: Boolean,
 ): List<SharingNeed> = buildList {
     if (!hasMaterials) add(SharingNeed.MATERIALS)
+    if (unnamedWays) add(SharingNeed.WAY_NAMES)
     if (versions == null) add(SharingNeed.VERSION_RANGE)
     if (versions?.firstOverlap() != null) add(SharingNeed.VERSION_OVERLAP)
     if (versions != null && versions.hasWithChanges && versions.noteOrNull() == null) add(SharingNeed.VERSION_NOTE)
@@ -89,6 +99,22 @@ fun firstItemUsedFasterThanMade(modes: List<Pair<Map<String, Int?>, Map<String, 
             itemId.takeIf { used != null && made != null && used > made }
         }
     }.minOrNull()
+
+/**
+ * What a way left unnamed is saved as once a design has more than one (MCO-804, board WA4): "Way 2",
+ * by where it stands among them. The form reads it back as unnamed ([isUnnamedWayName]), so it says
+ * "Way 2, not named yet" again rather than presenting the stand-in as a name someone chose.
+ */
+fun unnamedWayName(number: Int): String = "Way $number"
+
+/**
+ * Whether a stored way's name is [unnamedWayName]'s stand-in. Only meaningful on a design with more
+ * than one way: a lone way is never asked for a name. `GetIdeaSharingNeedsStep` asks the same
+ * question in SQL, with the same pattern.
+ */
+fun isUnnamedWayName(name: String): Boolean = UNNAMED_WAY.matches(name.trim())
+
+private val UNNAMED_WAY = Regex("Way [1-9][0-9]*")
 
 /** "Needs: a material list, a version range". */
 fun List<SharingNeed>.needsSentence(): String = "Needs: " + joinToString(", ") { it.phrase }
