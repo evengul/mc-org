@@ -136,8 +136,9 @@ Where a sign-in's time went, by upstream host:
 
 Group by `call` instead to read one sign-in's calls in order.
 
-The shipper is deployed by hand (`flyctl deploy -c webapp/log-shipper/fly.toml`); its secrets are
-listed in that file. Two choices in it were measured, not assumed (2026-12-07):
+The shipper is deployed by hand, from its own directory (`cd webapp/log-shipper && flyctl deploy`;
+from the repository root the build context is the root and the Dockerfile's `COPY vector.toml`
+fails). Its secrets are listed in `fly.toml` there. Two choices in it were measured, not assumed (2026-12-07):
 
 - **Vector stays at 0.29.1**, the version `flyio/log-shipper` ships. From 0.33 Vector's NATS source
   uses the `async_nats` client, and Fly's log stream answers it with `authorization violation` for
