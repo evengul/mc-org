@@ -80,7 +80,6 @@ function showConfirmModal(config) {
         inputContainer.style.display = 'block';
         inputLabel.textContent = `Type "${config.confirmText}" to confirm`;
         confirmBtn.disabled = true;
-        input.focus();
     } else {
         // Simple confirm mode
         inputContainer.style.display = 'none';
@@ -88,6 +87,9 @@ function showConfirmModal(config) {
     }
 
     modal.showModal();
+    // After showModal(), which moves focus into the dialog itself — to the × — and would take it
+    // from an input focused before.
+    if (config.confirmText) input.focus();
 }
 
 /**
