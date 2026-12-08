@@ -13,10 +13,9 @@ import app.mcorg.presentation.templated.dsl.pages.smallJobChipHtml
 import app.mcorg.presentation.templated.dsl.pages.workRowStateOf
 import app.mcorg.presentation.utils.getProjectId
 import app.mcorg.presentation.utils.getWorldId
+import app.mcorg.presentation.utils.respondEmptyHtml
 import app.mcorg.presentation.utils.respondHtml
-import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
-import io.ktor.server.response.respond
 import io.ktor.server.util.getOrFail
 
 /**
@@ -28,14 +27,15 @@ import io.ktor.server.util.getOrFail
  *
  * The chips are drawn from the plan as it is now, with the inputs the page itself reads: the same
  * progress, chest counts and farm-scale badges, and the same farm roles in a Collect block. A fold
- * the plan no longer has is a 404, which htmx does not swap.
+ * the plan no longer has (its lines logged or removed since the page loaded) is answered empty: it
+ * holds nothing now, and an error status would be dropped by htmx without a trace.
  */
 suspend fun ApplicationCall.handleGetPlanFold() {
     val worldId = getWorldId()
     val projectId = getProjectId()
     val fold = PlanFold.parse(parameters.getOrFail("key"))
     if (fold == null) {
-        respond(HttpStatusCode.NotFound)
+        respondEmptyHtml()
         return
     }
 
@@ -47,7 +47,7 @@ suspend fun ApplicationCall.handleGetPlanFold() {
         }
     }
     if (plan == null) {
-        respond(HttpStatusCode.NotFound)
+        respondEmptyHtml()
         return
     }
 
@@ -67,7 +67,7 @@ suspend fun ApplicationCall.handleGetPlanFold() {
         workRowStateOf(it, progress, nodeIngredients, feedsLabels, farmScaleIds, measurements, stackSizes)
     }
     if (chips == null) {
-        respond(HttpStatusCode.NotFound)
+        respondEmptyHtml()
         return
     }
     respondHtml(chips.joinToString("") { smallJobChipHtml(worldId, projectId, it) })

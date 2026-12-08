@@ -143,11 +143,10 @@ class PlanFoldIT : WithUser() {
     }
 
     @Test
-    fun `a fold the plan does not have is a 404`() = testApplication {
+    fun `a fold the plan does not have is answered empty`() = testApplication {
         setupRoutes()
         listOf("strip-nope", "farm-999999-all", "strip-needs_attention", "farm-$farmId-0").forEach { key ->
-            val response = client.get("/worlds/$worldId/projects/$projectId/plan/fold/$key") { addAuthCookie(this) }
-            assertEquals(HttpStatusCode.NotFound, response.status, key)
+            assertEquals("", get("/worlds/$worldId/projects/$projectId/plan/fold/$key"), key)
         }
     }
 
