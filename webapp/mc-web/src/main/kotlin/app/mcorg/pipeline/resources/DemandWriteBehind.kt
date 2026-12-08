@@ -13,9 +13,10 @@ import kotlinx.coroutines.launch
  * not read it (MCO-816).
  *
  * The plan progress counter is the most-pressed button in the app, and every press of a target's
- * counter changes the plan, so the write-through ([GenerateGatheringPlanStep.store]: a fingerprint
- * read, then an upsert, a delete and a batch insert in one transaction) ran on every press, about a
- * quarter of the press's time. Nothing in the press's response reads `project_demand`; only other
+ * counter changes the plan, so the write-through ([GenerateGatheringPlanStep.store]: an upsert, a
+ * delete and a batch insert in one transaction) ran on every press, about a quarter of the press's
+ * time. A press on any other line changes nothing the derivation reads, keeps its fingerprint
+ * (V2_111_0), and so writes nothing at all. Nothing in the press's response reads `project_demand`; only other
  * pages do, later.
  *
  * ## Why storing late is still correct
