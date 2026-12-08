@@ -72,6 +72,12 @@ function openMaterialAddLine(button) {
   if (!block || !line) return;
   line.hidden = false;
   block.classList.add('design-materials--open');
+  // The list is open now, so Show materials says what a click on it would do.
+  const toggle = block.querySelector('[data-material-list-toggle]');
+  if (toggle) {
+    toggle.setAttribute('aria-expanded', 'true');
+    toggle.textContent = 'Hide materials';
+  }
   const search = line.querySelector('.item-search-input');
   if (search) search.focus();
 }
