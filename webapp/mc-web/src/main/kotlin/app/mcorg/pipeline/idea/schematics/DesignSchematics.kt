@@ -29,7 +29,7 @@ import java.util.UUID
  * the page route's IdeaVisibilityPlugin decides that before the page signs any URL.
  *
  * Where they came from is the design's Source, a field every design has (owner, 2026-12-08), not
- * something each file records. See V2_106_0 for the rule (the source decides, not the credit).
+ * something each file records. See V2_108_0 for the rule (the source decides, not the credit).
  */
 
 private val logger = LoggerFactory.getLogger("DesignSchematics")
