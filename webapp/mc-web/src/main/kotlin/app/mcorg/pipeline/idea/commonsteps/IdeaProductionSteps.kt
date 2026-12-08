@@ -40,6 +40,10 @@ data class IdeaProductionModeInput(
      */
     val requirementsToStore: Map<String, Int>
         get() = if (kind == IdeaModeKind.BUILD_TIME) requirements else emptyMap()
+
+    /** Whether saving keeps this mode at all; see [replaceIdeaProductionModes]. */
+    val isStored: Boolean
+        get() = rates.isNotEmpty() || requirementsToStore.isNotEmpty() || uses.isNotEmpty()
 }
 
 /**
@@ -89,6 +93,48 @@ fun List<IdeaProductionModeInput>.giveBaseListToFirstWay(base: Map<String, Int>)
     }
 }
 
+/**
+ * What a save stores: the ways, the base list, and what happens to the files' variants.
+ * [baseListWay] is the way that took the base list (MCO-802); its files, dropped on Materials, take
+ * its name. [oneList] says a way's list became the base list (MCO-805). No way then owns a list, so
+ * no file names one. At most one of the two is set.
+ */
+data class DesignLists(
+    val modes: List<IdeaProductionModeInput>,
+    val baseList: Map<String, Int>,
+    val baseListWay: String?,
+    val oneList: Boolean,
+)
+
+/**
+ * The lists a design is saved with. Two rules, run in this order.
+ *
+ * First, the base list goes to the first way when another way has its own list
+ * ([giveBaseListToFirstWay], MCO-802). That always leaves two ways with lists, so the second rule
+ * never undoes it.
+ *
+ * Second, a design saved with one way, and that way has its own list, is a design with one list
+ * (MCO-805, board WR3). One way has nothing to be told apart from, so its list becomes the base
+ * list again, and the way becomes a way to run it. It keeps its name, which the form does not show
+ * while it is the only way. "One way" counts the ways that will be stored: a block with nothing in
+ * it is dropped on save anyway. A way to build it beside ways to run it stays as it is, since the
+ * form still shows rows to tell them apart.
+ *
+ * Without the second rule, removing one of two ways saves a single way to build it. Its list then
+ * shows under the way's name on the design page, and its file keeps a variant nothing chooses.
+ */
+fun List<IdeaProductionModeInput>.listsToSave(base: Map<String, Int>): DesignLists {
+    val owner = giveBaseListToFirstWay(base)
+    if (owner.wayName != null) return DesignLists(owner.modes, emptyMap(), owner.wayName, oneList = false)
+
+    val only = filter { it.isStored }.singleOrNull()
+    if (only == null || only.requirementsToStore.isEmpty()) {
+        return DesignLists(this, if (replaceBaseRequirements()) emptyMap() else base, baseListWay = null, oneList = false)
+    }
+    val modes = map { if (it === only) it.copy(kind = IdeaModeKind.RUNTIME, requirements = emptyMap()) else it }
+    return DesignLists(modes, only.requirementsToStore, baseListWay = null, oneList = true)
+}
+
 /** What `idea_litematic.variant` holds (V2_108_0). */
 private const val MAX_WAY_NAME_LENGTH = 120
 
@@ -128,7 +174,7 @@ suspend fun replaceIdeaProductionModes(
     if (cleared is Result.Failure) return cleared
 
     val populated = modes
-        .filter { it.rates.isNotEmpty() || it.requirementsToStore.isNotEmpty() || it.uses.isNotEmpty() }
+        .filter { it.isStored }
         .mergeByResolvedName()
     if (populated.isEmpty()) return Result.success(Unit)
 

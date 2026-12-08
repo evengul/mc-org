@@ -7,8 +7,7 @@ import app.mcorg.pipeline.Step
 import app.mcorg.pipeline.DatabaseSteps
 import app.mcorg.pipeline.Result
 import app.mcorg.pipeline.SafeSQL
-import app.mcorg.pipeline.idea.commonsteps.giveBaseListToFirstWay
-import app.mcorg.pipeline.idea.commonsteps.replaceBaseRequirements
+import app.mcorg.pipeline.idea.commonsteps.listsToSave
 import app.mcorg.pipeline.idea.commonsteps.replaceIdeaProductionModes
 import app.mcorg.pipeline.failure.AppFailure
 import app.mcorg.pipeline.idea.CreateIdeaInput
@@ -70,11 +69,11 @@ object UpdateDesignStep : Step<UpdateDesignInput, AppFailure.DatabaseError, Int>
                             connection
                         ).process(input.ideaId)
 
-                        // Insert new item requirements — the base list, and only when no build-time
-                        // mode carries one of its own (MCO-463: those replace the base list). When
-                        // one does, the base list is the first way's (MCO-802).
-                        val ways = input.createInput.productionModes.giveBaseListToFirstWay(input.createInput.itemRequirements)
-                        if (input.createInput.itemRequirements.isNotEmpty() && !ways.modes.replaceBaseRequirements()) {
+                        // The base list, unless the ways carry their own (MCO-463: those replace it).
+                        // When one does, the base list is the first way's (MCO-802); when only one
+                        // way has a list, that list is the base list (MCO-805).
+                        val lists = input.createInput.productionModes.listsToSave(input.createInput.itemRequirements)
+                        if (lists.baseList.isNotEmpty()) {
                             val requirementResult = DatabaseSteps.batchUpdate<Pair<String, Int>>(
                                 SafeSQL.insert("INSERT INTO idea_item_requirements (idea_id, item_id, quantity) VALUES (?, ?, ?)"),
                                 parameterSetter = { stmt, (itemId, quantity) ->
@@ -84,14 +83,14 @@ object UpdateDesignStep : Step<UpdateDesignInput, AppFailure.DatabaseError, Int>
                                 },
                                 chunkSize = 500,
                                 transactionConnection = connection
-                            ).process(input.createInput.itemRequirements.entries.map { it.key to it.value })
+                            ).process(lists.baseList.toList())
 
                             if (requirementResult is Result.Failure) return requirementResult
                         }
 
                         val productions = replaceIdeaProductionModes(
                             input.ideaId,
-                            ways.modes,
+                            lists.modes,
                             connection,
                         )
                         if (productions is Result.Failure) return productions

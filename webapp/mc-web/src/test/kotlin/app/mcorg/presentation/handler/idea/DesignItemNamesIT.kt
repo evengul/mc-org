@@ -68,8 +68,13 @@ class DesignItemNamesIT : WithUser() {
      * A build-time variant's own material list. Stored apart from [formData]: a variant's list
      * replaces the base list (MCO-463), so one design cannot hold both.
      */
+    // Two ways: one way to build it is saved as the design's own list (MCO-805), and this is about
+    // the rows of a way's list.
     private val buildTimeData = """
-        {"productionModes": [{"name": "4 modules", "kind": "BUILD_TIME", "rates": {}, "requirements": {"minecraft:cobblestone": 1600}}]}
+        {"productionModes": [
+            {"name": "4 modules", "kind": "BUILD_TIME", "rates": {}, "requirements": {"minecraft:cobblestone": 1600}},
+            {"name": "8 modules", "kind": "BUILD_TIME", "rates": {}, "requirements": {"minecraft:cobblestone": 3200}}
+        ]}
     """.trimIndent()
 
     @Test

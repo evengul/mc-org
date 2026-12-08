@@ -37,6 +37,10 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.extension.ExtendWith
 import java.util.UUID
+import app.mcorg.domain.model.minecraft.MinecraftVersion
+import app.mcorg.pipeline.world.CreateWorldInput
+import app.mcorg.pipeline.world.CreateWorldStep
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -62,6 +66,7 @@ class DesignBuiltAnotherWayIT : WithUser() {
         FileStorage.useForTests(S3FileStore(GarageContainer.config))
         litematic = javaClass.getResourceAsStream("/litematica-test.litematic")!!.readBytes()
         seedItem("1.21.4", "minecraft:cobblestone", "Cobblestone (Block)")
+        seedItem("1.21.4", "minecraft:stone", "Stone")
     }
 
     @AfterAll
@@ -379,6 +384,117 @@ class DesignBuiltAnotherWayIT : WithUser() {
         assertTrue(html.contains("id=\"draft-materials-summary-1\""), html)
         assertTrue(html.contains("1 material · 1600 items") || html.contains("1 material · 1,600 items"), html)
         assertTrue(html.contains("From one.litematic."), html)
+    }
+
+    // --- MCO-805: saved down to one way, the design has one list (board WR3) -----------------------
+
+    @Test
+    fun `saved down to one way to build it, its list is the base list and the way runs it under its name`() = testApplication {
+        val owner = createExtraUser()
+        val client = app()
+        val (designId, kept) = twoWaysThenRemoveOne(owner, client)
+
+        val modes = modes(designId)
+        assertEquals(listOf("1 module"), modes.map { it.name }, "the way keeps its name")
+        assertEquals(listOf(IdeaModeKind.RUNTIME), modes.map { it.kind })
+        assertEquals(mapOf("minecraft:cobblestone" to 231_000), modes.single().rates, "and its rates")
+        assertEquals(emptyMap(), modes.single().requirements)
+        assertEquals(mapOf("minecraft:stone" to 256), baseList(designId), "its list is the design's")
+        assertEquals(mapOf<UUID, String?>(kept to null), variants(designId), "its file names no way, and the removed way's file is gone")
+    }
+
+    @Test
+    fun `the design page shows a design saved down to one way as one list`() = testApplication {
+        val owner = createExtraUser()
+        val client = app()
+        val (designId) = twoWaysThenRemoveOne(owner, client)
+
+        val page = client.get("/designs/$designId") { addAuthCookie(this, owner) }.bodyAsText()
+        assertContains(page, "1 material · 256 items")
+        assertFalse(page.contains("design-materials__variant"), "no list is headed by a way")
+        assertFalse(page.contains("Built 2 ways"))
+    }
+
+    @Test
+    fun `the import review shows a design saved down to one way as one list`() = testApplication {
+        val owner = createExtraUser()
+        val client = app()
+        val (designId) = twoWaysThenRemoveOne(owner, client)
+        val worldId = runBlocking {
+            CreateWorldStep(owner).process(CreateWorldInput(name = "Down to one", description = "test", version = MinecraftVersion.fromString("1.21.4"))).getOrThrow()
+        }
+
+        val review = client.get("/designs/$designId/import/review?worldId=$worldId") { addAuthCookie(this, owner) }
+        assertEquals(HttpStatusCode.OK, review.status)
+        val body = review.bodyAsText()
+        assertContains(body, "minecraft:stone=256")
+        assertFalse(body.contains("This design can be built more than one way"))
+    }
+
+    @Test
+    fun `the edit form reads a design saved down to one way as one list, and saving it back changes nothing`() = testApplication {
+        val owner = createExtraUser()
+        val client = app()
+        val (designId, kept) = twoWaysThenRemoveOne(owner, client)
+
+        val edit = client.get("/designs/$designId/edit") { addAuthCookie(this, owner) }.bodyAsText()
+        assertContains(edit, "data-mode-count=\"1\"")
+        assertContains(edit, "name=\"itemRequirements[minecraft:stone]\"")
+        assertContains(edit, "name=\"productionMode[0][kind]\" value=\"RUNTIME\"", message = "no way has a list of its own")
+
+        val resaved = client.submitForm("/designs/$designId/edit", formFields(edit)) { addAuthCookie(this, owner); header("HX-Request", "true") }
+        assertEquals(HttpStatusCode.OK, resaved.status, resaved.bodyAsText())
+        assertEquals(listOf("1 module" to IdeaModeKind.RUNTIME), modes(designId).map { it.name to it.kind })
+        assertEquals(mapOf("minecraft:stone" to 256), baseList(designId))
+        assertEquals(mapOf<UUID, String?>(kept to null), variants(designId))
+    }
+
+    /**
+     * A design built two ways, each with its file, then saved with the second way's inputs left
+     * out, as the form posts a removed way. The second way's file is still listed, as it is while
+     * Materials shows it struck through. Returns the design, the kept way's file and the removed one's.
+     */
+    private suspend fun ApplicationTestBuilder.twoWaysThenRemoveOne(owner: TokenProfile, client: HttpClient): Triple<Int, UUID, UUID> {
+        val oneFile = stage(owner)
+        val fourFile = stage(owner)
+        val way0 = arrayOf(
+            "name" to "Cobble farm",
+            "category" to "FARM",
+            "productionMode[0][kind]" to "BUILD_TIME",
+            "productionMode[0][name]" to "1 module",
+            "productionRate[0][minecraft:cobblestone]" to "231000",
+            "modeRequirements[0][minecraft:stone]" to "256",
+            "designFile" to oneFile.toString(),
+            "designFileName[$oneFile]" to "one.litematic",
+            "designFileVariant[$oneFile]" to "0",
+            "designFile" to fourFile.toString(),
+            "designFileName[$fourFile]" to "four.litematic",
+            "designFileVariant[$fourFile]" to "1",
+        )
+        val designId = save(
+            owner,
+            form(
+                *way0,
+                "productionMode[1][kind]" to "BUILD_TIME",
+                "productionMode[1][name]" to "4 modules",
+                "productionRate[1][minecraft:cobblestone]" to "924000",
+                "modeRequirements[1][minecraft:stone]" to "1024",
+            ),
+            client,
+        )
+        assertEquals(2, modes(designId).size)
+
+        val saved = client.submitForm("/designs/$designId/edit", form(*way0)) { addAuthCookie(this, owner); header("HX-Request", "true") }
+        assertEquals(HttpStatusCode.OK, saved.status, saved.bodyAsText())
+        return Triple(designId, oneFile, fourFile)
+    }
+
+    private fun baseList(designId: Int): Map<String, Int> = runBlocking {
+        (DatabaseSteps.query<Int, Map<String, Int>>(
+            sql = SafeSQL.select("SELECT item_id, quantity FROM idea_item_requirements WHERE idea_id = ? AND mode_id IS NULL"),
+            parameterSetter = { stmt, id -> stmt.setInt(1, id) },
+            resultMapper = { rs -> buildMap { while (rs.next()) put(rs.getString(1), rs.getInt(2)) } },
+        ).process(designId) as Result.Success).value
     }
 
     // --- Helpers ---------------------------------------------------------------------------------

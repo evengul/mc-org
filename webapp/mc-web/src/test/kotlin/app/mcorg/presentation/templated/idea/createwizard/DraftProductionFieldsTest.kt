@@ -391,4 +391,19 @@ class DraftProductionFieldsTest {
 
     private fun stylesheet(): String =
         javaClass.getResource("/static/styles/pages/idea-wizard.css")!!.readText()
+
+    @Test
+    fun `Remove this way is a hook for the bundle, and each way carries its note and Keep (MCO-805, WR2)`() {
+        val html = markup(
+            """{"productionModes":[
+                {"name":"4 modules","kind":"BUILD_TIME","rates":{"minecraft:cobblestone":924000}},
+                {"name":"1 module","kind":"BUILD_TIME","rates":{"minecraft:cobblestone":231000}}
+            ]}"""
+        )
+
+        assertEquals(2, Regex("data-way-remove").findAll(html).count())
+        assertEquals(2, Regex("data-way-keep").findAll(html).count())
+        assertEquals(2, Regex("production-mode__gone-line").findAll(html).count())
+        assertFalse(html.contains("onclick=\"removeProductionMode"), "no inline script on Remove")
+    }
 }

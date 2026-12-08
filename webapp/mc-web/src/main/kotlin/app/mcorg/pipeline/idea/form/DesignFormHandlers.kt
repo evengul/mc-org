@@ -9,7 +9,7 @@ import app.mcorg.pipeline.idea.schematics.GetDesignSchematicsStep
 import app.mcorg.pipeline.idea.schematics.SaveDesignSchematicsInput
 import app.mcorg.pipeline.idea.schematics.SaveDesignSchematicsStep
 import app.mcorg.pipeline.idea.schematics.designFilesFailures
-import app.mcorg.pipeline.idea.schematics.parseDesignFormFiles
+import app.mcorg.pipeline.idea.schematics.parseDesignFormFilesOfPostedWays
 import app.mcorg.pipeline.idea.schematics.SOURCE_PARAM
 import app.mcorg.pipeline.idea.schematics.parseFilesAtSource
 import app.mcorg.pipeline.idea.schematics.parseSourceUrl
@@ -25,7 +25,7 @@ import app.mcorg.pipeline.SafeSQL
 import app.mcorg.pipeline.failure.AppFailure
 import app.mcorg.pipeline.failure.ValidationFailure
 import app.mcorg.pipeline.idea.CreateIdeaStep
-import app.mcorg.pipeline.idea.commonsteps.giveBaseListToFirstWay
+import app.mcorg.pipeline.idea.commonsteps.listsToSave
 import app.mcorg.pipeline.idea.commonsteps.GetItemDisplayNamesStep
 import app.mcorg.pipeline.minecraftfiles.GetSupportedVersionsStep
 import app.mcorg.presentation.handler.defaultHandleError
@@ -109,7 +109,7 @@ private suspend fun ApplicationCall.saveDesign(ideaId: Int?) {
     val params = receiveParameters()
     val data = parseDesignForm(params, user.minecraftUsername)
     // The .litematic files the form lists, and where they came from (MCO-455).
-    val files = parseDesignFormFiles(params)
+    val files = parseDesignFormFilesOfPostedWays(params)
     val sourceUrl = parseSourceUrl(params)
     val filesAtSource = parseFilesAtSource(params)
 
@@ -172,10 +172,14 @@ private suspend fun ApplicationCall.saveDesign(ideaId: Int?) {
         // has none (MCO-804).
         val wayFiles = files.map { file -> file.variantIndex?.let(data::savedWayNameOf)?.let { file.copy(variant = it) } ?: file }
         // The save gives the base list to the first way when another way has a list of its own
-        // (MCO-802); the files dropped on Materials go with it.
-        val baseListWay = input.productionModes.giveBaseListToFirstWay(input.itemRequirements).wayName
-        val savedFiles = if (baseListWay == null) wayFiles
-            else wayFiles.map { if (it.variantIndex == null) it.copy(variant = baseListWay) else it }
+        // (MCO-802); the files dropped on Materials go with it. A design saved down to one list
+        // takes that way's list as its own (MCO-805), and no file names a way.
+        val lists = input.productionModes.listsToSave(input.itemRequirements)
+        val savedFiles = when {
+            lists.baseListWay != null -> wayFiles.map { if (it.variantIndex == null) it.copy(variant = lists.baseListWay) else it }
+            lists.oneList -> wayFiles.map { it.copy(variant = null) }
+            else -> wayFiles
+        }
         SaveDesignSchematicsStep().run(SaveDesignSchematicsInput(savedId, user.id, savedFiles, sourceUrl, filesAtSource))
         savedId
     }
@@ -259,7 +263,7 @@ suspend fun ApplicationCall.handleAddWayToBuildIt() {
     val posted = parseDesignForm(params, user.minecraftUsername, keepEmptyWays = true)
     val (data, owner) = posted.withAnotherWayToBuildIt()
     val modes = data.productionModes.orEmpty()
-    val files = parseDesignFormFiles(params).renumberedFor(data, baseListOwner = owner)
+    val files = parseDesignFormFilesOfPostedWays(params).renumberedFor(data, baseListOwner = owner)
     val form = DesignForm(ideaId = null, data = data, files = files, wayMaterials = wayMaterialsOf(data))
     val itemNames = formItemNames(data)
     // Partials only, so the button's own target is left alone: the ways, Materials, and the files

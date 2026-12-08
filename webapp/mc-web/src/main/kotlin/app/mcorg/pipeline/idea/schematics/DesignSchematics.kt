@@ -133,6 +133,17 @@ fun parseDesignFormFiles(params: Parameters): List<DesignFormFile> =
             DesignFormFile(id, schematicFileName(params[designFileNameParam(id)]), variant, variantIndex = index)
         }
 
+/**
+ * The files of a whole form as posted, less those of a way it did not post (MCO-805). Remove this
+ * way disables the way's inputs until Save, so a removed way posts nothing, while every way that is
+ * there posts its kind. Kept, a removed way's file would read as the base list's. Only for a post
+ * of the whole form: a materials summary posts one list and the files, and no ways.
+ */
+fun parseDesignFormFilesOfPostedWays(params: Parameters): List<DesignFormFile> =
+    parseDesignFormFiles(params).filter { file ->
+        file.variantIndex == null || params["productionMode[${file.variantIndex}][kind]"] != null
+    }
+
 /** The Source link as posted, trimmed; null when left empty. Checked by [designFilesFailures]. */
 fun parseSourceUrl(params: Parameters): String? = params[SOURCE_PARAM]?.trim()?.takeIf { it.isNotEmpty() }
 

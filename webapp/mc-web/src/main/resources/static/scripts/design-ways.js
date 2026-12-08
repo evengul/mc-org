@@ -6,6 +6,8 @@
 // moved), and after an upload swaps a way's materials in. Nothing is kept between: the fields are
 // the state.
 //
+// Remove this way (`data-way-remove`) and Keep (`data-way-keep`), below.
+//
 // Move up (`data-way-up`) swaps a row with the one above it and rewrites every way's
 // `productionMode[i][position]` in page order, which is the order that is saved. The index `i`
 // stays: a way's fields, item search and upload hang off it.
@@ -25,12 +27,10 @@ function perHour(name, rate) {
   return isNaN(rate) ? name : name + ' ' + rate.toLocaleString('en-US') + ' / hour';
 }
 
-// Same words as DraftProductionFields.kt's wayMakesLine.
-function makesLine(way) {
-  const list = document.getElementById('production-rates-' + way.dataset.modeIndex);
+// A list's rows as the page shows them: item id, name, and per hour (NaN while not measured).
+function readRows(list) {
   const rows = list ? Array.from(list.querySelectorAll('li')) : [];
-  if (rows.length === 0) return 'Nothing listed';
-  const read = rows.map(function (li) {
+  return rows.map(function (li) {
     const input = li.querySelector('input[type=number]');
     const name = li.querySelector('.production-rate__name');
     return {
@@ -39,11 +39,29 @@ function makesLine(way) {
       rate: input ? parseInt(input.value, 10) : NaN,
     };
   });
-  read.sort(function (a, b) {
-    const ra = isNaN(a.rate) ? -1 : a.rate;
-    const rb = isNaN(b.rate) ? -1 : b.rate;
-    return rb - ra || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+}
+
+function byRate(a, b) {
+  const ra = isNaN(a.rate) ? -1 : a.rate;
+  const rb = isNaN(b.rate) ? -1 : b.rate;
+  return rb - ra;
+}
+
+function distinctIds(rows) {
+  return rows.map(function (r) { return r.id; }).filter(function (id, i, all) { return all.indexOf(id) === i; });
+}
+
+// A way's outputs, fastest first.
+function readRates(way) {
+  return readRows(document.getElementById('production-rates-' + way.dataset.modeIndex)).sort(function (a, b) {
+    return byRate(a, b) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
   });
+}
+
+// Same words as DraftProductionFields.kt's wayMakesLine.
+function makesLine(way) {
+  const read = readRates(way);
+  if (read.length === 0) return 'Nothing listed';
   const lead = perHour(read[0].name, read[0].rate);
   return read.length > 1 ? lead + ', and ' + (read.length - 1) + ' more' : lead;
 }
@@ -135,6 +153,181 @@ function refreshWays() {
     if (materials) materials.textContent = materialsLine(way);
   });
   refreshMaterialRows(names);
+  refreshRemoves();
+  refreshSectionLine();
+}
+
+// Remove this way (MCO-805, board WR2). Nothing is gone until Save, so the way stays in the page: its
+// row says what goes with it and offers it back, its Materials row and its files are struck, and
+// every input of theirs is disabled, so Save does not send them. Keep enables them again, as they
+// were. Only the inputs Remove disabled are enabled again, marked by REMOVED_OFF.
+const REMOVED = 'production-mode--removed';
+const REMOVED_OFF = 'data-way-off';
+
+function typedName(way) {
+  const name = way.querySelector('input[name$="][name]"]');
+  return name ? name.value.trim() : '';
+}
+
+function materialRowOf(way) {
+  return document.querySelector('#design-material-ways .matway[data-mode-index="' + way.dataset.modeIndex + '"]');
+}
+
+function filesOf(way) {
+  return Array.from(document.querySelectorAll('#design-files-list input[name^="designFileVariant["]'))
+    .filter(function (input) { return input.value === way.dataset.modeIndex; })
+    .map(function (input) { return input.closest('.design-file'); })
+    .filter(Boolean);
+}
+
+function switchOff(root, off) {
+  if (!root) return;
+  root.querySelectorAll('input, select, textarea, button').forEach(function (el) {
+    if (el.closest('.production-mode__gone')) return;
+    if (off) {
+      if (!el.disabled) {
+        el.disabled = true;
+        el.setAttribute(REMOVED_OFF, '');
+      }
+    } else if (el.hasAttribute(REMOVED_OFF)) {
+      el.disabled = false;
+      el.removeAttribute(REMOVED_OFF);
+    }
+  });
+}
+
+function andList(parts) {
+  if (parts.length < 2) return parts.join('');
+  return parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1];
+}
+
+// "1 module comes out when you save, with Cobblestone 231,000 / hour, its 14 materials and its file."
+function goneLine(way) {
+  const parts = [];
+  const rates = readRates(way);
+  if (rates.length > 0) {
+    const lead = perHour(rates[0].name, rates[0].rate);
+    parts.push(rates.length > 1 ? lead + ' and ' + (rates.length - 1) + ' more' : lead);
+  }
+  const uses = document.getElementById('production-uses-' + way.dataset.modeIndex);
+  if (uses && uses.querySelector('li')) parts.push('what it uses');
+  const row = materialRowOf(way);
+  const lines = row ? row.querySelectorAll('input[type=hidden][name^="modeRequirements["]').length : 0;
+  if (lines > 0) parts.push('its ' + (lines === 1 ? '1 material' : lines + ' materials'));
+  const files = filesOf(way).length;
+  if (files > 0) parts.push(files === 1 ? 'its file' : 'its ' + files + ' files');
+  const name = typedName(way) || 'This way';
+  return name + ' comes out when you save' + (parts.length ? ', with ' + andList(parts) : '') + '.';
+}
+
+// The section's summary, counting only the ways that stay (MCO-805, board WR2). Same words as
+// DraftProductionFields.kt's whatItMakesSummary and waysSummary.
+function sectionLine(live) {
+  const uses = [];
+  live.forEach(function (way) {
+    readRows(document.getElementById('production-uses-' + way.dataset.modeIndex)).forEach(function (r) { uses.push(r); });
+  });
+  const used = distinctIds(uses);
+  const usedName = function (id) { return uses.filter(function (r) { return r.id === id; })[0].name; };
+  const rateRows = live.map(readRates);
+
+  if (live.length > 1) {
+    const kinds = live.map(function (way) {
+      const kind = way.querySelector('input[name$="][kind]"]');
+      return kind ? kind.value : '';
+    }).filter(function (k, i, all) { return all.indexOf(k) === i; });
+    const ways = kinds.length !== 1 ? live.length + ' ways'
+      : kinds[0] === 'BUILD_TIME' ? live.length + ' ways to build it' : live.length + ' ways to run it';
+    const all = [].concat.apply([], rateRows).sort(function (a, b) {
+      return byRate(a, b) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+    });
+    const listing = rateRows.filter(function (rows) { return rows.length > 0; }).length;
+    let makes = '';
+    if (all.length > 0) {
+      const lead = perHour(all[0].name, all[0].rate);
+      makes = listing > 1 ? ': ' + lead + ', and ' + (listing - 1) + ' more' : ': ' + lead;
+    }
+    let usesPart = '';
+    if (used.length > 0) {
+      usesPart = ' · uses ' + usedName(used[0]) + (used.length > 1 ? ', and ' + (used.length - 1) + ' more' : '');
+    }
+    return ways + makes + usesPart;
+  }
+
+  const rates = [].concat.apply([], rateRows);
+  if (used.length > 0) {
+    const made = distinctIds(rates).length;
+    const makes = made === 0 ? 'Makes nothing listed' : made === 1 ? 'Makes 1 item' : 'Makes ' + made + ' items';
+    return makes + ' · uses ' + usedName(used[0]) + (used.length > 1 ? ', and ' + (used.length - 1) + ' more' : '');
+  }
+  if (rates.length === 0) return 'Nothing listed';
+  const top = rates.slice().sort(byRate)[0];
+  const lead = perHour(top.name, top.rate);
+  const more = distinctIds(rates).length - 1;
+  return more > 0 ? lead + ', and ' + more + ' more' : lead;
+}
+
+function refreshSectionLine() {
+  const section = document.getElementById('draft-productions');
+  const details = section && section.closest('details.idea-form__section');
+  const hint = details && details.querySelector('.idea-form__section-hint');
+  if (!hint) return;
+  const live = Array.from(ways()).filter(function (way) { return !way.classList.contains(REMOVED); });
+  hint.textContent = sectionLine(live);
+}
+
+// The last way left offers no Remove, as the server draws it: one way has no ways to speak of.
+function refreshRemoves() {
+  const left = Array.from(ways()).filter(function (way) { return !way.classList.contains(REMOVED); });
+  left.forEach(function (way) {
+    const remove = way.querySelector('[data-way-remove]');
+    if (remove) remove.hidden = left.length < 2;
+  });
+}
+
+function removeWay(way) {
+  way.querySelector('.production-mode__gone-line').textContent = goneLine(way);
+  const name = typedName(way);
+  way.querySelector('[data-way-keep]').textContent = name ? 'Keep ' + name : 'Keep this way';
+  // Out of the one-open-at-a-time group while it is removed: opening another way would close it,
+  // and its sentence with it.
+  way.dataset.wayGroup = way.getAttribute('name') || '';
+  way.removeAttribute('name');
+  way.open = true;
+  way.classList.add(REMOVED);
+  switchOff(way.querySelector('.production-mode__body'), true);
+  const row = materialRowOf(way);
+  if (row) {
+    row.classList.add('matway--removed');
+    switchOff(row, true);
+  }
+  filesOf(way).forEach(function (file) {
+    file.classList.add('design-file--removed');
+    switchOff(file, true);
+  });
+  refreshRemoves();
+  way.querySelector('[data-way-keep]').focus();
+}
+
+function keepWay(way) {
+  way.classList.remove(REMOVED);
+  switchOff(way.querySelector('.production-mode__body'), false);
+  const row = materialRowOf(way);
+  if (row) {
+    row.classList.remove('matway--removed');
+    switchOff(row, false);
+    refreshWaySummary(row);
+  }
+  filesOf(way).forEach(function (file) {
+    file.classList.remove('design-file--removed');
+    switchOff(file, false);
+  });
+  if (way.dataset.wayGroup) way.setAttribute('name', way.dataset.wayGroup);
+  delete way.dataset.wayGroup;
+  refreshRemoves();
+  const remove = way.querySelector('[data-way-remove]');
+  if (remove && !remove.hidden) remove.focus();
+  else way.querySelector('summary').focus();
 }
 
 // A way's Materials summary, re-rendered by the server from the rows its list holds now. Asked a
@@ -200,6 +393,11 @@ document.addEventListener('click', function (e) {
   const target = e.target;
   if (!(target instanceof Element)) return;
 
+  const remove = target.closest('[data-way-remove]');
+  if (remove) removeWay(remove.closest('.production-mode'));
+  const keep = target.closest('[data-way-keep]');
+  if (keep) keepWay(keep.closest('.production-mode'));
+
   const up = target.closest('[data-way-up]');
   if (up) {
     const way = up.closest('.production-mode');
@@ -264,7 +462,8 @@ document.addEventListener('htmx:after:settle', function (e) {
   if (el.matches('.materials-summary') && el.closest('.matway')) syncToggle(el.closest('.matway'));
   // An upload's files join the list after its materials do, and the summaries name them ("From
   // x.litematic."), so they are asked again once the files are in.
+  // Not a removed way's: its list is disabled, so its summary would come back empty.
   if (el.id === 'design-files-list' && window.htmx) {
-    document.querySelectorAll('.matway .materials-summary[id^="draft-materials-summary"]').forEach(refreshSummary);
+    document.querySelectorAll('.matway:not(.matway--removed) .materials-summary[id^="draft-materials-summary"]').forEach(refreshSummary);
   }
 });
