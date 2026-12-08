@@ -4,6 +4,7 @@ import app.mcorg.config.AppConfig
 import app.mcorg.domain.Production
 import app.mcorg.pipeline.Result
 import app.mcorg.pipeline.auth.commonsteps.IsUserBannedStep
+import app.mcorg.pipeline.failure.AppFailure
 import app.mcorg.presentation.plugins.onUnansweredCall
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
@@ -24,7 +25,8 @@ fun ApplicationCall.getApiTokenHash(): String = attributes[API_TOKEN_HASH_KEY]
  * Route-scoped bearer gate for the mod-facing JSON API (MCO-236). Reads `Authorization: Bearer
  * <token>`, hashes it (SHA-256), and looks up a live [api_token] row (not revoked, not expired).
  * On success it stores the resolved user id (and token hash) on the call and best-effort bumps
- * `last_used_at`. Fails closed with a JSON 401 on any missing/invalid/expired/revoked token.
+ * `last_used_at`. Fails closed with a JSON 401 on any missing/invalid/expired/revoked token, and
+ * with a 503 when the lookup itself errors.
  *
  * Modelled on [app.mcorg.presentation.plugins.MachineEndpointAuthPlugin]; the `/api/v1` prefix is
  * JWT-exempt (see AuthPlugin's allowlist) so this is the only gate on these routes.
@@ -52,12 +54,23 @@ val ApiBearerAuthPlugin = createRouteScopedPlugin("ApiBearerAuthPlugin") {
                 // Best-effort; a failed touch must not reject an otherwise valid request.
                 TouchApiTokenStep.process(hash)
             }
-            is Result.Failure -> {
-                call.respondApiError(HttpStatusCode.Unauthorized, "invalid_token", "Invalid, expired, or revoked token")
-            }
+            is Result.Failure -> call.respondTokenLookupFailure(lookup.error)
         }
     }
 }
+
+/**
+ * Answers a token lookup that found no live token with `401 invalid_token`, which the mod reads as
+ * "re-link". Any other failure is a database error, and gets `503 unavailable` instead (MCO-806):
+ * the token may well be valid, and telling the operator to throw it away over a blip is wrong.
+ * Same posture as [refusedByBanGate] and [refusedByDemoGate].
+ */
+private suspend fun ApplicationCall.respondTokenLookupFailure(error: AppFailure.DatabaseError) =
+    if (error is AppFailure.DatabaseError.NotFound) {
+        respondApiError(HttpStatusCode.Unauthorized, "invalid_token", "Invalid, expired, or revoked token")
+    } else {
+        respondApiError(HttpStatusCode.ServiceUnavailable, "unavailable", "Could not verify the token; try again")
+    }
 
 /**
  * The ban gate both bearer plugins share. Answers the call and returns true when the user is
@@ -143,7 +156,12 @@ val ApiReporterAuthPlugin = createRouteScopedPlugin("ApiReporterAuthPlugin") {
                 call.attributes.put(REPORTER_TOKEN_ID_KEY, reporter.value.tokenId)
                 return@onUnansweredCall
             }
-            is Result.Failure -> Unit
+            // No live reporter token: it may be a player token. Anything else is a database error,
+            // and a fall-through would end in a 401 that tells the operator to re-link.
+            is Result.Failure -> if (reporter.error !is AppFailure.DatabaseError.NotFound) {
+                call.respondTokenLookupFailure(reporter.error)
+                return@onUnansweredCall
+            }
         }
 
         // Otherwise a player token, with the same ban gate the player routes apply.
@@ -156,8 +174,7 @@ val ApiReporterAuthPlugin = createRouteScopedPlugin("ApiReporterAuthPlugin") {
                 call.attributes.put(API_TOKEN_HASH_KEY, hash)
                 TouchApiTokenStep.process(hash)
             }
-            is Result.Failure ->
-                call.respondApiError(HttpStatusCode.Unauthorized, "invalid_token", "Invalid, expired, or revoked token")
+            is Result.Failure -> call.respondTokenLookupFailure(lookup.error)
         }
     }
 }

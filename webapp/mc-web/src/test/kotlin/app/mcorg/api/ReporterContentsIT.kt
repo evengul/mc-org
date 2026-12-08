@@ -19,6 +19,7 @@ import app.mcorg.presentation.plugins.AuthPlugin
 import app.mcorg.test.WithUser
 import app.mcorg.test.postgres.DatabaseTestExtension
 import app.mcorg.test.postgres.withBrokenBanLookup
+import app.mcorg.test.postgres.withUnreadableTable
 import io.ktor.client.request.delete
 import io.ktor.client.request.get
 import io.ktor.client.request.header
@@ -562,6 +563,39 @@ class ReporterContentsIT : WithUser() {
         val token = mintReporterToken(worldId, minter.id)
 
         val response = withBrokenBanLookup(minter.id) { push(token) }
+
+        val body = response.bodyAsText()
+        assertEquals(HttpStatusCode.ServiceUnavailable, response.status, body)
+        assertTrue(body.contains("\"unavailable\""), body)
+    }
+
+    // MCO-806: a database error is ours, so the reporter is told to retry, never to re-link.
+    @Test
+    fun `a reporter token lookup that fails refuses the push with 503, not 401`() = testApplication {
+        routing { install(AuthPlugin); apiV1Routes() }
+        val worldId = createWorld("reporter-lookup-fails")
+        val token = mintReporterToken(worldId)
+
+        val response = withUnreadableTable("reporter_token") { push(token) }
+
+        val body = response.bodyAsText()
+        assertEquals(HttpStatusCode.ServiceUnavailable, response.status, body)
+        assertTrue(body.contains("\"unavailable\""), body)
+    }
+
+    @Test
+    fun `a player token lookup that fails on a reporter route refuses the push with 503, not 401`() = testApplication {
+        routing { install(AuthPlugin); apiV1Routes() }
+        val worldId = createWorld("sp-lookup-fails")
+        val playerToken = issueToken()
+
+        val response = withUnreadableTable("api_token") {
+            client.post("/api/v1/reporter/contents") {
+                header("Authorization", "Bearer $playerToken")
+                contentType(ContentType.Application.Json)
+                setBody("""{"world_id":$worldId,"containers":[]}""")
+            }
+        }
 
         val body = response.bodyAsText()
         assertEquals(HttpStatusCode.ServiceUnavailable, response.status, body)
