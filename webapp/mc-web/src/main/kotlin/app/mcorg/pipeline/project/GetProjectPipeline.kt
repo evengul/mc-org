@@ -61,9 +61,9 @@ import java.nio.charset.StandardCharsets
  * 1. The demand state, alone: the plan derivation stores its result only if that generation is
  *    unchanged since before its inputs were read (MCO-584), so nothing the derivation is handed may
  *    be read ahead of it.
- * 2. Everything keyed by the ids, together, including the one read of the `world` row.
+ * 2. Everything keyed by the ids alone, together, including the one read of the `world` row.
  * 3. Once the world row and the project's rows are in, the derivation (handed both), and the two
- *    lookups keyed by the version. Then what needs the plan.
+ *    lookups keyed by the version. Then what needs the plan, or the demand it stores.
  *
  * The waves hold several pooled connections at once for a shorter time. That shortens one page; it
  * does not let the pool serve more pages a second, which only fewer statements do.
@@ -86,12 +86,6 @@ suspend fun ApplicationCall.handleGetProject() {
         val isAdminRead = async { ValidateWorldMemberRole<Unit>(user, Role.ADMIN, worldId).process(Unit) is Result.Success }
         // Load persisted progress for all items in the project (covers derived activities too)
         val progressRead = async { GetProgressForProjectStep.process(projectId).getOrNull() ?: emptyMap() }
-        // Two different questions, deliberately two sources (MCO-461):
-        //  - what the world already covers, for suppressing a suggestion (#417) — no threshold,
-        //    because a farm that covers an item makes a second design for it pointless at any size
-        //  - what this project *waits on*, for the prerequisite line — thresholded and
-        //    cycle-ordered, because that is an ordering claim and shares the roadmap's rules
-        val prerequisiteFarmsRead = async { prerequisiteFarmsFor(worldId, projectId) }
         // What this world has decided against farming (MCO-407), shared by the suggestion match and
         // the roll-up so the two cannot contradict each other on one page.
         val farmDismissalsRead = async { farmDismissalsFor(worldId) }
@@ -186,6 +180,15 @@ suspend fun ApplicationCall.handleGetProject() {
                 knownWorldVersion = world?.version,
             )
         }
+        // Two different questions, deliberately two sources (MCO-461):
+        //  - what the world already covers, for suppressing a suggestion (#417) — no threshold,
+        //    because a farm that covers an item makes a second design for it pointless at any size
+        //  - what this project *waits on*, for the prerequisite line — thresholded and
+        //    cycle-ordered, because that is an ordering claim and shares the roadmap's rules
+        // The second reads the roadmap's edges, which are built from the demand the derivation has
+        // just stored, so it waits for the plan: read alongside it, a project's first visit would
+        // show no prerequisites.
+        val prerequisiteFarmsRead = async { prerequisiteFarmsFor(worldId, projectId) }
         // A tag id (the "Answered for you" links) lands on the member it was answered with (MCO-699),
         // which needs the overrides before the tree rather than after it.
         val drillOverridesRead = async {
