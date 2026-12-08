@@ -14,6 +14,8 @@ import app.mcorg.engine.plan.SupplySource
 import app.mcorg.pipeline.DatabaseSteps
 import app.mcorg.pipeline.Result
 import app.mcorg.pipeline.SafeSQL
+import app.mcorg.pipeline.chargeEngine
+import app.mcorg.pipeline.currentRequestCost
 import app.mcorg.pipeline.failure.AppFailure
 import app.mcorg.pipeline.minecraft.GetItemSourceGraphForVersionStep
 import app.mcorg.pipeline.resources.commonsteps.GetAllResourceGatheringItemsStep
@@ -143,6 +145,7 @@ object GenerateGatheringPlanStep : Step<GatheringPlanInput, AppFailure, Gatherin
         // lands only if no invalidation has happened since (SaveProjectDemandStep). Hypothetical
         // plans are never written, so never need it. A failed read only loses the write-through,
         // as a failed write does.
+        currentRequestCost()?.recordDerivation()
         val generation = if (input.assumeBuilt.isEmpty()) {
             GetDemandGenerationStep(input.projectId).process(Unit).getOrNull()
         } else {
@@ -165,7 +168,8 @@ object GenerateGatheringPlanStep : Step<GatheringPlanInput, AppFailure, Gatherin
 
         // 2. Get (or build and cache) the item-source graph for that version. Taken as the cached
         // entry rather than the bare graph because the cost model is keyed by its build instant.
-        val cachedGraph = when (val r = GetItemSourceGraphForVersionStep.cached(versionString)) {
+        // Charged to `derive` (MCO-635): a cache miss builds the graph here, which is engine work.
+        val cachedGraph = when (val r = chargeEngine { GetItemSourceGraphForVersionStep.cached(versionString) }) {
             is Result.Success -> r.value
             is Result.Failure -> return r
         }
@@ -244,10 +248,12 @@ object GenerateGatheringPlanStep : Step<GatheringPlanInput, AppFailure, Gatherin
         // picker's "best" is the same call the plan ranked with (MCO-521). Building one is a
         // whole-graph relaxation (~100 ms) and plans are re-derived on every read, so it is cached
         // per (graph, supplied) rather than constructed here.
-        val plan = GatheringPlanner.plan(
-            graph, targets, supplied, overrides, PlanContext(woodSpecies = woodSpecies, assumeTagBelowShare = ASSUME_TAG_BELOW_SHARE),
-            costModel = PlanCostModel.of(versionString, cachedGraph.builtAt, graph, supplied),
-        )
+        val plan = chargeEngine {
+            GatheringPlanner.plan(
+                graph, targets, supplied, overrides, PlanContext(woodSpecies = woodSpecies, assumeTagBelowShare = ASSUME_TAG_BELOW_SHARE),
+                costModel = PlanCostModel.of(versionString, cachedGraph.builtAt, graph, supplied),
+            )
+        }
 
         // 9. Materialise the demand this plan implies (MCO-316), so the roadmap can match farms
         // against what the build actually consumes without deriving a plan per project. Written

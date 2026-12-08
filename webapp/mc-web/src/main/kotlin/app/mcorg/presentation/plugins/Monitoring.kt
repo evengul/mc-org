@@ -79,7 +79,7 @@ internal fun isPrefetch(request: ApplicationRequest): Boolean =
  * The one line every inbound request leaves (MCO-637), in `key=value` form so APL's `parse-kv`
  * splits it in Axiom without a JSON encoder:
  *
- * `inbound method=GET path=/worlds/7 route=/worlds/{worldId} status=200 ms=41 call=<id>`
+ * `inbound method=GET path=/worlds/7 route=/worlds/{worldId} status=200 ms=41 call=<id> sql=3 db_ms=12 plans=0 derive_ms=0`
  *
  * `path()`, never `uri`: the query string stays out (logging.md rule 2). No header, no body and no
  * response header either — Ktor's default format appends `-> <Location>` to a redirect, which put
@@ -92,10 +92,19 @@ internal fun inboundLogLine(call: ApplicationCall): String = buildString {
     append(" status=").append(call.response.status()?.value ?: "-")
     append(" ms=").append(call.processingTimeMillis())
     append(" call=").append(call.callId ?: "-")
+    // What the request cost (MCO-635). Counts and durations only, so nothing here can carry user
+    // data. `derive_ms` is engine time alone; the derivation's own reads are in `db_ms`.
+    call.attributes.getOrNull(REQUEST_COST)?.let { cost ->
+        append(" sql=").append(cost.statements)
+        append(" db_ms=").append(cost.dbNanos / 1_000_000)
+        append(" plans=").append(cost.derivations)
+        append(" derive_ms=").append(cost.deriveNanos / 1_000_000)
+    }
     if (isPrefetch(call.request)) append(" prefetch=1")
 }
 
 fun Application.configureMonitoring() {
+    configureRequestCost()
     install(CallLogging) {
         level = Level.INFO
         filter { call -> call.request.path().startsWith("/") }

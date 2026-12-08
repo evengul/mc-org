@@ -74,19 +74,30 @@ private fun logDatabaseFailure(what: String, e: Exception) {
 private suspend fun <S> jdbc(
     what: String,
     transactionConnection: TransactionConnection?,
+    statements: Int = 1,
     block: (Connection) -> Result<AppFailure.DatabaseError, S>,
-): Result<AppFailure.DatabaseError, S> = withContext(Dispatchers.IO) {
-    try {
-        if (transactionConnection != null) {
-            block(transactionConnection.connection)
-        } else {
-            Database.getConnection().use { block(it) }
+): Result<AppFailure.DatabaseError, S> {
+    // The borrow is inside the timed span on purpose, so a pool wait and Hikari's validation query
+    // show up as `db` time even though neither is a counted statement (MCO-635).
+    val cost = currentRequestCost()
+    val start = System.nanoTime()
+    return withContext(Dispatchers.IO) {
+        // A borrow that fails (pool timeout) sent nothing, so it is time without a statement.
+        var borrowed = transactionConnection != null
+        try {
+            if (transactionConnection != null) {
+                block(transactionConnection.connection)
+            } else {
+                Database.getConnection().use { borrowed = true; block(it) }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logDatabaseFailure(what, e)
+            Result.failure(mapDatabaseException(e))
+        } finally {
+            cost?.recordDb(if (borrowed) statements else 0, System.nanoTime() - start)
         }
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: Exception) {
-        logDatabaseFailure(what, e)
-        Result.failure(mapDatabaseException(e))
     }
 }
 
@@ -151,7 +162,8 @@ object DatabaseSteps {
     ): Step<List<I>, AppFailure.DatabaseError, Unit> {
         return object : Step<List<I>, AppFailure.DatabaseError, Unit> {
             override suspend fun process(input: List<I>): Result<AppFailure.DatabaseError, Unit> =
-                jdbc("Could not execute batch update", transactionConnection) { conn ->
+                // One round trip per chunk; an empty input prepares a statement and sends nothing.
+                jdbc("Could not execute batch update", transactionConnection, statements = (input.size + chunkSize - 1) / chunkSize) { conn ->
                     conn.prepareStatement(sql.query).use { statement ->
                         input.chunked(chunkSize).forEach { chunk ->
                             statement.clearBatch()
@@ -182,24 +194,27 @@ object DatabaseSteps {
     ): Step<I, AppFailure.DatabaseError, S> {
         return object : Step<I, AppFailure.DatabaseError, S> {
             override suspend fun process(input: I): Result<AppFailure.DatabaseError, S> = withContext(Dispatchers.IO) {
+                // The inner statements record themselves through `jdbc`; this records the borrow
+                // and the commit or rollback, which is a round trip of its own (MCO-635).
+                val cost = currentRequestCost()
                 try {
+                    val borrowStart = System.nanoTime()
                     Database.getConnection().use { connection ->
                         connection.autoCommit = false
-                        try {
-                            when (val result = step(TransactionConnection(connection)).process(input)) {
-                                is Result.Success -> {
-                                    connection.commit()
-                                    result
-                                }
-                                is Result.Failure -> {
-                                    rollbackQuietly(connection)
-                                    result
-                                }
-                            }
+                        cost?.recordDb(0, System.nanoTime() - borrowStart)
+                        val result = try {
+                            step(TransactionConnection(connection)).process(input)
                         } catch (e: Exception) {
-                            rollbackQuietly(connection)
+                            endTransaction(cost) { rollbackQuietly(connection) }
                             throw e
                         }
+                        endTransaction(cost) {
+                            when (result) {
+                                is Result.Success -> connection.commit()
+                                is Result.Failure -> rollbackQuietly(connection)
+                            }
+                        }
+                        result
                     }
                 } catch (e: CancellationException) {
                     throw e
@@ -208,6 +223,16 @@ object DatabaseSteps {
                     Result.failure(mapDatabaseException(e))
                 }
             }
+        }
+    }
+
+    /** Records a commit or rollback as one statement, also when it throws (MCO-635). */
+    private inline fun endTransaction(cost: RequestCost?, end: () -> Unit) {
+        val start = System.nanoTime()
+        try {
+            end()
+        } finally {
+            cost?.recordDb(1, System.nanoTime() - start)
         }
     }
 

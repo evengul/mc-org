@@ -104,7 +104,9 @@ class InboundCallLoggingTest {
         assertTrue(" route=/worlds/{worldId}/projects/{projectId} " in line, line)
         assertTrue(" status=200 " in line, line)
         assertTrue(Regex(" ms=\\d+ ").containsMatchIn(line), line)
-        assertTrue(line.endsWith(" call=trace-abc"), line)
+        assertTrue(" call=trace-abc " in line, line)
+        // What the request cost (MCO-635), last so the fields before it keep their places.
+        assertTrue(Regex(" sql=\\d+ db_ms=\\d+ plans=\\d+ derive_ms=\\d+$").containsMatchIn(line), line)
     }
 
     @Test
@@ -113,7 +115,7 @@ class InboundCallLoggingTest {
 
         val outboundLine = appender.list.map { it.formattedMessage }.single { it.startsWith("outbound ") }
         assertTrue(outboundLine.contains(" call=signin-123 "), outboundLine)
-        assertTrue(inboundLines().single().endsWith(" call=signin-123"))
+        assertTrue(" call=signin-123 " in inboundLines().single(), inboundLines().single())
     }
 
     @Test
