@@ -45,6 +45,7 @@ object ScriptBundle : AssetBundle(dir = "/static/scripts", extension = "js") {
         "inline-forms",
         "item-search",
         "nav-drawer",
+        "nav-progress",
         "np-menu",
         "project-plan",
         "resource-panel",

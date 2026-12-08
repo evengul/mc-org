@@ -72,6 +72,16 @@ class LayoutTest {
     }
 
     @Test
+    fun `pageShell draws the navigation progress bar once, hidden, ahead of the page`() {
+        val html = pageShell { div("page-body") { } }
+        val bar = """<div class="nav-progress" data-nav-progress="" aria-hidden="true"></div>"""
+        assertTrue(html.contains(bar), html)
+        assertTrue(html.indexOf(bar) == html.lastIndexOf(bar), "drawn twice: $html")
+        assertTrue(html.indexOf(bar) < html.indexOf("page-body"), "the bar comes after the page: $html")
+        assertTrue(ScriptBundle.current().content.contains("/* ==== nav-progress.js ==== */"))
+    }
+
+    @Test
     fun `pageShell does not include Google Fonts`() {
         val html = pageShell { div { } }
         assertFalse(html.contains("fonts.googleapis.com"))

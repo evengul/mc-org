@@ -87,4 +87,20 @@ count.
 The wire count from the proxy is the app's `sql` plus Hikari's validation, plus any event-bus work
 that happened to run at the same time.
 
+**A suspended database (MCO-820).** A fifth argument, `WAKE_MS`, makes the proxy stand in for
+Neon's scale-to-zero: `kill -USR1 <proxy pid>` drops every open connection, and the next new one
+waits `WAKE_MS` before it reaches PostgreSQL. `900` matches production's cold `db_ms`. Wait about
+600 ms after the signal before the next request: Hikari skips validation for a connection used in
+the last 500 ms, so a request straight after it borrows the dropped socket and fails with a 500
+instead of paying the wake.
+
+```bash
+python3 -I webapp/scripts/pg-latency-proxy.py 5443 5432 2.7 /tmp/latency-rig.count 900
+pkill -USR1 -f '^python3 -I webapp/scripts/pg-latency-proxy.py'
+```
+
+With it, a click after the signal takes about 1.1 s end to end and a warm one about 120 ms, which is
+how the navigation progress bar was checked (it shows at 200 ms on the first and never on the
+second).
+
 *(The numbers from the first run are in MCO-635's audit document, 2026-12-08.)*

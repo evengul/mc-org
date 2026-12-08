@@ -90,6 +90,7 @@ fun pageShell(
             }
         }
         body {
+            navProgress()
             confirmModal()
             alertContainer()
             body()
