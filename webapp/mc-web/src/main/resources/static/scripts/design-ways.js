@@ -143,6 +143,7 @@ function refreshWays() {
     if (materials) materials.textContent = materialsLine(way);
   });
   refreshMaterialRows(names);
+  refreshRemoves();
 }
 
 // Remove this way (MCO-805, board WR2). Nothing is gone until Save, so the way stays in the page: its
@@ -248,6 +249,7 @@ function keepWay(way) {
   if (row) {
     row.classList.remove('matway--removed');
     switchOff(row, false);
+    refreshWaySummary(row);
   }
   filesOf(way).forEach(function (file) {
     file.classList.remove('design-file--removed');
@@ -393,7 +395,8 @@ document.addEventListener('htmx:after:settle', function (e) {
   if (el.matches('.materials-summary') && el.closest('.matway')) syncToggle(el.closest('.matway'));
   // An upload's files join the list after its materials do, and the summaries name them ("From
   // x.litematic."), so they are asked again once the files are in.
+  // Not a removed way's: its list is disabled, so its summary would come back empty.
   if (el.id === 'design-files-list' && window.htmx) {
-    document.querySelectorAll('.matway .materials-summary[id^="draft-materials-summary"]').forEach(refreshSummary);
+    document.querySelectorAll('.matway:not(.matway--removed) .materials-summary[id^="draft-materials-summary"]').forEach(refreshSummary);
   }
 });
