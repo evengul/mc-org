@@ -458,7 +458,6 @@ private fun FlowContent.pickerSearch(sourcesUrl: String, pickerSlotId: String, q
             attributes["hx-trigger"] = "keyup changed delay:300ms"
             attributes["hx-target"] = "#$pickerSlotId"
             attributes["hx-swap"] = "innerHTML"
-            attributes["hx-vals"] = "js:{q: this.value}"
         }
     }
 }

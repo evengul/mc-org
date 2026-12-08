@@ -248,7 +248,10 @@ class ProductionModesIT : WithUser() {
         assertContains(body, "${oakLog.name} rate per hour in Oak Mode")
         assertContains(body, "${cherryLog.name} rate per hour in Cherry Mode")
         // Each rate edit carries its own mode, so it cannot land in the other.
-        assertContains(body, "modeId:&quot;$cherryModeId&quot;")
+        // Plain JSON, and the rate sent as the field's own value: htmx evaluates no `js:` (MCO-790).
+        assertContains(body, "&quot;modeId&quot;:&quot;$cherryModeId&quot;")
+        assertContains(body, "name=\"ratePerHour\"")
+        assertFalse(body.contains("js:"), "a rate edit asks htmx to evaluate nothing")
         // The add form asks which mode an item belongs to.
         assertContains(body, "id=\"production-panel-mode\"")
         assertFalse(body.contains("RUNNING"), "no mode is marked as the running one")

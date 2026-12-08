@@ -152,7 +152,7 @@ fun FlowContent.resourcePanelSourceSection(
                         id = "resource-panel-project-select"
                         name = "projectId"
                         hxPatch(sourceUrl)
-                        attributes["hx-vals"] = """js:{type:"${ResourceSourceType.PROJECT.value}",projectId:event.target.value}"""
+                        attributes["hx-vals"] = """{"type":"${ResourceSourceType.PROJECT.value}"}"""
                         hxTarget("#resource-panel-source")
                         hxSwap("innerHTML")
                         hxTrigger("change")
@@ -259,10 +259,9 @@ fun FlowContent.resourcePanelVariantSection(
                 attributes["hx-trigger"] = "input changed delay:300ms"
                 attributes["hx-target"] = "#resource-panel-variant-results"
                 attributes["hx-swap"] = "innerHTML"
-                attributes["hx-vals"] = if (version != null) {
-                    "js:{q: this.value, versionRangeType: 'bounded', versionFrom: '$version', versionTo: '$version'}"
-                } else {
-                    "js:{q: this.value}"
+                name = "q"
+                if (version != null) {
+                    attributes["hx-vals"] = """{"versionRangeType":"bounded","versionFrom":"$version","versionTo":"$version"}"""
                 }
             }
             div("item-search-results") {

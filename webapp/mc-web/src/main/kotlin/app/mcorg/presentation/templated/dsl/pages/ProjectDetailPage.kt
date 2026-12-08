@@ -50,6 +50,7 @@ import app.mcorg.presentation.templated.dsl.quantity
 import app.mcorg.pipeline.minecraft.StackSizes
 import app.mcorg.presentation.hxDelete
 import app.mcorg.presentation.loadOnArrival
+import app.mcorg.presentation.OnSuccess
 import app.mcorg.presentation.hxOnSuccess
 import app.mcorg.presentation.hxGet
 import app.mcorg.presentation.hxIndicator
@@ -1881,7 +1882,7 @@ fun FlowContent.resourceSchematicModal(worldId: Int, projectId: Int, existingRes
             hxSwap("outerHTML")
             hxIndicator("#resource-schematic-progress")
             attributes["hx-encoding"] = "multipart/form-data"
-            hxOnSuccess("this.reset(); this.closest('dialog')?.close()")
+            hxOnSuccess(OnSuccess.Reset, OnSuccess.CloseDialog)
 
             label {
                 htmlFor = "resource-schematic-file"

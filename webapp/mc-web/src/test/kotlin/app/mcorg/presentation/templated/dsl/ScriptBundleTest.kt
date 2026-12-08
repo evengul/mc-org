@@ -1,5 +1,6 @@
 package app.mcorg.presentation.templated.dsl
 
+import app.mcorg.presentation.OnSuccess
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -72,8 +73,8 @@ class ScriptBundleTest {
     }
 
     /**
-     * The design form is MCO-549's and still carries its inline scripts; this exemption goes with
-     * it. `hxOnSuccess`, `hx-on` and `js:` values are MCO-790's and are not matched here at all.
+     * The design form is MCO-549's and still carries its inline scripts, `hx-on`s and `js:` values;
+     * this exemption goes with it, as does `htmx-no-eval.js`'s.
      */
     private fun templates(): List<Pair<String, String>> = sourceRoot.walkTopDown()
         .filter { it.isFile && it.extension == "kt" }
@@ -81,9 +82,19 @@ class ScriptBundleTest {
         .filterNot { (path, _) -> "/createwizard/" in path }
         .toList()
 
+    // Comments name hooks and attributes too (dom-actions.js's vocabulary, HTTP.kt's CSP notes),
+    // and naming is not emitting or reading. Whole-line `//` only, so a URL's `//` survives.
+    private val blockComment = Regex("""/\*[\s\S]*?\*/""")
+    private val lineComment = Regex("""(?m)^\s*//.*$""")
+    private fun String.withoutComments() = replace(blockComment, "").replace(lineComment, "")
+
     /**
      * MCO-789, for MCO-415's CSP: without 'unsafe-inline' the browser runs none of these, and
      * nothing on the server or in CI would notice. A behaviour is a `data-` hook and a listener.
+     *
+     * MCO-790 added the two htmx evaluates: an `hx-on:*` attribute and a `js:` (or `javascript:`)
+     * value. `htmx-no-eval.js` refuses both in the browser; this catches them before that. After a
+     * request, use `hxOnSuccess(OnSuccess...)`.
      */
     @Test
     fun `no template carries inline JavaScript`() {
@@ -92,8 +103,10 @@ class ScriptBundleTest {
             "a kotlinx on* property" to Regex("""\bon[A-Z]\w*\s*=\s*""""),
             // A `script { src = … }` is fine; a body (`unsafe { }` or `+"…"`) is not, with or without arguments.
             "an inline script body" to Regex("""\bscript\s*(\([^)]*\))?\s*\{\s*(unsafe\b|\+)"""),
+            "an hx-on attribute" to Regex(""""(data-)?hx-on[:-]"""),
+            "a js: value for htmx to evaluate" to Regex(""""(js|javascript):"""),
         )
-        val offenders = templates().flatMap { (path, text) ->
+        val offenders = templates().map { (path, text) -> path to text.withoutComments() }.flatMap { (path, text) ->
             inline.filterValues { it.containsMatchIn(text) }.keys.map { "  $path: $it" }
         }
         assertTrue(offenders.isEmpty(), "Inline JavaScript does not run under the CSP; use a data- hook and a listener in the bundle (dom-actions.js):\n" + offenders.joinToString("\n"))
@@ -106,11 +119,7 @@ class ScriptBundleTest {
      */
     @Test
     fun `every data- hook a template emits is read by the bundle`() {
-        // Comments name hooks too (dom-actions.js's vocabulary lists them), and naming is not reading.
-        val blockComment = Regex("""/\*[\s\S]*?\*/""")
-        val lineComment = Regex("""(?m)^\s*//.*$""")
-        val scripts = ScriptBundle.files.joinToString("\n") { File(scriptsDir, "$it.js").readText() }
-            .replace(blockComment, "").replace(lineComment, "")
+        val scripts = ScriptBundle.files.joinToString("\n") { File(scriptsDir, "$it.js").readText() }.withoutComments()
         val styles = StylesheetBundle.build().content.replace(blockComment, "")
         val emitted = templates()
             .flatMap { (path, text) -> Regex(""""(data-[a-z0-9]+(?:-[a-z0-9]+)*)"""").findAll(text).map { it.groupValues[1] to path } }
@@ -122,6 +131,20 @@ class ScriptBundleTest {
         }
         assertTrue(unread.isEmpty(), "data- hooks no script or stylesheet reads:\n" +
             unread.entries.joinToString("\n") { (name, paths) -> "  $name (${paths.distinct().joinToString()})" })
+    }
+
+    /**
+     * Every action `hxOnSuccess` can emit has its entry in dom-actions.js's `ON_SUCCESS`. A token
+     * without one does nothing but log, and is not a `data-` attribute, so the hook test above
+     * cannot see it.
+     */
+    @Test
+    fun `every on-success token has an action in dom-actions`() {
+        val domActions = File(scriptsDir, "dom-actions.js").readText().withoutComments()
+        val map = Regex("""const ON_SUCCESS = \{([\s\S]*?)\n};""").find(domActions)?.groupValues?.get(1)
+            ?: error("dom-actions.js has no ON_SUCCESS map")
+        val handled = Regex("""(?m)^\s*'([a-z-]+)':""").findAll(map).map { it.groupValues[1] }.toSet()
+        assertEquals(OnSuccess.tokens.toSet(), handled, "hx.kt's OnSuccess and dom-actions.js's ON_SUCCESS name different actions")
     }
 
     /** The regression path itself: a template linking a script by hand, beside the bundle. */

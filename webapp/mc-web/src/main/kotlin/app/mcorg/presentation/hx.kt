@@ -96,14 +96,48 @@ fun HTMLTag.hxOutOfBands(locator: String) {
 }
 
 /**
- * Runs [script] after this element's own request answered below 400, with `this` the element.
+ * What an element does once its own htmx request has answered below 400. A closed set, not a
+ * script: htmx compiles `hx-on` strings with the Function constructor, which the CSP refuses
+ * (MCO-790). Each action is a token in `data-on-success`, run by the one listener in
+ * `scripts/dom-actions.js`, and means exactly what the `data-` verb of the same name means there.
+ *
+ * To add one: a line here, and a line in `dom-actions.js`'s `ON_SUCCESS` map under the same token.
+ * `ScriptBundleTest` fails when a token has no entry there. A behaviour that belongs to one
+ * feature usually needs no token: `reset` fires the form's native `reset` event, which the
+ * feature's own script can listen for (the farm modal and the task and comment forms do).
+ */
+sealed interface OnSuccess {
+    val token: String
+
+    /** `form.reset()`. */
+    data object Reset : OnSuccess { override val token = "reset" }
+
+    /** Closes the dialog the element sits in, as `data-close-dialog`. */
+    data object CloseDialog : OnSuccess { override val token = "close-dialog" }
+
+    /** Removes the element's closest ancestor matching [selector], as `data-remove-closest`. */
+    data class RemoveClosest(val selector: String) : OnSuccess { override val token = "remove-closest" }
+
+    companion object {
+        /** Every token, for `ScriptBundleTest`. A new action is added here too. */
+        val tokens: List<String> = listOf(Reset.token, CloseDialog.token, RemoveClosest("").token)
+    }
+}
+
+/**
+ * Runs [actions] after this element's own request answered below 400.
  *
  * htmx events bubble, so a form also hears the requests of the htmx elements inside it (an item
- * search, say); the target check keeps those from resetting or closing it. htmx 4 has no
- * `event.detail.successful`; the status is on `ctx`.
+ * search, say). The listener acts only on the element the request came from, which keeps those
+ * from resetting or closing it.
  */
-fun HTMLTag.hxOnSuccess(script: String) {
-    attributes += "hx-on::after:request" to "if (event.target === this && ctx.response.status < 400) { $script }"
+fun HTMLTag.hxOnSuccess(vararg actions: OnSuccess) {
+    require(actions.isNotEmpty()) { "hxOnSuccess needs at least one action" }
+    attributes["data-on-success"] = actions.joinToString(" ") { it.token }
+    actions.filterIsInstance<OnSuccess.RemoveClosest>().singleOrNull()?.let {
+        // An argument rides in its own attribute: a selector can hold spaces, a token list cannot.
+        attributes["data-on-success-remove-closest"] = it.selector
+    }
 }
 
 fun HTMLTag.hxInclude(value: String) {

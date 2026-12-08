@@ -1,5 +1,6 @@
 package app.mcorg.presentation.templated.dsl
 
+import app.mcorg.presentation.OnSuccess
 import app.mcorg.presentation.hxOnSuccess
 import app.mcorg.presentation.hxOutOfBands
 import kotlinx.html.BODY
@@ -97,7 +98,7 @@ fun undoToast(
             ghostButton(small = true, classes = "alert-dialog__undo") {
                 type = ButtonType.button
                 undo()
-                hxOnSuccess("document.getElementById('$id')?.remove()")
+                hxOnSuccess(OnSuccess.RemoveClosest(".alert-dialog"))
                 +label
             }
         }

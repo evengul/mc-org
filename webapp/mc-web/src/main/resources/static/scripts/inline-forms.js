@@ -6,6 +6,9 @@
 //                                      form (`project-heading--editing`) and back.
 //   data-rating-clear                  IdeaPage.kt: the comment form's "Clear" unticks the rating,
 //                                      and shows only once a rating is picked (`.idea-rating-input`).
+//
+// A reset puts either form back as it first rendered: the task form hides, and the rating's Clear
+// with it. The reset comes from `data-on-success="reset"` after a save (dom-actions.js), or Escape.
 
 const TASK_FORM_VISIBLE = 'add-task-inline--visible';
 const EDITING = 'project-heading--editing';
@@ -61,5 +64,12 @@ document.addEventListener('keydown', function (e) {
   const form = e.target.closest('form');
   if (!form || !form.classList.contains(TASK_FORM_VISIBLE)) return;
   form.reset();
+});
+
+document.addEventListener('reset', function (e) {
+  const form = e.target;
+  if (!(form instanceof HTMLFormElement)) return;
   form.classList.remove(TASK_FORM_VISIBLE);
+  const clear = form.querySelector('[data-rating-clear]');
+  if (clear) clear.classList.add(RATING_CLEAR_HIDDEN);
 });

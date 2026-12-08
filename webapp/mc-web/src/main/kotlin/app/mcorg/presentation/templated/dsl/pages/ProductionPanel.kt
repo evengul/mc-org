@@ -192,7 +192,7 @@ fun FlowContent.productionsPanel(worldId: Int, projectId: Int, view: Productions
                 attributes["hx-trigger"] = "input changed delay:300ms"
                 attributes["hx-target"] = "#production-panel-item-results"
                 attributes["hx-swap"] = "innerHTML"
-                attributes["hx-vals"] = "js:{q: this.value}"
+                name = "q"
             }
             div("item-search-results") {
                 id = "production-panel-item-results"
@@ -209,7 +209,7 @@ private fun FlowContent.productionList(base: String, productions: List<ProjectPr
         return
     }
     // A rate edit names its mode, so it lands in that mode's row and not in a list beside it.
-    val modeVal = mode?.let { ",modeId:\"${it.id}\"" }.orEmpty()
+    val modeVal = mode?.let { ",\"modeId\":\"${it.id}\"" }.orEmpty()
     div("production-list") {
         productions.forEach { production ->
             div("production-row") {
@@ -220,7 +220,8 @@ private fun FlowContent.productionList(base: String, productions: List<ProjectPr
                         min = "0"
                         attributes["aria-label"] = "${production.name} rate per hour" + (mode?.let { " in ${it.name}" } ?: "")
                         attributes["hx-post"] = base
-                        attributes["hx-vals"] = """js:{itemId:"${production.itemId}",ratePerHour:event.target.value$modeVal}"""
+                        name = "ratePerHour"
+                        attributes["hx-vals"] = """{"itemId":"${production.itemId}"$modeVal}"""
                         attributes["hx-target"] = "#resource-panel-content"
                         attributes["hx-swap"] = "innerHTML"
                         attributes["hx-trigger"] = "change"
@@ -329,7 +330,7 @@ fun FlowContent.usesPanel(worldId: Int, projectId: Int, view: ProductionsView) {
                 attributes["hx-trigger"] = "input changed delay:300ms"
                 attributes["hx-target"] = "#production-panel-item-results"
                 attributes["hx-swap"] = "innerHTML"
-                attributes["hx-vals"] = "js:{q: this.value}"
+                name = "q"
             }
             div("item-search-results") {
                 id = "production-panel-item-results"
@@ -346,7 +347,7 @@ private fun FlowContent.useList(base: String, uses: List<ProjectProductionUse>, 
         emptyNote("Nothing it uses is listed")
         return
     }
-    val modeVal = mode?.let { ",modeId:\"${it.id}\"" }.orEmpty()
+    val modeVal = mode?.let { ",\"modeId\":\"${it.id}\"" }.orEmpty()
     div("production-list") {
         uses.forEach { use ->
             div("production-row") {
@@ -358,7 +359,8 @@ private fun FlowContent.useList(base: String, uses: List<ProjectProductionUse>, 
                         min = "0"
                         attributes["aria-label"] = "${use.name} used per hour" + (mode?.let { " in ${it.name}" } ?: "")
                         attributes["hx-post"] = base
-                        attributes["hx-vals"] = """js:{itemId:"${use.itemId}",ratePerHour:event.target.value$modeVal}"""
+                        name = "ratePerHour"
+                        attributes["hx-vals"] = """{"itemId":"${use.itemId}"$modeVal}"""
                         attributes["hx-target"] = "#resource-panel-content"
                         attributes["hx-swap"] = "innerHTML"
                         attributes["hx-trigger"] = "change"

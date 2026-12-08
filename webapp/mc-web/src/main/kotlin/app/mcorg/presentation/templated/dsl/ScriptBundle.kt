@@ -20,6 +20,9 @@ package app.mcorg.presentation.templated.dsl
  * Each file is also wrapped in its own IIFE by [wrap], so top-level `const`s in one file cannot
  * collide with another's — a file exposes behaviour by assigning to `window`, nothing else.
  *
+ * `htmx-no-eval.js` stops htmx evaluating attribute strings (MCO-790), so an `hx-on:` or a `js:`
+ * value fails on every page rather than only under the CSP.
+ *
  * Order is alphabetical and does not matter: nothing here calls into another file at load time.
  * The two SRI-pinned htmx scripts stay separate `<script>` tags in `Layout.kt`; they are not ours.
  */
@@ -35,6 +38,7 @@ object ScriptBundle : AssetBundle(dir = "/static/scripts", extension = "js") {
         "farm-modal",
         "farm-suggestions",
         "form-errors",
+        "htmx-no-eval",
         "import-review",
         "inline-forms",
         "item-search",

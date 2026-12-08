@@ -95,7 +95,7 @@ private fun FlowContent.connectDiscordForm(worldId: Int) {
             hxTarget("#discord-section")
             hxSwap("innerHTML")
             hxPost("${Link.Worlds.world(worldId).settings().to}/discord")
-            hxOnSuccess("this.reset();")
+            hxOnSuccess(OnSuccess.Reset)
             div("connect-discord__inputs") {
                 div("input-group") {
                     label {
