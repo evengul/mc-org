@@ -74,13 +74,16 @@ class SecurityHeadersIT {
     }
 
     @Test
-    fun `the CSP refuses eval`() {
-        // No template writes a string for htmx to evaluate (MCO-790, MCO-549), and htmx-no-eval.js
-        // refuses one that comes back. A behaviour is a data- hook and a listener in the bundle,
-        // never a reason to put the keyword back.
+    fun `script-src allows neither inline script nor eval (MCO-415)`() {
+        // No template carries inline JavaScript (ScriptBundleTest) and none writes a string for
+        // htmx to evaluate (htmx-no-eval.js). A behaviour is a data- hook and a listener in the
+        // bundle, never a reason to put a keyword back. Compared whole, so a new source shows up
+        // too; style-src keeps 'unsafe-inline', so the keyword is checked per directive.
         headersOf(Local) { headers ->
             val csp = headers["Content-Security-Policy"]!!
-            assertFalse("'unsafe-eval'" in csp, "nothing evaluates strings any more; was: $csp")
+            val scriptSrc = csp.split(";").map { it.trim() }.single { it.startsWith("script-src ") }
+            assertEquals("script-src 'self' https://cdn.jsdelivr.net", scriptSrc, "was: $csp")
+            assertFalse("'unsafe-eval'" in csp, "nothing evaluates strings; was: $csp")
         }
     }
 

@@ -15,15 +15,31 @@ import io.ktor.server.request.path
 /**
  * Content Security Policy (MCO-356).
  *
- * **Read the `'unsafe-inline'` before assuming this stops XSS.** No template carries inline
- * JavaScript any more (MCO-789, MCO-549, guarded by `ScriptBundleTest`), but while the keyword is
- * in the policy an injected inline script would still run. What this policy buys today is control
- * of *origins*: an injected `<script src>` cannot pull from an attacker's host, `base-uri` cannot
- * be repointed, forms cannot post off-site, and nothing can be framed. It does **not** contain the
- * two latent injection sinks MCO-356 names.
+ * **This policy contains injected script, not only where it loads from (MCO-415).** `script-src`
+ * carries neither `'unsafe-inline'` nor `'unsafe-eval'`, so markup that reaches a page through an
+ * injection sink (the two MCO-356 names, or a future one) cannot run: no inline `<script>` body, no
+ * `on*` attribute, no `javascript:` URL, no string handed to `eval` or the Function constructor.
+ * On top of that it controls *origins*: an injected `<script src>` cannot pull from an attacker's
+ * host, `base-uri` cannot be repointed, forms cannot post off-site, and nothing can be framed.
  *
- * Dropping `'unsafe-inline'` is MCO-415's step, shipped Report-Only first (below). `'unsafe-eval'`
- * is already gone: htmx is given no string to evaluate (MCO-790, MCO-549).
+ * It holds only while every behaviour lives in the script bundle. `ScriptBundleTest` fails the
+ * build on inline JavaScript in any template (MCO-789, MCO-549), and `htmx-no-eval.js` refuses
+ * any string htmx is asked to evaluate (MCO-790). A behaviour is a `data-` hook and a listener in
+ * the bundle, never a reason to put a keyword back.
+ *
+ * **Cloudflare can inject script into production pages**, and only there: a `fly.dev` preview is
+ * not behind the `seam.gg` zone. Email Address Obfuscation's decoder is a same-origin `<script src>`
+ * under `/cdn-cgi/`, which `'self'` allows. JavaScript Detections (the
+ * `/cdn-cgi/challenge-platform/scripts/jsd/` loader) injects an inline script carrying the
+ * request's ray id, which no hash can allow. The policy blocks it, and every production page logs
+ * one CSP violation for it. That is accepted: on the Free plan it cannot be switched off in the
+ * dashboard, and its bot signal feeds nothing Seam uses. Cloudflare copies a nonce from this header
+ * onto what it injects, so a per-request nonce would let it run if it ever matters; `Cache-Control:
+ * no-transform` on HTML would stop the injection instead. Rocket Loader would rewrite every script
+ * tag. Before turning a zone feature on, check whether it injects script.
+ *
+ * `style-src` keeps `'unsafe-inline'`. Inline styles are a far weaker vector, and the "no inline
+ * `style =`" rule keeps them rare.
  *
  * `cdn.jsdelivr.net` is here for the SRI-pinned htmx script in `Layout.kt`. Everything else
  * is served from this origin, including fonts and icons — icons are inline SVG, not fetched.
@@ -32,8 +48,13 @@ import io.ktor.server.request.path
  * anyone can post to without signing in, so it would need its own `rateLimited` block and storage
  * for what it collects — a new unauthenticated write path to catch violations at a scale where
  * there are almost none. A directive that turns out too tight is found in the browser console
- * instead: MCO-415 ships its tightened policy as `Content-Security-Policy-Report-Only` first and
- * reads the console before enforcing it.
+ * instead.
+ *
+ * That is also why the tightened policy shipped enforced, with no `Content-Security-Policy-Report-Only`
+ * step first: without a report endpoint, report-only shows violations only in the console of
+ * whoever is browsing, which a `preview` deploy with the policy enforced shows just as well, at no
+ * risk. The one thing a preview cannot show, Cloudflare's injections, is checked on the zone
+ * directly, and a revert is one deploy.
  */
 internal fun contentSecurityPolicy(fileStorageEndpoint: String): String = listOf(
     "default-src 'self'",
@@ -41,7 +62,8 @@ internal fun contentSecurityPolicy(fileStorageEndpoint: String): String = listOf
     // Function constructor; there are none left, and `scripts/htmx-no-eval.js` refuses any that come
     // back (MCO-790) under every policy. The way out was removing the strings, not htmx's `hx-csp`
     // extension, which would keep them and add a per-request nonce.
-    "script-src 'self' https://cdn.jsdelivr.net 'unsafe-inline'",
+    // No 'unsafe-inline' (MCO-415): every handler and script body moved into the bundle.
+    "script-src 'self' https://cdn.jsdelivr.net",
     "style-src 'self' 'unsafe-inline'",
     // Uploaded images are read by the browser straight from the bucket, through signed URLs the
     // page renders (MCO-776, MCO-645): the bucket's origin, and only that, is an image source.
