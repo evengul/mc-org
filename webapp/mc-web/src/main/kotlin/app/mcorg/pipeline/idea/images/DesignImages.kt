@@ -15,8 +15,10 @@ import app.mcorg.storage.StoreFileStep
 import app.mcorg.storage.StoredFile
 import app.mcorg.storage.toStoredFile
 import app.mcorg.storage.refusalFor
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withContext
 import org.slf4j.LoggerFactory
+import java.sql.Types
 import java.util.UUID
 
 private val logger = LoggerFactory.getLogger("DesignImages")
@@ -43,6 +45,8 @@ data class DesignImage(
     val pageWidth: Int,
     val pageHeight: Int,
     val card: StoredFile,
+    /** Where the image stays in view when it is cut to fit, 0–100 down it; null keeps the middle (MCO-782). */
+    val focalY: Int? = null,
 ) {
     val pageFileId: UUID get() = page.id
     val cardFileId: UUID get() = card.id
@@ -65,12 +69,12 @@ object GetDesignImagesStep : Step<Int, AppFailure.DatabaseError, List<DesignImag
 
 /** The images of each design in [input], headpiece first; a design with none is absent. */
 object GetDesignsImagesStep : Step<List<Int>, AppFailure.DatabaseError, Map<Int, List<DesignImage>>> {
-    private data class Row(val ideaId: Int, val id: Int, val position: Int, val page: UUID, val width: Int, val height: Int, val card: UUID)
+    private data class Row(val ideaId: Int, val id: Int, val position: Int, val page: UUID, val width: Int, val height: Int, val card: UUID, val focalY: Int?)
 
     private val rows = DatabaseSteps.query<List<Int>, List<Row>>(
         SafeSQL.select(
             """
-            SELECT idea_id, id, position, page_file_id, page_width, page_height, card_file_id
+            SELECT idea_id, id, position, page_file_id, page_width, page_height, card_file_id, focal_y
             FROM idea_image WHERE idea_id = ANY(?) ORDER BY idea_id, position
             """
         ),
@@ -86,6 +90,7 @@ object GetDesignsImagesStep : Step<List<Int>, AppFailure.DatabaseError, Map<Int,
                         width = rs.getInt("page_width"),
                         height = rs.getInt("page_height"),
                         card = rs.getObject("card_file_id", UUID::class.java),
+                        focalY = rs.getInt("focal_y").takeUnless { rs.wasNull() },
                     )
                 )
             }
@@ -117,7 +122,7 @@ object GetDesignsImagesStep : Step<List<Int>, AppFailure.DatabaseError, Map<Int,
             found.mapNotNull { row ->
                 val page = byId[row.page] ?: return@mapNotNull null
                 val card = byId[row.card] ?: return@mapNotNull null
-                row.ideaId to DesignImage(row.id, row.position, page, row.width, row.height, card)
+                row.ideaId to DesignImage(row.id, row.position, page, row.width, row.height, card, row.focalY)
             }.groupBy({ it.first }, { it.second })
         }
     }
@@ -220,6 +225,94 @@ class AddDesignImageStep(
                 statement.setInt(6, image.ideaId)
                 statement.setInt(7, image.cap)
             },
+        )
+    }
+}
+
+/**
+ * Sets where image [Focus.imageId] of design [ideaId] stays in view when it is cut to fit
+ * (MCO-782), or with a null [Focus.focalY] puts it back in the middle.
+ *
+ * The page size needs nothing: the page positions it with the point. The card's square was cut
+ * when the image arrived, so it is cut again here from the stored page size, off the call thread,
+ * and stored as a **new** file: the old card's URL is cached by browsers for an hour, and a new key
+ * is what makes the card change at once. The old card is deleted after the row points at the new
+ * one, and it is the card the update replaced that goes, read under the row's lock, so two quick
+ * taps can neither delete the card in use nor leave one behind.
+ *
+ * A reported image is refused like a missing one: it is shown to nobody, so there is nothing to
+ * place.
+ */
+class SetDesignImageFocusStep(
+    private val ideaId: Int,
+    private val editorId: Int,
+    private val store: () -> FileStore = { FileStorage.store },
+) : Step<SetDesignImageFocusStep.Focus, AppFailure, Unit> {
+    data class Focus(val imageId: Int, val focalY: Int?)
+
+    override suspend fun process(input: Focus): Result<AppFailure, Unit> {
+        val focalY = input.focalY?.coerceIn(0, 100)
+        val image = when (val read = GetDesignImagesStep.process(ideaId)) {
+            is Result.Failure -> return read
+            is Result.Success -> read.value.firstOrNull { it.id == input.imageId && it.offered }
+                ?: return Result.failure(AppFailure.DatabaseError.NotFound)
+        }
+        if (image.focalY == focalY) return Result.success(Unit)
+
+        val pageBytes = try {
+            store().get(image.page.key)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logger.error("Could not read a design image's page size to cut its card again: {}", e.javaClass.name)
+            null
+        } ?: return Result.failure(AppFailure.FileError(javaClass))
+
+        val rendition = withContext(ImageScalingDispatcher) { DesignImageScaler.recutCard(pageBytes, focalY) }
+            ?: return Result.failure(AppFailure.FileError(javaClass))
+
+        // The card keeps the owner the image was uploaded by, whoever moves its point.
+        val card = when (val stored = StoreFileStep(image.card.ownerId ?: editorId, FileKind.IMAGE, DESIGN_IMAGE_FIELD, store).process(rendition.bytes)) {
+            is Result.Failure -> return stored
+            is Result.Success -> stored.value
+        }
+
+        val replaced = when (val updated = update.process(NewFocus(ideaId, image.id, focalY, card.id))) {
+            is Result.Failure -> {
+                deleteFilesQuietly(listOf(card.id), store)
+                return updated
+            }
+            is Result.Success -> updated.value ?: run {
+                // Removed between the read and the update.
+                deleteFilesQuietly(listOf(card.id), store)
+                return Result.failure(AppFailure.DatabaseError.NotFound)
+            }
+        }
+        return deleteFiles(listOf(replaced), store)
+    }
+
+    private data class NewFocus(val ideaId: Int, val imageId: Int, val focalY: Int?, val card: UUID)
+
+    private companion object {
+        // UPDATE ... RETURNING gives the new values; the card it replaced comes from the locked
+        // read of the same row in FROM.
+        val update = DatabaseSteps.query<NewFocus, UUID?>(
+            SafeSQL.update(
+                """
+                UPDATE idea_image AS image
+                SET focal_y = ?, card_file_id = ?
+                FROM (SELECT id, card_file_id FROM idea_image WHERE id = ? AND idea_id = ? FOR UPDATE) AS before
+                WHERE image.id = before.id
+                RETURNING before.card_file_id
+                """
+            ),
+            parameterSetter = { statement, focus ->
+                if (focus.focalY == null) statement.setNull(1, Types.SMALLINT) else statement.setInt(1, focus.focalY)
+                statement.setObject(2, focus.card)
+                statement.setInt(3, focus.imageId)
+                statement.setInt(4, focus.ideaId)
+            },
+            resultMapper = { rs -> if (rs.next()) rs.getObject(1, UUID::class.java) else null },
         )
     }
 }

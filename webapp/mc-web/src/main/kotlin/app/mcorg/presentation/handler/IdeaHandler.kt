@@ -2,6 +2,7 @@ package app.mcorg.presentation.handler
 
 import app.mcorg.pipeline.idea.form.handleGetMaterialsSummary
 import app.mcorg.pipeline.idea.images.handleAddDesignImage
+import app.mcorg.pipeline.idea.images.handleFocusDesignImage
 import app.mcorg.pipeline.idea.images.handlePlaceDesignImage
 import app.mcorg.pipeline.idea.images.handleRemoveDesignImage
 import app.mcorg.presentation.plugins.limitFileUploads
@@ -143,6 +144,9 @@ class IdeaHandler {
                             }
                             post("/place") {
                                 call.handlePlaceDesignImage()
+                            }
+                            post("/focus") {
+                                call.handleFocusDesignImage()
                             }
                         }
                     }

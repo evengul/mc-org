@@ -12,6 +12,7 @@ import app.mcorg.presentation.templated.dsl.buttonClasses
 import app.mcorg.presentation.templated.dsl.fieldError
 import app.mcorg.presentation.templated.dsl.ghostButton
 import app.mcorg.presentation.templated.dsl.secondaryButton
+import app.mcorg.presentation.templated.idea.focusStyle
 import kotlinx.html.ButtonType
 import kotlinx.html.FlowContent
 import kotlinx.html.InputType
@@ -24,6 +25,7 @@ import kotlinx.html.label
 import kotlinx.html.li
 import kotlinx.html.p
 import kotlinx.html.span
+import kotlinx.html.tabIndex
 import kotlinx.html.stream.createHTML
 import kotlinx.html.ul
 
@@ -91,19 +93,20 @@ private fun FlowContent.headpieceField(ideaId: Int, headpiece: DesignImage?) {
             if (url == null) {
                 hiddenNote()
             } else {
-                img(classes = "design-images__headpiece") {
-                    src = url
-                    alt = "The design's image"
-                    attributes["width"] = headpiece.pageWidth.toString()
-                    attributes["height"] = headpiece.pageHeight.toString()
-                }
+                focusSetter(ideaId, headpiece, url)
             }
             div("design-images__actions") {
                 uploadButton(ideaId, "Replace", replacing = headpiece.id)
+                if (url != null && headpiece.focalY != null) imageAction(ideaId, headpiece.id, "focus", "Back to the middle")
                 imageAction(ideaId, headpiece.id, "remove", "Remove")
             }
         }
-        p("form-help-text") { +"Shown on the card and at the top of the design's page." }
+        p("form-help-text") {
+            +"Shown on the card and at the top of the design's page."
+            if (headpiece?.pageUrl() != null) {
+                +" Both cut it to fit: tap or drag on the image to choose the part they keep in view."
+            }
+        }
         fieldError(DESIGN_IMAGE_FIELD)
     }
 }
@@ -143,6 +146,45 @@ private fun FlowContent.galleryField(ideaId: Int, gallery: List<DesignImage>, at
             +"A nether side, the inside, a redstone layer. Up to $MAX_DESIGN_IMAGES images in all."
         }
     }
+}
+
+/**
+ * The headpiece shown whole, with a line across it where it stays in view (MCO-782). A tap or a
+ * drag moves the line and sends it, and the arrow keys move it in steps: `design-image-focus.js`.
+ * Whole rather than in the page's band, because a part the band has cut away could not be tapped.
+ *
+ * A vertical slider to assistive technology, since a point down the image is all it sets.
+ */
+private fun FlowContent.focusSetter(ideaId: Int, headpiece: DesignImage, url: String) {
+    val value = headpiece.focalY ?: 50
+    div("design-images__focus") {
+        tabIndex = "0"
+        attributes["role"] = "slider"
+        attributes["aria-label"] = "Part of the image kept in view"
+        attributes["aria-orientation"] = "vertical"
+        attributes["aria-valuemin"] = "0"
+        attributes["aria-valuemax"] = "100"
+        attributes["aria-valuenow"] = value.toString()
+        attributes["aria-valuetext"] = focusText(headpiece.focalY)
+        attributes["data-focus-url"] = "/designs/$ideaId/images/${headpiece.id}/focus"
+        headpiece.focalY?.let { attributes["style"] = focusStyle(it) }
+        img(classes = "design-images__headpiece") {
+            src = url
+            alt = "The design's image"
+            attributes["width"] = headpiece.pageWidth.toString()
+            attributes["height"] = headpiece.pageHeight.toString()
+            attributes["draggable"] = "false"
+        }
+        span("design-images__focus-line") { attributes["aria-hidden"] = "true" }
+    }
+}
+
+/** What the slider says it is set to; design-image-focus.js says the same as it moves. */
+private fun focusText(focalY: Int?): String = when (focalY) {
+    null -> "The middle"
+    0 -> "The top"
+    100 -> "The bottom"
+    else -> "$focalY% down"
 }
 
 /**

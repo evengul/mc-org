@@ -15,6 +15,7 @@ import io.ktor.server.application.ApplicationCall
 import io.ktor.server.request.receiveMultipart
 import io.ktor.utils.io.readRemaining
 import kotlinx.io.readByteArray
+import kotlin.math.roundToInt
 
 /*
  * The image routes under /designs/{ideaId}/images (MCO-645). IdeaEditorPlugin on the route is the
@@ -65,6 +66,24 @@ suspend fun ApplicationCall.handlePlaceDesignImage() {
     handlePipeline(onSuccess = { images -> respondImages(ideaId, images) }) {
         if (imageId == null || index == null) notFound().bind()
         PlaceDesignImageStep.run(PlaceDesignImageStep.Placement(ideaId, imageId, index))
+        GetDesignImagesStep.run(ideaId)
+    }
+}
+
+/**
+ * `?y=NN` sets where the image stays in view, 0 the top and 100 the bottom (MCO-782); no `y` puts it
+ * back in the middle. A value outside 0..100 is held to it: it comes from a tap, not from typing.
+ */
+suspend fun ApplicationCall.handleFocusDesignImage() {
+    val ideaId = getIdeaId()
+    val editorId = getUser().id
+    val imageId = parameters["imageId"]?.toIntOrNull()
+    val rawY = request.queryParameters["y"]
+    val focalY = rawY?.toDoubleOrNull()?.takeIf { it.isFinite() }?.roundToInt()
+
+    handlePipeline(onSuccess = { images -> respondImages(ideaId, images) }) {
+        if (imageId == null || (rawY != null && focalY == null)) notFound().bind()
+        SetDesignImageFocusStep(ideaId, editorId).run(SetDesignImageFocusStep.Focus(imageId, focalY))
         GetDesignImagesStep.run(ideaId)
     }
 }

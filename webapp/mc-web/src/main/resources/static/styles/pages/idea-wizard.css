@@ -288,13 +288,44 @@
     gap: var(--space-4);
 }
 
+/* The headpiece shown whole, so any part of it can be tapped, with the line where the card and
+   the phone's band keep it in view (MCO-782). The frame is the image's own box: the line's
+   percentage is a percentage of the image. */
+.design-images__focus {
+    position: relative;
+    align-self: flex-start;
+    max-width: 100%;
+    margin-bottom: var(--space-2);
+    border-radius: var(--radius);
+    cursor: crosshair;
+    touch-action: none;
+    user-select: none;
+}
+
+.design-images__focus:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
 .design-images__headpiece {
     display: block;
-    width: 100%;
-    height: 180px;
-    object-fit: cover;
+    width: auto;
+    height: auto;
+    max-width: 100%;
+    max-height: 420px;
     border-radius: var(--radius);
     background: var(--bg-raised);
+}
+
+.design-images__focus-line {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: var(--focus-y, 50%);
+    border-top: 2px solid var(--accent);
+    box-shadow: 0 0 0 1px var(--bg-raised);
+    transform: translateY(-1px);
+    pointer-events: none;
 }
 
 .design-images__actions {

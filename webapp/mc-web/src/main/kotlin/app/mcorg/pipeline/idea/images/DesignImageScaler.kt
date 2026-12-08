@@ -77,14 +77,35 @@ object DesignImageScaler {
 
         val pageSize = fit(source.width, source.height, PAGE_EDGE)
         val page = resize(source, pageSize.first, pageSize.second, alpha)
-
-        // Cover a square: scale the short side to the edge, then cut the middle out.
-        val shortSide = min(source.width, source.height)
-        val cropped = source.getSubimage((source.width - shortSide) / 2, (source.height - shortSide) / 2, shortSide, shortSide)
-        val cardEdge = min(CARD_EDGE, shortSide)
-        val card = resize(cropped, cardEdge, cardEdge, alpha)
+        val card = card(source, focalY = null, alpha)
 
         return Outcome.Scaled(ScaledImage(page = encode(page, alpha), card = encode(card, alpha)))
+    }
+
+    /**
+     * The card cut again from the stored page size [pageBytes], keeping [focalY] in view (MCO-782).
+     * The page size is the largest copy Seam keeps, and at [PAGE_EDGE] its short side is far above
+     * [CARD_EDGE]. Null when the bytes cannot be read.
+     */
+    fun recutCard(pageBytes: ByteArray, focalY: Int?): Rendition? {
+        val source = (decode(pageBytes) as? Decoded.Image)?.image ?: return null
+        val alpha = source.colorModel.hasAlpha()
+        return encode(card(source, focalY, alpha), alpha)
+    }
+
+    /**
+     * Covers a square: the short side scaled to [CARD_EDGE], the long side cut. Across, the middle
+     * is kept. Down, [focalY] places the cut the way CSS `object-position: 50% <focalY>%` places
+     * the page's band (the image's focalY% line on the square's focalY% line), so the card and the
+     * page keep the same part in view. Null keeps the middle, as before the point existed.
+     */
+    private fun card(source: BufferedImage, focalY: Int?, alpha: Boolean): BufferedImage {
+        val shortSide = min(source.width, source.height)
+        val spare = source.height - shortSide
+        val top = if (focalY == null) spare / 2 else (spare * focalY.coerceIn(0, 100) / 100.0).roundToInt()
+        val cropped = source.getSubimage((source.width - shortSide) / 2, top, shortSide, shortSide)
+        val cardEdge = min(CARD_EDGE, shortSide)
+        return resize(cropped, cardEdge, cardEdge, alpha)
     }
 
     private sealed interface Decoded {
