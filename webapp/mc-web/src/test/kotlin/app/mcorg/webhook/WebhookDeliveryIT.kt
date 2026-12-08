@@ -177,6 +177,61 @@ class WebhookDeliveryIT : WithUser() {
         assertTrue(lines.isEmpty(), "expected no log lines: $lines")
     }
 
+    // --- MCO-797: deactivation fails the queue, so reviving replays nothing ---------------------
+
+    @Test
+    fun `the deactivating failure fails the subscription's queue, and reviving it delivers nothing old`(wm: WireMockRuntimeInfo) {
+        val worldId = createWorld("wh-retire")
+        val subId = insertSubscription(worldId, wm.httpBaseUrl + "/hook", "x", """["*"]""")
+        val otherId = insertSubscription(worldId, wm.httpBaseUrl + "/other", "x", """["*"]""")
+        val dueNow = insertDelivery(subId)
+        val backingOff = insertDelivery(subId).also { setNextAttemptAt(it, Instant.now().plusSeconds(300)) }
+        val staleClaim = insertDelivery(subId).also { markInFlight(it); ageClaim(it, 10) }
+        val liveClaim = insertDelivery(subId).also { markInFlight(it) }
+        val delivered = insertDelivery(subId).also { setStatus(it, "DELIVERED") }
+        val otherQueued = List(2) { insertDelivery(otherId) }
+        wm.wireMock.register(WireMock.post("/hook").willReturn(WireMock.aResponse().withStatus(202)))
+        wm.wireMock.register(WireMock.post("/other").willReturn(WireMock.aResponse().withStatus(202)))
+
+        repeat(DEACTIVATE_THRESHOLD - 1) { runBlocking { WebhookStore.recordSubscriptionFailure(subId, DEACTIVATE_THRESHOLD) } }
+
+        assertEquals(DEACTIVATE_THRESHOLD - 1 to true, subscriptionHealth(subId))
+        assertEquals("PENDING" to null, rowState(dueNow), "a failure below the threshold must leave the queue alone")
+
+        runBlocking { WebhookStore.recordSubscriptionFailure(subId, DEACTIVATE_THRESHOLD) }
+
+        assertEquals(DEACTIVATE_THRESHOLD to false, subscriptionHealth(subId))
+        for (id in listOf(dueNow, backingOff, staleClaim)) {
+            assertEquals("FAILED" to WebhookStore.DEACTIVATED_ERROR, rowState(id), "row $id")
+        }
+        assertEquals("IN_FLIGHT" to null, rowState(liveClaim), "a live claim belongs to its poller")
+        assertEquals("DELIVERED" to null, rowState(delivered))
+        otherQueued.forEach { assertEquals("PENDING" to null, rowState(it), "another subscription's row $it") }
+
+        // Revive it the way documentation/webhook-contract.md says to, then poll.
+        setConsecutiveFailures(subId, 0)
+        activateSubscription(subId)
+        runBlocking { poller.pollOnce(System.currentTimeMillis()) }
+
+        assertEquals(0, wm.wireMock.find(WireMock.postRequestedFor(WireMock.urlEqualTo("/hook"))).size, "an old event was replayed")
+        assertEquals(1, wm.wireMock.find(WireMock.postRequestedFor(WireMock.urlEqualTo("/other"))).size)
+        listOf(dueNow, backingOff, staleClaim).forEach { assertEquals("FAILED", rowState(it).first) }
+    }
+
+    @Test
+    fun `a subscription switched off by hand keeps its queue`() {
+        // Only the failure that switches it off retires the queue; an operator's own UPDATE does not.
+        val worldId = createWorld("wh-retire-manual")
+        val subId = insertSubscription(worldId, "http://127.0.0.1:9/hook", "x", """["*"]""")
+        val queued = insertDelivery(subId)
+        setConsecutiveFailures(subId, DEACTIVATE_THRESHOLD - 1)
+        deactivateSubscription(subId)
+
+        runBlocking { WebhookStore.recordSubscriptionFailure(subId, DEACTIVATE_THRESHOLD) }
+
+        assertEquals("PENDING" to null, rowState(queued))
+    }
+
     // --- MCO-357: claiming ---------------------------------------------------------------------
 
     @Test
@@ -539,6 +594,50 @@ class WebhookDeliveryIT : WithUser() {
             conn.prepareStatement("UPDATE webhook_subscriptions SET consecutive_failures = ? WHERE id = ?").use { st ->
                 st.setInt(1, failures)
                 st.setInt(2, subId)
+                st.executeUpdate()
+            }
+        }
+    }
+
+    /** (status, last_error) of outbox row [deliveryId]. */
+    private fun rowState(deliveryId: Long): Pair<String, String?> =
+        Database.getConnection().use { conn ->
+            conn.prepareStatement("SELECT status, last_error FROM webhook_deliveries WHERE id = ?").use { st ->
+                st.setLong(1, deliveryId)
+                st.executeQuery().use { rs ->
+                    assertTrue(rs.next(), "expected delivery row $deliveryId")
+                    rs.getString("status") to rs.getString("last_error")
+                }
+            }
+        }
+
+    private fun markInFlight(deliveryId: Long) {
+        Database.getConnection().use { conn ->
+            conn.prepareStatement(
+                "UPDATE webhook_deliveries SET status = 'IN_FLIGHT', claimed_at = CURRENT_TIMESTAMP WHERE id = ?"
+            ).use { st ->
+                st.setLong(1, deliveryId)
+                st.executeUpdate()
+            }
+        }
+    }
+
+    private fun setStatus(deliveryId: Long, status: String) {
+        Database.getConnection().use { conn ->
+            conn.prepareStatement(
+                "UPDATE webhook_deliveries SET status = ?, delivered_at = CURRENT_TIMESTAMP WHERE id = ?"
+            ).use { st ->
+                st.setString(1, status)
+                st.setLong(2, deliveryId)
+                st.executeUpdate()
+            }
+        }
+    }
+
+    private fun activateSubscription(subId: Int) {
+        Database.getConnection().use { conn ->
+            conn.prepareStatement("UPDATE webhook_subscriptions SET active = true WHERE id = ?").use { st ->
+                st.setInt(1, subId)
                 st.executeUpdate()
             }
         }

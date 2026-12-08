@@ -212,6 +212,8 @@ class WebhookDeliveryPoller(
             WebhookStore.recordSubscriptionSuccess(subscriptionId)
         } else {
             logger.warn("Webhook delivery to subscription {} failed: {}", subscriptionId, error)
+            // In this order: a deactivation fails the subscription's PENDING rows, and this batch
+            // is only PENDING again once failOrReschedule has released it.
             WebhookStore.failOrReschedule(ids, MAX_ATTEMPTS, error)
             WebhookStore.recordSubscriptionFailure(subscriptionId, DEACTIVATE_THRESHOLD)
         }
