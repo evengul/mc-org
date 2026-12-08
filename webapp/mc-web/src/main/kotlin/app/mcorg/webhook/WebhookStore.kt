@@ -311,23 +311,43 @@ object WebhookStore {
     /**
      * Record a failed delivery against a subscription's health, auto-deactivating it once it has
      * [deactivateThreshold] consecutive failures.
+     *
+     * The moment a subscription switches off is logged once, as a line an Axiom monitor matches
+     * (documentation/webhook-contract.md, "Operating the outbox"). RETURNING sees only the new
+     * row, so the old `active` is read in the same statement: a subscription switched off by hand in
+     * SQL while its delivery was failing is not reported as auto-deactivated. The count keeps
+     * one row in the result when the subscription was deleted meanwhile, which is not an error.
      */
     suspend fun recordSubscriptionFailure(subscriptionId: Int, deactivateThreshold: Int) {
-        DatabaseSteps.update<Unit>(
-            sql = SafeSQL.update(
+        val deactivated = DatabaseSteps.update<Unit>(
+            sql = SafeSQL.with(
                 """
-                UPDATE webhook_subscriptions
-                SET consecutive_failures = consecutive_failures + 1,
-                    active = CASE WHEN consecutive_failures + 1 >= ? THEN false ELSE active END,
-                    updated_at = CURRENT_TIMESTAMP
-                WHERE id = ?
+                WITH old AS (
+                    SELECT id, active FROM webhook_subscriptions WHERE id = ? FOR UPDATE
+                ), updated AS (
+                    UPDATE webhook_subscriptions s
+                    SET consecutive_failures = s.consecutive_failures + 1,
+                        active = CASE WHEN s.consecutive_failures + 1 >= ? THEN false ELSE s.active END,
+                        updated_at = CURRENT_TIMESTAMP
+                    FROM old
+                    WHERE s.id = old.id
+                    RETURNING old.active AS was_active, s.active AS is_active
+                )
+                SELECT (COUNT(*) FILTER (WHERE was_active AND NOT is_active))::int FROM updated
                 """.trimIndent()
             ),
             parameterSetter = { statement, _ ->
-                statement.setInt(1, deactivateThreshold)
-                statement.setInt(2, subscriptionId)
+                statement.setInt(1, subscriptionId)
+                statement.setInt(2, deactivateThreshold)
             },
-        ).process(Unit).logIfFailed("recordSubscriptionFailure(sub=$subscriptionId)")
+        ).process(Unit).logged("recordSubscriptionFailure(sub=$subscriptionId)")
+        if (deactivated is Result.Success && deactivated.value > 0) {
+            logger.info(
+                "Webhook subscription {} auto-deactivated after {} consecutive failures",
+                subscriptionId,
+                deactivateThreshold,
+            )
+        }
     }
 
     /**
