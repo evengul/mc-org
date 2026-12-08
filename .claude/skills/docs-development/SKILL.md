@@ -345,6 +345,19 @@ import app.mcorg.domain.model.user.TokenProfile
 | `respondNotFound(msg)` | 404 | Resource not found |
 | `clientRedirect(path)` | 200 | HTMX redirect (HX-Redirect) |
 
+## A GET with side effects checks `Sec-Purpose`
+
+Browsers fetch pages the person has not opened: Speculation Rules, `<link rel=prefetch>`, and
+their own predictors send `Sec-Purpose: prefetch` (or `prefetch;prerender`). A GET that writes
+anything (a cookie, a row, an event, an outbound call) skips the write when `call.isPrefetch()`
+(`presentation/security/SessionRefresh.kt`) is true, and serves the page as a read.
+
+A skipped write may never happen: when the person does open a prefetched or prerendered page, the
+browser can show it without a second request. So skip only a write whose loss is harmless
+(`UpdateActiveWorldPlugin`'s world switch, the session refresh in `AuthPlugin`: the next real
+request does them). A write that must happen belongs in a POST. Test both cases: one request
+with the header, one without.
+
 ## HTMX Swap Strategies
 
 Owned by **docs-htmx** — load it for the swap-strategy table, hx* helper signatures,

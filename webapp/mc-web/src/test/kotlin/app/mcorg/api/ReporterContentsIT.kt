@@ -526,7 +526,7 @@ class ReporterContentsIT : WithUser() {
         val token = mintReporterToken(worldId, minter.id)
 
         addRole(minter.id, "banned")
-        CacheManager.bannedUsers.invalidate(minter.id)
+        CacheManager.globalRoles.invalidate(minter.id)
         val response = push(token, container(a, iron to 12L))
 
         val body = response.bodyAsText()
@@ -548,7 +548,7 @@ class ReporterContentsIT : WithUser() {
 
         // MCO-556: the token speaks for the world, and a demoted admin is still a trusted member.
         setWorldRole(worldId, minter.id, Role.MEMBER)
-        CacheManager.bannedUsers.invalidate(minter.id)
+        CacheManager.globalRoles.invalidate(minter.id)
         val response = push(token, container(a, iron to 12L))
 
         assertEquals(HttpStatusCode.OK, response.status, response.bodyAsText())

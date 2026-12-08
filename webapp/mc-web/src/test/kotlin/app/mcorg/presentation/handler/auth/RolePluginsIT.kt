@@ -37,7 +37,7 @@ class RolePluginsIT : WithUser() {
         val user = createExtraUser("banned")
         // Exercise the DB-lookup branch deterministically across test ordering.
         // Cache-hit branch has unit coverage in CacheManagerTest.
-        CacheManager.bannedUsers.invalidate(user.id)
+        CacheManager.globalRoles.invalidate(user.id)
 
         val response = client.get("/worlds") {
             addAuthCookie(this, user)
@@ -56,7 +56,7 @@ class RolePluginsIT : WithUser() {
         val client = setup()
 
         val user = createExtraUser("banned")
-        CacheManager.bannedUsers.invalidate(user.id)
+        CacheManager.globalRoles.invalidate(user.id)
 
         val response = client.get("/worlds") {
             addAuthCookie(this, user)

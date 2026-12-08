@@ -65,6 +65,11 @@ class PrivacyPageTest {
     }
 
     @Test
+    fun `The privacy page says how long the sign-in cookie lasts`() {
+        assertContains(privacyPage(), "It expires after 7 days without a visit, and at the latest 30 days after you signed in.")
+    }
+
+    @Test
     fun `The privacy page says how to report a file and what a report keeps`() {
         val body = privacyPage()
         assertContains(body, "id=\"uploads\"")

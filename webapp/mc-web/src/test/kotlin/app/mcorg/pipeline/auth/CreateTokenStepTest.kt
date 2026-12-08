@@ -1,6 +1,11 @@
 package app.mcorg.pipeline.auth
 
+import app.mcorg.pipeline.auth.commonsteps.AUTH_TIME_CLAIM
 import app.mcorg.pipeline.auth.commonsteps.CreateTokenStep
+import app.mcorg.presentation.security.SessionPolicy
+import java.time.Duration
+import java.time.Instant
+import java.time.temporal.ChronoUnit
 import app.mcorg.test.fixtures.TestDataFactory
 import app.mcorg.pipeline.TestUtils
 import app.mcorg.presentation.consts.ISSUER
@@ -125,21 +130,30 @@ class CreateTokenStepTest {
     }
 
     @Test
-    fun `should set expiration time correctly`() {
-        // Arrange
+    fun `a fresh sign-in expires after the idle timeout and records when it happened`() {
         val tokenProfile = TestDataFactory.createTestTokenProfile()
-        val beforeCreation = System.currentTimeMillis()
+        val before = Instant.now().truncatedTo(ChronoUnit.SECONDS)
 
-        // Act
-        val result = TestUtils.executeAndAssertSuccess(CreateTokenStep, tokenProfile)
+        val decoded = JWT.decode(TestUtils.executeAndAssertSuccess(CreateTokenStep, tokenProfile))
+        val after = Instant.now()
 
-        // Assert
-        val decodedJWT = JWT.decode(result)
-        val expirationTime = decodedJWT.expiresAt.time
-        val expectedMinExpiration = beforeCreation + (8 * 60 * 60 * 1000) - 1000 // 8 hours minus 1 second buffer
-        val expectedMaxExpiration = System.currentTimeMillis() + (8 * 60 * 60 * 1000) + 1000 // 8 hours plus 1 second buffer
+        val issuedAt = decoded.issuedAtAsInstant
+        assertTrue(!issuedAt.isBefore(before) && !issuedAt.isAfter(after), "iat is now")
+        assertEquals(issuedAt, decoded.getClaim(AUTH_TIME_CLAIM).asDate().toInstant(), "a sign-in's auth_time is its iat")
+        assertEquals(issuedAt.plus(SessionPolicy.IDLE_TIMEOUT), decoded.expiresAtAsInstant)
+    }
 
-        assertTrue(expirationTime >= expectedMinExpiration, "Token should expire in approximately 8 hours")
-        assertTrue(expirationTime <= expectedMaxExpiration, "Token should expire in approximately 8 hours")
+    @Test
+    fun `a re-mint keeps auth_time and never expires past the absolute cap`() {
+        val now = Instant.parse("2026-12-08T12:00:00Z")
+        val authTime = now.minus(Duration.ofDays(29))
+
+        val minted = CreateTokenStep.mint(TestDataFactory.createTestTokenProfile(), authTime, now).getOrNull()!!
+        val decoded = JWT.decode(minted.token)
+
+        assertEquals(authTime, decoded.getClaim(AUTH_TIME_CLAIM).asDate().toInstant())
+        assertEquals(now, decoded.issuedAtAsInstant)
+        assertEquals(authTime.plus(SessionPolicy.ABSOLUTE_CAP), decoded.expiresAtAsInstant, "one day left, not seven")
+        assertEquals(decoded.expiresAtAsInstant, minted.expiresAt, "the cookie expires with the token")
     }
 }

@@ -26,7 +26,7 @@ suspend fun ApplicationCall.handleDeleteAccount() {
         }
     ) {
         val deletedWorlds = DeleteAccountStep.run(user.id)
-        CacheManager.onBanStatusChanged(user.id)
+        CacheManager.onGlobalRolesChanged(user.id)
         // After the commit, as DeleteWorldPipeline does: a cached "this world exists" or "is a
         // member" would otherwise outlive the world by up to the cache's TTL.
         deletedWorlds.forEach { CacheManager.onWorldDeleted(it) }

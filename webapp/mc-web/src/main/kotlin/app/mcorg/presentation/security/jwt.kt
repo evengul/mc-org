@@ -3,8 +3,6 @@ package app.mcorg.presentation.security
 import app.mcorg.config.AppConfig
 import com.auth0.jwt.algorithms.Algorithm
 
-const val EIGHT_HOURS = 8 * 60 * 60 * 1000
-
 class JwtHelper {
     companion object {
         const val AUDIENCE = "seam-webapp"

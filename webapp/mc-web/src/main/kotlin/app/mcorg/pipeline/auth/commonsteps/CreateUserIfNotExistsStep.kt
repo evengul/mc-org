@@ -1,5 +1,6 @@
 package app.mcorg.pipeline.auth.commonsteps
 
+import app.mcorg.config.CacheManager
 import app.mcorg.domain.model.user.MinecraftProfile
 import app.mcorg.domain.model.user.TokenProfile
 import app.mcorg.pipeline.Result
@@ -16,7 +17,15 @@ data object CreateUserIfNotExistsStep : Step<MinecraftProfile, AppFailure.Databa
 
     val logger: Logger = LoggerFactory.getLogger(CreateUserIfNotExistsStep::class.java)
 
-    override suspend fun process(input: MinecraftProfile): Result<AppFailure.DatabaseError, TokenProfile> {
+    /**
+     * Every sign-in resolves its player here, so this is where a sign-in drops the player's cached
+     * global roles (MCO-638): "sign out and back in" picks up a role granted by hand right away,
+     * instead of after [CacheManager.globalRoles]' TTL.
+     */
+    override suspend fun process(input: MinecraftProfile): Result<AppFailure.DatabaseError, TokenProfile> =
+        resolve(input).also { if (it is Result.Success) CacheManager.onGlobalRolesChanged(it.value.id) }
+
+    private suspend fun resolve(input: MinecraftProfile): Result<AppFailure.DatabaseError, TokenProfile> {
         logger.info("Processing user creation for UUID: ${input.uuid}, username: ${input.username}")
 
         // First, check if a user with this UUID already exists

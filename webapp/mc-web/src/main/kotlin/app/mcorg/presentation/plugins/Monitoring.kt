@@ -67,12 +67,14 @@ private val SELECTOR_SEGMENT = Regex("/\\([^)]*\\)")
 
 /**
  * True for a speculative fetch: `Sec-Purpose: prefetch` (or `prefetch;prerender`), and the
- * legacy `Purpose: prefetch`. Only the verdict is logged, never the header's text (logging.md
+ * legacy `Purpose: prefetch`, in any of the header's values. The access log's `prefetch=1` and the
+ * GETs that skip their side effects on a prefetch (`ApplicationCall.isPrefetch`) read this one
+ * function, so the two cannot disagree. Only the verdict is logged, never the header's text (logging.md
  * rule 9: caller input does not land in a log field).
  */
 internal fun isPrefetch(request: ApplicationRequest): Boolean =
     listOf("Sec-Purpose", "Purpose").any { name ->
-        request.headers[name]?.contains("prefetch", ignoreCase = true) == true
+        request.headers.getAll(name)?.any { it.contains("prefetch", ignoreCase = true) } == true
     }
 
 /**

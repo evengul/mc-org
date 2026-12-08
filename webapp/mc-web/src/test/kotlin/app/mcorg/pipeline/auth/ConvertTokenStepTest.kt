@@ -16,6 +16,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.time.Instant
 import java.util.*
+import kotlinx.coroutines.runBlocking
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
@@ -481,5 +482,40 @@ class ConvertTokenStepTest {
         val tokenProfile = TestUtils.executeAndAssertSuccess(convertTokenStep, tokenWithUserRoles)
         assertTrue(!tokenProfile.isSuperAdmin, "User should not be identified as super admin")
         assertTrue(!tokenProfile.isModerator, "User should not be identified as moderator")
+    }
+
+    @Test
+    fun `a verified session carries its issue time and sign-in time`(): Unit = runBlocking {
+        val now = Instant.now().truncatedTo(java.time.temporal.ChronoUnit.SECONDS)
+        val authTime = now.minus(java.time.Duration.ofDays(3))
+        val profile = app.mcorg.test.fixtures.TestDataFactory.createTestTokenProfile()
+        val token = app.mcorg.pipeline.auth.commonsteps.CreateTokenStep.mint(profile, authTime, now).getOrNull()!!.token
+
+        val session = app.mcorg.pipeline.auth.commonsteps.VerifySessionStep(ISSUER).process(token).getOrNull()!!
+
+        assertEquals(now, session.issuedAt)
+        assertEquals(authTime, session.authTime)
+        assertEquals(profile.id, session.profile.id)
+    }
+
+    @Test
+    fun `a token from before auth_time existed dates its sign-in from its own expiry`(): Unit = runBlocking {
+        val expiresAt = Instant.now().plusSeconds(3600).truncatedTo(java.time.temporal.ChronoUnit.SECONDS)
+        // What CreateTokenStep minted before MCO-638: no iat, no auth_time, exp 8 hours out.
+        val legacy = JWT.create()
+            .withIssuer(ISSUER)
+            .withAudience(JwtHelper.AUDIENCE)
+            .withClaim("sub", TEST_USER_ID)
+            .withClaim("minecraft_username", TEST_USERNAME)
+            .withClaim("minecraft_uuid", TEST_UUID)
+            .withClaim("display_name", TEST_DISPLAY_NAME)
+            .withClaim("roles", TEST_ROLES)
+            .withExpiresAt(Date.from(expiresAt))
+            .sign(JwtHelper.algorithm())
+
+        val session = app.mcorg.pipeline.auth.commonsteps.VerifySessionStep(ISSUER).process(legacy).getOrNull()!!
+
+        assertEquals(null, session.issuedAt, "so the daily refresh leaves it alone")
+        assertEquals(expiresAt.minus(java.time.Duration.ofHours(8)), session.authTime)
     }
 }

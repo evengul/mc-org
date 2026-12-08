@@ -1,5 +1,6 @@
 package app.mcorg.presentation.templated.legal
 
+import app.mcorg.presentation.security.SessionPolicy
 import app.mcorg.domain.model.user.TokenProfile
 import app.mcorg.presentation.consts.AUTH_COOKIE
 import app.mcorg.presentation.security.OAUTH_STATE_COOKIE
@@ -191,13 +192,14 @@ private fun FlowContent.whereItLives() = legalSection("Who else handles it") {
     p { +"Seam does not sell or share data with anyone else." }
 }
 
-// AuthConsts.kt, AddCookieStep.kt, OAuthState.kt.
+// AuthConsts.kt, AddCookieStep.kt, SessionPolicy.kt, OAuthState.kt.
 private fun FlowContent.cookies() = legalSection("Cookies") {
     p { +"Two, both needed to sign in. Neither is used for tracking." }
     ul {
         li {
             code { +AUTH_COOKIE }
-            +" keeps you signed in. It expires after 8 hours."
+            +" keeps you signed in. It expires after ${SessionPolicy.IDLE_TIMEOUT.toDays()} days without a visit, "
+            +"and at the latest ${SessionPolicy.ABSOLUTE_CAP.toDays()} days after you signed in."
         }
         li {
             code { +OAUTH_STATE_COOKIE }

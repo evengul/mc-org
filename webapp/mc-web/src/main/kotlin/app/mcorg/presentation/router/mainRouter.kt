@@ -57,7 +57,7 @@ fun Application.configureAppRouter() {
         }
         // Public, signed in or not (MCO-662): Microsoft's sign-in, the Modrinth listing and seam.gg
         // all link here, and a privacy page behind a sign-in is no privacy page. A signed-in
-        // visitor's cookie costs one RS256 verify to draw their header, but no database read and
+        // visitor's cookie costs one HS256 verify to draw their header, but no database read and
         // no outbound call, so it still needs no rate limit (rate-limiting.md).
         get("/privacy") {
             call.handleGetPrivacy()

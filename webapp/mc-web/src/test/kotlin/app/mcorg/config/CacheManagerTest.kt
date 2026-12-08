@@ -1,5 +1,6 @@
 package app.mcorg.config
 
+import app.mcorg.pipeline.auth.commonsteps.GlobalRoles
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
@@ -17,13 +18,13 @@ class CacheManagerTest {
     // ── Cache population and retrieval ──────────────────────────────
 
     @Test
-    fun `bannedUsers cache stores and retrieves values`() {
-        CacheManager.bannedUsers.put(1, true)
-        CacheManager.bannedUsers.put(2, false)
+    fun `globalRoles cache stores and retrieves values`() {
+        CacheManager.globalRoles.put(1, BANNED)
+        CacheManager.globalRoles.put(2, NO_ROLES)
 
-        assertEquals(true, CacheManager.bannedUsers.getIfPresent(1))
-        assertEquals(false, CacheManager.bannedUsers.getIfPresent(2))
-        assertNull(CacheManager.bannedUsers.getIfPresent(3))
+        assertEquals(BANNED, CacheManager.globalRoles.getIfPresent(1))
+        assertEquals(NO_ROLES, CacheManager.globalRoles.getIfPresent(2))
+        assertNull(CacheManager.globalRoles.getIfPresent(3))
     }
 
     @Test
@@ -294,23 +295,23 @@ class CacheManagerTest {
     }
 
     @Test
-    fun `onBanStatusChanged invalidates ban cache for user`() {
-        CacheManager.bannedUsers.put(1, false)
+    fun `onGlobalRolesChanged invalidates ban cache for user`() {
+        CacheManager.globalRoles.put(1, NO_ROLES)
 
-        CacheManager.onBanStatusChanged(1)
+        CacheManager.onGlobalRolesChanged(1)
 
-        assertNull(CacheManager.bannedUsers.getIfPresent(1))
+        assertNull(CacheManager.globalRoles.getIfPresent(1))
     }
 
     @Test
-    fun `onBanStatusChanged does not affect other users`() {
-        CacheManager.bannedUsers.put(1, false)
-        CacheManager.bannedUsers.put(2, true)
+    fun `onGlobalRolesChanged does not affect other users`() {
+        CacheManager.globalRoles.put(1, NO_ROLES)
+        CacheManager.globalRoles.put(2, BANNED)
 
-        CacheManager.onBanStatusChanged(1)
+        CacheManager.onGlobalRolesChanged(1)
 
-        assertNull(CacheManager.bannedUsers.getIfPresent(1))
-        assertEquals(true, CacheManager.bannedUsers.getIfPresent(2))
+        assertNull(CacheManager.globalRoles.getIfPresent(1))
+        assertEquals(BANNED, CacheManager.globalRoles.getIfPresent(2))
     }
 
     @Test
@@ -350,7 +351,7 @@ class CacheManagerTest {
     @Test
     fun `invalidateAll clears every cache`() {
         // Populate all caches
-        CacheManager.bannedUsers.put(1, true)
+        CacheManager.globalRoles.put(1, BANNED)
         CacheManager.worldExists.put(1, true)
         CacheManager.projectExists.put("1:1", true)
         CacheManager.taskExists.put("1:1", true)
@@ -367,7 +368,7 @@ class CacheManagerTest {
         CacheManager.invalidateAll()
 
         // All caches should be empty
-        assertNull(CacheManager.bannedUsers.getIfPresent(1))
+        assertNull(CacheManager.globalRoles.getIfPresent(1))
         assertNull(CacheManager.worldExists.getIfPresent(1))
         assertNull(CacheManager.projectExists.getIfPresent("1:1"))
         assertNull(CacheManager.taskExists.getIfPresent("1:1"))
@@ -400,7 +401,7 @@ class CacheManagerTest {
         CacheManager.onProjectDeleted(1, 999)
         CacheManager.onTaskDeleted(1, 999)
         CacheManager.onMemberRoleChanged(999, 999)
-        CacheManager.onBanStatusChanged(999)
+        CacheManager.onGlobalRolesChanged(999)
     }
 
     @Test
@@ -414,3 +415,6 @@ class CacheManagerTest {
         assertEquals(true, CacheManager.projectExists.getIfPresent("1:1"))
     }
 }
+
+private val BANNED = GlobalRoles(active = listOf("banned"), banned = true)
+private val NO_ROLES = GlobalRoles(active = emptyList(), banned = false)

@@ -2,6 +2,7 @@ package app.mcorg.config
 
 import app.mcorg.engine.model.ItemSourceGraph
 import app.mcorg.engine.plan.UnitCostModel
+import app.mcorg.pipeline.auth.commonsteps.GlobalRoles
 import com.github.benmanes.caffeine.cache.Cache
 import com.github.benmanes.caffeine.cache.Caffeine
 import org.slf4j.LoggerFactory
@@ -19,8 +20,12 @@ object CacheManager {
 
     // ── Tier 1: Plugin existence checks ──────────────────────────────────
 
-    /** User ban status. Key: userId */
-    val bannedUsers: Cache<Int, Boolean> = Caffeine.newBuilder()
+    /**
+     * A user's global roles, ban included (MCO-638): the authority for every role check, read on
+     * every signed-in request. Key: userId. The TTL is how long a role revoked by hand in the
+     * database can outlive its revocation on a machine that has it cached.
+     */
+    val globalRoles: Cache<Int, GlobalRoles> = Caffeine.newBuilder()
         .maximumSize(1_000)
         .expireAfterWrite(5, TimeUnit.MINUTES)
         .build()
@@ -291,9 +296,9 @@ object CacheManager {
         logger.debug("Cache: supported versions invalidated")
     }
 
-    fun onBanStatusChanged(userId: Int) {
-        bannedUsers.invalidate(userId)
-        logger.debug("Cache: ban status invalidated for user {}", userId)
+    fun onGlobalRolesChanged(userId: Int) {
+        globalRoles.invalidate(userId)
+        logger.debug("Cache: global roles invalidated for user {}", userId)
     }
 
     fun onProjectProductionItemCreated(itemId: Int, projectId: Int) {
@@ -314,7 +319,7 @@ object CacheManager {
 
     /** Invalidate all caches. Useful for testing. */
     fun invalidateAll() {
-        bannedUsers.invalidateAll()
+        globalRoles.invalidateAll()
         worldExists.invalidateAll()
         projectExists.invalidateAll()
         taskExists.invalidateAll()
