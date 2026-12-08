@@ -43,6 +43,9 @@ jobs:
       # When the dev scripts may skip `mvn install` (MCO-658). A second, no JDK needed.
       - name: Test the dev scripts' build library
         run: bash scripts/tests/build-lib.test.sh
+      # What the Neon MCP guard denies, asks about and allows on the master branch. Needs jq only.
+      - name: Test the Neon master guard for MCP calls
+        run: bash ../.claude/hooks/tests/guard-neon-master-mcp.test.sh
       - name: Compile and install modules
         run: mvn install -DskipTests -B ${{ steps.m2.outputs.cache-hit == 'true' && '-o' || '' }}
       # The jar uploaded below is the one that ships — prod.yml downloads this artifact and
