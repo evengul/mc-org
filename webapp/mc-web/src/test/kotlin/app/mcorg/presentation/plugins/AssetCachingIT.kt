@@ -8,6 +8,7 @@ import app.mcorg.presentation.templated.dsl.StylesheetBundle
 import io.ktor.client.request.get
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import io.ktor.server.http.content.staticResources
 import io.ktor.server.testing.testApplication
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
@@ -34,7 +35,10 @@ class AssetCachingIT {
         testApplication {
             AppConfig.env = Production
             application { configureHTTP() }
-            routing { assetBundles() }
+            routing {
+                assetBundles()
+                staticResources("/static", "static")
+            }
             val response = client.get(path)
             assertEquals(HttpStatusCode.OK, response.status, path)
             header = response.headers[HttpHeaders.CacheControl]
@@ -52,6 +56,12 @@ class AssetCachingIT {
     fun `a sprite URL naming another version is served but re-asked for`() {
         val header = cacheControlOf("/static/seam.000000000000.svg")
         assertTrue(header != null && "no-cache" in header, "was: $header")
+    }
+
+    @Test
+    fun `any other SVG under static keeps the day static images get`() {
+        val header = cacheControlOf("/static/icons/items/axe.svg")
+        assertTrue(header != null && "max-age=86400" in header, "was: $header")
     }
 
     @Test
