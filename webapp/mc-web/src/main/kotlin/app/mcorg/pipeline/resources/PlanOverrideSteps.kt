@@ -121,33 +121,34 @@ class UpsertPlanOverrideStep(
     override suspend fun process(input: PlanOverride): Result<AppFailure.DatabaseError, Int> =
         upsert(input).mapSuccess { it.id }
 
-    suspend fun upsert(input: PlanOverride): Result<AppFailure.DatabaseError, Upserted> {
-        val step = DatabaseSteps.transaction<PlanOverride, Upserted> { tx ->
+    suspend fun upsert(input: PlanOverride): Result<AppFailure.DatabaseError, Upserted> =
+        DatabaseSteps.transaction<PlanOverride, Upserted> { tx ->
             object : Step<PlanOverride, AppFailure.DatabaseError, Upserted> {
-                override suspend fun process(choice: PlanOverride): Result<AppFailure.DatabaseError, Upserted> {
-                    val live = when (val r = selectLive(tx).process(choice)) {
-                        is Result.Success -> r.value
-                        is Result.Failure -> return r
-                    }
+                override suspend fun process(input: PlanOverride) = upsertIn(tx, input)
+            }
+        }.process(input)
 
-                    if (live != null && live.chosen == choice.chosen) {
-                        return when (val r = touch(tx).process(live.id)) {
-                            is Result.Success -> Result.success(Upserted(live.id, inserted = false))
-                            is Result.Failure -> r
-                        }
-                    }
+    /** [upsert] inside a transaction the caller holds, for several answers written as one (MCO-823). */
+    suspend fun upsertIn(tx: TransactionConnection, choice: PlanOverride): Result<AppFailure.DatabaseError, Upserted> {
+        val live = when (val r = selectLive(tx).process(choice)) {
+            is Result.Success -> r.value
+            is Result.Failure -> return r
+        }
 
-                    if (live != null) {
-                        when (val r = supersede(tx).process(live.id)) {
-                            is Result.Success -> Unit
-                            is Result.Failure -> return r
-                        }
-                    }
-                    return insert(tx).process(choice).mapSuccess { Upserted(it, inserted = true) }
-                }
+        if (live != null && live.chosen == choice.chosen) {
+            return when (val r = touch(tx).process(live.id)) {
+                is Result.Success -> Result.success(Upserted(live.id, inserted = false))
+                is Result.Failure -> r
             }
         }
-        return step.process(input)
+
+        if (live != null) {
+            when (val r = supersede(tx).process(live.id)) {
+                is Result.Success -> Unit
+                is Result.Failure -> return r
+            }
+        }
+        return insert(tx).process(choice).mapSuccess { Upserted(it, inserted = true) }
     }
 
     private fun selectLive(tx: TransactionConnection) =

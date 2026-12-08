@@ -1,6 +1,12 @@
 package app.mcorg.pipeline.resources
 
+import app.mcorg.engine.model.ItemSourceGraph
+import app.mcorg.engine.plan.GatheringPlan
 import app.mcorg.engine.plan.TagMemberRanking
+import app.mcorg.engine.plan.UnitCostModel
+import app.mcorg.pipeline.DatabaseSteps
+import app.mcorg.pipeline.Step
+import app.mcorg.pipeline.failure.AppFailure
 import app.mcorg.domain.model.minecraft.MinecraftTag
 import app.mcorg.pipeline.Result
 import app.mcorg.presentation.handler.defaultHandleError
@@ -52,8 +58,16 @@ private const val MIN_BULK_QUESTIONS = 2
 private suspend fun bulkRecommendations(worldId: Int, projectId: Int): List<RecommendedAnswer> {
     val plan = deriveOrNull(projectId, worldId) ?: return emptyList()
     val (graph, costModel) = graphAndCostModel(worldId, projectId) ?: return emptyList()
+    return recommendedAnswers(plan, graph, costModel)
+}
 
-    return foldedAttentionQuestions(plan.activityList).mapNotNull { activity ->
+/** [bulkRecommendations] for a plan already derived, ranked with the model that plan was ranked with. */
+private fun recommendedAnswers(
+    plan: GatheringPlan,
+    graph: ItemSourceGraph,
+    costModel: UnitCostModel,
+): List<RecommendedAnswer> =
+    foldedAttentionQuestions(plan.activityList).mapNotNull { activity ->
         val tag = activity.item as? MinecraftTag ?: return@mapNotNull null
         // The same model the picker ranks with, so this button's pick is the option the picker
         // marks "quickest ★". It no longer needs a demand to say that: the cost model has one
@@ -68,7 +82,64 @@ private suspend fun bulkRecommendations(worldId: Int, projectId: Int): List<Reco
             memberName = member.name,
         )
     }
+
+/**
+ * The bulk answer's picks, as [GenerateGatheringPlanStep.deriveAnswering] wants them: none below
+ * [MIN_BULK_QUESTIONS], so a plan with too few folded questions is derived (and stored) once and
+ * not answered at all.
+ */
+private val bulkAnswerer: TagAnswerer = { plan, graph, costModel ->
+    recommendedAnswers(plan, graph, costModel)
+        .takeIf { it.size >= MIN_BULK_QUESTIONS }
+        .orEmpty()
+        .associate { it.tagId to it.memberId }
 }
+
+/** The rows the bulk answer wrote, and the demand generation to store its plan under; null: don't. */
+internal data class WrittenAnswers(val ids: List<Int>, val storeUnder: Long?)
+
+/**
+ * Writes [answers] as tag-member overrides in one transaction, and hands the derivation that chose
+ * them its store (MCO-823).
+ *
+ * The answers were chosen from a plan derived before they existed, and each write bumps the
+ * project's demand generation, so that derivation's own generation can no longer be stored under.
+ * The lock tells our bumps from anyone else's ([LockDemandGenerationStep]): when the generation is
+ * still [readGeneration], the one after our writes is ours to store under. When it moved, someone
+ * invalidated the project after the derivation read its inputs, and its plan is not stored (MCO-584).
+ *
+ * `plannerPick` is set to the same member that is being written — by construction these rows agree
+ * with the recommendation, which is what makes them readable later as "took the offer" rather than
+ * as corrections (MCO-506).
+ */
+internal suspend fun writeAnswers(
+    projectId: Int,
+    answers: Map<String, String>,
+    readGeneration: Long?,
+): Result<AppFailure.DatabaseError, WrittenAnswers> =
+    DatabaseSteps.transaction<Map<String, String>, WrittenAnswers> { tx ->
+        object : Step<Map<String, String>, AppFailure.DatabaseError, WrittenAnswers> {
+            override suspend fun process(input: Map<String, String>): Result<AppFailure.DatabaseError, WrittenAnswers> {
+                val before = when (val r = LockDemandGenerationStep(projectId, tx).process(Unit)) {
+                    is Result.Success -> r.value
+                    is Result.Failure -> return r
+                }
+                val upsert = UpsertPlanOverrideStep(projectId)
+                val ids = input.map { (tagId, memberId) ->
+                    val choice = PlanOverride.TagMember(itemId = tagId, memberItemId = memberId, plannerPick = memberId)
+                    when (val r = upsert.upsertIn(tx, choice)) {
+                        is Result.Success -> r.value.id
+                        is Result.Failure -> return r
+                    }
+                }
+                if (readGeneration == null || before != readGeneration) {
+                    return Result.success(WrittenAnswers(ids, storeUnder = null))
+                }
+                return ReadDemandGenerationStep(projectId, tx).process(Unit)
+                    .mapSuccess { WrittenAnswers(ids, storeUnder = it) }
+            }
+        }
+    }.process(answers)
 
 /**
  * GET /worlds/{worldId}/projects/{projectId}/plan/attention/bulk
@@ -106,30 +177,27 @@ suspend fun ApplicationCall.handleBulkAnswerFoldedQuestions() {
     val worldId = getWorldId()
     val projectId = getProjectId()
 
-    val picks = bulkRecommendations(worldId, projectId)
-    if (picks.size < MIN_BULK_QUESTIONS) {
+    // One derivation (MCO-823): its first engine run finds the folded questions and their picks,
+    // its second draws the plan with them answered. Not stored until the answers are.
+    val derived = GenerateGatheringPlanStep
+        .deriveAnswering(GatheringPlanInput(projectId, worldId), bulkAnswerer)
+        .getOrNull()
+    if (derived == null || derived.answers.isEmpty()) {
         respondBadRequest("There are no folded questions left to answer.")
         return
     }
 
-    val createdIds = mutableListOf<Int>()
-    for (pick in picks) {
-        val choice = PlanOverride.TagMember(
-            itemId = pick.tagId,
-            memberItemId = pick.memberId,
-            plannerPick = pick.memberId,
-        )
-        when (val r = UpsertPlanOverrideStep(projectId).process(choice)) {
-            is Result.Success -> createdIds.add(r.value)
-            is Result.Failure -> {
-                defaultHandleError(r.error)
-                return
-            }
+    val written = when (val r = writeAnswers(projectId, derived.answers, derived.readGeneration)) {
+        is Result.Success -> r.value
+        is Result.Failure -> {
+            defaultHandleError(r.error)
+            return
         }
     }
+    written.storeUnder?.let { GenerateGatheringPlanStep.storeAfterAnswers(derived, it) }
 
-    val fragment = listRerenderFragment(worldId, projectId) ?: return
-    respondHtml(fragment + bulkAnswerUndoToast(worldId, projectId, createdIds))
+    val fragment = listRerenderFragment(worldId, projectId, derived = derived.plan) ?: return
+    respondHtml(fragment + bulkAnswerUndoToast(worldId, projectId, written.ids))
 }
 
 /**
