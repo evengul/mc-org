@@ -551,8 +551,8 @@
 }
 
 /* A design's images (MCO-645). The headpiece fills the column; on a phone the board gives it a
-   180 px band, cropped to the middle. On desktop it shows whole, up to a height that leaves the
-   Makes table in view. */
+   180 px band, cut to the part the owner chose (`--focus-y`, MCO-782), or the middle. On desktop
+   it shows whole, up to a height that leaves the Makes table in view, so it needs no point. */
 .design-image {
     display: block;
     width: 100%;
@@ -564,6 +564,7 @@
 .design-page__block--headpiece .design-image {
     height: 180px;
     object-fit: cover;
+    object-position: 50% var(--focus-y, 50%);
 }
 
 @media (min-width: 1024px) {

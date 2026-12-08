@@ -12,6 +12,8 @@ import java.util.zip.CRC32
 import javax.imageio.ImageIO
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class DesignImageScalerTest {
@@ -105,6 +107,77 @@ class DesignImageScalerTest {
         // A real PNG header claiming 20,000 x 20,000, with no pixel data behind it. Decoding it
         // would need 1.6 GB; reading the header costs nothing.
         assertEquals(DesignImageScaler.Outcome.TooManyPixels, DesignImageScaler.scale(pngHeader(20_000, 20_000)))
+    }
+
+    // --- The focal point (MCO-782) -------------------------------------------------------------
+
+    /**
+     * A 200 x 1000 portrait in five 200 px bands, top to bottom: red, yellow, green, cyan, blue.
+     * Its card is a 200 px square, so a cut always holds exactly one band when it is placed right.
+     */
+    private fun banded(): ByteArray {
+        val image = BufferedImage(200, 1000, BufferedImage.TYPE_INT_RGB)
+        val g = image.createGraphics()
+        listOf(Color.RED, Color.YELLOW, Color.GREEN, Color.CYAN, Color.BLUE).forEachIndexed { i, color ->
+            g.color = color
+            g.fillRect(0, i * 200, 200, 200)
+        }
+        g.dispose()
+        return image.bytes("png")
+    }
+
+    /** The colour [down] the card's height, rounded to the band it came from (JPEG moves it a little). */
+    private fun bandAt(card: Rendition, down: Double): Color {
+        val rgb = Color(read(card).getRGB(card.width / 2, (card.height * down).toInt()))
+        return listOf(Color.RED, Color.YELLOW, Color.GREEN, Color.CYAN, Color.BLUE).minBy { band ->
+            val dr = band.red - rgb.red; val dg = band.green - rgb.green; val db = band.blue - rgb.blue
+            dr * dr + dg * dg + db * db
+        }
+    }
+
+    private fun middleOf(card: Rendition): Color = bandAt(card, 0.5)
+
+    private fun recut(bytes: ByteArray, focalY: Int?): Rendition =
+        assertNotNull(DesignImageScaler.recutCard(bytes, focalY))
+
+    @Test
+    fun `an upload's card is cut from the middle`() {
+        assertEquals(Color.GREEN, middleOf(scaled(banded()).card))
+    }
+
+    @Test
+    fun `a card cut again with no focal point keeps the middle, as the upload did`() {
+        assertEquals(Color.GREEN, middleOf(recut(banded(), null)))
+    }
+
+    @Test
+    fun `a focal point at the top or the bottom cuts the card from that edge`() {
+        assertEquals(Color.RED, middleOf(recut(banded(), 0)))
+        assertEquals(Color.BLUE, middleOf(recut(banded(), 100)))
+    }
+
+    @Test
+    fun `a focal point places the card's cut the way object-position places the page's band`() {
+        // object-position 25% lines the image's 25% line up with the square's 25% line: the cut
+        // starts at 25% of the 800 px to spare, row 200, and holds the yellow band edge to edge.
+        // Centring the square on the 25% line instead would cut rows 150-350, red at the top.
+        val quarter = recut(banded(), 25)
+        assertEquals(Color.YELLOW to Color.YELLOW, bandAt(quarter, 0.1) to bandAt(quarter, 0.9))
+        // And at 75%, rows 600-800, all cyan; centred, rows 650-850, blue at the bottom.
+        val threeQuarters = recut(banded(), 75)
+        assertEquals(Color.CYAN to Color.CYAN, bandAt(threeQuarters, 0.1) to bandAt(threeQuarters, 0.9))
+    }
+
+    @Test
+    fun `a card cut again is a card`() {
+        val card = recut(scaled(image(1000, 4000).bytes("png")).page.bytes, 80)
+        assertEquals(176 to 176, card.width to card.height)
+        assertEquals("image/jpeg", card.contentType)
+    }
+
+    @Test
+    fun `page bytes that cannot be read give no card`() {
+        assertNull(DesignImageScaler.recutCard(banded().copyOf(40), 50))
     }
 
     private fun pngHeader(width: Int, height: Int): ByteArray {

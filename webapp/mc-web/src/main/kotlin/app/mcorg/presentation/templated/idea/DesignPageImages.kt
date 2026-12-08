@@ -25,7 +25,7 @@ fun FlowContent.designHeadpiece(images: List<DesignImage>) {
     val headpiece = images.firstOrNull() ?: return
     val url = headpiece.pageUrl() ?: return
     div("design-page__block design-page__block--headpiece") {
-        designImage(headpiece, url, alt = "The design")
+        designImage(headpiece, url, alt = "The design", focalY = headpiece.focalY)
     }
 }
 
@@ -44,7 +44,7 @@ fun FlowContent.designGallery(images: List<DesignImage>) {
 }
 
 /** An offered image, and the report link every offered file sits beside (MCO-780). */
-private fun FlowContent.designImage(image: DesignImage, url: String, alt: String, lazy: Boolean = false) {
+private fun FlowContent.designImage(image: DesignImage, url: String, alt: String, lazy: Boolean = false, focalY: Int? = null) {
     div("design-image__frame") {
         img(classes = "design-image") {
             src = url
@@ -53,9 +53,16 @@ private fun FlowContent.designImage(image: DesignImage, url: String, alt: String
             attributes["width"] = image.pageWidth.toString()
             attributes["height"] = image.pageHeight.toString()
             if (lazy) attributes["loading"] = "lazy"
+            // Where the phone's band keeps the image in view (MCO-782), as a value for the
+            // stylesheet to place, like a progress bar's width. Set only when the owner chose a
+            // point, so an image without one is drawn exactly as before.
+            focalY?.let { attributes["style"] = focusStyle(it) }
         }
         // The page size is the file reported; the card's thumbnail of it goes down with it
         // (DesignImage.offered).
         reportFileLink(image.page)
     }
 }
+
+/** The `--focus-y` the headpiece's band reads (design-page.css, idea-wizard.css). */
+fun focusStyle(focalY: Int): String = "--focus-y: ${focalY.coerceIn(0, 100)}%"
