@@ -5,12 +5,10 @@ import app.mcorg.domain.Production
 import app.mcorg.pipeline.Result
 import app.mcorg.pipeline.auth.commonsteps.IsUserBannedStep
 import app.mcorg.presentation.plugins.onUnansweredCall
-import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.application.createRouteScopedPlugin
 import io.ktor.server.request.header
-import io.ktor.server.request.httpMethod
 import io.ktor.util.AttributeKey
 
 private val API_USER_ID_KEY = AttributeKey<Int>("apiUserId")
@@ -48,6 +46,7 @@ val ApiBearerAuthPlugin = createRouteScopedPlugin("ApiBearerAuthPlugin") {
                 // Ban gate: the API is mounted outside the HTML app's BannedPlugin, so enforce the
                 // same global ban here (shared lookup + cache). Banned accounts get 403, not 401.
                 if (call.refusedByBanGate(userId)) return@onUnansweredCall
+                if (call.refusedByDemoGate(userId)) return@onUnansweredCall
                 call.attributes.put(API_USER_ID_KEY, userId)
                 call.attributes.put(API_TOKEN_HASH_KEY, hash)
                 // Best-effort; a failed touch must not reject an otherwise valid request.
@@ -67,7 +66,7 @@ val ApiBearerAuthPlugin = createRouteScopedPlugin("ApiBearerAuthPlugin") {
  * Fails closed (MCO-275): a lookup that errors refuses the request rather than letting a possibly
  * banned user through. The refusal is a 503 `unavailable`, never the 403 `forbidden` a ban gets,
  * because the failure is ours and the mod should retry rather than tell the player they are
- * banned. Same posture and wording as [ApiDemoWriteBlockPlugin]; the HTML app's `BannedPlugin`
+ * banned. Same posture and wording as [refusedByDemoGate]; the HTML app's `BannedPlugin`
  * applies the same policy, with the same 503.
  */
 private suspend fun ApplicationCall.refusedByBanGate(userId: Int): Boolean =
@@ -136,6 +135,7 @@ val ApiReporterAuthPlugin = createRouteScopedPlugin("ApiReporterAuthPlugin") {
             is Result.Success -> {
                 val userId = lookup.value
                 if (call.refusedByBanGate(userId)) return@onUnansweredCall
+                if (call.refusedByDemoGate(userId)) return@onUnansweredCall
                 call.attributes.put(API_USER_ID_KEY, userId)
                 call.attributes.put(API_TOKEN_HASH_KEY, hash)
                 TouchApiTokenStep.process(hash)
@@ -147,35 +147,29 @@ val ApiReporterAuthPlugin = createRouteScopedPlugin("ApiReporterAuthPlugin") {
 }
 
 /**
- * Mirrors the HTML app's [app.mcorg.presentation.plugins.DemoUserPlugin]: in Production, demo users
- * may read but not mutate. Install on the write route group AFTER [ApiBearerAuthPlugin] (it reads the
- * user id that plugin resolves). No-op outside Production and for GET/OPTIONS, matching the web app.
+ * The demo gate both bearer plugins share, run at authentication so that every bearer-gated route
+ * is covered, including one added later (MCO-406). Mirrors the HTML app's
+ * [app.mcorg.presentation.plugins.DemoUserPlugin]: in Production a demo user is refused
+ * everything, reads included, because demo sign-in answers 404 there and such an account should
+ * not exist. Off in TEST and Local, where the demo user is how a preview or a worktree is driven.
  *
- * **Fails closed on a database error.** This gate used to read
- * `(IsDemoUserStep.process(userId) as? Result.Success)?.value == true`, so a `Result.Failure` — pool
- * exhaustion, a Neon compute suspending, any transient error `DatabaseSteps` explicitly expects —
- * yielded null, which is not `true`, and the write proceeded. The HTML `DemoUserPlugin` it mirrors
- * cannot fail that way because it reads the flag off the JWT, and
- * [app.mcorg.pipeline.world.ValidateWorldMemberRole] is deliberately written to deny on failure.
- * This was the one gate in the app that opened when the database wobbled.
+ * It replaced a write-only gate (`ApiDemoWriteBlockPlugin`) that was installed per route group, so
+ * a group that forgot it, like `/reporter`'s player-token path, admitted demo writes.
+ *
+ * **Fails closed on a database error.** A lookup that errors refuses the call with 503, as the ban
+ * gate does. The gate this replaced once read `(IsDemoUserStep.process(userId) as? Result.Success)
+ * ?.value == true`, so a transient failure yielded null, not `true`, and the write proceeded.
  */
-val ApiDemoWriteBlockPlugin = createRouteScopedPlugin("ApiDemoWriteBlockPlugin") {
-    onUnansweredCall { call ->
-        if (AppConfig.env != Production) return@onUnansweredCall
-        if (call.request.httpMethod in listOf(HttpMethod.Get, HttpMethod.Options)) return@onUnansweredCall
-        val userId = call.attributes.getOrNull(API_USER_ID_KEY) ?: return@onUnansweredCall
-        when (val demo = IsDemoUserStep.process(userId)) {
-            is Result.Success ->
-                if (demo.value) {
-                    call.respondApiError(HttpStatusCode.Forbidden, "forbidden", "Demo users cannot modify data")
-                }
-            // Cannot tell whether this is a demo user, so refuse the write rather than allow it.
-            is Result.Failure ->
-                call.respondApiError(
-                    HttpStatusCode.ServiceUnavailable,
-                    "unavailable",
-                    "Could not verify account status; try again",
-                )
+private suspend fun ApplicationCall.refusedByDemoGate(userId: Int): Boolean {
+    if (AppConfig.env != Production) return false
+    return when (val demo = IsDemoUserStep.process(userId)) {
+        is Result.Success -> {
+            if (demo.value) respondApiError(HttpStatusCode.Forbidden, "forbidden", "The demo account is not available here")
+            demo.value
+        }
+        is Result.Failure -> {
+            respondApiError(HttpStatusCode.ServiceUnavailable, "unavailable", "Could not verify account status; try again")
+            true
         }
     }
 }

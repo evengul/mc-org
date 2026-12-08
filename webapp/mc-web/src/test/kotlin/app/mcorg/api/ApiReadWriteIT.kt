@@ -376,7 +376,7 @@ class ApiReadWriteIT : WithUser() {
         assertEquals(HttpStatusCode.Forbidden, write.status)
     }
 
-    // MCO-275: the ban gate fails closed, like ApiDemoWriteBlockPlugin — 503, never 403 "banned".
+    // MCO-275: the ban gate fails closed, like the demo gate — 503, never 403 "banned".
     @Test
     fun `a ban lookup that fails refuses the call with 503, not as a ban`() = testApplication {
         routing { install(AuthPlugin); apiV1Routes() }
@@ -403,6 +403,52 @@ class ApiReadWriteIT : WithUser() {
                 setBody("""{"resources":[]}""")
             }
             assertEquals(HttpStatusCode.Forbidden, write.status)
+        } finally {
+            AppConfig.env = original
+        }
+    }
+
+    // MCO-406: deny-by-default. The gate sits at authentication, so reads and every bearer group
+    // are covered, including /reporter's player-token path, which had no demo gate at all.
+    @Test
+    fun `a demo user cannot read in production either`() = testApplication {
+        routing { install(AuthPlugin); apiV1Routes() }
+        val demoToken = issueToken(createExtraUser("demo_user"))
+        val original: Env = AppConfig.env
+        try {
+            AppConfig.env = Production
+            assertEquals(HttpStatusCode.Forbidden, getJson("/api/v1/worlds", demoToken).status)
+        } finally {
+            AppConfig.env = original
+        }
+    }
+
+    @Test
+    fun `a demo player token cannot push reporter contents in production`() = testApplication {
+        routing { install(AuthPlugin); apiV1Routes() }
+        val demoToken = issueToken(createExtraUser("demo_user"))
+        val original: Env = AppConfig.env
+        try {
+            AppConfig.env = Production
+            val push = client.post("/api/v1/reporter/contents") {
+                header("Authorization", "Bearer $demoToken")
+                contentType(ContentType.Application.Json)
+                setBody("""{}""")
+            }
+            assertEquals(HttpStatusCode.Forbidden, push.status, push.bodyAsText())
+        } finally {
+            AppConfig.env = original
+        }
+    }
+
+    @Test
+    fun `a demo user on a preview (TEST) is admitted`() = testApplication {
+        routing { install(AuthPlugin); apiV1Routes() }
+        val demoToken = issueToken(createExtraUser("demo_user"))
+        val original: Env = AppConfig.env
+        try {
+            AppConfig.env = app.mcorg.domain.Test
+            assertEquals(HttpStatusCode.OK, getJson("/api/v1/worlds", demoToken).status)
         } finally {
             AppConfig.env = original
         }

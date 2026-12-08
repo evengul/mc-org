@@ -16,7 +16,7 @@ Domain rules, workflows, and constraints for MC-ORG.
 |------|----------------|
 | No circular project dependencies | `GetAvailableProjectDependenciesStep` (recursive SQL excludes cycle-forming candidates from the picker) |
 | Only ADMIN+ can invite users | `WorldAdminPlugin` |
-| Demo users are read-only in production | `DemoUserPlugin` |
+| Demo users are refused everything but sign-out in production (demo sign-in 404s there; TEST and Local are open) | `DemoUserPlugin`, and the demo gate in `ApiBearerAuthPlugin.kt` |
 | BANNED users have no world access | `BannedPlugin` |
 | Task assignment requires world membership | Validation step |
 | No cross-world dependencies | Validation step |
