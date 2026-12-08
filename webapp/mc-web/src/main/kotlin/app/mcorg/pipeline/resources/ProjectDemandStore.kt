@@ -6,6 +6,7 @@ import app.mcorg.engine.plan.GatheringPlan
 import app.mcorg.pipeline.DatabaseSteps
 import app.mcorg.pipeline.Result
 import app.mcorg.pipeline.SafeSQL
+import app.mcorg.pipeline.TransactionConnection
 import app.mcorg.pipeline.failure.AppFailure
 import java.security.MessageDigest
 import java.time.Instant
@@ -131,6 +132,20 @@ data class GetDemandStateStep(val projectId: Int) : Step<Unit, AppFailure.Databa
                 }
             },
         ).process(Unit)
+}
+
+/** The demand generation as [tx] sees it, the caller's own writes included (MCO-823). */
+data class ReadDemandGenerationStep(
+    val projectId: Int,
+    val tx: TransactionConnection,
+) : Step<Unit, AppFailure.DatabaseError, Long> {
+    override suspend fun process(input: Unit): Result<AppFailure.DatabaseError, Long> =
+        DatabaseSteps.query<Unit, Long>(
+            sql = SafeSQL.select("SELECT generation FROM project_demand_state WHERE project_id = ?"),
+            parameterSetter = { statement, _ -> statement.setInt(1, projectId) },
+            resultMapper = { if (it.next()) it.getLong("generation") else 0L },
+            transactionConnection = tx,
+        ).process(input)
 }
 
 /**

@@ -11,6 +11,7 @@ import app.mcorg.engine.plan.PlanContext
 import app.mcorg.engine.plan.PlanOverrides
 import app.mcorg.engine.plan.PlanTarget
 import app.mcorg.engine.plan.SupplySource
+import app.mcorg.engine.plan.UnitCostModel
 import app.mcorg.pipeline.DatabaseSteps
 import app.mcorg.pipeline.Result
 import app.mcorg.pipeline.SafeSQL
@@ -157,7 +158,36 @@ private const val ASSUME_TAG_BELOW_SHARE = 0.0001
  * A derived plan, and what its write-through would store, between [GenerateGatheringPlanStep.derive] and its store.
  * [pickWithoutPin] is the planner's own source for the item named by `derive`'s `leaveOutPin`, or null when none was named.
  */
-internal data class Derivation(val plan: GatheringPlan?, val write: DemandWrite?, val pickWithoutPin: String? = null)
+internal data class Derivation(
+    val plan: GatheringPlan?,
+    val write: DemandWrite?,
+    val pickWithoutPin: String? = null,
+    /** The tag answers `derive`'s `answer` chose and the [plan] already carries; empty when none was asked for. */
+    val answers: Map<String, String> = emptyMap(),
+)
+
+/**
+ * Chooses tag answers from a derived plan: tag id → member id, in the order they should be written.
+ * Given the plan before any of them, and the graph and cost model it was ranked with.
+ */
+typealias TagAnswerer = (plan: GatheringPlan, graph: ItemSourceGraph, costModel: UnitCostModel) -> Map<String, String>
+
+/**
+ * The plan with tag answers applied that are not stored yet (MCO-823), from
+ * [GenerateGatheringPlanStep.deriveAnswering]. [plan] fails as [GenerateGatheringPlanStep.process] does.
+ *
+ * Nothing is stored. The caller writes [answers], then stores [write] under the generation its own
+ * writes left behind, and only if nothing else invalidated the project first
+ * ([GenerateGatheringPlanStep.storeAfterAnswers]).
+ */
+data class AnsweredDerivation internal constructor(
+    val answers: Map<String, String>,
+    val plan: Result<AppFailure, GatheringPlan>,
+    internal val write: DemandWrite?,
+) {
+    /** The generation the derivation read before its inputs, or null when it will not be stored. */
+    val readGeneration: Long? get() = write?.generation
+}
 
 /**
  * The plan after a pin, and what the planner picks for the pinned item when the pin is left out:
@@ -213,6 +243,40 @@ object GenerateGatheringPlanStep : Step<GatheringPlanInput, AppFailure, Gatherin
         return PinnedDerivation(planOf(derivation), derivation.pickWithoutPin)
     }
 
+    /**
+     * The plan with the answers [answer] picks from it already applied, and those answers (MCO-823).
+     * One derivation, so one set of reads; the engine runs twice, the second time with the answers
+     * added to the live overrides in memory. Used where the answers can only be known from a plan
+     * and are inputs to the plan that is drawn after them: the bulk answer of the folded questions.
+     *
+     * Not stored: the answers are not written yet, so this plan is not of the stored inputs. See
+     * [AnsweredDerivation]. With no answers it is an ordinary derivation, and is stored here.
+     */
+    suspend fun deriveAnswering(input: GatheringPlanInput, answer: TagAnswerer): Result<AppFailure, AnsweredDerivation> {
+        val derivation = when (val r = derive(input, answer = answer)) {
+            is Result.Success -> r.value
+            is Result.Failure -> return r
+        }
+        if (derivation.answers.isEmpty()) {
+            derivation.write?.let { store(it) }
+            return Result.success(AnsweredDerivation(emptyMap(), planOf(derivation), write = null))
+        }
+        return Result.success(AnsweredDerivation(derivation.answers, planOf(derivation), derivation.write))
+    }
+
+    /**
+     * Stores an [AnsweredDerivation] once its answers are written, under [generation]: what the
+     * project's demand generation became through the answers' own writes. The caller vouches that
+     * nothing else invalidated the project between the derivation's read and those writes
+     * (`writeAnswers`); the compare-and-set still refuses anything after.
+     *
+     * The stored fingerprint the derivation read is dropped: the answers' writes nulled it, so an
+     * answered plan that hashes to the old one is still a write, not a skip.
+     */
+    internal suspend fun storeAfterAnswers(derivation: AnsweredDerivation, generation: Long) {
+        derivation.write?.let { store(it.copy(generation = generation, storedFingerprint = null)) }
+    }
+
     private fun planOf(derivation: Derivation): Result<AppFailure, GatheringPlan> =
         derivation.plan?.let { Result.success(it) } ?: Result.failure(
             AppFailure.customValidationError("targets", "Everything is collected, so there is nothing left to plan")
@@ -224,7 +288,11 @@ object GenerateGatheringPlanStep : Step<GatheringPlanInput, AppFailure, Gatherin
      * press can store after its response ([DemandWriteBehind], MCO-816). A null plan is "nothing
      * left to plan".
      */
-    internal suspend fun derive(input: GatheringPlanInput, leaveOutPin: String? = null): Result<AppFailure, Derivation> {
+    internal suspend fun derive(
+        input: GatheringPlanInput,
+        leaveOutPin: String? = null,
+        answer: TagAnswerer? = null,
+    ): Result<AppFailure, Derivation> {
         // 0. The generation of the project's stored demand, before any input is read: the write
         // lands only if no invalidation has happened since (SaveProjectDemandStep). Hypothetical
         // plans are never written, so never need it. A failed read only loses the write-through,
@@ -374,8 +442,17 @@ object GenerateGatheringPlanStep : Step<GatheringPlanInput, AppFailure, Gatherin
         // per (graph, supplied) rather than constructed here.
         val context = PlanContext(woodSpecies = woodSpecies, assumeTagBelowShare = ASSUME_TAG_BELOW_SHARE)
         val costModel = PlanCostModel.of(versionString, cachedGraph.builtAt, graph, supplied)
-        val plan = chargeEngine {
+        val firstPlan = chargeEngine {
             GatheringPlanner.plan(graph, targets, supplied, overrides, context, costModel = costModel)
+        }
+
+        // 8a. Answers chosen from that plan, applied in memory (deriveAnswering, MCO-823): the plan
+        // with them is the plan once they are written. Engine work only, as 8b is.
+        val answers = answer?.let { chargeEngine { it(firstPlan, graph, costModel) } }.orEmpty()
+        val answeredOverrides = if (answers.isEmpty()) overrides
+            else overrides.copy(tagMember = overrides.tagMember + answers)
+        val plan = if (answers.isEmpty()) firstPlan else chargeEngine {
+            GatheringPlanner.plan(graph, targets, supplied, answeredOverrides, context, costModel = costModel)
         }
 
         // 8b. The same inputs with one source pin left out (processLeavingOutPin): what the planner
@@ -394,10 +471,12 @@ object GenerateGatheringPlanStep : Step<GatheringPlanInput, AppFailure, Gatherin
         // A hypothetical plan never lands here: `project_demand` is the world as it is, and every
         // reader of it — the roadmap's edges first of all — would believe the farms were built.
         val write = demandState?.let {
-            demandWrite(input.projectId, it, versionString, gameDataEpoch, activeItems, supplied, overrides, plan, woodSpecies)
+            demandWrite(input.projectId, it, versionString, gameDataEpoch, activeItems, supplied, answeredOverrides, plan, woodSpecies)
         }
 
-        return Result.success(Derivation(plan = plan, write = write, pickWithoutPin = pickWithoutPin))
+        return Result.success(
+            Derivation(plan = plan, write = write, pickWithoutPin = pickWithoutPin, answers = answers)
+        )
     }
 
     private fun demandWrite(

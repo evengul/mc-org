@@ -4,7 +4,21 @@ import app.mcorg.domain.model.minecraft.MinecraftVersion
 import app.mcorg.pipeline.DatabaseSteps
 import app.mcorg.pipeline.Result
 import app.mcorg.pipeline.SafeSQL
+import app.mcorg.pipeline.resources.DemandState
+import app.mcorg.pipeline.resources.GatheringPlanInput
+import app.mcorg.pipeline.resources.GenerateGatheringPlanStep
+import app.mcorg.pipeline.resources.GetDemandStateStep
 import app.mcorg.pipeline.resources.handleBulkAnswerFoldedQuestions
+import app.mcorg.pipeline.resources.writeAnswers
+import app.mcorg.pipeline.resources.PlanOverride
+import app.mcorg.pipeline.resources.UpsertPlanOverrideStep
+import app.mcorg.pipeline.resources.WrittenAnswers
+import app.mcorg.config.Database
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlin.test.assertIs
+import kotlin.test.fail
 import app.mcorg.pipeline.resources.handleGetBulkAnswerControl
 import app.mcorg.pipeline.resources.handleGetNodePicker
 import app.mcorg.pipeline.resources.handleResolveTagMember
@@ -38,7 +52,6 @@ import org.junit.jupiter.api.Test
 import kotlin.test.assertNotNull
 import app.mcorg.presentation.plugins.ServerTiming
 import app.mcorg.presentation.plugins.configureRequestCost
-import org.junit.jupiter.api.Disabled
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.extension.ExtendWith
 import kotlin.test.assertContains
@@ -246,7 +259,6 @@ class PlanAttentionBulkIT : WithUser() {
     }
 
     @Test
-    @Disabled("MCO-823")
     fun `answering derives the plan once`() = testApplication {
         // The answers are derivation inputs, so the plan before them cannot be drawn; but finding
         // the folded questions and drawing the answered plan can share one set of reads (MCO-823).
@@ -260,6 +272,118 @@ class PlanAttentionBulkIT : WithUser() {
         val timing = assertNotNull(response.headers["Server-Timing"], "no Server-Timing header")
         val derivations = Regex("""derive;dur=[\d.]+;desc="(\d+) """).find(timing)?.groupValues?.get(1)?.toInt()
         assertEquals(1, derivations, "derivations in $timing")
+    }
+
+    @Test
+    fun `answering stores the answered plan as the project's demand`() = testApplication {
+        // The plan is derived before its answers are written, and each write bumps the demand
+        // generation that derivation read. The hand-off in writeAnswers is what still lets it be
+        // stored (MCO-823): without it the project is left uncovered for the next reader to derive.
+        val pid = questionProject()
+        setupRoutes()
+
+        client.post("/worlds/$worldId/projects/$pid/plan/attention/bulk") { addAuthCookie(this) }
+
+        val stored = assertNotNull(demandState(pid).fingerprint, "the answered plan was not stored")
+        val current = runBlocking {
+            (GenerateGatheringPlanStep.derive(GatheringPlanInput(pid, worldId)) as Result.Success).value.write
+        }
+        assertEquals(current?.fingerprint, stored, "what is stored is the plan of the answered inputs")
+    }
+
+    @Test
+    fun `an invalidation before the answers are written keeps their plan from being stored`() {
+        val pid = questionProject()
+        val readGeneration = demandState(pid).generation
+        // Someone else changes an input after the derivation read the generation.
+        createResourceGathering(pid, "minecraft:cobblestone", "Cobblestone", 1)
+
+        val written = runBlocking {
+            (writeAnswers(pid, mapOf(foldedTags.first() to "minecraft:coal"), readGeneration) as Result.Success).value
+        }
+
+        assertEquals(null, written.storeUnder, "a plan of inputs that changed under it is not stored (MCO-584)")
+        assertEquals(mapOf(foldedTags.first() to "minecraft:coal"), liveOverrides(pid), "the answers are still written")
+    }
+
+    @Test
+    fun `answers written with no invalidation in between hand on the generation they left behind`() {
+        val pid = questionProject()
+        val readGeneration = demandState(pid).generation
+
+        val written = runBlocking {
+            (writeAnswers(pid, foldedTags.associateWith { "minecraft:coal" }, readGeneration) as Result.Success).value
+        }
+
+        assertEquals(demandState(pid).generation, written.storeUnder)
+        assertTrue(written.storeUnder!! > readGeneration, "the answers' own writes bump the generation")
+    }
+
+    @Test
+    fun `answers wait for another write to the same tag instead of deadlocking with it`() = runBlocking {
+        // Every other writer locks an override row, then the demand state row through the trigger.
+        // A bulk answer that took the state row first deadlocked against one of them (MCO-823 review).
+        val pid = questionProject()
+        val tag = foldedTags.first()
+        val existing = (UpsertPlanOverrideStep(pid).process(PlanOverride.TagMember(tag, "minecraft:charcoal"))
+            as Result.Success).value
+        val readGeneration = demandState(pid).generation
+
+        Database.getConnection().use { other ->
+            other.autoCommit = false
+            other.prepareStatement("SELECT id FROM resource_gathering_plan_override WHERE id = ? FOR UPDATE").use {
+                it.setInt(1, existing)
+                it.executeQuery().close()
+            }
+            val bulk = async(Dispatchers.IO) { writeAnswers(pid, mapOf(tag to "minecraft:coal"), readGeneration) }
+            awaitSomeoneWaitingOnALock()
+
+            // The other writer's own trigger now wants the state row.
+            other.prepareStatement(
+                "UPDATE resource_gathering_plan_override SET superseded_at = now() WHERE id = ?"
+            ).use {
+                it.setInt(1, existing)
+                it.executeUpdate()
+            }
+            other.commit()
+
+            val written = assertIs<Result.Success<WrittenAnswers>>(bulk.await()).value
+            assertEquals(null, written.storeUnder, "the other writer's bump is not ours to store past")
+            assertTrue(written.invalidated)
+        }
+        assertEquals(mapOf(tag to "minecraft:coal"), liveOverrides(pid))
+    }
+
+    private suspend fun awaitSomeoneWaitingOnALock() {
+        repeat(100) {
+            val waiting = (DatabaseSteps.query<Unit, Int>(
+                sql = SafeSQL.select("SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock'"),
+                parameterSetter = { _, _ -> },
+                resultMapper = { rs -> rs.next(); rs.getInt(1) },
+            ).process(Unit) as Result.Success).value
+            if (waiting > 0) return
+            delay(50)
+        }
+        fail("the bulk answer never waited on the other writer's row lock")
+    }
+
+    @Test
+    fun `an answer the user had already given is not one the undo takes back`() {
+        // The bulk answer only touches a live row that already says the same. Its id used to go
+        // into the undo's ?ids=, and Undo deleted the user's own answer with the bulk ones.
+        val pid = questionProject()
+        val (tag, other) = foldedTags
+        val own = runBlocking {
+            (UpsertPlanOverrideStep(pid).process(PlanOverride.TagMember(tag, "minecraft:coal")) as Result.Success).value
+        }
+
+        val written = runBlocking {
+            (writeAnswers(pid, mapOf(tag to "minecraft:coal", other to "minecraft:sand"), demandState(pid).generation)
+                as Result.Success).value
+        }
+
+        assertFalse(own in written.ids, "the user's own row is not the bulk answer's to undo")
+        assertEquals(1, written.ids.size)
     }
 
     @Test
@@ -422,6 +546,10 @@ class PlanAttentionBulkIT : WithUser() {
             }
         ).process(projectId)
         (result as Result.Success).value
+    }
+
+    private fun demandState(projectId: Int): DemandState = runBlocking {
+        (GetDemandStateStep(projectId).process(Unit) as Result.Success).value
     }
 
     private fun liveOverrides(projectId: Int): Map<String, String?> =

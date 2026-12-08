@@ -115,39 +115,45 @@ class UpsertPlanOverrideStep(
 
     private data class LiveRow(val id: Int, val chosen: String?)
 
-    /** The live row's id, and whether this call wrote it: a repeat answer only touches the row it had. */
-    data class Upserted(val id: Int, val inserted: Boolean)
+    /**
+     * The live row's id, and whether this call wrote it: a repeat answer only touches the row it had.
+     * [bumps] is how many rows it changed that the V2_73_0 trigger counts as an invalidation of the
+     * project's demand (an insert, a supersede; never a touch, which only moves `updated_at`), so
+     * a caller can tell its own generation bumps from anyone else's (MCO-823).
+     */
+    data class Upserted(val id: Int, val inserted: Boolean, val bumps: Int = 0)
 
     override suspend fun process(input: PlanOverride): Result<AppFailure.DatabaseError, Int> =
         upsert(input).mapSuccess { it.id }
 
-    suspend fun upsert(input: PlanOverride): Result<AppFailure.DatabaseError, Upserted> {
-        val step = DatabaseSteps.transaction<PlanOverride, Upserted> { tx ->
+    suspend fun upsert(input: PlanOverride): Result<AppFailure.DatabaseError, Upserted> =
+        DatabaseSteps.transaction<PlanOverride, Upserted> { tx ->
             object : Step<PlanOverride, AppFailure.DatabaseError, Upserted> {
-                override suspend fun process(choice: PlanOverride): Result<AppFailure.DatabaseError, Upserted> {
-                    val live = when (val r = selectLive(tx).process(choice)) {
-                        is Result.Success -> r.value
-                        is Result.Failure -> return r
-                    }
+                override suspend fun process(input: PlanOverride) = upsertIn(tx, input)
+            }
+        }.process(input)
 
-                    if (live != null && live.chosen == choice.chosen) {
-                        return when (val r = touch(tx).process(live.id)) {
-                            is Result.Success -> Result.success(Upserted(live.id, inserted = false))
-                            is Result.Failure -> r
-                        }
-                    }
+    /** [upsert] inside a transaction the caller holds, for several answers written as one (MCO-823). */
+    suspend fun upsertIn(tx: TransactionConnection, choice: PlanOverride): Result<AppFailure.DatabaseError, Upserted> {
+        val live = when (val r = selectLive(tx).process(choice)) {
+            is Result.Success -> r.value
+            is Result.Failure -> return r
+        }
 
-                    if (live != null) {
-                        when (val r = supersede(tx).process(live.id)) {
-                            is Result.Success -> Unit
-                            is Result.Failure -> return r
-                        }
-                    }
-                    return insert(tx).process(choice).mapSuccess { Upserted(it, inserted = true) }
-                }
+        if (live != null && live.chosen == choice.chosen) {
+            return when (val r = touch(tx).process(live.id)) {
+                is Result.Success -> Result.success(Upserted(live.id, inserted = false, bumps = 0))
+                is Result.Failure -> r
             }
         }
-        return step.process(input)
+
+        // Counted from the rows the UPDATE changed: one that another writer superseded first
+        // changes nothing, and fires no trigger.
+        val superseded = if (live == null) 0 else when (val r = supersede(tx).process(live.id)) {
+            is Result.Success -> r.value
+            is Result.Failure -> return r
+        }
+        return insert(tx).process(choice).mapSuccess { Upserted(it, inserted = true, bumps = superseded + 1) }
     }
 
     private fun selectLive(tx: TransactionConnection) =
