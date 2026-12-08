@@ -18,6 +18,7 @@ import app.mcorg.presentation.hxPatch
 import app.mcorg.presentation.hxPost
 import app.mcorg.presentation.templated.dsl.ButtonVariant
 import app.mcorg.presentation.templated.dsl.linkButton
+import app.mcorg.domain.idea.creditsFirst
 import app.mcorg.domain.idea.SharingNeed
 import app.mcorg.domain.idea.firstItemUsedFasterThanMade
 import app.mcorg.domain.idea.sharingNeeds
@@ -73,8 +74,9 @@ fun ideaPage(
                 designHeading(idea, canManage)
                 div("design-page__cols") {
                     div("design-page__aside") {
-                        designFacts(idea, canManage, page.worldShares.filter { it.shared }.map { it.worldName })
+                        designFacts(idea, canManage, page.worldShares.filter { it.shared }.map { it.worldName }, page.schematics.sourceUrl)
                         if (user == null) visitorImport(signInHref) else designImport(idea, page.importWorlds, page.runsAnyWorld, page.importLimitedToShares)
+                        designSchematic(idea, page.schematics)
                         designReferences(idea)
                         if (canManage) designSharing(SharingState(idea, page.sharingNeeds(), page.worldShares), user)
                     }
@@ -115,14 +117,19 @@ private fun FlowContent.designHeading(idea: Idea, canManage: Boolean) {
     )
 }
 
-/** Category, the versions it works in, and for its owner whether it is shared: words, never a badge. */
-private fun FlowContent.designFacts(idea: Idea, canManage: Boolean, sharedWith: List<String>) {
+/** Category, the versions it works in, where it came from, and for its owner whether it is shared: words, never a badge. */
+private fun FlowContent.designFacts(idea: Idea, canManage: Boolean, sharedWith: List<String>, sourceUrl: String?) {
     div("design-page__block design-page__block--facts") {
         dl("design-facts") {
             dt { +"Category" }
             dd { +idea.category.label() }
             dt { +"Works in" }
             dd { +worksInText(idea.worksInVersionRange) }
+            // Where it came from (MCO-455), so a design taken from a post can be traced back to it.
+            if (sourceUrl != null) {
+                dt { +"Source" }
+                dd { designSourceLink(sourceUrl) }
+            }
             if (canManage) {
                 dt { +"Visibility" }
                 dd { visibilityValue(idea, sharedWith) }
@@ -385,6 +392,8 @@ internal fun DesignPageData.sharingNeeds(): List<SharingNeed> = sharingNeeds(
     hasMaterials = materials.isNotEmpty() || productionModes.any { it.isBuildTime && it.requirements.isNotEmpty() },
     hasVersionRange = idea.worksInVersionRange != null,
     hasCredit = idea.author != null,
+    hasSource = schematics.sourceUrl != null,
+    creditedToCreator = idea.author.creditsFirst(schematics.creatorName),
     usesMoreThanItMakes = firstItemUsedFasterThanMade(productionModes.map { it.rates to it.uses }) != null,
 )
 

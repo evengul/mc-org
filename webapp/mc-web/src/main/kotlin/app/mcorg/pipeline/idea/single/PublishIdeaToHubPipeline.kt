@@ -1,7 +1,10 @@
 package app.mcorg.pipeline.idea.single
 
 import app.mcorg.domain.idea.SharingNeed
+import app.mcorg.domain.idea.creditsFirst
 import app.mcorg.domain.idea.sharingNeeds
+import app.mcorg.domain.model.idea.Author
+import kotlinx.serialization.json.Json
 import app.mcorg.pipeline.DatabaseSteps
 import app.mcorg.pipeline.Result
 import app.mcorg.pipeline.SafeSQL
@@ -76,6 +79,8 @@ internal val MakeIdeaPrivateStep = DatabaseSteps.update<Int>(
     parameterSetter = { statement, ideaId -> statement.setInt(1, ideaId) }
 )
 
+private val sharingNeedsJson = Json { ignoreUnknownKeys = true }
+
 /**
  * What a stored design still needs before it can be shared. Materials count from either list: the
  * base one, or a build-time variant's own (MCO-463) — both are rows of `idea_item_requirements`.
@@ -88,6 +93,9 @@ val GetIdeaSharingNeedsStep = DatabaseSteps.query<Int, List<SharingNeed>>(
             EXISTS(SELECT 1 FROM idea_item_requirements r WHERE r.idea_id = i.id) AS has_materials,
             i.minecraft_version_range IS NOT NULL AS has_version_range,
             i.author IS NOT NULL AS has_author,
+            i.author::text AS author,
+            i.source_url IS NOT NULL AS has_source,
+            (SELECT mp.username FROM minecraft_profiles mp WHERE mp.user_id = i.created_by LIMIT 1) AS creator_name,
             -- firstItemUsedFasterThanMade, in SQL: one mode, one item, both rates measured (a
             -- comparison with NULL is never true).
             EXISTS(
@@ -108,6 +116,10 @@ val GetIdeaSharingNeedsStep = DatabaseSteps.query<Int, List<SharingNeed>>(
             hasMaterials = rs.getBoolean("has_materials"),
             hasVersionRange = rs.getBoolean("has_version_range"),
             hasCredit = rs.getBoolean("has_author"),
+            hasSource = rs.getBoolean("has_source"),
+            creditedToCreator = rs.getString("author")
+                ?.let { sharingNeedsJson.decodeFromString(Author.serializer(), it) }
+                .creditsFirst(rs.getString("creator_name")),
             usesMoreThanItMakes = rs.getBoolean("uses_more_than_it_makes"),
         )
     }

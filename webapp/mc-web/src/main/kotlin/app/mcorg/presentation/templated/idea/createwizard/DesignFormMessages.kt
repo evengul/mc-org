@@ -2,6 +2,8 @@ package app.mcorg.presentation.templated.idea.createwizard
 
 import app.mcorg.pipeline.failure.ValidationFailure
 import app.mcorg.pipeline.failure.userMessage
+import app.mcorg.pipeline.idea.schematics.DESIGN_FILE_PARAM
+import app.mcorg.pipeline.idea.schematics.SOURCE_PARAM
 import java.util.Locale
 
 /**
@@ -51,6 +53,8 @@ internal fun designFormAnchor(field: String): String = when (field) {
     "category" -> "draft-category"
     "description" -> "draft-description"
     "difficulty" -> "draft-difficulty"
+    SOURCE_PARAM -> DESIGN_SOURCE_INPUT_ID
+    DESIGN_FILE_PARAM -> DESIGN_FILES_ID
     else -> DESIGN_FORM_ID
 }
 

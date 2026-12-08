@@ -9,7 +9,11 @@ import app.mcorg.pipeline.project.ParsedSchematic
 import app.mcorg.pipeline.project.ReceiveSchematicStep
 import app.mcorg.pipeline.project.SchematicParseGate
 import app.mcorg.pipeline.project.readLitematicParts
+import app.mcorg.pipeline.idea.schematics.DroppedSchematic
+import app.mcorg.pipeline.idea.schematics.StageSchematicsStep
 import app.mcorg.presentation.handler.handlePipeline
+import app.mcorg.presentation.templated.idea.createwizard.designFilesAddedPartial
+import app.mcorg.presentation.utils.getUser
 import app.mcorg.presentation.templated.idea.createwizard.MaterialListScope
 import app.mcorg.presentation.templated.idea.createwizard.draftMaterialListHtml
 import app.mcorg.presentation.templated.idea.createwizard.litematicReviewOob
@@ -40,19 +44,26 @@ import io.ktor.server.request.receiveMultipart
  * (MCO-448), and the list comes back as it was posted until that review is accepted
  * ([handleAcceptLitematicReview]).
  *
+ * The files are kept too (MCO-455): stored now, listed under the materials, and linked to the
+ * design by its Save.
+ *
  * Either way the response is the **whole** list, merged with what the form posted: appending
  * rows gave a second upload that shared an item with the first a duplicate row, and one of the
  * two quantities was lost on save.
  */
 suspend fun ApplicationCall.handleParseLitematica() {
     val scope = listScope()
+    val ownerId = getUser().id
     val input = receiveMultipart()
 
     handlePipeline(
-        onSuccess = { (listed, files) ->
+        onSuccess = { (listed, files, kept) ->
+            // The files themselves join the form's list of kept files (MCO-455), whichever list
+            // their materials went into.
+            val keptPartial = designFilesAddedPartial(kept, scope.modeIndex)
             if (files.size == 1) {
                 val merged = mergeMaterialRows(listed, files.single().litematica.items)
-                respondHtml(listResponse(scope, merged))
+                respondHtml(listResponse(scope, merged) + keptPartial)
             } else {
                 val sections = reviewSections(files)
                 val ids = listed.keys + sections.flatMap { it.items.keys }
@@ -60,13 +71,17 @@ suspend fun ApplicationCall.handleParseLitematica() {
                 val names = GetItemDisplayNamesStep.process(ids).getOrNull().orEmpty()
                 respondHtml(
                     draftMaterialListHtml(scope, listed, names) +
-                        litematicReviewOob(scope, sections, files.size, names)
+                        litematicReviewOob(scope, sections, files.size, names) +
+                        keptPartial
                 )
             }
         }
     ) {
         val upload = GetContentStep(scope).run(input)
-        upload.listed to ParseLitematicaStep.run(upload.files)
+        val parsed = ParseLitematicaStep.run(upload.files)
+        // Stored only once they parse: a file that is not a schematic is refused, never kept.
+        val kept = StageSchematicsStep(ownerId).run(upload.files.map { (name, bytes) -> DroppedSchematic(name, bytes) })
+        Triple(upload.listed, parsed, kept)
     }
 }
 

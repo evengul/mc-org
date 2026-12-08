@@ -328,6 +328,7 @@
 /* --- Reference and sharing: plain sections --- */
 
 .design-reference,
+.design-schematic,
 .design-sharing {
     display: flex;
     flex-direction: column;
@@ -345,6 +346,44 @@
     gap: var(--space-1);
     font-size: var(--text-sm);
     overflow-wrap: anywhere;
+}
+
+/* --- Schematic (MCO-455): each file, its report link, then the credit and source --- */
+
+.design-schematic__list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.design-schematic__file {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: var(--space-2);
+    row-gap: var(--space-1);
+    overflow-wrap: anywhere;
+}
+
+.design-schematic__download {
+    font-family: var(--font-ui);
+    font-size: var(--text-sm);
+}
+
+.design-schematic__variant,
+.design-schematic__removed,
+.design-schematic__credit,
+.design-schematic__elsewhere {
+    font-size: var(--text-sm);
+    color: var(--text-muted);
+}
+
+.design-schematic__credit,
+.design-schematic__elsewhere {
+    margin: 0;
 }
 
 .design-sharing__state,

@@ -1,5 +1,7 @@
 package app.mcorg.domain.idea
 
+import app.mcorg.domain.model.idea.Author
+
 /**
  * Something a design needs before it can be shared with the community (MCO-640, decided in the
  * MCO-613 design round). A private design may lack any of these; saving one never fails on them.
@@ -21,6 +23,12 @@ enum class SharingNeed(val phrase: String) {
     CREDIT("who made it"),
 
     /**
+     * A link to the post it came from (MCO-455), unless it is credited "I did": every design taken
+     * from somewhere else can be traced back to it, and corrected from it later.
+     */
+    SOURCE("a link to where it came from"),
+
+    /**
      * A mode that uses more of an item than it makes (MCO-452): a farm like that empties itself,
      * so the two rates are almost certainly a typo. It still saves (MCO-640's rule); the form names
      * the item under Save.
@@ -33,12 +41,27 @@ fun sharingNeeds(
     hasMaterials: Boolean,
     hasVersionRange: Boolean,
     hasCredit: Boolean,
+    hasSource: Boolean,
+    /** Credited "I did": its creator is the first name on the credit, and needs no source. */
+    creditedToCreator: Boolean,
     usesMoreThanItMakes: Boolean,
 ): List<SharingNeed> = buildList {
     if (!hasMaterials) add(SharingNeed.MATERIALS)
     if (!hasVersionRange) add(SharingNeed.VERSION_RANGE)
     if (!hasCredit) add(SharingNeed.CREDIT)
+    if (!hasSource && !creditedToCreator) add(SharingNeed.SOURCE)
     if (usesMoreThanItMakes) add(SharingNeed.RATES)
+}
+
+/**
+ * Whether this credit is "I did" for the player named [creatorName]: their name comes first, which
+ * is how the form reads a stored credit back as "I did" (`creditAnswerFor`).
+ */
+fun Author?.creditsFirst(creatorName: String?): Boolean = creatorName != null && when (this) {
+    is Author.SingleAuthor -> name == creatorName
+    is Author.Team -> members.minByOrNull { it.order }?.name == creatorName
+    is Author.TeamAuthor -> name == creatorName
+    Author.Unknown, null -> false
 }
 
 /**
