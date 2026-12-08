@@ -154,8 +154,9 @@ class HikariDatabaseProvider(private val isProduction: Boolean) : DatabaseConnec
             // Flyway and the ingest-scheduler both run on the *direct* endpoint (the production
             // DB_URL variable has no -pooler; only fly.toml's app env does), so no migration can
             // be cancelled by a timeout the app set. `ingest-machine.sh` derives the direct
-            // endpoint from fly.toml's pooled one for the same reason (MCO-348). The robust fix, if this ever needs to be exact, is per-statement (SET LOCAL inside
-            // the transaction, or setQueryTimeout) since only that is transaction-scoped.
+            // endpoint from fly.toml's pooled one for the same reason (MCO-348). The robust fix,
+            // if this ever needs to be exact, is per-statement (SET LOCAL inside the
+            // transaction, or setQueryTimeout) since only that is transaction-scoped.
             connectionInitSql = "SET statement_timeout = '${STATEMENT_TIMEOUT_SECONDS}s'"
 
             // Connection testing. Left as an explicit query rather than Hikari's preferred
