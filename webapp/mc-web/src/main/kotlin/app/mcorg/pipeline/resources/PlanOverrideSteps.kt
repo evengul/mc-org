@@ -225,8 +225,8 @@ class UpsertPlanOverrideStep(
  * this column, so recording it does not undo the derivation it came from.
  */
 class RecordPlannerPickStep(private val overrideId: Int) : Step<String, AppFailure.DatabaseError, Int> {
-    override suspend fun process(input: String): Result<AppFailure.DatabaseError, Int> =
-        DatabaseSteps.update<String>(
+    override suspend fun process(input: String): Result<AppFailure.DatabaseError, Int> {
+        val result = DatabaseSteps.update<String>(
             sql = SafeSQL.update(
                 "UPDATE resource_gathering_plan_override SET planner_pick = ? WHERE id = ? AND planner_pick IS NULL"
             ),
@@ -235,6 +235,16 @@ class RecordPlannerPickStep(private val overrideId: Int) : Step<String, AppFailu
                 ps.setInt(2, overrideId)
             },
         ).process(input)
+        // Best-effort, like the demand write-through: the pin itself is already stored, and a row
+        // left without its pick reads as "unknown", never as agreement. No exception passed: see
+        // documentation/logging.md.
+        if (result is Result.Failure) logger.warn("Could not record planner_pick on override {}", overrideId)
+        return result
+    }
+
+    private companion object {
+        val logger: org.slf4j.Logger = org.slf4j.LoggerFactory.getLogger(RecordPlannerPickStep::class.java)
+    }
 }
 
 /**
