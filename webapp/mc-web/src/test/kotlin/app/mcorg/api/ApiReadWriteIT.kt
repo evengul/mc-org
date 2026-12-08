@@ -17,6 +17,7 @@ import app.mcorg.presentation.plugins.AuthPlugin
 import app.mcorg.test.WithUser
 import app.mcorg.test.postgres.DatabaseTestExtension
 import app.mcorg.test.postgres.withBrokenBanLookup
+import app.mcorg.test.postgres.withUnreadableTable
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.post
@@ -384,6 +385,19 @@ class ApiReadWriteIT : WithUser() {
         val token = issueToken(player)
 
         val response = withBrokenBanLookup(player.id) { getJson("/api/v1/worlds", token) }
+        val body = response.bodyAsText()
+
+        assertEquals(HttpStatusCode.ServiceUnavailable, response.status, body)
+        assertTrue(body.contains("\"unavailable\""), body)
+    }
+
+    // MCO-806: a token lookup that errors is ours to retry, not a dead token for the mod to re-link.
+    @Test
+    fun `a token lookup that fails refuses the call with 503, not 401`() = testApplication {
+        routing { install(AuthPlugin); apiV1Routes() }
+        val token = issueToken(createExtraUser())
+
+        val response = withUnreadableTable("api_token") { getJson("/api/v1/worlds", token) }
         val body = response.bodyAsText()
 
         assertEquals(HttpStatusCode.ServiceUnavailable, response.status, body)

@@ -78,7 +78,8 @@ appends `DETAIL: Key (col)=(value)`. See [documentation/logging.md](../../docume
 `ApiCrypto.TOKEN_IDLE_LIFETIME_DAYS` (90) days after their last use, and use slides it — a player
 token on every authenticated call, a reporter token on each contents push (its heartbeat; reading
 tags does not slide it). `expires_at` is NOT NULL on both tables: there is no "never expires". A
-token past its lifetime gets `401 invalid_token`, which the mod reads as "re-link". A reporter token
+token past its lifetime gets `401 invalid_token`, which the mod reads as "re-link", so a token
+lookup that *errors* gets `503 unavailable` instead, never the 401 (MCO-806). A reporter token
 is *not* revoked when the admin who minted it is demoted (MCO-556): the lifetime bounds a stale copy,
 and world settings shows each token's minter, last sweep and expiry. A **global ban** of the minter
 does stop it (MCO-791): `ApiReporterAuthPlugin` runs the ban gate against `created_by`, so the push
