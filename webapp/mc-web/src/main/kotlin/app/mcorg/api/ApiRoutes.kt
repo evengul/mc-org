@@ -70,9 +70,6 @@ fun Route.apiV1Routes() {
             }
             route("/worlds") {
                 install(ApiBearerAuthPlugin)
-                // Container tagging (MCO-530) put writes under this node, so it needs the same demo
-                // block the /projects group has. No-op for the GETs above it.
-                install(ApiDemoWriteBlockPlugin)
                 get { call.handleGetWorlds() }
                 get("/{worldId}/projects") { call.handleGetWorldProjects() }
                 get("/{worldId}/containers") { call.handleGetContainerTags() }
@@ -92,8 +89,6 @@ fun Route.apiV1Routes() {
             }
             route("/projects") {
                 install(ApiBearerAuthPlugin)
-                // Block demo-user writes in Production (reads stay open) — mirrors DemoUserPlugin.
-                install(ApiDemoWriteBlockPlugin)
                 get("/{projectId}/plan") { call.handleGetProjectPlan() }
                 post("/{projectId}/resources/sync") { call.handleSyncResources() }
                 put("/{projectId}/tasks/{taskId}") { call.handleUpdateTask() }

@@ -235,6 +235,28 @@ val IdeaEditorPlugin = createRouteScopedPlugin("IdeaEditorPlugin") {
     }
 }
 
+/**
+ * What a demo user may still reach in Production: only the way out. Sign-out clears the cookie, so
+ * a demo session that got there anyway can end itself instead of meeting a 403 on every page.
+ * Exact method and path, so nothing under or beside it is admitted.
+ */
+private val DEMO_USER_ALLOWLIST = setOf(HttpMethod.Get to "/auth/sign-out")
+
+/**
+ * Refuses every request from a demo user in Production except [DEMO_USER_ALLOWLIST]:
+ * deny-by-default (MCO-406).
+ *
+ * Not a method check: a state-changing GET would pass one, and so would every route added later
+ * without anyone deciding it should. A demo user should not exist in Production at all, since demo sign-in
+ * answers 404 there (MCO-352). So this is a backstop for that 404 regressing, and the right
+ * backstop for "this identity should not be here" refuses everything but sign-out, reads included.
+ * A new route needs no entry here to be covered.
+ *
+ * Off in TEST and Local, deliberately. On a PR preview (TEST) demo sign-in is the only way in
+ * (`SKIP_MICROSOFT_SIGN_IN=true`), so a read-only demo user would make every preview look-only;
+ * the preview's control is `PREVIEW_PASSWORD` (see [configurePreviewGate]). In Local every
+ * worktree session signs in as the demo user to drive writes.
+ */
 val DemoUserPlugin = createRouteScopedPlugin("DemoUserPlugin") {
     onUnansweredCall {
         if (AppConfig.env == Production) {
@@ -246,11 +268,12 @@ val DemoUserPlugin = createRouteScopedPlugin("DemoUserPlugin") {
                         .process(token)
                         .getOrNull()
                 }
-            if (user !== null && user.isDemoUserInProduction() && it.request.httpMethod !in listOf(HttpMethod.Get, HttpMethod.Options)) {
+            val allowed = (it.request.httpMethod to it.request.path()) in DEMO_USER_ALLOWLIST
+            if (user !== null && user.isDemoUserInProduction() && !allowed) {
                 val logger = LoggerFactory.getLogger("DemoUserPlugin")
                 // path(), not uri() (MCO-339): uri includes the query string, path does not.
-                logger.warn("Blocked ${it.request.httpMethod} request from demo user '${user.minecraftUsername}' to ${it.request.path()}")
-                it.forbid("The demo account can look around, but it can't change anything.")
+                logger.warn("Refused ${it.request.httpMethod} request from demo user '${user.minecraftUsername}' to ${it.request.path()}")
+                it.forbid("The demo account is not available here.")
             }
         }
     }

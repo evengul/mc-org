@@ -335,7 +335,7 @@ class ContainerTagsIT : WithUser() {
     }
 
     @Test
-    fun `a demo user can read tags but not write them in Production`() = testApplication {
+    fun `a demo user can neither read nor write tags in Production`() = testApplication {
         routing { install(AuthPlugin); apiV1Routes() }
         val worldId = createWorld("Tags IT Demo")
         val projectId = createProject(worldId, "Demo Project")
@@ -343,7 +343,7 @@ class ContainerTagsIT : WithUser() {
         addWorldMember(worldId, demoUser, Role.MEMBER)
         val demoToken = issueToken(demoUser)
 
-        // The /worlds group had no demo gate before container tagging, because it had no writes.
+        // Deny-by-default (MCO-406): a demo user is refused everything in Production, reads included.
         val original: Env = AppConfig.env
         try {
             AppConfig.env = Production
@@ -351,11 +351,10 @@ class ContainerTagsIT : WithUser() {
                 HttpStatusCode.Forbidden,
                 tag(worldId, demoToken, tagBody(projectId, 1, 1, 1)).status,
             )
-            // Reads stay open, matching the web app.
             val read = client.get("/api/v1/worlds/$worldId/containers") {
                 header("Authorization", "Bearer $demoToken")
             }
-            assertEquals(HttpStatusCode.OK, read.status)
+            assertEquals(HttpStatusCode.Forbidden, read.status)
         } finally {
             AppConfig.env = original
         }
