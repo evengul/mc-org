@@ -122,20 +122,27 @@ fun schematicFileName(raw: String?): String {
  * variant's name in the same post, since the index is positional and means nothing after Save.
  * Ids that are not ids are dropped; whether the poster may keep a file is [SaveDesignSchematicsStep]'s
  * question.
- *
- * A file whose way was not posted goes with that way (MCO-805): a removed way's inputs are not
- * submitted, and every way posts its kind. Kept, the file would read as the base list's.
  */
 fun parseDesignFormFiles(params: Parameters): List<DesignFormFile> =
     params.getAll(DESIGN_FILE_PARAM).orEmpty()
         .mapNotNull { runCatching { UUID.fromString(it.trim()) }.getOrNull() }
         .distinct()
-        .mapNotNull { id ->
+        .map { id ->
             val index = params[designFileVariantParam(id)]?.trim()?.takeIf { it.isNotEmpty() && it.length < 4 && it.all(Char::isDigit) }
-            if (index != null && params["productionMode[$index][kind]"] == null) return@mapNotNull null
             val variant = index?.let { params["productionMode[$it][name]"]?.trim()?.takeIf { name -> name.isNotEmpty() }?.take(120) }
             DesignFormFile(id, schematicFileName(params[designFileNameParam(id)]), variant, variantIndex = index)
         }
+
+/**
+ * The files of a whole form as posted, less those of a way it did not post (MCO-805). Remove this
+ * way disables the way's inputs until Save, so a removed way posts nothing, while every way that is
+ * there posts its kind. Kept, a removed way's file would read as the base list's. Only for a post
+ * of the whole form: a materials summary posts one list and the files, and no ways.
+ */
+fun parseDesignFormFilesOfPostedWays(params: Parameters): List<DesignFormFile> =
+    parseDesignFormFiles(params).filter { file ->
+        file.variantIndex == null || params["productionMode[${file.variantIndex}][kind]"] != null
+    }
 
 /** The Source link as posted, trimmed; null when left empty. Checked by [designFilesFailures]. */
 fun parseSourceUrl(params: Parameters): String? = params[SOURCE_PARAM]?.trim()?.takeIf { it.isNotEmpty() }

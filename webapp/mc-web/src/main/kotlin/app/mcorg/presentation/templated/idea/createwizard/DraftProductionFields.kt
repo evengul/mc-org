@@ -257,6 +257,18 @@ private fun FlowContent.productionModeBlock(
             }
         }
 
+        // What Remove this way leaves in the row until Save (MCO-805, board WR2): what goes with it,
+        // and a way back. Shown only on a removed way; design-ways.js writes the sentence from the
+        // fields as they are when Remove is pressed, and the name on Keep.
+        div("production-mode__gone") {
+            p("production-mode__gone-line") {}
+            ghostButton(small = true, classes = "production-mode__keep") {
+                type = ButtonType.button
+                attributes["data-way-keep"] = ""
+                +"Keep this way"
+            }
+        }
+
         div("production-mode__body") {
             // Which kind this is, carried explicitly rather than inferred from whether a material list
             // happens to be present. A build-time variant whose .litematic has not been dropped yet is
@@ -336,8 +348,10 @@ private fun FlowContent.productionModeBlock(
                     +"Move up"
                 }
                 if (showName) {
-                    // A way that was added can be taken out again (owner, 2026-12-07). The form parses
-                    // whatever indices are left, so a gap is harmless.
+                    // A way that was added can be taken out again (owner, 2026-12-07). Until Save it
+                    // stays in the page with its inputs disabled, so Keep puts it back as it was
+                    // (MCO-805, design-ways.js). The form parses whatever indices are left, so a gap
+                    // is harmless.
                     ghostButton(small = true, classes = "production-mode__remove") {
                         type = ButtonType.button
                         attributes["data-way-remove"] = ""

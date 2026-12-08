@@ -14,7 +14,7 @@ class ParseDesignFormFilesTest {
 
     @Test
     fun `a file whose way was not posted goes with the way (MCO-805)`() {
-        val files = parseDesignFormFiles(
+        val files = parseDesignFormFilesOfPostedWays(
             parametersOf(
                 DESIGN_FILE_PARAM to listOf(base.toString(), kept.toString(), removed.toString()),
                 "productionMode[0][kind]" to listOf("BUILD_TIME"),
@@ -28,5 +28,18 @@ class ParseDesignFormFilesTest {
         assertEquals(listOf(base, kept), files.map { it.fileId })
         assertNull(files[0].variant)
         assertEquals("1 module", files[1].variant)
+    }
+
+    @Test
+    fun `a post with no ways, as a materials summary is, keeps every file`() {
+        val files = parseDesignFormFiles(
+            parametersOf(
+                DESIGN_FILE_PARAM to listOf(kept.toString()),
+                designFileVariantParam(kept) to listOf("1"),
+            )
+        )
+
+        assertEquals(listOf(kept), files.map { it.fileId })
+        assertEquals("1", files.single().variantIndex)
     }
 }

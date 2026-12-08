@@ -283,6 +283,19 @@
     display: none;
 }
 
+/* A way taken out until Save (MCO-805, board WR2): its name and count, struck, and nothing else. */
+.matway--removed > :not(.matway__name):not(.materials-summary),
+.matway--removed .materials-summary > :not(.materials-summary__head),
+.matway--removed .materials-summary__toggle {
+    display: none;
+}
+
+.matway--removed .matway__name,
+.matway--removed .materials-summary__count {
+    color: var(--text-muted);
+    text-decoration: line-through;
+}
+
 /* --- Disclosures: set off by rules, not boxed (board F1) --- */
 
 .idea-form__section {
@@ -948,6 +961,31 @@
     padding: 0 0 var(--space-4);
 }
 
+/* Remove this way, before Save (MCO-805, board WR2): the row gives way to what goes with it and a
+   way back. The way stays open, out of its group, so the note shows whichever way is opened. */
+.production-mode__gone {
+    display: none;
+}
+
+.production-mode--removed > .production-mode__summary,
+.production-mode--removed > .production-mode__body {
+    display: none;
+}
+
+.production-mode--removed > .production-mode__gone {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-1);
+    padding: var(--space-3) 0;
+}
+
+.production-mode__gone-line {
+    margin: 0;
+    font-size: var(--text-sm);
+    color: var(--text-primary);
+}
+
 .production-mode__name-field {
     display: flex;
     flex-direction: column;
@@ -1244,6 +1282,12 @@
 
 .design-file__note {
     color: var(--text-muted);
+}
+
+/* A removed way's file, until Save (MCO-805): it goes with the way. */
+.design-file--removed .design-file__name {
+    color: var(--text-muted);
+    text-decoration: line-through;
 }
 
 .design-files__choice-text {

@@ -10,7 +10,7 @@
 //                                 (A way to build it's own Materials row is design-ways.js's.)
 //   data-way-add="<kind>"         a way to run it (RUNTIME) or to build it (BUILD_TIME), cloned
 //                                 from #production-mode-template-<kind>.
-//   data-way-remove               takes a way out.
+//   (Remove this way and Keep, data-way-remove and data-way-keep, are design-ways.js's.)
 //   data-way-item-search="makes|uses"   unfolds a way's search for one more item.
 //   data-version-range-add        a Works in row from #version-range-template.
 //   data-review-count             on a .litematic review: keeps "Add 2 sections · …" true.
@@ -161,20 +161,9 @@ function refreshProductionRecommendation() {
   if (!note) return;
   const farm = document.querySelector('.category-radio[value="FARM"]');
   const isFarm = farm && farm.checked;
-  const hasRates = document.querySelectorAll('#production-modes input[name^="productionRate["]').length > 0;
+  // A removed way's rates are disabled until Save, and count no more than Save sends them (MCO-805).
+  const hasRates = document.querySelectorAll('#production-modes input[name^="productionRate["]:not(:disabled)').length > 0;
   note.classList.toggle('production-recommendation--hidden', !isFarm || hasRates);
-}
-
-/** Takes a way out. The last one left loses its Remove: one way is no ways, as the server draws it. */
-function removeProductionMode(button) {
-  const way = button.closest('.production-mode');
-  if (way) way.remove();
-  const left = document.querySelectorAll('#production-modes .production-mode');
-  if (left.length === 1) {
-    const lone = left[0].querySelector('.production-mode__remove');
-    if (lone) lone.remove();
-  }
-  refreshProductionRecommendation();
 }
 
 function addProductionMode(kind) {
@@ -309,7 +298,6 @@ document.addEventListener('click', function (e) {
   else if ((hook = target.closest('[data-material-list-toggle]'))) toggleMaterialList(hook);
   else if ((hook = target.closest('[data-material-add]'))) addMaterial(hook);
   else if ((hook = target.closest('[data-way-add]'))) addProductionMode(hook.getAttribute('data-way-add'));
-  else if ((hook = target.closest('[data-way-remove]'))) removeProductionMode(hook);
   else if ((hook = target.closest('[data-way-item-search]'))) showItemSearch(hook, hook.getAttribute('data-way-item-search'));
   else if ((hook = target.closest('[data-version-range-add]'))) addVersionRange();
   else if ((hook = target.closest('[data-map-add-row]'))) addMapRow(hook.getAttribute('data-map-add-row'));
