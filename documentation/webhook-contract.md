@@ -320,8 +320,42 @@ Run it after the claiming build has stopped and before the new one starts, or ro
 
 **When the database fails.** The poll loop backs off and never spins (MCO-427). A cycle whose claim
 or wake lookup failed waits 1s, then 2s, 4s and so on up to 5 minutes, with an ERROR line for each
-query that failed (two per cycle while the database is down). A healthy cycle resets it. Delivery resumes on its own once the database answers. Nothing alerts on
-it beyond those log lines.
+query that failed (two per cycle while the database is down). A healthy cycle resets it. Delivery
+resumes on its own once the database answers.
+
+**Alerts (MCO-793).** Two Axiom monitors on the `mcorg` dataset send to the **Seam alerts** notifier
+(`documentation/logging.md`, "Alerts"):
+
+| Monitor | Type | Fires when |
+|---------|------|------------|
+| Webhooks: delivery poller cannot reach the outbox | Threshold, every 5 min over 30 min, at or above 4 | `Webhook DB op failed: claimDueDeliveries` and `Webhook poll cycle failed` lines, counted together |
+| Webhooks: subscription auto-deactivated | Match event | `Webhook subscription <id> auto-deactivated after 10 consecutive failures` |
+
+Why 4 in 30 minutes. A failed cycle waits at most 5 minutes, and a claim waits up to 30 s for a
+connection (Hikari's `connectionTimeout`) before it fails. So a database that stays down writes at
+least one claim line every 6 minutes, five per window, and an outage of any length keeps the alert
+open. The first four lines arrive within seconds when connections are refused, and within about 5
+minutes when they time out. A Neon cold start writes none, because it delays the claim instead of
+failing it. One to three lines is a blip that recovered, and does not fire. Only the claim line is
+counted, not `findNextScheduledDeliveryAt`, so that each failed cycle counts once. The alert
+resolves once a 30-minute window holds fewer than four lines.
+
+The deactivation line is written once, by the failure that switches the subscription off
+(`WebhookStore.recordSubscriptionFailure`), with the subscription id and nothing else. Nothing in
+the app turns a subscription back on. Reconnecting the Discord channel from world settings creates a
+new subscription, because `UpsertDiscordSubscriptionStep` only matches an active one. To revive the
+old one instead:
+
+```sql
+UPDATE webhook_subscriptions SET active = true, consecutive_failures = 0 WHERE id = <id>;
+```
+
+Reviving it also sends its backlog. Rows that were `PENDING` when it switched off stay `PENDING`,
+because the claim and the prune both skip an inactive subscription, so the receiver gets every
+event queued since then, however old.
+
+No alert watches for silence. An idle app delivers nothing, by design (autosuspend), so a missing
+delivery line is not a fault.
 
 **The status constraint.** V2_103 checks that exactly one CHECK on `webhook_deliveries` covers
 `status`, and that it allows `IN_FLIGHT`. If a later migration changes the status set, drop the

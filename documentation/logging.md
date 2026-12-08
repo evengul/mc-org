@@ -170,16 +170,21 @@ email notifier, **Seam alerts**, at `alerts@seam.gg`, which a Cloudflare Email R
 | Ingest: no success line in 26 h | Threshold, every 30 min over 1560 min, below 1 | `Server-files ingestion completed successfully` has not been logged for 26 h |
 | Ingest: run failed or lock stuck | Match event | a line has `Server-files ingestion failed`, `Unexpected error during server-files ingestion` or `looks stuck` |
 | Ingest: version has items with no Seam glyph | Match event, low priority | an `unmappedItemCount=N` summary line has N > 0 (MCO-713) |
+| Webhooks: delivery poller cannot reach the outbox | Threshold, every 5 min over 30 min, at or above 4 | the webhook poll loop failed to claim, or threw, 4 or more times (MCO-793) |
+| Webhooks: subscription auto-deactivated | Match event | a subscription switched itself off after 10 failed deliveries in a row (MCO-793) |
 
-The first monitor is the one that matters. It catches every way the nightly ingest can go wrong,
+The first ingest monitor is the one that matters. It catches every way the nightly ingest can go wrong,
 including the ones nothing logs: a run that never fired, a process that hung past the watchdog, or a
 shipper that stopped delivering (an expired token, a crashed `mcorg-log-shipper`). So when it fires,
 first check whether *any* `mcorg` lines are reaching Axiom. Then check
 `flyctl machine status <ingest-scheduler id> -a mcorg` for the exit code, and the
-`minecraft_version_ingestion` ledger for the version marked `FAILED`. The second monitor reports the
+`minecraft_version_ingestion` ledger for the version marked `FAILED`. The second ingest monitor reports the
 same failures as soon as the line is written, and the stuck-lock line names the
 `pg_terminate_backend` call that recovers it. The ingest exits 0 when the version list has nothing
 new, and it still logs the success line, so a quiet night does not fire it.
+
+The two webhook monitors, their thresholds and what to do when they fire are in
+`documentation/webhook-contract.md`, "Operating the outbox".
 
 Three facts about these lines, measured on 2026-12-07:
 

@@ -11,6 +11,9 @@ import app.mcorg.pipeline.world.CreateWorldInput
 import app.mcorg.pipeline.world.CreateWorldStep
 import app.mcorg.test.WithUser
 import app.mcorg.test.postgres.DatabaseTestExtension
+import ch.qos.logback.classic.Logger
+import ch.qos.logback.classic.spi.ILoggingEvent
+import ch.qos.logback.core.read.ListAppender
 import com.github.tomakehurst.wiremock.client.WireMock
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo
 import com.github.tomakehurst.wiremock.junit5.WireMockTest
@@ -25,6 +28,7 @@ import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.extension.ExtendWith
+import org.slf4j.LoggerFactory
 import java.time.Instant
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -120,6 +124,57 @@ class WebhookDeliveryIT : WithUser() {
         val (failures, active) = subscriptionHealth(subId)
         assertEquals(1, failures)
         assertTrue(active)
+    }
+
+    // --- MCO-793: the moment a subscription switches off is logged, for an Axiom monitor -------
+
+    @Test
+    fun `the failure that reaches the threshold logs one deactivation line, with the id and not the URL`(wm: WireMockRuntimeInfo) {
+        val worldId = createWorld("wh-deactivate")
+        val subId = insertSubscription(worldId, wm.httpBaseUrl + "/hook-secret-path", "x", """["*"]""")
+        setConsecutiveFailures(subId, DEACTIVATE_THRESHOLD - 1)
+        wm.wireMock.register(WireMock.post("/hook-secret-path").willReturn(WireMock.aResponse().withStatus(500)))
+
+        val lines = capturingStoreLog { fanOutAndPoll(ProjectCreated(worldId, user.id, Instant.now(), 1, "A")) }
+
+        assertEquals(DEACTIVATE_THRESHOLD to false, subscriptionHealth(subId))
+        val deactivations = lines.filter { it.startsWith(DEACTIVATED_PREFIX) }
+        assertEquals(listOf("$DEACTIVATED_PREFIX$subId auto-deactivated after $DEACTIVATE_THRESHOLD consecutive failures"), deactivations)
+        assertTrue(lines.none { it.contains("hook-secret-path") }, "callback URL leaked: $lines")
+    }
+
+    @Test
+    fun `a failure below the threshold logs no deactivation line`(wm: WireMockRuntimeInfo) {
+        val worldId = createWorld("wh-below")
+        val subId = insertSubscription(worldId, wm.httpBaseUrl + "/hook", "x", """["*"]""")
+        setConsecutiveFailures(subId, DEACTIVATE_THRESHOLD - 2)
+        wm.wireMock.register(WireMock.post("/hook").willReturn(WireMock.aResponse().withStatus(500)))
+
+        val lines = capturingStoreLog { fanOutAndPoll(ProjectCreated(worldId, user.id, Instant.now(), 1, "A")) }
+
+        assertEquals(DEACTIVATE_THRESHOLD - 1 to true, subscriptionHealth(subId))
+        assertTrue(lines.none { it.startsWith(DEACTIVATED_PREFIX) }, "unexpected deactivation: $lines")
+    }
+
+    @Test
+    fun `a subscription already switched off is not reported as auto-deactivated`() {
+        // Nothing in the app switches a subscription off except this path, but SQL can, mid-delivery.
+        val worldId = createWorld("wh-already-off")
+        val subId = insertSubscription(worldId, "http://127.0.0.1:9/hook", "x", """["*"]""")
+        setConsecutiveFailures(subId, DEACTIVATE_THRESHOLD - 1)
+        deactivateSubscription(subId)
+
+        val lines = capturingStoreLog { runBlocking { WebhookStore.recordSubscriptionFailure(subId, DEACTIVATE_THRESHOLD) } }
+
+        assertEquals(DEACTIVATE_THRESHOLD to false, subscriptionHealth(subId))
+        assertTrue(lines.none { it.startsWith(DEACTIVATED_PREFIX) }, "unexpected deactivation: $lines")
+    }
+
+    @Test
+    fun `a failure recorded against a deleted subscription is not a database error`() {
+        val lines = capturingStoreLog { runBlocking { WebhookStore.recordSubscriptionFailure(Int.MAX_VALUE, DEACTIVATE_THRESHOLD) } }
+
+        assertTrue(lines.isEmpty(), "expected no log lines: $lines")
     }
 
     // --- MCO-357: claiming ---------------------------------------------------------------------
@@ -466,6 +521,29 @@ class WebhookDeliveryIT : WithUser() {
         }
     }
 
+    /** Formatted messages [WebhookStore] logged while [block] ran. */
+    private fun capturingStoreLog(block: () -> Unit): List<String> {
+        val logger = LoggerFactory.getLogger(WebhookStore::class.java) as Logger
+        val appender = ListAppender<ILoggingEvent>().also { it.start() }
+        logger.addAppender(appender)
+        try {
+            block()
+        } finally {
+            logger.detachAppender(appender)
+        }
+        return appender.list.map { it.formattedMessage }
+    }
+
+    private fun setConsecutiveFailures(subId: Int, failures: Int) {
+        Database.getConnection().use { conn ->
+            conn.prepareStatement("UPDATE webhook_subscriptions SET consecutive_failures = ? WHERE id = ?").use { st ->
+                st.setInt(1, failures)
+                st.setInt(2, subId)
+                st.executeUpdate()
+            }
+        }
+    }
+
     private fun deactivateSubscription(subId: Int) {
         Database.getConnection().use { conn ->
             conn.prepareStatement("UPDATE webhook_subscriptions SET active = false WHERE id = ?").use { st ->
@@ -473,5 +551,10 @@ class WebhookDeliveryIT : WithUser() {
                 st.executeUpdate()
             }
         }
+    }
+
+    private companion object {
+        const val DEACTIVATE_THRESHOLD = WebhookDeliveryPoller.DEACTIVATE_THRESHOLD
+        const val DEACTIVATED_PREFIX = "Webhook subscription "
     }
 }
