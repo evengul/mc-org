@@ -12,6 +12,8 @@ import app.mcorg.pipeline.SafeSQL
 import app.mcorg.pipeline.minecraft.StoreMinecraftDataStep
 import app.mcorg.pipeline.resources.commonsteps.SetProgressByItemInput
 import app.mcorg.pipeline.resources.commonsteps.SetProgressByItemStep
+import app.mcorg.pipeline.resources.commonsteps.UpsertProgressByItemInput
+import app.mcorg.pipeline.resources.commonsteps.UpsertProgressByItemStep
 import app.mcorg.pipeline.world.CreateWorldInput
 import app.mcorg.pipeline.world.CreateWorldStep
 import app.mcorg.pipeline.world.roadmap.GetWorldRoadMapStep
@@ -173,6 +175,54 @@ class ProjectInputInvalidationIT : WithUser() {
     }
 
     @Test
+    fun `logging a line that is not a target leaves stored demand alone`() {
+        // Most of a plan's lines are engine-derived (the stone under a furnace). Their counts are
+        // read by the page, never by the derivation, which nets only targets (MCO-816).
+        val projectId = createProject("Quarry")
+        gather(projectId, furnace, 10)
+        stampState(projectId)
+
+        // The press's door: the mod's sync only writes counts for targets.
+        press(projectId, cobblestone, 40)
+        assertTrue(hasState(projectId), "a new count on an intermediate")
+
+        press(projectId, cobblestone, 1)
+        assertTrue(hasState(projectId), "a changed count on an intermediate")
+
+        sql("DELETE FROM resource_gathering_progress WHERE project_id = ? AND item_id = 'minecraft:cobblestone'", projectId)
+        assertTrue(hasState(projectId), "a removed count on an intermediate")
+    }
+
+    @Test
+    fun `logging an ignored target leaves stored demand alone`() {
+        val projectId = createProject("Parked")
+        val rowId = gather(projectId, furnace, 10)
+        sql("UPDATE resource_gathering SET ignored = TRUE WHERE id = ?", rowId)
+        stampState(projectId)
+
+        runBlocking { SetProgressByItemStep.process(SetProgressByItemInput(projectId, furnace.id, 3)) }
+
+        assertTrue(hasState(projectId), "an ignored row is not a plan input, nor is its count")
+    }
+
+    @Test
+    fun `an intermediate that becomes a target is netted from then on`() {
+        // Its count was logged while it was not an input. Adding the target is what invalidates,
+        // and the derivation that follows reads the count already there.
+        val projectId = createProject("Promoted")
+        gather(projectId, furnace, 10)
+        press(projectId, cobblestone, 30)
+        loadRoadmap()
+        assertEquals(80, demandQuantity(projectId, cobblestone), "the count is not netted while cobblestone is no target")
+
+        gather(projectId, cobblestone, 100)
+        assertFalse(hasState(projectId))
+        loadRoadmap()
+
+        assertEquals(150, demandQuantity(projectId, cobblestone), "80 for the furnaces, plus 100 asked, less the 30 logged")
+    }
+
+    @Test
     fun `a plan override drops the project's stored demand`() {
         val projectId = createProject("Pinned")
         stampState(projectId)
@@ -216,6 +266,12 @@ class ProjectInputInvalidationIT : WithUser() {
     }
 
     // ---- fixtures -----------------------------------------------------------------------
+
+    private fun press(projectId: Int, item: Item, delta: Int) = runBlocking {
+        assertIs<Result.Success<*>>(
+            UpsertProgressByItemStep.process(UpsertProgressByItemInput(projectId, item.id, delta, required = 1000))
+        )
+    }
 
     private fun loadRoadmap() {
         assertIs<Result.Success<*>>(runBlocking { GetWorldRoadMapStep(worldId).process(Unit) })

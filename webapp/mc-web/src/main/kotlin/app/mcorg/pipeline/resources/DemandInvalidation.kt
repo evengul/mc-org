@@ -94,7 +94,8 @@ import org.slf4j.LoggerFactory
  * | World farm supply                            | [InvalidateDemandSuppliedByStep], above           |
  * | World version                                | `UpdateWorldVersionStep`, in the same statement    |
  * | Preferred wood species (two doors)           | `UpdatePreferredWoodSpeciesStep`, in the same statement |
- * | A project's targets, collected counts, plan overrides and links | Trigger `invalidate_project_demand` (V2_73_0) |
+ * | A project's targets, plan overrides and links | Trigger `invalidate_project_demand` (V2_73_0) |
+ * | A target's collected count                   | Trigger `invalidate_project_demand_for_target_progress` (V2_111_0, MCO-816): an intermediate's count is no input |
  * | Re-ingested game data for the same version   | Ingestion epoch read, hashed, stored and compared ([GetWorldDemandCoverageStep]) |
  * | The planner, cost model, or this derivation  | [DemandFingerprint.REVISION], stored and compared |
  *

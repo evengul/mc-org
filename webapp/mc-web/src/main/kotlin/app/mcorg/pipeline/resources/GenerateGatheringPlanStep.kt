@@ -195,8 +195,9 @@ object GenerateGatheringPlanStep : Step<GatheringPlanInput, AppFailure, Gatherin
 
     /**
      * The read half: everything up to the plan, and what [store] would write for it. Split from
-     * [process] so a test can land an invalidation between the two (MCO-584); nothing else calls
-     * it. A null plan is "nothing left to plan".
+     * [process] so a test can land an invalidation between the two (MCO-584), and so the progress
+     * press can store after its response ([DemandWriteBehind], MCO-816). A null plan is "nothing
+     * left to plan".
      */
     internal suspend fun derive(input: GatheringPlanInput, leaveOutPin: String? = null): Result<AppFailure, Derivation> {
         // 0. The generation of the project's stored demand, before any input is read: the write
