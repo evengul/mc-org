@@ -1861,7 +1861,8 @@ fun FlowContent.resourceSchematicModal(worldId: Int, projectId: Int, existingRes
         }
         form {
             hxPost("/worlds/$worldId/projects/$projectId/resources/from-schematic")
-            hxTarget("#plan-resource-table")
+            // The answer is the whole plan region, re-derived from the new list (MCO-598).
+            hxTarget("#project-content")
             hxSwap("outerHTML")
             hxIndicator("#resource-schematic-progress")
             attributes["hx-encoding"] = "multipart/form-data"

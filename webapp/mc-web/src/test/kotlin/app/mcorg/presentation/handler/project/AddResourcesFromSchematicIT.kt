@@ -132,6 +132,32 @@ class AddResourcesFromSchematicIT : WithUser() {
     }
 
     @Test
+    fun `an upload from the project page answers with the re-derived plan region and header progress`() = testApplication {
+        // MCO-598: it used to answer with the bare table, with no plan to group it by, and the
+        // breakdown and the header kept the old list's plan until a reload.
+        setupRoutes()
+        val projectId = createProject()
+        addResource(projectId, "minecraft:dirt", "Dirt", 64)
+
+        val response = client.post("/worlds/$worldId/projects/$projectId/resources/from-schematic") {
+            addAuthCookie(this)
+            header("HX-Current-URL", "http://localhost/worlds/$worldId/projects/$projectId")
+            setBody(multipart(fileName = "loader.litematic", bytes = litematicBytes))
+        }
+
+        assertEquals(HttpStatusCode.OK, response.status, response.bodyAsText())
+        assertEquals("#project-content", response.headers["HX-Retarget"])
+        assertEquals("outerHTML", response.headers["HX-Reswap"])
+        val body = response.bodyAsText()
+        assertTrue(body.trimStart().startsWith("<div id=\"project-content\">"), body.take(160))
+        assertTrue("id=\"overall-progress\"" in body, "the header's progress is redrawn alongside")
+        // This test seeds no recipe graph, so the breakdown itself is empty; the header's total is
+        // what shows the region was derived from the new list rather than the replaced one (64 dirt).
+        val total = "%,d".format(java.util.Locale.US, getRequiredTotal(projectId))
+        assertTrue("Gathered 0 of $total" in body.replace(Regex("<[^>]*>"), " ").replace(Regex("\\s+"), " "), body)
+    }
+
+    @Test
     fun `malformed file surfaces a validation error and leaves resources untouched`() = testApplication {
         setupRoutes()
         val projectId = createProject()
@@ -217,6 +243,15 @@ class AddResourcesFromSchematicIT : WithUser() {
                 stmt.setString(4, itemId)
             }
         ).process(Unit)
+    }
+
+    private fun getRequiredTotal(projectId: Int): Int = runBlocking {
+        val result = DatabaseSteps.query<Unit, Int>(
+            sql = SafeSQL.select("SELECT COALESCE(SUM(required), 0)::int AS total FROM resource_gathering WHERE project_id = ?"),
+            parameterSetter = { stmt, _ -> stmt.setInt(1, projectId) },
+            resultMapper = { rs -> rs.next(); rs.getInt("total") }
+        ).process(Unit)
+        (result as Result.Success).value
     }
 
     private fun getResourceItemIds(projectId: Int): Set<String> = runBlocking {

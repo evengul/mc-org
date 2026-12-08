@@ -32,6 +32,7 @@ tag/
   NamedTag.kt                 — Named wrapper around Tags
 util/
   LitematicaReader.kt         — High-level reader: .litematic file -> Litematica domain model
+  BlockStateCount.kt          — Items per placed cell from its block state: half a door is free, a double slab is two (MCO-708)
 ```
 
 ## Key Concepts
