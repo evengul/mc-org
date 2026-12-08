@@ -6,11 +6,17 @@ import app.mcorg.domain.model.minecraft.Item
 import app.mcorg.domain.model.resources.ResourceQuantity
 import app.mcorg.domain.model.resources.ResourceSource
 import app.mcorg.domain.services.ItemSourceGraphBuilder
+import app.mcorg.engine.renewability.Renewability
 import app.mcorg.pipeline.Result
 import app.mcorg.pipeline.failure.AppFailure
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.mockkObject
 import io.mockk.unmockkAll
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
@@ -87,5 +93,22 @@ class GetRenewableItemsForVersionStepTest {
         val retried = GetRenewableItemsForVersionStep.process(old)
         assertIs<Result.Success<Set<String>>>(retried)
         assertTrue("minecraft:apple" in retried.value)
+    }
+
+    @Test
+    fun `concurrent callers on a cold cache share one build (MCO-653)`() = runBlocking {
+        val built = BuiltRenewability(
+            Renewability.of(oldGraph, setOf("minecraft:emerald"), emptyMap(), null), Instant.EPOCH, null, null,
+        )
+        mockkObject(BuildRenewabilityForVersionStep)
+        coEvery { BuildRenewabilityForVersionStep.process(old) } coAnswers {
+            delay(100)
+            Result.success(built)
+        }
+
+        val results = List(8) { async(Dispatchers.Default) { GetRenewableItemsForVersionStep.process(old) } }.awaitAll()
+
+        coVerify(exactly = 1) { BuildRenewabilityForVersionStep.process(old) }
+        results.forEach { assertIs<Result.Success<Set<String>>>(it) }
     }
 }

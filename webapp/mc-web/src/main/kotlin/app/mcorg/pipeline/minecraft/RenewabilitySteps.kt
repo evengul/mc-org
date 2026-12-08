@@ -2,6 +2,7 @@ package app.mcorg.pipeline.minecraft
 
 import app.mcorg.config.CacheManager
 import app.mcorg.config.CachedRenewability
+import app.mcorg.config.SingleFlight
 import app.mcorg.domain.model.minecraft.MinecraftVersion
 import app.mcorg.engine.renewability.Renewability
 import app.mcorg.pipeline.DatabaseSteps
@@ -75,19 +76,28 @@ object BuildRenewabilityForVersionStep : Step<String, AppFailure, BuiltRenewabil
 object GetRenewableItemsForVersionStep : Step<String, AppFailure, Set<String>> {
 
     override suspend fun process(input: String): Result<AppFailure, Set<String>> {
-        CacheManager.renewability.getIfPresent(input)?.let { hit ->
-            if (isFresh(hit.graphBuiltAt, input) && (hit.donorVersion == null || isFresh(hit.donorBuiltAt, hit.donorVersion))) {
-                return Result.success(hit.renewable)
-            }
-        }
-        return BuildRenewabilityForVersionStep.process(input).map { built ->
-            built.renewability.renewable.also {
-                CacheManager.renewability.put(
-                    input, CachedRenewability(it, built.graphBuiltAt, built.donorVersion, built.donorBuiltAt),
-                )
+        freshHit(input)?.let { return Result.success(it) }
+        // Built once per version at a time, like the graph it reads (MCO-653).
+        return builds.once(input) {
+            freshHit(input)?.let { return@once Result.success(it) }
+            BuildRenewabilityForVersionStep.process(input).map { built ->
+                built.renewability.renewable.also {
+                    CacheManager.renewability.put(
+                        input, CachedRenewability(it, built.graphBuiltAt, built.donorVersion, built.donorBuiltAt),
+                    )
+                }
             }
         }
     }
+
+    private val builds = SingleFlight<String>()
+
+    private suspend fun freshHit(version: String): Set<String>? =
+        CacheManager.renewability.getIfPresent(version)
+            ?.takeIf { hit ->
+                isFresh(hit.graphBuiltAt, version) && (hit.donorVersion == null || isFresh(hit.donorBuiltAt, hit.donorVersion))
+            }
+            ?.renewable
 
     private suspend fun isFresh(builtAt: Instant?, version: String): Boolean =
         builtAt != null &&

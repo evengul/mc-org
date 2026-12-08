@@ -4,17 +4,27 @@ import app.mcorg.config.CacheManager
 import app.mcorg.config.CachedItemSourceGraph
 import app.mcorg.config.Database
 import app.mcorg.config.DatabaseConnectionProvider
+import app.mcorg.domain.model.minecraft.Item
+import app.mcorg.domain.model.resources.ResourceQuantity
+import app.mcorg.domain.model.resources.ResourceSource
 import app.mcorg.engine.model.ItemSourceGraph
 import app.mcorg.pipeline.Result
 import app.mcorg.pipeline.SafeSQL
 import app.mcorg.pipeline.TestUtils
 import app.mcorg.pipeline.failure.AppFailure
+import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
+import io.mockk.mockkObject
 import io.mockk.Runs
 import io.mockk.unmockkAll
 import io.mockk.verify
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
@@ -209,5 +219,78 @@ class GetItemSourceGraphForVersionStepTest {
 
         assertIs<Result.Success<ItemSourceGraph>>(result)
         assertSame(cachedGraph, result.value)
+    }
+
+    // ── cached(): one load per version at a time (MCO-653) ───────────────
+
+    private val sources = listOf(
+        ResourceSource(
+            ResourceSource.SourceType.LootTypes.ENTITY, "entities/zombie.json",
+            producedItems = listOf(Item("minecraft:rotten_flesh", "Rotten Flesh") to ResourceQuantity.ItemQuantity(1)),
+        )
+    )
+
+    /**
+     * Replaces the three row queries with a load that suspends long enough for every caller to
+     * arrive while it is still running — what the real one does on `Dispatchers.IO`.
+     */
+    private fun slowLoad(vararg results: Result<AppFailure.DatabaseError, List<ResourceSource>>) {
+        mockkObject(LoadResourceSourcesForVersionStep)
+        coEvery { LoadResourceSourcesForVersionStep.process(version) } coAnswers {
+            delay(100)
+            results.first()
+        } andThenAnswer {
+            results.getOrElse(1) { results.first() }
+        }
+    }
+
+    private fun concurrently(callers: Int) = runBlocking {
+        List(callers) { async(Dispatchers.Default) { GetItemSourceGraphForVersionStep.cached(version) } }.awaitAll()
+    }
+
+    @Test
+    fun `concurrent callers on a cold cache share one load`() {
+        slowLoad(Result.success(sources))
+        // No ledger row: the freshly built graph counts as fresh.
+        every { mockResultSet.next() } returns false
+
+        val results = concurrently(8)
+
+        coVerify(exactly = 1) { LoadResourceSourcesForVersionStep.process(version) }
+        val first = assertIs<Result.Success<CachedItemSourceGraph>>(results.first()).value
+        results.forEach { assertSame(first, assertIs<Result.Success<CachedItemSourceGraph>>(it).value) }
+        assertSame(first, CacheManager.itemSourceGraph.getIfPresent(version))
+    }
+
+    @Test
+    fun `concurrent callers on a stale entry share one rebuild`() {
+        val builtAt = Instant.now().minus(1, ChronoUnit.HOURS)
+        CacheManager.itemSourceGraph.put(version, CachedItemSourceGraph(ItemSourceGraph.builder().build(), builtAt))
+        // A re-ingest completed after the cached build (MCO-252).
+        CacheManager.versionIngestionEpoch.put(version, builtAt.plusSeconds(60))
+        slowLoad(Result.success(sources))
+
+        val results = concurrently(8)
+
+        coVerify(exactly = 1) { LoadResourceSourcesForVersionStep.process(version) }
+        val rebuilt = assertIs<Result.Success<CachedItemSourceGraph>>(results.first()).value
+        assertTrue(rebuilt.builtAt.isAfter(builtAt))
+        results.forEach { assertSame(rebuilt, assertIs<Result.Success<CachedItemSourceGraph>>(it).value) }
+    }
+
+    @Test
+    fun `concurrent callers share a failed load, which is not cached, and the next caller loads again`() {
+        slowLoad(Result.failure(AppFailure.DatabaseError.ConnectionError), Result.success(sources))
+        every { mockResultSet.next() } returns false
+
+        // Waiters take the leader's failure rather than each retrying it after the other.
+        val failed = concurrently(8)
+        failed.forEach { assertIs<Result.Failure<*>>(it) }
+        coVerify(exactly = 1) { LoadResourceSourcesForVersionStep.process(version) }
+        assertNull(CacheManager.itemSourceGraph.getIfPresent(version))
+
+        val retried = runBlocking { GetItemSourceGraphForVersionStep.cached(version) }
+        assertIs<Result.Success<CachedItemSourceGraph>>(retried)
+        coVerify(exactly = 2) { LoadResourceSourcesForVersionStep.process(version) }
     }
 }
