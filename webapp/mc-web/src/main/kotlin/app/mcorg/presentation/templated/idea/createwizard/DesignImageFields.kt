@@ -181,7 +181,7 @@ private fun FlowContent.focusSetter(ideaId: Int, headpiece: DesignImage, url: St
 
 /** What the slider says it is set to; design-image-focus.js says the same as it moves. */
 private fun focusText(focalY: Int?): String = when (focalY) {
-    null -> "The middle"
+    null, 50 -> "The middle"
     0 -> "The top"
     100 -> "The bottom"
     else -> "$focalY% down"

@@ -2,6 +2,9 @@
 // across it (`.design-images__focus`, DesignImageFields.kt); a tap or a drag moves the line, and
 // letting go sends it. The response redraws the image fields, the line where it was stored.
 //
+// A finger only taps: a swipe that starts on the image scrolls the form (`touch-action: pan-y`),
+// and the browser cancels the gesture, which puts the line back. A mouse or a pen can drag.
+//
 // The line is placed by `--focus-y`, the same value the design page's band reads, so what is drawn
 // here and what is stored agree. Only the vertical is set: the band and the card are cut top and
 // bottom, and keep the middle across.
@@ -13,6 +16,8 @@ const KEY_STEP = 5;
 const KEY_DELAY_MS = 500;
 
 let keyTimer = null;
+// One request at a time, in order, so the last change made is the last one drawn.
+let queue = Promise.resolve();
 
 function frameOf(event) {
     return event.target.closest ? event.target.closest(FOCUS) : null;
@@ -26,6 +31,7 @@ function valueAt(frame, clientY) {
 }
 
 function describe(y) {
+    if (y === 50) return 'The middle';
     if (y === 0) return 'The top';
     if (y === 100) return 'The bottom';
     return y + '% down';
@@ -39,7 +45,11 @@ function show(frame, y) {
 
 // Resolves once the response has been swapped in.
 function send(frame, y) {
-    return htmx.ajax('POST', frame.dataset.focusUrl + '?y=' + y, { target: '#design-images', swap: 'outerHTML' });
+    const url = frame.dataset.focusUrl + '?y=' + y;
+    queue = queue.catch(function () {}).then(function () {
+        return htmx.ajax('POST', url, { target: '#design-images', swap: 'outerHTML' });
+    });
+    return queue;
 }
 
 document.addEventListener('pointerdown', function (event) {
@@ -49,6 +59,7 @@ document.addEventListener('pointerdown', function (event) {
     event.preventDefault();
     frame.setPointerCapture(event.pointerId);
     frame.__focusDragging = true;
+    frame.__focusBefore = Number(frame.getAttribute('aria-valuenow'));
     show(frame, valueAt(frame, event.clientY));
 });
 
@@ -69,7 +80,10 @@ document.addEventListener('pointerup', function (event) {
 
 document.addEventListener('pointercancel', function (event) {
     const frame = frameOf(event);
-    if (frame) frame.__focusDragging = false;
+    if (!frame || !frame.__focusDragging) return;
+    frame.__focusDragging = false;
+    // Nothing was sent: the line goes back to what is stored.
+    show(frame, frame.__focusBefore);
 });
 
 document.addEventListener('keydown', function (event) {
@@ -89,7 +103,7 @@ document.addEventListener('keydown', function (event) {
     clearTimeout(keyTimer);
     keyTimer = setTimeout(function () {
         // The swap replaces the slider; a keyboard user keeps their place on the new one.
-        Promise.resolve(send(frame, y)).then(function () {
+        send(frame, y).then(function () {
             const drawn = document.querySelector(FOCUS);
             if (drawn) drawn.focus();
         });

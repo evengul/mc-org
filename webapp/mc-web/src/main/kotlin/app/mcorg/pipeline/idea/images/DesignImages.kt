@@ -279,16 +279,19 @@ class SetDesignImageFocusStep(
 
         val replaced = when (val updated = update.process(NewFocus(ideaId, image.id, focalY, card.id))) {
             is Result.Failure -> {
-                deleteFilesQuietly(listOf(card.id), store)
+                deleteFilesQuietly(listOf(card.id), store, what = "a card cut for a focal point that was not stored")
                 return updated
             }
             is Result.Success -> updated.value ?: run {
                 // Removed between the read and the update.
-                deleteFilesQuietly(listOf(card.id), store)
+                deleteFilesQuietly(listOf(card.id), store, what = "a card cut for a focal point that was not stored")
                 return Result.failure(AppFailure.DatabaseError.NotFound)
             }
         }
-        return deleteFiles(listOf(replaced), store)
+        // The point is stored and the row shows the new card. An old card left behind is a file
+        // nothing shows, for a cleanup to find, not a failure of the change the editor made.
+        deleteFilesQuietly(listOf(replaced), store, what = "the card a design image's new focal point replaced")
+        return Result.success(Unit)
     }
 
     private data class NewFocus(val ideaId: Int, val imageId: Int, val focalY: Int?, val card: UUID)
@@ -413,8 +416,12 @@ suspend fun deleteFiles(files: List<UUID>, store: () -> FileStore = { FileStorag
     return failure?.let { Result.failure(it) } ?: Result.success(Unit)
 }
 
-private suspend fun deleteFilesQuietly(files: List<UUID>, store: () -> FileStore) {
+private suspend fun deleteFilesQuietly(
+    files: List<UUID>,
+    store: () -> FileStore,
+    what: String = "the stored sizes of a design image that was not added",
+) {
     if (deleteFiles(files, store) is Result.Failure) {
-        logger.error("Could not remove the stored sizes of a design image that was not added")
+        logger.error("Could not remove {}", what)
     }
 }

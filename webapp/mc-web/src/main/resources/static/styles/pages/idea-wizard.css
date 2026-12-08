@@ -298,7 +298,8 @@
     margin-bottom: var(--space-2);
     border-radius: var(--radius);
     cursor: crosshair;
-    touch-action: none;
+    /* A vertical swipe still scrolls the form; a tap sets the point (design-image-focus.js). */
+    touch-action: pan-y;
     user-select: none;
 }
 

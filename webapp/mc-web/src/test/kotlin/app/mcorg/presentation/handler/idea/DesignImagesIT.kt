@@ -9,6 +9,7 @@ import app.mcorg.pipeline.idea.images.AddDesignImageStep
 import app.mcorg.pipeline.idea.images.DesignImage
 import app.mcorg.pipeline.idea.images.GetDesignImagesStep
 import app.mcorg.pipeline.idea.images.MAX_DESIGN_IMAGES
+import app.mcorg.pipeline.idea.images.SetDesignImageFocusStep
 import app.mcorg.presentation.plugins.configureStatusStaticRouter
 import app.mcorg.presentation.router.configureAppRouter
 import app.mcorg.storage.FileStorage
@@ -278,6 +279,25 @@ class DesignImagesIT : WithUser() {
         assertContains(page, "--focus-y: 100%")
         val list = client.get("/designs?query=$tag") { addAuthCookie(this) }.bodyAsText()
         assertContains(list, StoredFile.keyFor(after.cardFileId))
+    }
+
+    @Test
+    fun `an old card storage will not delete leaves the change made, not refused`() {
+        val design = createDesign(IdeaVisibility.PRIVATE)
+        addTallImage(design)
+        val image = images(design).single()
+        val outage = object : FileStore by store {
+            override suspend fun delete(key: String) = error("storage is down")
+        }
+
+        val result = runBlocking {
+            SetDesignImageFocusStep(design, user.id) { outage }.process(SetDesignImageFocusStep.Focus(image.id, 100))
+        }
+
+        assertTrue(result is Result.Success, "the change was refused: $result")
+        val after = images(design).single()
+        assertEquals(100, after.focalY)
+        assertEquals(Color.BLUE, middleOfCard(after.cardFileId))
     }
 
     @Test
