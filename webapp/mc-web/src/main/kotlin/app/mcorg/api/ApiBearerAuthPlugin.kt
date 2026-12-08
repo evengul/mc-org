@@ -69,10 +69,13 @@ val ApiBearerAuthPlugin = createRouteScopedPlugin("ApiBearerAuthPlugin") {
  * banned. Same posture and wording as [refusedByDemoGate]; the HTML app's `BannedPlugin`
  * applies the same policy, with the same 503.
  */
-private suspend fun ApplicationCall.refusedByBanGate(userId: Int): Boolean =
+private suspend fun ApplicationCall.refusedByBanGate(
+    userId: Int,
+    bannedMessage: String = "This account is banned",
+): Boolean =
     when (val banned = IsUserBannedStep.process(userId)) {
         is Result.Success -> {
-            if (banned.value) respondApiError(HttpStatusCode.Forbidden, "forbidden", "This account is banned")
+            if (banned.value) respondApiError(HttpStatusCode.Forbidden, "forbidden", bannedMessage)
             banned.value
         }
         is Result.Failure -> {
@@ -80,6 +83,9 @@ private suspend fun ApplicationCall.refusedByBanGate(userId: Int): Boolean =
             true
         }
     }
+
+private const val REPORTER_MINTER_BANNED =
+    "The admin who minted this reporter token is banned; ask another admin to mint a new one"
 
 private val REPORTER_WORLD_ID_KEY = AttributeKey<Int>("reporterWorldId")
 private val REPORTER_TOKEN_ID_KEY = AttributeKey<Long>("reporterTokenId")
@@ -128,7 +134,11 @@ val ApiReporterAuthPlugin = createRouteScopedPlugin("ApiReporterAuthPlugin") {
                 // token whose minter was deleted has nobody left to ban, and keeps working, as
                 // `V2_68_0` intends.
                 val minterId = reporter.value.minterId
-                if (minterId != null && call.refusedByBanGate(minterId)) return@onUnansweredCall
+                // The message names the minter: the server operator reading it in the reporter's
+                // status is not necessarily the banned user.
+                if (minterId != null && call.refusedByBanGate(minterId, REPORTER_MINTER_BANNED)) {
+                    return@onUnansweredCall
+                }
                 call.attributes.put(REPORTER_WORLD_ID_KEY, reporter.value.worldId)
                 call.attributes.put(REPORTER_TOKEN_ID_KEY, reporter.value.tokenId)
                 return@onUnansweredCall

@@ -531,6 +531,7 @@ class ReporterContentsIT : WithUser() {
         val body = response.bodyAsText()
         assertEquals(HttpStatusCode.Forbidden, response.status, body)
         assertTrue(body.contains("\"forbidden\""), body)
+        assertTrue(body.contains("minted this reporter token"), "the operator is told whose ban it is: $body")
         assertEquals(0, storedContentRows(worldId), "a refused push must not write container contents")
     }
 
