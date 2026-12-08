@@ -111,8 +111,12 @@ object GetRenewableItemsForVersionStep : Step<String, AppFailure, Set<String>> {
  * MCO-565 rather than failing the page or going empty, the same fallback a missing threshold has.
  * A failure is not cached, so the next request tries again.
  */
-suspend fun isRenewableInWorld(worldId: Int): (String) -> Boolean {
-    val renewable = GetWorldVersionStep.process(worldId).getOrNull()
+suspend fun isRenewableInWorld(worldId: Int): (String) -> Boolean =
+    isRenewableInVersion(GetWorldVersionStep.process(worldId).getOrNull())
+
+/** [isRenewableInWorld] for a caller that has already read the world's version (MCO-814). */
+suspend fun isRenewableInVersion(version: String?): (String) -> Boolean {
+    val renewable = version
         ?.let { GetRenewableItemsForVersionStep.process(it).getOrNull() }
         ?: return { true }
     return renewable::contains

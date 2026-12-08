@@ -1,5 +1,9 @@
 package app.mcorg.pipeline.resources
 
+import app.mcorg.pipeline.resources.commonsteps.GetAllResourceGatheringItemsStep
+import app.mcorg.domain.model.resources.ResourceGatheringItem
+import app.mcorg.pipeline.project.GetProjectPageWorldStep
+import app.mcorg.pipeline.project.ProjectPageWorld
 import app.mcorg.config.CacheManager
 import app.mcorg.config.Database
 import app.mcorg.domain.model.minecraft.Item
@@ -119,6 +123,34 @@ class DemandDerivationRaceIT : WithUser() {
 
         assertTrue(projectId in uncovered(worldId))
         assertEquals(8L, demandQuantity(projectId, cobblestone), "the previous rows stay readable until re-derived")
+    }
+
+    // ---- the project page's derivation, handed what it already read (MCO-814) ---------------------
+
+    @Test
+    fun `a page derivation handed its inputs is stored as current`() {
+        val (worldId, projectId) = smelter("Preloaded Uninterrupted World")
+        val state = demandState(projectId)
+
+        storeDerivation(derive(worldId, projectId, preloaded(worldId, projectId, state)))
+
+        assertFalse(projectId in uncovered(worldId))
+        assertTrue(cobblestone.id in demandItems(projectId))
+    }
+
+    @Test
+    fun `a page derivation is checked against the generation read before its inputs, not its own`() {
+        val (worldId, projectId) = smelter("Preloaded Own Input World")
+        val state = demandState(projectId)
+        val inputs = preloaded(worldId, projectId, state)
+
+        // An input change lands after the page read its rows but before the derivation runs. A
+        // derivation that read the generation itself would see the bumped one and store the plan
+        // of required = 1 as current.
+        setRequired(projectId, 4)
+        storeDerivation(derive(worldId, projectId, inputs))
+
+        assertTrue(projectId in uncovered(worldId), "the plan of the old rows must not be stored as current")
     }
 
     @Test
@@ -366,8 +398,19 @@ class DemandDerivationRaceIT : WithUser() {
 
     // ---- the seam ---------------------------------------------------------------------------
 
-    private fun derive(worldId: Int, projectId: Int): Derivation = runBlocking {
-        val result = GenerateGatheringPlanStep.derive(GatheringPlanInput(projectId = projectId, worldId = worldId))
+    private fun demandState(projectId: Int): DemandState = runBlocking {
+        assertIs<Result.Success<DemandState>>(GetDemandStateStep(projectId).process(Unit)).value
+    }
+
+    /** What the project page reads for the derivation, after [state] (MCO-814). */
+    private fun preloaded(worldId: Int, projectId: Int, state: DemandState): PreloadedPlanInputs = runBlocking {
+        val world = assertNotNull(assertIs<Result.Success<ProjectPageWorld?>>(GetProjectPageWorldStep.process(worldId)).value)
+        val items = assertIs<Result.Success<List<ResourceGatheringItem>>>(GetAllResourceGatheringItemsStep.process(projectId)).value
+        PreloadedPlanInputs(state, assertNotNull(world.version), world.woodSpecies, items)
+    }
+
+    private fun derive(worldId: Int, projectId: Int, preloaded: PreloadedPlanInputs? = null): Derivation = runBlocking {
+        val result = GenerateGatheringPlanStep.derive(GatheringPlanInput(projectId = projectId, worldId = worldId, preloaded = preloaded))
         val derivation = assertIs<Result.Success<Derivation>>(result, "derivation: $result").value
         assertNotNull(derivation.write, "a real derivation carries a write")
         derivation

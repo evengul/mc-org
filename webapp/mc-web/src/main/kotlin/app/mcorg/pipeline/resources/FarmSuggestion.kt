@@ -386,6 +386,8 @@ suspend fun farmSuggestionsFor(
      * for it.
      */
     dismissed: Set<String> = emptySet(),
+    /** The world's version, when the caller has already read it (MCO-814); read here otherwise. */
+    knownWorldVersion: String? = null,
 ): List<FarmSuggestion> {
     if (plan == null) return emptyList()
 
@@ -399,7 +401,7 @@ suspend fun farmSuggestionsFor(
     if (demandedIds.isEmpty()) return emptyList()
 
     // fromString throws on a version it cannot read; that is "no suggestions", not a failed page.
-    val worldVersion = GetWorldVersionStep.process(worldId).getOrNull()
+    val worldVersion = (knownWorldVersion ?: GetWorldVersionStep.process(worldId).getOrNull())
         ?.let { runCatching { MinecraftVersion.fromString(it) }.getOrNull() }
         ?: return emptyList()
     val producers = GetIdeaProducersStep

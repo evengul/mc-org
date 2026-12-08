@@ -19,6 +19,9 @@ import app.mcorg.pipeline.currentRequestCost
 import app.mcorg.pipeline.failure.AppFailure
 import app.mcorg.pipeline.minecraft.GetItemSourceGraphForVersionStep
 import app.mcorg.pipeline.resources.commonsteps.GetAllResourceGatheringItemsStep
+import app.mcorg.config.CachedItemSourceGraph
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import org.slf4j.LoggerFactory
 import java.time.Instant
 
@@ -38,6 +41,28 @@ data class GatheringPlanInput(
     val projectId: Int,
     val worldId: Int,
     val assumeBuilt: Set<Int> = emptySet(),
+    val preloaded: PreloadedPlanInputs? = null,
+)
+
+/**
+ * Inputs a caller has already read, so the derivation does not read them again (MCO-814). The
+ * project page reads the world row and the project's rows for itself, and before this the
+ * derivation read both a second time.
+ *
+ * **[demandState] must have been read before everything else in here.** The derivation stores its
+ * plan only if the generation is unchanged since before its inputs were read (MCO-584); an input
+ * read ahead of the generation would let an invalidation in between go unseen, and a plan of the
+ * old inputs would be stored as current. A null [demandState] (its read failed) loses the
+ * write-through, as it does when the derivation reads it itself.
+ *
+ * Only real plans take this: a hypothetical one ([GatheringPlanInput.assumeBuilt]) never stores.
+ */
+data class PreloadedPlanInputs(
+    val demandState: DemandState?,
+    /** The world's version; the derivation's own read fails [AppFailure.DatabaseError.NotFound] when there is none. */
+    val worldVersion: String,
+    val woodSpecies: String?,
+    val items: List<ResourceGatheringItem>,
 )
 
 /**
@@ -111,6 +136,8 @@ internal data class Derivation(val plan: GatheringPlan?, val write: DemandWrite?
 internal data class DemandWrite(
     val projectId: Int,
     val generation: Long,
+    /** The fingerprint stored when [generation] was read; [GenerateGatheringPlanStep.store] skips an identical write. */
+    val storedFingerprint: DemandFingerprint?,
     val fingerprint: DemandFingerprint,
     val gameDataEpoch: Instant?,
     val plan: GatheringPlan?,
@@ -146,41 +173,84 @@ object GenerateGatheringPlanStep : Step<GatheringPlanInput, AppFailure, Gatherin
         // plans are never written, so never need it. A failed read only loses the write-through,
         // as a failed write does.
         currentRequestCost()?.recordDerivation()
-        val generation = if (input.assumeBuilt.isEmpty()) {
-            GetDemandGenerationStep(input.projectId).process(Unit).getOrNull()
-        } else {
-            null
+        val preloaded = input.preloaded?.takeIf { input.assumeBuilt.isEmpty() }
+        val demandState = when {
+            input.assumeBuilt.isNotEmpty() -> null
+            preloaded != null -> preloaded.demandState
+            else -> GetDemandStateStep(input.projectId).process(Unit).getOrNull()
         }
 
         // 1. Resolve world version
-        val versionString = when (val r = worldVersionQuery.process(input.worldId)) {
+        val versionString = preloaded?.worldVersion ?: when (val r = worldVersionQuery.process(input.worldId)) {
             is Result.Success -> r.value ?: return Result.failure(AppFailure.DatabaseError.NotFound)
             is Result.Failure -> return r
         }
 
-        // 1b. When that version's game data last finished ingesting, stored with the plan. Read
-        // from the ledger rather than the TTL cache, which also refreshes the cache so step 2
-        // rebuilds a graph that predates it: a cached epoch would let a plan built on the old
-        // graph be stored as a plan of the new data. Read before the graph, so a re-ingest landing
-        // between the two makes this plan look older than its data (one redundant re-derive),
-        // never newer.
-        val gameDataEpoch = GetItemSourceGraphForVersionStep.freshEpoch(versionString)
+        // Steps 1b-3 and 6-8's reads depend on nothing but the ids and the version, so they go out
+        // together (MCO-814). All of them come after the generation read above, which is the only
+        // ordering MCO-584 needs. A failure in any one fails the derivation, as it did in series.
+        // A caller that handed in the rows already knows when nothing is left to plan, which is
+        // every finished farm's page; the reads only the planner needs are then not sent.
+        val nothingToPlan = preloaded != null && preloaded.items.none { !it.ignored && it.required > it.collected }
+        val reads = coroutineScope {
+            // 1b. When that version's game data last finished ingesting, stored with the plan. Read
+            // from the ledger rather than the TTL cache, which also refreshes the cache so step 2
+            // rebuilds a graph that predates it: a cached epoch would let a plan built on the old
+            // graph be stored as a plan of the new data. Read before the graph, so a re-ingest landing
+            // between the two makes this plan look older than its data (one redundant re-derive),
+            // never newer.
+            // 2. Get (or build and cache) the item-source graph for that version. Taken as the cached
+            // entry rather than the bare graph because the cost model is keyed by its build instant.
+            // Charged to `derive` (MCO-635): a cache miss builds the graph here, which is engine work.
+            val graphRead = async {
+                val epoch = GetItemSourceGraphForVersionStep.freshEpoch(versionString)
+                epoch to chargeEngine { GetItemSourceGraphForVersionStep.cached(versionString) }
+            }
+            // 3. Load all resource_gathering rows for this project
+            val itemsRead = async {
+                preloaded?.items?.let { Result.success(it) } ?: GetAllResourceGatheringItemsStep.process(input.projectId)
+            }
+            // 6. The world's running farms, and the assumed ones, for the supplied map.
+            val runningRead = async {
+                if (nothingToPlan) return@async Result.success(emptyList())
+                GetWorldFarmSuppliesStep.process(
+                    WorldFarmSuppliesInput(worldId = input.worldId, excludeProjectId = input.projectId)
+                )
+            }
+            val assumedRead = async {
+                if (nothingToPlan || input.assumeBuilt.isEmpty()) {
+                    Result.success(emptyList())
+                } else {
+                    GetAssumedFarmSuppliesStep.process(
+                        AssumedFarmSuppliesInput(projectIds = input.assumeBuilt, excludeProjectId = input.projectId)
+                    )
+                }
+            }
+            // 7. Load persisted overrides for this project
+            val overridesRead = async {
+                if (nothingToPlan) Result.success(PlanOverrides.NONE) else GetPlanOverridesStep.process(input.projectId)
+            }
+            // 8's input: which tree this world farms.
+            val woodRead = async {
+                if (preloaded != null) Result.success(preloaded.woodSpecies) else GetPreferredWoodSpeciesStep.process(input.worldId)
+            }
+            DerivationReads(
+                graphRead.await(), itemsRead.await(), runningRead.await(), assumedRead.await(),
+                overridesRead.await(), woodRead.await(),
+            )
+        }
+        val (gameDataEpoch, graphResult) = reads.graph
 
-        // 2. Get (or build and cache) the item-source graph for that version. Taken as the cached
-        // entry rather than the bare graph because the cost model is keyed by its build instant.
-        // Charged to `derive` (MCO-635): a cache miss builds the graph here, which is engine work.
-        val cachedGraph = when (val r = chargeEngine { GetItemSourceGraphForVersionStep.cached(versionString) }) {
-            is Result.Success -> r.value
-            is Result.Failure -> return r
+        val cachedGraph = when (graphResult) {
+            is Result.Success -> graphResult.value
+            is Result.Failure -> return graphResult
         }
         val graph: ItemSourceGraph = cachedGraph.graph
 
-        // 3. Load all resource_gathering rows for this project
-        val items: List<ResourceGatheringItem> =
-            when (val r = GetAllResourceGatheringItemsStep.process(input.projectId)) {
-                is Result.Success -> r.value
-                is Result.Failure -> return r
-            }
+        val items: List<ResourceGatheringItem> = when (val r = reads.items) {
+            is Result.Success -> r.value
+            is Result.Failure -> return r
+        }
 
         // 4. Exclude ignored rows (MCO-247) before deriving targets/supply — an ignored
         // row stays in resource_gathering (reversible) but must not feed the plan, so its
@@ -198,7 +268,7 @@ object GenerateGatheringPlanStep : Step<GatheringPlanInput, AppFailure, Gatherin
             // Nothing left to plan is a derivation too: the project's stored rows are cleared and
             // it is marked derived, or the roadmap would keep drawing the demand it had before the
             // last item was collected (or the last target ignored).
-            val write = generation?.let {
+            val write = demandState?.let {
                 demandWrite(
                     input.projectId, it, versionString, gameDataEpoch, activeItems,
                     supplied = emptyMap(), overrides = PlanOverrides.NONE, plan = null, woodSpecies = null,
@@ -210,28 +280,20 @@ object GenerateGatheringPlanStep : Step<GatheringPlanInput, AppFailure, Gatherin
         // 6. Build supplied map. The rule lives in ProjectSupply so the drill's picker can reach
         // the same answer (MCO-523) — folded from the rows already loaded here rather than
         // re-queried.
-        val running = when (val r = GetWorldFarmSuppliesStep.process(
-            WorldFarmSuppliesInput(worldId = input.worldId, excludeProjectId = input.projectId)
-        )) {
+        val running = when (val r = reads.running) {
             is Result.Success -> r.value
             is Result.Failure -> return r
         }
         // Marked assumed, so an item both make keeps the running farm's label (ProjectSupply.producers).
-        val assumed = if (input.assumeBuilt.isEmpty()) {
-            emptyList()
-        } else {
-            when (val r = GetAssumedFarmSuppliesStep.process(
-                AssumedFarmSuppliesInput(projectIds = input.assumeBuilt, excludeProjectId = input.projectId)
-            )) {
-                is Result.Success -> r.value
-                is Result.Failure -> return r
-            }
+        val assumed = when (val r = reads.assumed) {
+            is Result.Success -> r.value
+            is Result.Failure -> return r
         }
         val farms = running + assumed
         val supplied: Map<String, SupplySource> = ProjectSupply.fold(activeItems, farms)
 
-        // 7. Load persisted overrides for this project
-        val overrides: PlanOverrides = when (val r = GetPlanOverridesStep.process(input.projectId)) {
+        // 7. Persisted overrides for this project
+        val overrides: PlanOverrides = when (val r = reads.overrides) {
             is Result.Success -> r.value
             is Result.Failure -> return r
         }
@@ -240,7 +302,7 @@ object GenerateGatheringPlanStep : Step<GatheringPlanInput, AppFailure, Gatherin
         // `#planks`, `#wooden_slabs` and `#logs` — three askings of one question — instead of
         // three separate variant prompts. It defaults recipe *ingredients* only: targets are
         // concrete items, so a build that asked for oak planks still gets oak planks.
-        val woodSpecies = when (val r = GetPreferredWoodSpeciesStep.process(input.worldId)) {
+        val woodSpecies = when (val r = reads.woodSpecies) {
             is Result.Success -> r.value
             is Result.Failure -> return r
         }
@@ -261,7 +323,7 @@ object GenerateGatheringPlanStep : Step<GatheringPlanInput, AppFailure, Gatherin
         // feeds the derivation has changed since the last write.
         // A hypothetical plan never lands here: `project_demand` is the world as it is, and every
         // reader of it — the roadmap's edges first of all — would believe the farms were built.
-        val write = generation?.let {
+        val write = demandState?.let {
             demandWrite(input.projectId, it, versionString, gameDataEpoch, activeItems, supplied, overrides, plan, woodSpecies)
         }
 
@@ -270,7 +332,7 @@ object GenerateGatheringPlanStep : Step<GatheringPlanInput, AppFailure, Gatherin
 
     private fun demandWrite(
         projectId: Int,
-        generation: Long,
+        state: DemandState,
         worldVersion: String,
         gameDataEpoch: Instant?,
         activeItems: List<ResourceGatheringItem>,
@@ -280,7 +342,8 @@ object GenerateGatheringPlanStep : Step<GatheringPlanInput, AppFailure, Gatherin
         woodSpecies: String?,
     ) = DemandWrite(
         projectId = projectId,
-        generation = generation,
+        generation = state.generation,
+        storedFingerprint = state.fingerprint,
         fingerprint = DemandFingerprint.of(
             worldVersion = worldVersion,
             targets = activeItems.map {
@@ -306,8 +369,7 @@ object GenerateGatheringPlanStep : Step<GatheringPlanInput, AppFailure, Gatherin
      * writes nothing, and the project stays uncovered until it is derived from the new inputs.
      */
     internal suspend fun store(write: DemandWrite) {
-        val stored = GetStoredDemandFingerprintStep(write.projectId).process(Unit)
-        if (stored is Result.Success && stored.value == write.fingerprint) return
+        if (write.storedFingerprint == write.fingerprint) return
 
         val saved = SaveProjectDemandStep(write.projectId, write.fingerprint, write.generation, write.gameDataEpoch)
             .process(write.plan)
@@ -323,3 +385,13 @@ object GenerateGatheringPlanStep : Step<GatheringPlanInput, AppFailure, Gatherin
 
     private val logger = LoggerFactory.getLogger(GenerateGatheringPlanStep::class.java)
 }
+
+/** What [GenerateGatheringPlanStep.derive] reads once it knows the version, read together. */
+private data class DerivationReads(
+    val graph: Pair<Instant?, Result<AppFailure, CachedItemSourceGraph>>,
+    val items: Result<AppFailure, List<ResourceGatheringItem>>,
+    val running: Result<AppFailure, List<FarmSupplyRow>>,
+    val assumed: Result<AppFailure, List<FarmSupplyRow>>,
+    val overrides: Result<AppFailure, PlanOverrides>,
+    val woodSpecies: Result<AppFailure, String?>,
+)

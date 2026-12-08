@@ -1,5 +1,6 @@
 package app.mcorg.api
 
+import app.mcorg.config.CacheManager
 import app.mcorg.config.Database
 import app.mcorg.domain.model.minecraft.MinecraftVersion
 import app.mcorg.domain.model.user.Role
@@ -298,6 +299,55 @@ class StorageTrackedIT : WithUser() {
         assertEquals(HttpStatusCode.OK, response.status)
         assertEquals(64, collectedOf(fixture.projectId, iron))
     }
+
+    // MCO-818: the guard reads the flag through a cache, so each of these presses once first to warm
+    // it with the old answer, then checks the write dropped it.
+
+    @Test
+    fun `switching on refuses the next counter press, with the cache warm from an earlier press`() = testApplication {
+        installWorldRoutes()
+        val fixture = trackedProject("warm-then-on")
+        assertEquals(HttpStatusCode.OK, pressCounter(fixture, amount = 8).status)
+        assertEquals(false, CacheManager.storageTracked.getIfPresent(fixture.projectId), "the press cached its answer")
+
+        trackOn(fixture.projectId)
+
+        assertEquals(HttpStatusCode.Conflict, pressCounter(fixture, amount = 64).status)
+    }
+
+    @Test
+    fun `switching off lets the next counter press through, with the cache warm from a refusal`() = testApplication {
+        installWorldRoutes()
+        val fixture = trackedProject("warm-then-off")
+        trackOn(fixture.projectId)
+        assertEquals(HttpStatusCode.Conflict, pressCounter(fixture, amount = 8).status)
+
+        runBlocking { SetStorageTrackedStep.process(SetStorageTrackedInput(fixture.projectId, false)) }
+
+        assertEquals(HttpStatusCode.OK, pressCounter(fixture, amount = 64).status)
+        assertEquals(64, collectedOf(fixture.projectId, iron))
+    }
+
+    @Test
+    fun `removing the last tag lets the next counter press through, with the cache warm from a refusal`() = testApplication {
+        installWorldRoutes()
+        val fixture = trackedProject("warm-then-untagged")
+        trackOn(fixture.projectId)
+        assertEquals(HttpStatusCode.Conflict, pressCounter(fixture, amount = 8).status)
+
+        deleteTag(fixture.chest)
+        runBlocking { RecomputeMeasurementStep.process(fixture.projectId) }
+
+        assertEquals(HttpStatusCode.OK, pressCounter(fixture, amount = 64).status)
+    }
+
+    private suspend fun ApplicationTestBuilder.pressCounter(fixture: Fixture, amount: Int) =
+        client.patch("/worlds/${fixture.worldId}/projects/${fixture.projectId}/plan/progress") {
+            addAuthCookie(this)
+            header("HX-Request", "true")
+            contentType(ContentType.Application.FormUrlEncoded)
+            setBody("itemId=$iron&amount=$amount&required=512")
+        }
 
     @Test
     fun `the mod's sync is refused with 409 on a tracked project`() = testApplication {
