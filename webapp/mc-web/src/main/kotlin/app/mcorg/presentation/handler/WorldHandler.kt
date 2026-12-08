@@ -92,6 +92,7 @@ import app.mcorg.presentation.plugins.ProjectParamPlugin
 import app.mcorg.presentation.plugins.ProjectProductionItemParamPlugin
 import app.mcorg.presentation.plugins.ProjectProductionUseParamPlugin
 import app.mcorg.presentation.plugins.ResourceGatheringIdParamPlugin
+import app.mcorg.presentation.plugins.ServerTiming
 import app.mcorg.presentation.plugins.limitSchematicUploads
 import app.mcorg.presentation.plugins.UpdateActiveWorldPlugin
 import app.mcorg.presentation.plugins.WorldAdminPlugin
@@ -116,8 +117,11 @@ import io.ktor.server.routing.route
 class WorldHandler {
     fun Route.worldRoutes() {
         route("/worlds") {
-            get {
-                call.handleGetHome()
+            method(HttpMethod.Get) {
+                install(ServerTiming)
+                handle {
+                    call.handleGetHome()
+                }
             }
             post {
                 call.handleCreateWorld()
@@ -151,8 +155,13 @@ class WorldHandler {
                     // change just as unreachable.
                     call.respondRedirect("/worlds/$worldId/roadmap", permanent = false)
                 }
-                get("/roadmap") {
-                    call.handleGetWorldRoadmap()
+                route("/roadmap") {
+                    method(HttpMethod.Get) {
+                        install(ServerTiming)
+                        handle {
+                            call.handleGetWorldRoadmap()
+                        }
+                    }
                 }
                 // Which of two mutually-supplying projects comes first (MCO-460). Admin-only:
                 // it sequences the world's projects for everyone who opens the roadmap, not
@@ -250,6 +259,9 @@ class WorldHandler {
                     }
                     route("/{projectId}") {
                         install(ProjectParamPlugin)
+                        // The project page, its fragments and every mutation on it: the routes
+                        // the speed work measures (MCO-635).
+                        install(ServerTiming)
                         get {
                             call.handleGetProject()
                         }

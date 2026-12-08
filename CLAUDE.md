@@ -185,6 +185,10 @@ when the PR carries the **`preview`** label.
   signature's raw-bytes rule, the single-vs-batch body duality, the envelope, the retry schedule and
   the 10-failure auto-deactivation. Read it before changing anything under `webhook/` or
   `EventEnvelope`; a change there is a change to another repo's input.
+- **What a request costs is in [documentation/request-cost.md](documentation/request-cost.md)**
+  — every `inbound` log line carries `sql= db_ms= plans= derive_ms=`, and the project page,
+  roadmap and `/worlds` send `Server-Timing`. Statements per request is the speed metric; the doc
+  also has the local rig that puts a round trip back (`webapp/scripts/pg-latency-proxy.py`).
 - **Rate limits and the origin lock are [documentation/rate-limiting.md](documentation/rate-limiting.md)**
   — a new route that someone who is not signed in can make cost something (a DB read or write, an
   outbound call) goes inside a `rateLimited(SeamRateLimit.X)` block. Production refuses any request
