@@ -54,6 +54,45 @@ fun List<IdeaProductionModeInput>.replaceBaseRequirements(): Boolean =
     any { it.requirementsToStore.isNotEmpty() }
 
 /**
+ * The ways a design is saved with, and the name of the way that took the base list, or null when
+ * the base list stays the design's own.
+ */
+data class BaseListOwner(val modes: List<IdeaProductionModeInput>, val wayName: String?)
+
+/**
+ * Once a design is built more than one way, the list that was there becomes the first way's
+ * (MCO-802, board WA4). Without this, a base list next to a way with its own list belongs to none
+ * of the ways ([replaceBaseRequirements]) and is not stored: the author who drops a file on
+ * Materials and then adds "built another way" loses the first list on Save.
+ *
+ * The first way becomes a way to build it, keeping its name, rates and uses; with no name it is the
+ * first unused "Way k". When the first way already has a list of its own, the base list becomes a
+ * new way in front of it instead. That is the form's empty first block, which parsing drops, or a
+ * new file dropped on Materials of a design that already has ways.
+ *
+ * Nothing changes when the base list is empty or no way has a list, so a design whose ways are all
+ * ways to run it keeps its base list. The name is capped to what a file's variant can hold, since
+ * the base list's file is tied to this way by it.
+ */
+fun List<IdeaProductionModeInput>.giveBaseListToFirstWay(base: Map<String, Int>): BaseListOwner {
+    if (base.isEmpty() || !replaceBaseRequirements()) return BaseListOwner(this, wayName = null)
+
+    val taken = map { it.name.trim() }.toSet()
+    val unusedWayName = generateSequence(1) { it + 1 }.map { "Way $it" }.first { it !in taken }
+    val first = first()
+    return if (first.requirementsToStore.isEmpty()) {
+        val name = first.name.trim().ifBlank { unusedWayName }.take(MAX_WAY_NAME_LENGTH)
+        val owner = first.copy(name = name, kind = IdeaModeKind.BUILD_TIME, requirements = base)
+        BaseListOwner(listOf(owner) + drop(1), name)
+    } else {
+        BaseListOwner(listOf(IdeaProductionModeInput(unusedWayName, emptyMap(), IdeaModeKind.BUILD_TIME, base)) + this, unusedWayName)
+    }
+}
+
+/** What `idea_litematic.variant` holds (V2_108_0). */
+private const val MAX_WAY_NAME_LENGTH = 120
+
+/**
  * Replaces an idea's production modes wholesale.
  *
  * Delete-then-insert rather than a diff: modes are identified by name, and a rename is

@@ -25,6 +25,7 @@ import app.mcorg.pipeline.SafeSQL
 import app.mcorg.pipeline.failure.AppFailure
 import app.mcorg.pipeline.failure.ValidationFailure
 import app.mcorg.pipeline.idea.CreateIdeaStep
+import app.mcorg.pipeline.idea.commonsteps.giveBaseListToFirstWay
 import app.mcorg.pipeline.idea.commonsteps.GetItemDisplayNamesStep
 import app.mcorg.pipeline.minecraftfiles.GetSupportedVersionsStep
 import app.mcorg.presentation.handler.defaultHandleError
@@ -148,9 +149,15 @@ private suspend fun ApplicationCall.saveDesign(ideaId: Int?) {
             }
         }
     ) {
-        val savedId = if (ideaId == null) CreateIdeaStep(user.id).run(data.toCreateInput())
-            else UpdateDesignStep.run(UpdateDesignInput(ideaId, data.toCreateInput()))
-        SaveDesignSchematicsStep().run(SaveDesignSchematicsInput(savedId, user.id, files, sourceUrl, filesAtSource))
+        val input = data.toCreateInput()
+        val savedId = if (ideaId == null) CreateIdeaStep(user.id).run(input)
+            else UpdateDesignStep.run(UpdateDesignInput(ideaId, input))
+        // The save gives the base list to the first way when another way has a list of its own
+        // (MCO-802); the files dropped on Materials go with it.
+        val baseListWay = input.productionModes.giveBaseListToFirstWay(input.itemRequirements).wayName
+        val savedFiles = if (baseListWay == null) files
+            else files.map { if (it.variantIndex == null) it.copy(variant = baseListWay) else it }
+        SaveDesignSchematicsStep().run(SaveDesignSchematicsInput(savedId, user.id, savedFiles, sourceUrl, filesAtSource))
         savedId
     }
 }

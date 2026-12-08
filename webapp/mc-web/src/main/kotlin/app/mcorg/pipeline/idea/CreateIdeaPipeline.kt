@@ -13,6 +13,7 @@ import app.mcorg.pipeline.DatabaseSteps
 import app.mcorg.pipeline.SafeSQL
 import app.mcorg.pipeline.failure.AppFailure
 import app.mcorg.pipeline.idea.commonsteps.IdeaProductionModeInput
+import app.mcorg.pipeline.idea.commonsteps.giveBaseListToFirstWay
 import app.mcorg.pipeline.idea.commonsteps.replaceBaseRequirements
 import app.mcorg.pipeline.idea.commonsteps.replaceIdeaProductionModes
 import kotlinx.serialization.builtins.MapSerializer
@@ -120,8 +121,10 @@ data class CreateIdeaStep(val userId: Int) : Step<CreateIdeaInput, AppFailure.Da
 
                         // Skipped when build-time modes carry their own lists: those replace the
                         // base list rather than adding to it (MCO-463), and keeping both would
-                        // leave a list belonging to none of the variants.
-                        if (input.itemRequirements.isNotEmpty() && !input.productionModes.replaceBaseRequirements()) {
+                        // leave a list belonging to none of the variants. The base list is then the
+                        // first way's instead (MCO-802).
+                        val ways = input.productionModes.giveBaseListToFirstWay(input.itemRequirements)
+                        if (input.itemRequirements.isNotEmpty() && !ways.modes.replaceBaseRequirements()) {
                             val requirementResult = DatabaseSteps.batchUpdate<Pair<String, Int>>(
                                 SafeSQL.insert("""
                                     INSERT INTO idea_item_requirements (idea_id, item_id, quantity) VALUES (?, ?, ?)
@@ -140,7 +143,7 @@ data class CreateIdeaStep(val userId: Int) : Step<CreateIdeaInput, AppFailure.Da
                             }
                         }
 
-                        val productions = replaceIdeaProductionModes(ideaId, input.productionModes, connection)
+                        val productions = replaceIdeaProductionModes(ideaId, ways.modes, connection)
                         if (productions is Result.Failure) {
                             return productions
                         }
