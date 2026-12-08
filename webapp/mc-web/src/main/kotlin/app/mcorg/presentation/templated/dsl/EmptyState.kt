@@ -19,6 +19,8 @@ import kotlinx.html.p
  * @param body the line under the heading.
  * @param richBody the same line when it needs markup (a bold term); takes the place of [body].
  * @param actions the buttons or links out of the empty state.
+ * @param panel true for an empty section under a page header that starts on the left: drawn as a
+ *   bordered panel, start-aligned, so it lines up with the header instead of floating mid-page.
  */
 fun FlowContent.emptyState(
     heading: String,
@@ -27,9 +29,10 @@ fun FlowContent.emptyState(
     glyph: (DIV.() -> Unit)? = null,
     pageHeading: Boolean = false,
     richBody: (P.() -> Unit)? = null,
+    panel: Boolean = false,
     actions: (DIV.() -> Unit)? = null,
 ) {
-    div("empty-state") {
+    div(if (panel) "empty-state empty-state--panel" else "empty-state") {
         if (id != null) this.id = id
         if (glyph != null) div("empty-state__glyph") { glyph() }
         if (pageHeading) h1("empty-state__heading") { +heading } else h2("empty-state__heading") { +heading }
