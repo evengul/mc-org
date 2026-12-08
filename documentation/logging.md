@@ -209,6 +209,8 @@ email notifier, **Seam alerts**, at `alerts@seam.gg`, which a Cloudflare Email R
 | Ingest: version has items with no Seam glyph | Match event, low priority | an `unmappedItemCount=N` summary line has N > 0 (MCO-713) |
 | Webhooks: delivery poller cannot reach the outbox | Threshold, every 5 min over 30 min, at or above 4 | the webhook poll loop failed to claim, or threw, 4 or more times (MCO-793) |
 | Webhooks: subscription auto-deactivated | Match event | a subscription switched itself off after 10 failed deliveries in a row (MCO-793) |
+| CPU: web machine throttled | Threshold, every 5 min over 10 min, above 0, per instance | `fly_instance_cpu_throttle` rose: the machine was held to its baseline because its burst balance ran out (MCO-654) |
+| CPU: burst balance under 10 s | Threshold, every 5 min over 5 min, below 1,000, per instance | the lowest non-zero `fly_instance_cpu_balance` sample is under 10 s. A deploy restarts at about 50 s and boot spends about 10 s of that, so this stays quiet through deploys. `performance` machines report about 80,000 and never cross it (MCO-654) |
 
 The first ingest monitor is the one that matters. It catches every way the nightly ingest can go wrong,
 including the ones nothing logs: a run that never fired, a process that hung past the watchdog, or a
@@ -222,6 +224,11 @@ new, and it still logs the success line, so a quiet night does not fire it.
 
 The two webhook monitors, their thresholds and what to do when they fire are in
 `documentation/webhook-contract.md`, "Operating the outbox".
+
+The two CPU monitors read the series described under "The CPU quota series". When either fires,
+the machine is spending more CPU than a shared vCPU's 6.25% baseline allows. That is either sustained
+traffic or a hot loop. `fly_instance_cpu{mode="user"}` in Fly's Prometheus shows which one, and
+MCO-654 has the sizes and prices to scale to.
 
 Three facts about these lines, measured on 2026-12-07:
 
