@@ -303,6 +303,12 @@ private fun FlowContent.planFoldedTail(
  * panel's source and variant — changes the plan, so each answers with the whole `#project-content`
  * (MCO-585). Re-rendering just this area would leave the breakdown and the header on the old plan,
  * and needs the plan and the measurements passed in to keep its grouping and its Chests column.
+ *
+ * Nor can a change answer with only its own row (MCO-817 looked). One row's edit moves others:
+ * every group heading counts its rows and items, the single-item tail folds or unfolds as a whole
+ * at [ResourceListLayout.MIN_TRIVIA_TO_FOLD], and a row's group is read from the re-derived plan,
+ * where a changed quantity or source can change how another item is got. The derivation that
+ * answers those is most of the cost, so a row-sized answer would save bytes, not statements.
  */
 fun FlowContent.planResourcesArea(
     worldId: Int,

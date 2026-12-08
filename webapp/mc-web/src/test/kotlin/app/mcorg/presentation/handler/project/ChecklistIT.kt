@@ -115,7 +115,12 @@ class ChecklistIT : WithUser() {
             setBody("itemId=minecraft:iron_ingot&ticked=true")
         }
         assertEquals(HttpStatusCode.OK, ticked.status)
-        assertContains(ticked.bodyAsText(), "checklist__row--done")
+        val tickedBody = ticked.bodyAsText()
+        assertContains(tickedBody, "checklist__row--done")
+        // MCO-817: the line and the heading's count, not the whole checklist.
+        assertContains(tickedBody, "checklist-row-$ironId")
+        assertContains(tickedBody, Regex("""<span id="checklist-ticked" hx-swap-oob="true">\d+ of \d+ ticked</span>"""))
+        assertFalse(tickedBody.contains("project-content"), "not the whole checklist")
         assertEquals(100, collectedOf("minecraft:iron_ingot"))
 
         val unticked = client.patch(checklistUrl() + "/tick") {

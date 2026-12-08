@@ -36,8 +36,34 @@ class ChecklistPageTest {
         ))
 
         assertContains(html, """<h1 class="page-heading__title">Checklist</h1>""")
-        assertContains(html, "Copper Library · 1 of 2 ticked")
+        assertContains(html, "Copper Library · ")
+        assertContains(html, """<span id="checklist-ticked">1 of 2 ticked</span>""")
         assertContains(html, """id="project-content"""")
+    }
+
+    @Test
+    fun `a tick swaps its own line, not the checklist`() {
+        val html = render(listOf(res(1, "minecraft:glass", "Glass", 10)))
+
+        val tick = Regex("""<input[^>]*checklist__tick[^>]*>""").find(html)!!.value
+        assertContains(tick, """hx-target="#checklist-row-1"""")
+    }
+
+    @Test
+    fun `the answer to a tick is the line and the heading's count out of band`() {
+        val glass = res(1, "minecraft:glass", "Glass", 10, collected = 10)
+        val bed = res(2, "minecraft:green_bed", "Green Bed", 4)
+
+        val html = checklistTickFragment(3, 7, glass, listOf(glass, bed), stacks)
+
+        assertTrue(html.trimStart().startsWith("<li"), "the line is the main swap: $html")
+        assertContains(html, """id="checklist-row-1"""")
+        assertContains(html, "checklist__row--done")
+        assertFalse(html.contains("checklist-row-2"), "other lines are not sent")
+        assertContains(html, """id="checklist-ticked"""")
+        assertContains(html, """hx-swap-oob="true"""")
+        assertContains(html, "1 of 2 ticked")
+        assertFalse(html.contains("project-content"), "not the whole checklist")
     }
 
     @Test

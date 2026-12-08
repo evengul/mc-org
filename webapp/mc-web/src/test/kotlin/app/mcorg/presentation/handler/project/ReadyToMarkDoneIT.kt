@@ -197,6 +197,8 @@ class ReadyToMarkDoneIT : WithUser() {
 
         assertEquals(HttpStatusCode.OK, created.status)
         assertEquals("true", created.headers["HX-Refresh"], "the header's Mark done sits outside the planner swap")
+        // htmx reloads on HX-Refresh without swapping, so nothing is rendered for it (MCO-817).
+        assertEquals("", created.bodyAsText(), "a body would be thrown away")
         val after = page(project)
         assertFalse(after.contains("ready-mark-done"), "an open task withdraws the offer")
         assertFalse(after.contains("Mark done"), "and the header's Mark done")
