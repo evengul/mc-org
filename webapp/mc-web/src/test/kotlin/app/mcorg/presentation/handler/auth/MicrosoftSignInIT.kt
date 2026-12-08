@@ -112,7 +112,7 @@ class MicrosoftSignInIT {
         stubMinecraftTokenEndpoint()
         stubMinecraftProfileEndpoint()
 
-        val response = client.get("/auth/oidc/microsoft-redirect?code=$microsoftCode&state=${state("/")}") {
+        val response = client.get("/auth/oidc/microsoft-complete?code=$microsoftCode&state=${state("/")}") {
             withNonceCookie(this)
         }
 
@@ -141,7 +141,7 @@ class MicrosoftSignInIT {
         stubMinecraftTokenEndpoint()
         stubMinecraftProfileEndpoint()
 
-        val response = client.get("/auth/oidc/microsoft-redirect?code=$microsoftCode&state=${state("/custom-path")}") {
+        val response = client.get("/auth/oidc/microsoft-complete?code=$microsoftCode&state=${state("/custom-path")}") {
             withNonceCookie(this)
         }
 
@@ -161,7 +161,7 @@ class MicrosoftSignInIT {
 
         // Carries a valid nonce so the callback gets past the MCO-355 state check and reaches the
         // missing-code branch this test is actually about.
-        val response = client.get("/auth/oidc/microsoft-redirect?state=${state("/")}") {
+        val response = client.get("/auth/oidc/microsoft-complete?state=${state("/")}") {
             withNonceCookie(this)
         }
 
@@ -183,7 +183,7 @@ class MicrosoftSignInIT {
         // The login-CSRF shape: the attacker sends the victim a callback URL carrying the
         // attacker's own authorization code. They cannot set a cookie on the victim's browser for
         // this origin, so the nonce half is missing.
-        val response = client.get("/auth/oidc/microsoft-redirect?code=attacker-code&state=/")
+        val response = client.get("/auth/oidc/microsoft-complete?code=attacker-code&state=/")
 
         assertEquals(HttpStatusCode.Found, response.status)
         assertEquals("/auth/sign-in?error=invalid_state", response.headers["Location"])
@@ -206,7 +206,7 @@ class MicrosoftSignInIT {
         stubMicrosoftTokenEndpoint()
         countConnections()
 
-        val response = client.get("/auth/oidc/microsoft-redirect?code=attacker-code&state=someone-elses-nonce:/") {
+        val response = client.get("/auth/oidc/microsoft-complete?code=attacker-code&state=someone-elses-nonce:/") {
             withNonceCookie(this)
         }
 
@@ -227,7 +227,7 @@ class MicrosoftSignInIT {
         wireMock.register(WireMock.post("/consumers/oauth2/v2.0/token").willReturn(WireMock.aResponse().withStatus(400)))
         countConnections()
 
-        val response = client.get("/auth/oidc/microsoft-redirect?code=code123&state=${state("/")}") {
+        val response = client.get("/auth/oidc/microsoft-complete?code=code123&state=${state("/")}") {
             withNonceCookie(this)
         }
 
@@ -248,7 +248,7 @@ class MicrosoftSignInIT {
         // The first checkout is the warm-up's, since it runs before the chain does.
         countConnections(failFirst = true)
 
-        val response = client.get("/auth/oidc/microsoft-redirect?code=code123&state=${state("/worlds/4")}") {
+        val response = client.get("/auth/oidc/microsoft-complete?code=code123&state=${state("/worlds/4")}") {
             withNonceCookie(this)
         }
 
@@ -274,7 +274,7 @@ class MicrosoftSignInIT {
         stubMicrosoftTokenEndpoint()
 
         listOf("%25zz", "%25", "abc%252").forEach { hostileState ->
-            val response = client.get("/auth/oidc/microsoft-redirect?code=attacker-code&state=$hostileState")
+            val response = client.get("/auth/oidc/microsoft-complete?code=attacker-code&state=$hostileState")
 
             assertEquals(
                 HttpStatusCode.Found, response.status,
@@ -386,12 +386,113 @@ class MicrosoftSignInIT {
         val cookieNow = secondRender.setCookie().find { it.name == OAUTH_STATE_COOKIE }?.value ?: nonce
 
         val callback = client.get(
-            "/auth/oidc/microsoft-redirect?code=code123&state=${URLEncoder.encode(state, "UTF-8")}",
+            "/auth/oidc/microsoft-complete?code=code123&state=${URLEncoder.encode(state, "UTF-8")}",
         ) { cookie(OAUTH_STATE_COOKIE, cookieNow) }
 
         assertEquals(HttpStatusCode.Found, callback.status)
         assertEquals("/worlds/4", callback.headers["Location"])
         assertNotNull(callback.setCookie().find { it.name == AUTH_COOKIE && it.value.isNotEmpty() })
+    }
+
+    // --- MCO-772: "Signing you in…" on the redirect URI, the chain one hop later ------------------
+
+    /** The chain URL the pass-through page forwards to, read from the attribute the script reads. */
+    private fun forwardTarget(body: String): String {
+        val raw = assertNotNull(Regex("""data-sign-in-forward="([^"]*)"""").find(body), "no forward on the page").groupValues[1]
+        return raw.replace("&amp;", "&")
+    }
+
+    @Test
+    fun `the redirect URI answers with the signing-in page, spending nothing`() = testApplication {
+        val client = createClient { followRedirects = false }
+        routing { route("/auth") { authRouter() } }
+        stubMicrosoftTokenEndpoint()
+        countConnections()
+
+        val response = client.get("/auth/oidc/microsoft-redirect?code=code123&state=${state("/worlds/4")}&session_state=s1") {
+            withNonceCookie(this)
+        }
+
+        assertEquals(HttpStatusCode.OK, response.status)
+        val body = response.bodyAsText()
+        assertTrue("Signing you in" in body)
+        assertEquals("no-store", response.headers[HttpHeaders.CacheControl])
+
+        val target = Url(forwardTarget(body))
+        assertEquals("/auth/oidc/microsoft-complete", target.encodedPath)
+        assertEquals("code123", target.parameters["code"])
+        assertEquals("$testNonce:/worlds/4", target.parameters["state"])
+        assertNull(target.parameters["session_state"], "only what the chain reads is forwarded")
+        // The fallback without script goes to the same place.
+        assertTrue("""http-equiv="refresh"""" in body && "0;url=/auth/oidc/microsoft-complete?" in body)
+
+        // Nothing spent: the code is not exchanged, the database is not woken, and the nonce the
+        // chain needs is still in the browser.
+        wireMock.verifyThat(0, WireMock.postRequestedFor(WireMock.urlEqualTo("/consumers/oauth2/v2.0/token")))
+        assertEquals(0, connectionsOpened.get(), "the pass-through page must not open a connection")
+        assertNull(response.setCookie().find { it.name == OAUTH_STATE_COOKIE }, "the page must not touch the nonce")
+    }
+
+    @Test
+    fun `following the forward signs in, and a second forward is refused before the code is spent`() = testApplication {
+        val client = createClient { followRedirects = false }
+        routing { route("/auth") { authRouter() } }
+        stubMicrosoftTokenEndpoint()
+        stubXboxAuthEndpoint()
+        stubXstsAuthEndpoint()
+        stubMinecraftTokenEndpoint()
+        stubMinecraftProfileEndpoint()
+
+        val page = client.get("/auth/oidc/microsoft-redirect?code=code123&state=${state("/worlds/4")}") { withNonceCookie(this) }
+        val target = forwardTarget(page.bodyAsText())
+
+        val signedIn = client.get(target) { withNonceCookie(this) }
+        assertEquals(HttpStatusCode.Found, signedIn.status)
+        assertEquals("/worlds/4", signedIn.headers["Location"])
+        assertNotNull(signedIn.setCookie().find { it.name == AUTH_COOKIE && it.value.isNotEmpty() })
+        val nonceAfter = assertNotNull(signedIn.setCookie().find { it.name == OAUTH_STATE_COOKIE })
+        assertEquals("", nonceAfter.value, "the chain clears the nonce, which is what refuses a second forward")
+
+        // A reload of the page, then the forward again, from a browser that no longer has the nonce.
+        val reloaded = client.get("/auth/oidc/microsoft-redirect?code=code123&state=${state("/worlds/4")}")
+        assertEquals(HttpStatusCode.OK, reloaded.status)
+        val again = client.get(forwardTarget(reloaded.bodyAsText()))
+        assertEquals(HttpStatusCode.Found, again.status)
+        assertEquals("/auth/sign-in?error=invalid_state", again.headers["Location"])
+        assertNull(again.setCookie().find { it.name == AUTH_COOKIE && it.value.isNotEmpty() })
+
+        wireMock.verifyThat(1, WireMock.postRequestedFor(WireMock.urlEqualTo("/consumers/oauth2/v2.0/token")))
+    }
+
+    @Test
+    fun `a callback without a code goes straight to the chain, which answers as before`() = testApplication {
+        val client = createClient { followRedirects = false }
+        routing { route("/auth") { authRouter() } }
+
+        val response = client.get(
+            "/auth/oidc/microsoft-redirect?error=access_denied&error_description=typed+by+anyone&state=${state("/")}",
+        ) { withNonceCookie(this) }
+
+        assertEquals(HttpStatusCode.Found, response.status)
+        val target = Url(assertNotNull(response.headers["Location"]))
+        assertEquals("/auth/oidc/microsoft-complete", target.encodedPath)
+        assertNull(target.parameters["error_description"])
+
+        val denied = client.get(assertNotNull(response.headers["Location"])) { withNonceCookie(this) }
+        assertEquals(HttpStatusCode.Found, denied.status)
+        assertEquals(app.mcorg.pipeline.failure.SignOutReason.MICROSOFT_DENIED.url, denied.headers["Location"])
+    }
+
+    @Test
+    fun `the pass-through page escapes what it carries`() = testApplication {
+        val client = createClient { followRedirects = false }
+        routing { route("/auth") { authRouter() } }
+
+        val hostile = URLEncoder.encode("\"><script>alert(1)</script>", "UTF-8")
+        val body = client.get("/auth/oidc/microsoft-redirect?code=$hostile&state=$hostile").bodyAsText()
+
+        assertFalse("<script>alert(1)" in body, "the code must reach the page only encoded, in an attribute")
+        assertEquals("\"><script>alert(1)</script>", Url(forwardTarget(body)).parameters["code"])
     }
 
     /** A fixed nonce for tests, paired with [withNonceCookie]. */
@@ -502,7 +603,7 @@ class MicrosoftSignInIT {
             stubXstsAuthEndpoint()
             stubMinecraftTokenEndpoint()
             stubMinecraftProfileEndpoint(profileBody)
-            val response = client.get("/auth/oidc/microsoft-redirect?code=c&state=${state("/")}") { withNonceCookie(this) }
+            val response = client.get("/auth/oidc/microsoft-complete?code=c&state=${state("/")}") { withNonceCookie(this) }
             assertEquals("/", response.headers["Location"])
             status = response.status
         }

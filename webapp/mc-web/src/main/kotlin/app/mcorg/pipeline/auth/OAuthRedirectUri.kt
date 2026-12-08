@@ -17,5 +17,15 @@ import app.mcorg.domain.Local
  * is how local sign-in works in practice anyway.
  */
 fun microsoftRedirectUri(env: Env, host: String?, port: Int): String =
-    if (env == Local) "http://localhost:$port/auth/oidc/microsoft-redirect"
-    else "https://$host/auth/oidc/microsoft-redirect"
+    if (env == Local) "http://localhost:$port$MICROSOFT_REDIRECT_PATH"
+    else "https://$host$MICROSOFT_REDIRECT_PATH"
+
+/**
+ * Where Microsoft sends the browser back. It answers at once with the "Signing you in…" page, which
+ * forwards to [MICROSOFT_COMPLETE_PATH] (MCO-772). The registered `redirect_uri` stays this path, so
+ * the Azure app registration did not change when the chain moved.
+ */
+const val MICROSOFT_REDIRECT_PATH = "/auth/oidc/microsoft-redirect"
+
+/** Where the sign-in chain runs: the nonce check, the code exchange and the account (MCO-772). */
+const val MICROSOFT_COMPLETE_PATH = "/auth/oidc/microsoft-complete"

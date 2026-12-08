@@ -178,4 +178,18 @@ class ScriptBundleTest {
         }.map { it.first }
         assertTrue(missing.isEmpty(), "These render an item search without the hooks item-search.js needs:\n" + missing.joinToString("\n") { "  $it" })
     }
+
+    /**
+     * With script on, the `<noscript>` meta refresh is inert, so a forward the script refuses leaves
+     * the player on "Signing you in…" for good (MCO-772). The script allows only the chain's path,
+     * which it has to spell itself.
+     */
+    @Test
+    fun `the sign-in forward follows the chain's path`() {
+        val script = File(scriptsDir, "sign-in-forward.js").readText()
+        assertTrue(
+            "'${app.mcorg.pipeline.auth.MICROSOFT_COMPLETE_PATH}'" in script,
+            "sign-in-forward.js must allow MICROSOFT_COMPLETE_PATH, or every sign-in stops on the pass-through page",
+        )
+    }
 }

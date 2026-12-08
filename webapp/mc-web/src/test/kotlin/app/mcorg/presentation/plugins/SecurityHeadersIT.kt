@@ -61,6 +61,22 @@ class SecurityHeadersIT {
     }
 
     @Test
+    fun `the sign-in pass-through page sends no Referer, and only it (MCO-772)`() = testApplication {
+        // Its URL carries Microsoft's authorization code, and it loads same-origin assets and
+        // forwards to the chain, each of which would be sent that URL under the default policy.
+        AppConfig.env = Local
+        application { configureHTTP() }
+        routing {
+            get("/auth/oidc/microsoft-redirect") { call.respondText("ok") }
+            get("/auth/oidc/microsoft-complete") { call.respondText("ok") }
+        }
+        val client = createClient { followRedirects = false }
+
+        assertEquals(listOf("no-referrer"), client.get("/auth/oidc/microsoft-redirect?code=c").headers.getAll("Referrer-Policy"))
+        assertEquals("strict-origin-when-cross-origin", client.get("/auth/oidc/microsoft-complete").headers["Referrer-Policy"])
+    }
+
+    @Test
     fun `the CSP still allows the SRI-pinned jsDelivr htmx script`() {
         // Layout.kt loads htmx from jsDelivr with an integrity hash. A CSP that forgot it would
         // break every interactive page in the app.

@@ -127,12 +127,22 @@ class GetSignInIT : WithUser() {
             }
         }
 
-        val statuses = (1..SeamRateLimit.SIGN_IN.limit).map { client.get("/auth/oidc/microsoft-redirect").status }
+        val statuses = (1..SeamRateLimit.SIGN_IN.limit).map { client.get("/auth/oidc/microsoft-complete").status }
         assertTrue(statuses.none { it == HttpStatusCode.TooManyRequests }, "got $statuses")
 
-        val refused = client.get("/auth/oidc/microsoft-redirect")
+        val refused = client.get("/auth/oidc/microsoft-complete")
         assertEquals(HttpStatusCode.TooManyRequests, refused.status)
         assertContains(refused.bodyAsText(), "Too many requests")
+    }
+
+    @Test
+    fun `The signing-in page on the redirect URI is not limited`() = testApplication {
+        // It renders a page and spends nothing; the chain it forwards to is the limited request (MCO-772).
+        val client = createClient { followRedirects = false }
+        routing { route("/auth") { authRouter() } }
+
+        val statuses = (1..SeamRateLimit.SIGN_IN.limit + 5).map { client.get("/auth/oidc/microsoft-redirect?code=c&state=s").status }
+        assertTrue(statuses.all { it == HttpStatusCode.OK }, "got $statuses")
     }
 
     @Test

@@ -49,6 +49,7 @@ object ScriptBundle : AssetBundle(dir = "/static/scripts", extension = "js") {
         "project-plan",
         "resource-panel",
         "settings-index",
+        "sign-in-forward",
     )
 
     override fun wrap(content: String): String = "(function () {\n$content\n})();"
