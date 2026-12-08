@@ -9,8 +9,7 @@ import app.mcorg.pipeline.failure.AppFailure
 import app.mcorg.presentation.consts.AUTH_COOKIE
 import app.mcorg.presentation.consts.ISSUER
 import app.mcorg.presentation.security.refreshSessionIfDue
-import app.mcorg.presentation.security.storeSession
-import app.mcorg.presentation.security.withStoredRoles
+import app.mcorg.presentation.security.storeVerifiedSession
 import app.mcorg.presentation.utils.getHost
 import app.mcorg.presentation.utils.pageUri
 import app.mcorg.presentation.utils.redirectClientOrBrowser
@@ -124,9 +123,7 @@ val AuthPlugin = createRouteScopedPlugin("AuthPlugin") {
         if (result is Result.Success) {
             // The roles claim is not authority (MCO-638): the database's answer replaces it before
             // any plugin or handler reads the user, then the session is refreshed if it is due.
-            val session = result.value.copy(profile = withStoredRoles(result.value.profile))
-            it.storeSession(session)
-            it.refreshSessionIfDue(session)
+            it.refreshSessionIfDue(it.storeVerifiedSession(result.value))
             return@onUnansweredCall
         }
         // No player, or a cookie that does not verify: on a readable route the page is drawn

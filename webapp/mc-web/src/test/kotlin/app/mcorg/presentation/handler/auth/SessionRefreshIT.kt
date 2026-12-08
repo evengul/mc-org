@@ -15,6 +15,7 @@ import app.mcorg.presentation.security.algorithm
 import app.mcorg.presentation.utils.getUser
 import app.mcorg.test.WithUser
 import app.mcorg.test.postgres.DatabaseTestExtension
+import app.mcorg.test.postgres.withBrokenBanLookup
 import com.auth0.jwt.JWT
 import com.auth0.jwt.interfaces.DecodedJWT
 import io.ktor.client.HttpClient
@@ -139,6 +140,30 @@ class SessionRefreshIT : WithUser() {
         val token = JWT.decode(assertNotNull(response.sessionCookie()).value)
         assertEquals(expiresAt.minus(Duration.ofHours(8)), token.authTime(), "counted from when the old token was minted")
         assertEquals(42, token.getClaim("active_world_id").asInt())
+    }
+
+    @Test
+    fun `a banned player's day-old session is refused without a new cookie`() = testApplication {
+        val client = setup()
+        val banned = createExtraUser("banned")
+
+        val response = client.get("/page") { session(banned, now.minus(Duration.ofDays(2)), issuedAt = now.minus(Duration.ofHours(25))) }
+
+        assertEquals(HttpStatusCode.Forbidden, response.status)
+        assertNull(response.sessionCookie(), "the refusal does not extend the session")
+    }
+
+    @Test
+    fun `no session is minted from roles that could not be read`() = testApplication {
+        val client = setup()
+        val player = createExtraUser("demo_user")
+
+        val response = withBrokenBanLookup(player.id) {
+            client.get("/page") { session(player, now.minus(Duration.ofDays(2)), issuedAt = now.minus(Duration.ofHours(25))) }
+        }
+
+        assertEquals(HttpStatusCode.ServiceUnavailable, response.status)
+        assertNull(response.sessionCookie(), "a token with an empty roles claim would drop demo_user for a week")
     }
 
     // ── Idle timeout and absolute cap ────────────────────────────────────

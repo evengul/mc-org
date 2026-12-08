@@ -1,6 +1,5 @@
 package app.mcorg.presentation.security
 
-import app.mcorg.domain.model.user.TokenProfile
 import app.mcorg.pipeline.Result
 import app.mcorg.pipeline.auth.commonsteps.AddCookieStep
 import app.mcorg.pipeline.auth.commonsteps.CreateTokenStep
@@ -33,16 +32,27 @@ fun ApplicationCall.isPrefetch(): Boolean = listOf("Sec-Purpose", "Purpose").any
     request.headers.getAll(header)?.any { it.contains("prefetch", ignoreCase = true) } == true
 }
 
+/** Set when [storeVerifiedSession] could not read the roles: nothing may be minted from them. */
+private val RolesUnavailable = AttributeKey<Unit>("RolesUnavailable")
+
 /**
- * [profile] with its `roles` replaced by what the database holds now (MCO-638): the claim in the
- * token can be up to a day old, and is not authority. When the lookup fails the roles are empty,
- * the least privilege; the ban check after it fails closed on the same failure.
+ * Stores [verified] with its `roles` replaced by what the database holds now (MCO-638): the claim
+ * in the token can be days old and is not authority. When the lookup fails the roles are empty,
+ * the least privilege, and the call is marked so [reissueSession] mints nothing from them; the
+ * ban check after it fails closed on the same failure.
  */
-suspend fun withStoredRoles(profile: TokenProfile): TokenProfile =
-    when (val roles = GetGlobalRolesStep.process(profile.id)) {
-        is Result.Success -> profile.copy(roles = roles.value.asClaim())
-        is Result.Failure -> profile.copy(roles = emptyList())
+suspend fun ApplicationCall.storeVerifiedSession(verified: VerifiedSession): VerifiedSession {
+    val roles = when (val stored = GetGlobalRolesStep.process(verified.profile.id)) {
+        is Result.Success -> stored.value.asClaim()
+        is Result.Failure -> {
+            attributes.put(RolesUnavailable, Unit)
+            emptyList()
+        }
     }
+    val session = verified.copy(profile = verified.profile.copy(roles = roles))
+    storeSession(session)
+    return session
+}
 
 /**
  * Re-mints the session once its token is a day old ([SessionPolicy.refreshDue]). A token from
@@ -60,9 +70,9 @@ suspend fun ApplicationCall.refreshSessionIfDue(session: VerifiedSession, now: I
  * after sign-in, used by the daily refresh and by `UpdateActiveWorldPlugin`.
  *
  * The claims come from the database, not the old token: roles are expected to have been replaced
- * by [withStoredRoles] already, and the username is re-read here. [authTime] is carried over, so
- * the absolute cap holds. Nothing is set when the user is gone, the read fails, or the cap has
- * passed; the request goes on with the session it came with.
+ * by [storeVerifiedSession] already, and the username is re-read here. [authTime] is carried over, so
+ * the absolute cap holds. Nothing is set when the user is gone or banned, a read fails, or the
+ * cap has passed; the request goes on with the session it came with.
  *
  * Two re-mints in one request (the daily refresh, then a world switch) set the cookie twice; the
  * browser keeps the last, which is the one with the new world.
@@ -74,6 +84,8 @@ suspend fun ApplicationCall.reissueSession(
     now: Instant = Instant.now(),
 ): VerifiedSession? {
     if (!authTime.plus(SessionPolicy.ABSOLUTE_CAP).isAfter(now)) return null
+    // Not from roles we could not read, and not for a banned player on the response that refuses them.
+    if (attributes.contains(RolesUnavailable) || session.profile.isBanned) return null
     val stored = GetSessionProfileStep.process(session.profile.id).getOrNull() ?: return null
     val profile = session.profile.copy(
         uuid = stored.uuid,
