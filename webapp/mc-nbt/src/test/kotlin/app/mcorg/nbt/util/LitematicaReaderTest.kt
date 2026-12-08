@@ -430,16 +430,18 @@ class LitematicaReaderTest {
 
     @Test
     fun `a real stocked schematic reports what it is loaded with`() {
-        // Compact_AB_Tilable_2x_Shulker_Loader is 96% container contents — 3,165 redstone and
+        // Compact_AB_Tilable_2x_Shulker_Loader is almost all container contents — 4,893 redstone and
         // 125 shulker boxes. That is not clutter someone forgot to clear: it is what a shulker
         // loader loads, and it is exactly the case the review screen needs to be able to name.
+        // 1,728 of the redstone (27 stacks) is inside one stocked shulker box in a chest, which
+        // read as an empty box until MCO-745; this used to assert 3,165.
         val lit = TestUtils.assertResultSuccess(
             LitematicaReader.readLitematica(
                 getFileAsStream("litematica/Compact_AB_Tilable_2x_Shulker_Loader.litematic")
             )
         )
 
-        assertEquals(3165, lit.containerItems["minecraft:redstone"])
+        assertEquals(4893, lit.containerItems["minecraft:redstone"])
         assertEquals(125, lit.containerItems["minecraft:shulker_box"])
         // A subset of the total, never a separate list.
         lit.containerItems.forEach { (id, stocked) ->

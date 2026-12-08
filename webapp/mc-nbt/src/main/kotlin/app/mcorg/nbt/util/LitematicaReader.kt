@@ -15,12 +15,16 @@ import app.mcorg.nbt.tag.CompoundTag
 import app.mcorg.nbt.tag.IntTag
 import app.mcorg.nbt.tag.ListTag
 import app.mcorg.nbt.tag.LongListTag
+import app.mcorg.nbt.tag.ShortTag
 import app.mcorg.nbt.tag.StringTag
+import app.mcorg.nbt.tag.Tag
+import org.slf4j.LoggerFactory
 import java.io.InputStream
-import kotlin.collections.get
 import kotlin.math.absoluteValue
 
 object LitematicaReader {
+    private val logger = LoggerFactory.getLogger(LitematicaReader::class.java)
+
     private object Keys {
         const val METADATA = "Metadata"
         const val REGIONS = "Regions"
@@ -33,9 +37,28 @@ object LitematicaReader {
         const val BLOCK_STATE_PALETTE = "BlockStatePalette"
         const val TILE_ENTITIES = "TileEntities"
         const val ITEMS = "Items"
+        const val PROPERTIES = "Properties"
         const val ID = "id"
-        const val COUNT = "Count"
+
+        /** A stack's count before 1.20.5: a byte. */
+        const val COUNT_LEGACY = "Count"
+
+        /** A stack's count from 1.20.5: an int, and optional (the game reads a missing one as 1). */
+        const val COUNT = "count"
+
+        // A shulker box carried as an item, before 1.20.5: `tag.BlockEntityTag.Items`, a list of
+        // `{Slot, id, Count}`.
+        const val LEGACY_ITEM_TAG = "tag"
+        const val LEGACY_BLOCK_ENTITY_TAG = "BlockEntityTag"
+
+        // From 1.20.5: `components."minecraft:container"`, a list of `{slot, item: {id, count}}`.
+        const val COMPONENTS = "components"
+        const val CONTAINER_COMPONENT = "minecraft:container"
+        const val CONTAINER_SLOT_ITEM = "item"
     }
+
+    /** One palette entry: the block, and the state it is placed in (MCO-708). */
+    private data class PaletteEntry(val name: String, val properties: Map<String, String>)
 
     // Air is empty space, not a material — it pads every schematic's palette and
     // must never surface as a required block in the extracted material list.
@@ -256,10 +279,15 @@ object LitematicaReader {
             bitIndex += bitsPerBlock
         }
 
+        // A cell's state decides what it costs: half a door is free, a double slab is two (MCO-708).
         val blockCounts = mutableMapOf<String, Int>()
         counts.forEachIndexed { index, count ->
-            if (count > 0 && palette[index] !in AIR_BLOCKS) {
-                blockCounts[palette[index]] = blockCounts.getOrDefault(palette[index], 0) + count
+            val entry = palette[index]
+            if (count > 0 && entry.name !in AIR_BLOCKS) {
+                val items = count.toLong() * BlockStateCount.itemsPerCell(entry.name, entry.properties)
+                if (items > 0) {
+                    blockCounts[entry.name] = blockCounts.getOrDefault(entry.name, 0) + items.toInt()
+                }
             }
         }
 
@@ -275,46 +303,107 @@ object LitematicaReader {
         return RegionCounts(items = blockCounts, containerItems = containerItems)
     }
 
+    /**
+     * What the region's containers are stocked with, one level of shulker box deep (MCO-745).
+     *
+     * Reads both item stack formats. Minecraft 1.20.5 changed a saved stack from
+     * `{id, Count: byte, tag}` to `{id, count: int, components}`, and Litematica saves block
+     * entities the way the game does. Until MCO-745 only the byte `Count` was read, so every
+     * container in a schematic saved on 1.20.5 or later came out empty, without a word.
+     *
+     * A stack the reader cannot read is skipped and logged once per region, with the tag names it
+     * had, so the next format change is noticed instead of silently emptying chests again.
+     */
     private fun CompoundTag.getItemsInInventories(): Map<String, Int> {
         val items = mutableMapOf<String, Int>()
+        val unreadable = mutableMapOf<String, Int>()
 
-        val tileEntities = this.value[Keys.TILE_ENTITIES]
-        if (tileEntities is ListTag<*>) {
-            tileEntities.value.forEach { entry ->
-                if (entry is CompoundTag) {
-                    val itemsTag = entry.value[Keys.ITEMS]
-                    if (itemsTag != null && itemsTag is ListTag<*> && itemsTag.value.isNotEmpty()) {
-                        itemsTag.value.forEach { itemTag ->
-                            if (itemTag is CompoundTag) {
-                                val id = itemTag.value[Keys.ID] as? StringTag
-                                val count = itemTag.value[Keys.COUNT] as? ByteTag
-
-                                if (id != null && count != null) {
-                                    items[id.value] = items.getOrDefault(id.value, 0) + count.value.toInt()
-                                }
-                            }
-                        }
-                    }
-                }
+        fun add(stack: CompoundTag, nested: Boolean) {
+            val id = (stack.value[Keys.ID] as? StringTag)?.value
+            val count = stack.stackCount()
+            if (id == null || count == null) {
+                val shape = stack.value.keys.sorted().joinToString(",", "[", "]")
+                unreadable[shape] = unreadable.getOrDefault(shape, 0) + 1
+                return
             }
+            if (count <= 0) return
+            items[id] = items.getOrDefault(id, 0) + count
+
+            // A stocked shulker box carries its contents. One level only: a shulker box cannot
+            // hold another one, so a deeper level is never the game's own.
+            if (!nested) {
+                stack.nestedContainerStacks().forEach { add(it, nested = true) }
+            }
+        }
+
+        (this.value[Keys.TILE_ENTITIES] as? ListTag<*>)?.value?.forEach { entry ->
+            ((entry as? CompoundTag)?.value?.get(Keys.ITEMS) as? ListTag<*>)?.value?.forEach { itemTag ->
+                if (itemTag is CompoundTag) add(itemTag, nested = false)
+            }
+        }
+
+        if (unreadable.isNotEmpty()) {
+            // Tag names are the file format's keys, never user-authored text (documentation/logging.md).
+            logger.warn(
+                "Skipped {} unreadable item stacks in a schematic's containers, by tag names: {}",
+                unreadable.values.sum(),
+                unreadable,
+            )
         }
 
         return items
     }
 
-    private fun CompoundTag.getBlockStatePalette(): List<String> {
-        val blockNames = mutableListOf<String>()
+    /**
+     * The stack's count in either format, or null when it is there but is not a number.
+     * A modern stack may leave `count` out, and the game reads that as one.
+     */
+    private fun CompoundTag.stackCount(): Int? {
+        val legacy = this.value[Keys.COUNT_LEGACY]
+        if (legacy != null) return legacy.asInt()
+        return this.value[Keys.COUNT]?.asInt() ?: if (Keys.COUNT in this.value) null else 1
+    }
+
+    private fun Tag<*>.asInt(): Int? = when (this) {
+        is ByteTag -> value.toInt()
+        is ShortTag -> value.toInt()
+        is IntTag -> value
+        else -> null
+    }
+
+    /** The stacks inside an item that carries a container, in either format. */
+    private fun CompoundTag.nestedContainerStacks(): List<CompoundTag> {
+        val modern = ((this.value[Keys.COMPONENTS] as? CompoundTag)
+            ?.value?.get(Keys.CONTAINER_COMPONENT) as? ListTag<*>)
+            ?.value
+            ?.mapNotNull { slot -> (slot as? CompoundTag)?.value?.get(Keys.CONTAINER_SLOT_ITEM) as? CompoundTag }
+        if (modern != null) return modern
+
+        val legacy = (((this.value[Keys.LEGACY_ITEM_TAG] as? CompoundTag)
+            ?.value?.get(Keys.LEGACY_BLOCK_ENTITY_TAG) as? CompoundTag)
+            ?.value?.get(Keys.ITEMS) as? ListTag<*>)
+            ?.value
+            ?.filterIsInstance<CompoundTag>()
+        return legacy ?: emptyList()
+    }
+
+    private fun CompoundTag.getBlockStatePalette(): List<PaletteEntry> {
+        val entries = mutableListOf<PaletteEntry>()
         val paletteTag = this.value[Keys.BLOCK_STATE_PALETTE]
         if (paletteTag is ListTag<*>) {
             paletteTag.value.forEach { entry ->
                 if (entry is CompoundTag) {
                     val nameTag = entry.value[Keys.NAME]
                     if (nameTag is StringTag) {
-                        blockNames.add(nameTag.value)
+                        val properties = (entry.value[Keys.PROPERTIES] as? CompoundTag)?.value
+                            ?.mapNotNull { (key, value) -> (value as? StringTag)?.let { key to it.value } }
+                            ?.toMap()
+                            ?: emptyMap()
+                        entries.add(PaletteEntry(nameTag.value, properties))
                     }
                 }
             }
         }
-        return blockNames
+        return entries
     }
 }
