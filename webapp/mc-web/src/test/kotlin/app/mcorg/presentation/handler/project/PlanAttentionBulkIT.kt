@@ -35,6 +35,10 @@ import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
+import kotlin.test.assertNotNull
+import app.mcorg.presentation.plugins.ServerTiming
+import app.mcorg.presentation.plugins.configureRequestCost
+import org.junit.jupiter.api.Disabled
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.extension.ExtendWith
 import kotlin.test.assertContains
@@ -242,6 +246,23 @@ class PlanAttentionBulkIT : WithUser() {
     }
 
     @Test
+    @Disabled("MCO-823")
+    fun `answering derives the plan once`() = testApplication {
+        // The answers are derivation inputs, so the plan before them cannot be drawn; but finding
+        // the folded questions and drawing the answered plan can share one set of reads (MCO-823).
+        val pid = questionProject()
+        application { configureRequestCost() }
+        setupRoutes()
+
+        val response = client.post("/worlds/$worldId/projects/$pid/plan/attention/bulk") { addAuthCookie(this) }
+
+        assertEquals(HttpStatusCode.OK, response.status)
+        val timing = assertNotNull(response.headers["Server-Timing"], "no Server-Timing header")
+        val derivations = Regex("""derive;dur=[\d.]+;desc="(\d+) """).find(timing)?.groupValues?.get(1)?.toInt()
+        assertEquals(1, derivations, "derivations in $timing")
+    }
+
+    @Test
     fun `answering when there is nothing folded is a validation failure`() = testApplication {
         val pid = createProject()
         setupRoutes()
@@ -336,6 +357,8 @@ class PlanAttentionBulkIT : WithUser() {
                 install(UpdateActiveWorldPlugin)
                 route("/projects/{projectId}") {
                     install(ProjectParamPlugin)
+                    // Read only once configureRequestCost is installed, by the derivation count (MCO-823).
+                    install(ServerTiming)
                     route("/plan") {
                         route("/chain/{itemId}") {
                             get("/sources") { call.handleGetNodePicker() }
