@@ -1,6 +1,9 @@
 # Ships the mcorg app's logs to Axiom. Deployed by hand, not by CI:
 #
-#   flyctl deploy -c webapp/log-shipper/fly.toml
+#   cd webapp/log-shipper && flyctl deploy
+#
+# From this directory: run from the repository root with -c, the build context is the root and
+# the Dockerfile's COPY vector.toml fails.
 #
 # Secrets (flyctl secrets set -a mcorg-log-shipper ...):
 #   ORG           the Fly org slug, mc-org
