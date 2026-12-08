@@ -59,7 +59,8 @@ private fun logDatabaseFailure(what: String, e: Exception) {
  * helper existed every statement ran on that thread for its whole duration, so one slow query
  * stalled every other request, static assets included. Measured locally with the JVM pinned to a
  * single processor: a favicon that serves in 39ms took 9.4s while one `/worlds` request sat
- * behind a table lock.
+ * behind a table lock. `Application.kt` now runs at least eight call threads (MCO-602); JDBC stays
+ * off them all the same, since each one serves every connection pinned to it.
  *
  * `Dispatchers.IO` is the documented home for blocking calls. Its thread count (64) exceeding the
  * pool's ten connections is deliberate: a burst beyond the pool now queues on Hikari's

@@ -88,7 +88,8 @@ object ScenarioDemand {
         val base = GetStoredDemandFingerprintStep(projectId).process(Unit).getOrNull() ?: return null
 
         // Off the call thread: a derivation is ~0.65 s of planner work, a numbered order asks for
-        // one per step, and production has a single call thread for every request (MCO-551).
+        // one per step, and on production's one CPU it would crowd out the call threads every
+        // other request is served on (MCO-602).
         val generated = withContext(PlannerDispatcher) {
             GenerateGatheringPlanStep.process(GatheringPlanInput(projectId, worldId, assumed))
         }

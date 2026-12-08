@@ -29,7 +29,7 @@ import java.time.temporal.ChronoUnit
  * Where the bytes of uploaded files live (MCO-776). Keyed by an opaque key the app derives from a
  * `stored_file.id`; nothing here ever builds a key from user input.
  *
- * The app never serves the bytes itself. Production has one call thread (MCO-602), so a browser
+ * The app never serves the bytes itself. Production has one CPU (MCO-602), so a browser
  * reads a file straight from the bucket through [signedUrl], which a page puts in its HTML after
  * its own route has decided the viewer may see it. See documentation/file-storage.md.
  */

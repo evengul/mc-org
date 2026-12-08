@@ -119,7 +119,8 @@ data class GetWorldRoadMapStep(val worldId: Int) : Step<Unit, AppFailure, Roadma
         }
         // Off the call thread, as `ScenarioDemand` does: each derivation is ~0.7 s of planner work,
         // a world-wide invalidation (a version switch, a REVISION bump) makes this one per planned
-        // project, and production has a single call thread for every request (MCO-551). The user
+        // project, and on production's one CPU it would crowd out the call threads every other
+        // request is served on (MCO-602). The user
         // who opened the roadmap still waits for it; nobody else does.
         withContext(PlannerDispatcher) {
             uncovered.forEach { projectId ->

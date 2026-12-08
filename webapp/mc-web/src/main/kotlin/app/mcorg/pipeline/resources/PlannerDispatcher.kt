@@ -7,7 +7,7 @@ import kotlinx.coroutines.Dispatchers
  * Where planner work that has been moved off the call thread runs: one derivation at a time,
  * across the whole app.
  *
- * Production has one CPU, so Ktor has one call thread (MCO-551) and [Dispatchers.Default] has two.
+ * Production has one CPU, so [Dispatchers.Default] has two threads.
  * A derivation is ~0.7 s of CPU, and the roadmap can ask for one per planned project — after a
  * world-wide invalidation, all of them (MCO-578). On plain `Default`, two roadmaps doing that at
  * once would hold both threads, and the event bus, which also runs on `Default` and delivers the

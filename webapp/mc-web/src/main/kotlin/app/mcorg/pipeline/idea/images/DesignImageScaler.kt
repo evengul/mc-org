@@ -18,7 +18,7 @@ import kotlin.math.roundToInt
 /**
  * Where image scaling runs: one image at a time, across the whole app, never on the call thread.
  *
- * Production has one CPU and one call thread (MCO-602). Scaling a large screenshot is a few hundred
+ * Production has one CPU (MCO-602). Scaling a large screenshot is a few hundred
  * milliseconds of CPU and holds a decoded raster, so two uploads at once would neither finish sooner
  * nor fit the heap better. Limited to one, it also always leaves `Default` a thread for the event
  * bus and the planner.

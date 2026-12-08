@@ -32,6 +32,7 @@ private fun defaultServer(module: Application.() -> Unit) =
         Netty,
         environment = applicationEnvironment { },
         configure = {
+            callGroupSize = callThreadsFor(parallelism)
             connector {
                 // PORT, defaulting to 8080 (MCO-476). Set per worktree so several dev servers can
                 // run at once; unset everywhere else, which is what Docker and Fly expect.
@@ -40,6 +41,35 @@ private fun defaultServer(module: Application.() -> Unit) =
         },
         module
     )
+
+/**
+ * How many threads Netty runs application calls on: at least [MIN_CALL_THREADS], whatever the CPU
+ * count (MCO-602).
+ *
+ * Ktor's default is one per processor, and production is one vCPU, so every request used to share
+ * one call thread: anything slow on it, blocking or CPU, stalled every other request, favicons
+ * included. Netty pins each connection to one call thread, so with several a slow request holds up
+ * only the connections on its own thread, and the OS time-slices CPU work across the rest instead
+ * of one request owning the only thread. It adds no CPU.
+ *
+ * Measured with the JVM pinned to one core (`taskset -c 0`, `-XX:ActiveProcessorCount=1`), timing a
+ * favicon every 100 ms on a fresh connection while another request ran. Each cell is the slowest
+ * favicon, worst across runs (two for one thread, three for eight, one for two CPUs); on its own a
+ * favicon serves in ~5 ms:
+ *
+ * | while another request…             | 1 call thread | 8 call threads | 2 CPUs, 2 threads |
+ * |------------------------------------|---------------|----------------|-------------------|
+ * | builds a cold graph (project page) | 0.40 s        | 0.13 s         | 0.01 s            |
+ * | four warm project pages at once    | 0.21 s        | 0.18 s         | 0.05 s            |
+ * | waits on a table lock (7.6 s)      | 0.08 s        | 0.01 s         | 0.006 s           |
+ *
+ * The pages themselves were no slower with eight. The lock row was already fine with one thread:
+ * JDBC runs on `Dispatchers.IO` (MCO-551). What is left with eight is CPU contention, not threads,
+ * and only more CPU removes it — the machine size is MCO-654's decision.
+ */
+internal fun callThreadsFor(parallelism: Int): Int = maxOf(parallelism, MIN_CALL_THREADS)
+
+private const val MIN_CALL_THREADS = 8
 
 private fun Application.module() {
     configureEvents()
