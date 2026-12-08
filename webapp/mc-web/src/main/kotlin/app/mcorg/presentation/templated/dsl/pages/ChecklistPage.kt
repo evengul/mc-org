@@ -234,7 +234,7 @@ private fun FlowContent.resourceEditor(
                 ghostButton(small = true) {
                     id = "plan-upload-schematic-btn"
                     type = ButtonType.button
-                    attributes["onclick"] = "document.getElementById('resource-schematic-modal')?.showModal()"
+                    attributes["data-open-dialog"] = "resource-schematic-modal"
                     +"Upload schematic"
                 }
             }

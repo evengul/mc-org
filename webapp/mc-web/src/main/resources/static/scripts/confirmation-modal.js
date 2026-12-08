@@ -39,7 +39,7 @@ window.addEventListener('htmx:confirm', function(event) {
  * @param {function} config.issueRequest - Sends the request
  * @param {function} config.dropRequest - Abandons it
  */
-showConfirmModal = function(config) {
+function showConfirmModal(config) {
     currentConfig = config;
 
     const modal = document.getElementById(MODAL_ID);
@@ -88,12 +88,12 @@ showConfirmModal = function(config) {
     }
 
     modal.showModal();
-};
+}
 
 /**
  * Close the confirmation modal
  */
-window.closeConfirmModal = function() {
+function closeConfirmModal() {
     const modal = document.getElementById(MODAL_ID);
     const input = document.getElementById(`${MODAL_ID}-input`);
 
@@ -101,12 +101,12 @@ window.closeConfirmModal = function() {
 
     // The 'close' listener below drops a request still waiting on this dialog.
     modal.close();
-};
+}
 
 /**
  * Validate type-to-confirm input
  */
-window.validateConfirmation = function() {
+function validateConfirmation() {
     if (!currentConfig || !currentConfig.confirmText) {
         return;
     }
@@ -125,12 +125,12 @@ window.validateConfirmation = function() {
     } else {
         validationError.style.display = 'none';
     }
-};
+}
 
 /**
  * Send the request the dialog was holding
  */
-window.executeConfirmation = function() {
+function executeConfirmation() {
     if (!currentConfig) {
         return;
     }
@@ -140,21 +140,32 @@ window.executeConfirmation = function() {
     currentConfig = null;
     config.issueRequest();
 
-    window.closeConfirmModal();
-};
+    closeConfirmModal();
+}
+
+// The dialog's own controls, addressed by id (Modal.kt confirmModal). The × and Cancel carry the
+// shared data-close-dialog (dom-actions.js); closing is all they do, and the 'close' listener below
+// drops the held request.
+document.addEventListener('input', function(e) {
+    if (e.target.id === `${MODAL_ID}-input`) validateConfirmation();
+});
+
+document.addEventListener('click', function(e) {
+    if (e.target instanceof Element && e.target.closest(`#${MODAL_ID}-confirm-btn`)) executeConfirmation();
+});
 
 // Close modal on Escape key
 document.addEventListener('keydown', function(e) {
     if (e.key === 'Escape') {
         const modal = document.getElementById(MODAL_ID);
         if (modal && (modal.hasAttribute('open') || modal.open)) {
-            window.closeConfirmModal();
+            closeConfirmModal();
         }
     }
 });
 
-// Cancel, Escape, the × and a backdrop click all close the dialog, the last two without going
-// through closeConfirmModal. A dialog's 'close' event does not bubble, hence the capture.
+// Cancel, Escape, the × and a backdrop click all close the dialog, only Escape through
+// closeConfirmModal (the others are dom-actions.js's data-close-dialog and data-close-on-backdrop). A dialog's 'close' event does not bubble, hence the capture.
 document.addEventListener('close', function(e) {
     if (e.target.id !== MODAL_ID || !currentConfig) return;
     const config = currentConfig;

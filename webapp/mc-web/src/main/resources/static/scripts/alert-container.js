@@ -23,13 +23,38 @@ function place() {
   if (container.parentElement !== home) home.appendChild(container);
 }
 
+// Alert.kt's auto-close: an alert carries `data-close-after="<ms>"` and is removed that long after
+// it arrives. Alerts arrive three ways: in the page, appended out of band into the list, and inside
+// other swapped content. So arm() runs at load, from the list's observer, and after every htmx
+// swap. It is idempotent: an alert is armed once, however many of those see it.
+const armed = new WeakSet();
+
+function arm() {
+  document.querySelectorAll('[data-close-after]').forEach(function (alert) {
+    if (armed.has(alert)) return;
+    armed.add(alert);
+    const ms = parseInt(alert.getAttribute('data-close-after'), 10);
+    if (isNaN(ms)) return;
+    setTimeout(function () {
+      // Already gone when its × or its undo was pressed.
+      if (alert.isConnected) alert.remove();
+    }, ms);
+  });
+}
+
 function watch() {
+  arm();
   const container = document.getElementById(CONTAINER_ID);
   if (!container) return;
   new MutationObserver(function (records) {
-    if (records.some(function (r) { return r.addedNodes.length > 0; })) place();
+    if (records.some(function (r) { return r.addedNodes.length > 0; })) {
+      place();
+      arm();
+    }
   }).observe(container, { childList: true });
 }
+
+document.addEventListener('htmx:after:swap', arm);
 
 // A dialog's 'close' does not bubble, hence the capture. place() then picks the next open modal,
 // or <body>.

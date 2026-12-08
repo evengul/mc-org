@@ -48,11 +48,8 @@ fun FlowContent.tabStrip(
                 hxSwap("outerHTML")
                 attributes["hx-push-url"] = tab.pushUrl ?: tab.href
 
-                attributes["onclick"] = """
-                    document.querySelectorAll('.tabs__tab--$queryName.tabs__tab--active').forEach(function(el){ el.classList.remove('tabs__tab--active'); el.setAttribute('aria-selected', 'false'); });
-                    this.classList.add('tabs__tab--active');
-                    this.setAttribute('aria-selected', 'true');
-                """.trimIndent()
+                // tabs.js marks it active on click, before its panel arrives.
+                attributes["data-tab-group"] = queryName
 
                 +tab.label
             }

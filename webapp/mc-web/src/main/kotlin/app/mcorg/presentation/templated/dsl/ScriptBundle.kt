@@ -6,9 +6,14 @@ package app.mcorg.presentation.templated.dsl
  *
  * The audit behind it found no page running without a script it needed, but found the two
  * neighbours of that: nine files linked by nothing and called from nowhere (deleted), and the one
- * shared-fragment coupling — `/items/search` rendering `onclick="selectSearchedItem(this)"` —
+ * shared-fragment coupling — `/items/search` rendering an inline `selectSearchedItem(this)` —
  * solved by defining that global three times, once per host page. It now lives once, in
  * `item-search.js`, and `ScriptBundleTest` fails if any `window.<name> =` is defined in two files.
+ *
+ * Templates carry no inline JavaScript (MCO-789): an element names its behaviour with a `data-`
+ * attribute, and a file here holds the one delegated listener for it. The shared verbs are in
+ * `dom-actions.js`; `ScriptBundleTest` fails on an inline handler, and on a `data-` hook nothing
+ * here or in the stylesheets reads.
  *
  * Every file runs on every page, so each must be safe where its markup is absent. The ones here
  * are: they delegate from the document, or look their element up and return when it is missing.
@@ -25,16 +30,19 @@ object ScriptBundle : AssetBundle(dir = "/static/scripts", extension = "js") {
         "checklist",
         "confirmation-modal",
         "dirty-form",
+        "dom-actions",
         "farm-modal",
         "farm-suggestions",
         "form-errors",
         "import-review",
+        "inline-forms",
         "item-search",
         "nav-drawer",
         "np-menu",
         "project-plan",
         "resource-panel",
         "settings-index",
+        "tabs",
     )
 
     override fun wrap(content: String): String = "(function () {\n$content\n})();"

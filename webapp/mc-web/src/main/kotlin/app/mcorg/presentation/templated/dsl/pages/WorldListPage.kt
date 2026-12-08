@@ -153,7 +153,7 @@ private fun FlowContent.newWorldButton(user: TokenProfile, primary: Boolean, lab
     } else {
         styledButton(if (primary) ButtonVariant.PRIMARY else ButtonVariant.SECONDARY) {
             type = ButtonType.button
-            attributes["onclick"] = "document.getElementById('create-world-modal')?.showModal()"
+            attributes["data-open-dialog"] = "create-world-modal"
             +label
         }
     }
@@ -327,7 +327,7 @@ private fun FlowContent.createWorldModal(
             modalActions {
                 ghostButton {
                     type = ButtonType.button
-                    attributes["onclick"] = "this.closest('dialog')?.close()"
+                    attributes["data-close-dialog"] = ""
                     +"Cancel"
                 }
                 primaryButton {

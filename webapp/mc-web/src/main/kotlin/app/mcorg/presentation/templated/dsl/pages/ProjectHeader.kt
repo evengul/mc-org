@@ -128,9 +128,7 @@ fun FlowContent.projectHeader(
             secondaryButton(small = true, classes = "project-heading__edit") {
                 type = ButtonType.button
                 attributes["aria-controls"] = EDIT_FORM_ID
-                attributes["onclick"] =
-                    "document.getElementById('$HEADING_ID').classList.add('project-heading--editing');" +
-                        "document.getElementById('$EDIT_FORM_ID').querySelector('input').focus();"
+                attributes["data-project-edit"] = "open"
                 +"Edit"
             }
             linkButton(ButtonVariant.SECONDARY, small = true, classes = "project-detail__settings") {
@@ -197,8 +195,7 @@ private fun FlowContent.projectEditForm(project: Project, base: String) {
             }
             ghostButton {
                 type = ButtonType.button
-                attributes["onclick"] =
-                    "document.getElementById('$HEADING_ID').classList.remove('project-heading--editing');"
+                attributes["data-project-edit"] = "cancel"
                 +"Cancel"
             }
         }

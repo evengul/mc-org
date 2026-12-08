@@ -30,16 +30,15 @@ suspend fun ApplicationCall.handleSearchItems() {
                 div("item-search-option") {
                     attributes["data-item-id"] = item.id
                     attributes["data-item-name"] = item.name
-                    attributes["onclick"] = "selectSearchedItem(this)"
                     // This loop is every consumer of /items/search at once — the design wizard's
                     // combos, the production and resource-detail panels and the project page — so
                     // the item drawn here is drawn on all of them. data-item-name keeps the
                     // catalog's full name: it is what a pick writes back into the input.
                     //
                     // The glyph is `pointer-events: none` (item-search.css) so a click always
-                    // lands on this div. `selectSearchedItem(this)` would survive a child
-                    // target anyway, but the two capture-phase handlers in resource-panel.js
-                    // resolve from `e.target`, and this keeps them reading the option itself.
+                    // lands on this div. item-search.js's click listener resolves the option with
+                    // `closest`, which survives a child target anyway, but the two capture-phase
+                    // handlers in resource-panel.js read `e.target`, and this keeps it the option.
                     itemName(item.id, item.name, nameClasses = "item-search-option__name")
                 }
             }

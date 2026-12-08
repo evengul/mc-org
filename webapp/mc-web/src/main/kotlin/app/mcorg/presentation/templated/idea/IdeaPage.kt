@@ -470,7 +470,6 @@ private fun FlowContent.ideaCommentForm(ideaId: Int) {
                         radioInput(classes = "idea-rating-input design-rating__input") {
                             name = "rating"
                             value = "$i"
-                            onClick = "document.getElementById('idea-comment-reset-rating-button').classList.remove('idea-comment-reset--hidden');"
                         }
                         span("design-rating__face") { +"$i" }
                     }
@@ -478,7 +477,7 @@ private fun FlowContent.ideaCommentForm(ideaId: Int) {
                 ghostButton(small = true, classes = "idea-comment-reset--hidden") {
                     id = "idea-comment-reset-rating-button"
                     type = ButtonType.button
-                    onClick = "document.querySelectorAll('.idea-rating-input').forEach(i => i.checked = false); this.classList.add('idea-comment-reset--hidden');"
+                    attributes["data-rating-clear"] = ""
                     +"Clear"
                 }
             }

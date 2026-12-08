@@ -76,11 +76,8 @@ fun FlowContent.addTaskInline(worldId: Int, projectId: Int, label: String = "+ A
         id = "add-task-inline"
         secondaryButton(small = true, classes = "add-task-inline__trigger") {
             type = ButtonType.button
-            attributes["onclick"] = """
-                var f=document.getElementById('add-task-form');
-                f.classList.toggle('add-task-inline--visible');
-                if(f.classList.contains('add-task-inline--visible'))f.querySelector('input').focus();
-            """.trimIndent()
+            attributes["aria-controls"] = "add-task-form"
+            attributes["data-task-add-toggle"] = "add-task-form"
             +label
         }
         form(classes = "add-task-inline__form") {
@@ -96,8 +93,6 @@ fun FlowContent.addTaskInline(worldId: Int, projectId: Int, label: String = "+ A
                 placeholder = "Task name..."
                 minLength = "3"
                 maxLength = "100"
-                attributes["onkeydown"] =
-                    "if(event.key==='Escape'){this.form.reset();this.form.classList.remove('add-task-inline--visible');}"
             }
             primaryButton(small = true) {
                 type = ButtonType.submit

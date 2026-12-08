@@ -115,7 +115,6 @@ fun FlowContent.resourceDetailPanel(
             // The whole plan comes back; a #project-content swap also closes the panel.
             hxTarget("#project-content")
             hxSwap("outerHTML")
-            attributes["data-resource-panel-remove"] = "true"
             +"Remove resource"
         }
     }

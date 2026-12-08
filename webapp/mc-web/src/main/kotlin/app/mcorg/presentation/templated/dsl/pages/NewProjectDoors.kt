@@ -65,8 +65,7 @@ fun kotlinx.html.FlowContent.worldEmptyState(worldId: Int, canCreate: Boolean) {
             div("empty-state-card__doors") {
                 button(classes = "np-menu__door") {
                     type = ButtonType.button
-                    attributes["onclick"] =
-                        "document.getElementById('schematic-project-modal')?.showModal()"
+                    attributes["data-open-dialog"] = "schematic-project-modal"
                     span("np-menu__door-text") {
                         span("np-menu__door-title") { +"From a schematic" }
                         span("np-menu__door-sub") { +".litematic" }
@@ -74,8 +73,7 @@ fun kotlinx.html.FlowContent.worldEmptyState(worldId: Int, canCreate: Boolean) {
                 }
                 button(classes = "np-menu__door") {
                     type = ButtonType.button
-                    attributes["onclick"] =
-                        "document.getElementById('create-project-modal')?.showModal()"
+                    attributes["data-open-dialog"] = "create-project-modal"
                     span("np-menu__door-glyph") { +"+" }
                     span("np-menu__door-text") {
                         span("np-menu__door-title") { +"Blank project" }
@@ -86,8 +84,7 @@ fun kotlinx.html.FlowContent.worldEmptyState(worldId: Int, canCreate: Boolean) {
                 // is the most likely place to record them (MCO-298).
                 button(classes = "np-menu__door") {
                     type = ButtonType.button
-                    attributes["onclick"] =
-                        "document.getElementById('record-farm-modal')?.showModal()"
+                    attributes["data-open-dialog"] = "record-farm-modal"
                     span("np-menu__door-text") {
                         span("np-menu__door-title") { +"Record an existing farm" }
                         doorNote(always = "already built", wideAfter = ", already producing")
@@ -117,8 +114,7 @@ private fun kotlinx.html.FlowContent.schematicProjectModal(worldId: Int) {
             method = kotlinx.html.FormMethod.post
             action = "/worlds/$worldId/projects/from-schematic/review"
             encType = kotlinx.html.FormEncType.multipartFormData
-            attributes["onsubmit"] =
-                "document.getElementById('schematic-project-progress')?.classList.add('is-uploading')"
+            attributes["data-submit-progress"] = "schematic-project-progress"
 
             label {
                 htmlFor = "schematic-project-file"
@@ -151,7 +147,7 @@ private fun kotlinx.html.FlowContent.schematicProjectModal(worldId: Int) {
                 maxLength = "100"
             }
 
-            // Upload/parse feedback: revealed by the form's onsubmit (.is-uploading
+            // Upload/parse feedback: revealed on submit by data-submit-progress (.is-uploading
             // in modal.css) — large schematics take a while to parse and the page
             // does not navigate until they have.
             div("modal__progress htmx-indicator") {
@@ -167,7 +163,7 @@ private fun kotlinx.html.FlowContent.schematicProjectModal(worldId: Int) {
                 }
                 ghostButton {
                     type = ButtonType.button
-                    attributes["onclick"] = "this.closest('dialog')?.close()"
+                    attributes["data-close-dialog"] = ""
                     +"Cancel"
                 }
             }
@@ -297,7 +293,7 @@ private fun kotlinx.html.FlowContent.recordFarmModal(worldId: Int) {
                 }
                 secondaryButton(small = true) {
                     type = ButtonType.button
-                    attributes["onclick"] = "window.addFarmProduction()"
+                    attributes["data-farm-add-production"] = ""
                     +"Add item"
                 }
             }
@@ -311,7 +307,7 @@ private fun kotlinx.html.FlowContent.recordFarmModal(worldId: Int) {
                 }
                 ghostButton {
                     type = ButtonType.button
-                    attributes["onclick"] = "window.resetFarmModal(document.getElementById('record-farm-form'))"
+                    attributes["data-farm-cancel"] = ""
                     +"Cancel"
                 }
             }
@@ -365,7 +361,7 @@ private fun kotlinx.html.FlowContent.createProjectModal(worldId: Int) {
                 }
                 ghostButton {
                     type = ButtonType.button
-                    attributes["onclick"] = "this.closest('dialog')?.close()"
+                    attributes["data-close-dialog"] = ""
                     +"Cancel"
                 }
             }
