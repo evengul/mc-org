@@ -68,7 +68,10 @@ Fly's app tools are loaded when the session starts. A session that lists only `*
   digests and timestamps, never values.
 - **Writes are production actions.** `stop_machine`, `restart_machine`, `update_machine` and
   `set_app_secret` act on the live app at once. Use them only when the owner asks, naming the
-  target. Whether `set_app_secret` restarts the machine, the way `flyctl secrets set` without
+  target. On 2026-12-08 the owner tightened the connector's own settings for machine
+  stop/start and secrets, after the grant above was read. A session started after that has
+  the new limits, so expect those tools to be missing or to ask first. `get_fly_context`
+  shows the OAuth grant, not those settings. Whether `set_app_secret` restarts the machine, the way `flyctl secrets set` without
   `--stage` does, has not been measured. Until it is, rotations follow the `flyctl` steps in
   [rate-limiting.md](rate-limiting.md) and [logging.md](logging.md).
 
