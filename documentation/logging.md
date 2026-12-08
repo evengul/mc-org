@@ -186,6 +186,10 @@ What the numbers mean, measured on 2026-12-08 against the arn and fra machines:
   that means nothing, since it is never throttled.
 - **`throttle` is a counter of time spent throttled.** It resets when the machine restarts. In the
   11 days Fly still held on 2026-12-08 it never left 0.
+- **A `balance` sample sometimes reads exactly 0 for a single scrape**, between ordinary readings
+  and with no throttling: 2026-12-07 at 23:05:30 and 23:30:00 on a balance near 20,000, and
+  2026-12-03 at 11:00 during a restart. Leave exact zeros out of any balance alert. Real
+  depletion shows up in `throttle`.
 - **`federate` returns each series' latest sample, however old.** A stopped machine keeps
   reporting the sample it last had, with that sample's time, so the same event can arrive more
   than once. Group by `_time` and instance when counting.
