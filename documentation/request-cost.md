@@ -65,10 +65,13 @@ count.
    Add `-c log_statement=all` to the `docker run` to read each request's statements back with
    `docker logs`. A batch insert is logged once per row there, but it travels as one round trip.
 
-2. **The proxy.** `22` is the old `arn`→`fra` round trip that the 2026-11-11 review assumed:
+2. **The proxy.** `2.7` is production's round trip since the app moved to `fra` (MCO-636): the
+   median of a pooled `SELECT 1`. On `/designs` the rig came within about 25% of production's
+   server-side time, slightly optimistic, since Fly's shared CPU is slower than a dev machine. `22`
+   reproduces the old `arn` numbers in MCO-635's audit.
 
    ```bash
-   python3 -I webapp/scripts/pg-latency-proxy.py 5443 5442 22 /tmp/latency-rig.count
+   python3 -I webapp/scripts/pg-latency-proxy.py 5443 5442 2.7 /tmp/latency-rig.count
    ```
 
 3. **The app,** pointed at the proxy with `sslmode=disable`, on one CPU like production. The values
