@@ -133,8 +133,10 @@ sealed interface OnSuccess {
  */
 fun HTMLTag.hxOnSuccess(vararg actions: OnSuccess) {
     require(actions.isNotEmpty()) { "hxOnSuccess needs at least one action" }
+    val removals = actions.filterIsInstance<OnSuccess.RemoveClosest>()
+    require(removals.size <= 1) { "one RemoveClosest per element: its selector has one attribute" }
     attributes["data-on-success"] = actions.joinToString(" ") { it.token }
-    actions.filterIsInstance<OnSuccess.RemoveClosest>().singleOrNull()?.let {
+    removals.singleOrNull()?.let {
         // An argument rides in its own attribute: a selector can hold spaces, a token list cannot.
         attributes["data-on-success-remove-closest"] = it.selector
     }
