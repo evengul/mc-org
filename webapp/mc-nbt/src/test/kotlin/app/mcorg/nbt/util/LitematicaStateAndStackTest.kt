@@ -82,7 +82,7 @@ class LitematicaStateAndStackTest {
 
     @Test
     fun `a 1_20_5 stack with no count is one item`() {
-        val chest = container(compound("Slot" to ByteTag(0), "id" to StringTag("minecraft:totem_of_undying")))
+        val chest = container(compound("slot" to ByteTag(0), "id" to StringTag("minecraft:totem_of_undying")))
 
         assertEquals(1, read(region(listOf(block("minecraft:chest")), chest)).containerItems["minecraft:totem_of_undying"])
     }
@@ -140,6 +140,29 @@ class LitematicaStateAndStackTest {
         )
 
         assertEquals(mapOf("minecraft:dirt" to 3), read(region(listOf(block("minecraft:chest")), chest)).containerItems)
+    }
+
+    @Test
+    fun `a count no stack can hold is unreadable, so a crafted file cannot wrap the total`() {
+        val chest = container(
+            modernStack("minecraft:diamond", Int.MAX_VALUE),
+            modernStack("minecraft:diamond", Int.MAX_VALUE),
+            modernStack("minecraft:emerald", 0),
+            modernStack("minecraft:emerald", -5),
+            modernStack("minecraft:honey_bottle", 99),
+        )
+
+        assertEquals(
+            mapOf("minecraft:honey_bottle" to 99),
+            read(region(listOf(block("minecraft:chest")), chest)).containerItems,
+        )
+    }
+
+    @Test
+    fun `a pre-1_20_5 stack with no Count is unreadable, not one item`() {
+        val chest = container(compound("Slot" to ByteTag(0), "id" to StringTag("minecraft:gold_ingot")))
+
+        assertEquals(emptyMap(), read(region(listOf(block("minecraft:chest")), chest)).containerItems)
     }
 
     // --- builders ---

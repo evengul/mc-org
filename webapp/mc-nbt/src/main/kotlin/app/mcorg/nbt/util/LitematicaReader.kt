@@ -57,6 +57,23 @@ object LitematicaReader {
         const val CONTAINER_SLOT_ITEM = "item"
     }
 
+    /**
+     * The largest count one stack can hold: 99, since 1.20.5 lets an item raise its stack size.
+     * A count outside 1..99 is not something the game wrote, so it is read as unreadable rather
+     * than summed — an int `count` of two billion would otherwise wrap the total (MCO-745).
+     */
+    private const val MAX_STACK_COUNT = 99
+
+    /** The stack keys the game writes, in either format; any other key is logged as `<other>`. */
+    private val KNOWN_STACK_KEYS = setOf(
+        Keys.ID, Keys.COUNT, Keys.COUNT_LEGACY, "Slot", "slot", Keys.LEGACY_ITEM_TAG, Keys.COMPONENTS,
+    )
+
+    /** Adds without wrapping: a crafted file can claim more than an Int holds. */
+    private fun MutableMap<String, Int>.addSaturating(key: String, amount: Long) {
+        this[key] = (getOrDefault(key, 0) + amount).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+    }
+
     /** One palette entry: the block, and the state it is placed in (MCO-708). */
     private data class PaletteEntry(val name: String, val properties: Map<String, String>)
 
@@ -183,10 +200,10 @@ object LitematicaReader {
                     regions.add(LitematicaRegion(regionName, region.items, region.containerItems))
                 }
                 region.items.forEach { (itemName, itemCount) ->
-                    items[itemName] = items.getOrDefault(itemName, 0) + itemCount
+                    items.addSaturating(itemName, itemCount.toLong())
                 }
                 region.containerItems.forEach { (itemName, itemCount) ->
-                    containerItems[itemName] = containerItems.getOrDefault(itemName, 0) + itemCount
+                    containerItems.addSaturating(itemName, itemCount.toLong())
                 }
             }
         }
@@ -285,9 +302,7 @@ object LitematicaReader {
             val entry = palette[index]
             if (count > 0 && entry.name !in AIR_BLOCKS) {
                 val items = count.toLong() * BlockStateCount.itemsPerCell(entry.name, entry.properties)
-                if (items > 0) {
-                    blockCounts[entry.name] = blockCounts.getOrDefault(entry.name, 0) + items.toInt()
-                }
+                if (items > 0) blockCounts.addSaturating(entry.name, items)
             }
         }
 
@@ -297,7 +312,7 @@ object LitematicaReader {
         // the build carries rather than a block it places (MCO-322).
         val containerItems = getItemsInInventories()
         containerItems.forEach { (itemName, itemCount) ->
-            blockCounts[itemName] = blockCounts.getOrDefault(itemName, 0) + itemCount
+            blockCounts.addSaturating(itemName, itemCount.toLong())
         }
 
         return RegionCounts(items = blockCounts, containerItems = containerItems)
@@ -321,13 +336,17 @@ object LitematicaReader {
         fun add(stack: CompoundTag, nested: Boolean) {
             val id = (stack.value[Keys.ID] as? StringTag)?.value
             val count = stack.stackCount()
-            if (id == null || count == null) {
-                val shape = stack.value.keys.sorted().joinToString(",", "[", "]")
+            if (id == null || count == null || count !in 1..MAX_STACK_COUNT) {
+                // Only keys the game writes are named; the rest of an uploaded file is the
+                // uploader's text, and stays out of the log (documentation/logging.md).
+                val shape = stack.value.keys
+                    .map { if (it in KNOWN_STACK_KEYS) it else "<other>" }
+                    .toSortedSet()
+                    .joinToString(",", "[", "]")
                 unreadable[shape] = unreadable.getOrDefault(shape, 0) + 1
                 return
             }
-            if (count <= 0) return
-            items[id] = items.getOrDefault(id, 0) + count
+            items.addSaturating(id, count.toLong())
 
             // A stocked shulker box carries its contents. One level only: a shulker box cannot
             // hold another one, so a deeper level is never the game's own.
@@ -343,7 +362,6 @@ object LitematicaReader {
         }
 
         if (unreadable.isNotEmpty()) {
-            // Tag names are the file format's keys, never user-authored text (documentation/logging.md).
             logger.warn(
                 "Skipped {} unreadable item stacks in a schematic's containers, by tag names: {}",
                 unreadable.values.sum(),
@@ -355,13 +373,14 @@ object LitematicaReader {
     }
 
     /**
-     * The stack's count in either format, or null when it is there but is not a number.
-     * A modern stack may leave `count` out, and the game reads that as one.
+     * The stack's count in either format, or null when it cannot be read. A modern stack may
+     * leave `count` out, and the game reads that as one; a legacy stack (`Slot` with a capital S)
+     * always carries `Count`, so one without it is malformed.
      */
     private fun CompoundTag.stackCount(): Int? {
-        val legacy = this.value[Keys.COUNT_LEGACY]
-        if (legacy != null) return legacy.asInt()
-        return this.value[Keys.COUNT]?.asInt() ?: if (Keys.COUNT in this.value) null else 1
+        this.value[Keys.COUNT_LEGACY]?.let { return it.asInt() }
+        this.value[Keys.COUNT]?.let { return it.asInt() }
+        return if ("Slot" in this.value) null else 1
     }
 
     private fun Tag<*>.asInt(): Int? = when (this) {
