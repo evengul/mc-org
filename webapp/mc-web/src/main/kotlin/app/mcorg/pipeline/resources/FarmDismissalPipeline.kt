@@ -37,11 +37,11 @@ suspend fun ApplicationCall.handleDismissFarmSuggestion() {
 
     // The plan is the only honest source for what this item is called and how much of it the
     // project wants. Missing (the plan failed to derive, or the item just left it) is not an
-    // error: the decision stands, and the ignored list falls back to the id.
-    val activity = when (val r = GenerateGatheringPlanStep.process(GatheringPlanInput(projectId, worldId))) {
-        is Result.Success -> r.value?.activityList?.firstOrNull { it.item.id == itemId }
-        is Result.Failure -> null
-    }
+    // error: the decision stands, and the ignored list falls back to the id. Dismissals are not an
+    // input to derivation, so the same plan is the one rendered after the write; a failure to
+    // derive is reported there, as it was when the render derived for itself.
+    val derived = derivePlanForPage(projectId, worldId)
+    val activity = derived.getOrNull()?.activityList?.firstOrNull { it.item.id == itemId }
 
     val itemName = activity?.item?.name ?: itemId.substringAfterLast(':').replace('_', ' ')
         .replaceFirstChar { it.uppercaseChar() }
@@ -62,7 +62,7 @@ suspend fun ApplicationCall.handleDismissFarmSuggestion() {
 
     // No dialog: a dismissal is a reversible row action (tier 3, MCO-615), and its undo is the
     // Restore below.
-    respondGatheringPlannerContent(extra = farmDismissedUndoToast(worldId, projectId, itemId, itemName))
+    respondGatheringPlannerContent(extra = farmDismissedUndoToast(worldId, projectId, itemId, itemName), derived = derived)
 }
 
 /**

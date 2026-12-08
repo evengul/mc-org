@@ -128,8 +128,18 @@ data class PreloadedPlanInputs(
  */
 private const val ASSUME_TAG_BELOW_SHARE = 0.0001
 
-/** A derived plan, and what its write-through would store, between [GenerateGatheringPlanStep.derive] and its store. */
-internal data class Derivation(val plan: GatheringPlan?, val write: DemandWrite?)
+/**
+ * A derived plan, and what its write-through would store, between [GenerateGatheringPlanStep.derive] and its store.
+ * [pickWithoutPin] is the planner's own source for the item named by `derive`'s `leaveOutPin`, or null when none was named.
+ */
+internal data class Derivation(val plan: GatheringPlan?, val write: DemandWrite?, val pickWithoutPin: String? = null)
+
+/**
+ * The plan after a pin, and what the planner picks for the pinned item when the pin is left out:
+ * MCO-506's `planner_pick`, from the same reads as the plan (MCO-815). [plan] fails as
+ * [GenerateGatheringPlanStep.process] does.
+ */
+data class PinnedDerivation(val plan: Result<AppFailure, GatheringPlan>, val plannerPick: String?)
 
 /** What a real (not hypothetical) derivation writes back; [generation] is what it read before its inputs. */
 internal data class DemandWrite(
@@ -156,17 +166,39 @@ object GenerateGatheringPlanStep : Step<GatheringPlanInput, AppFailure, Gatherin
             is Result.Failure -> return r
         }
         derivation.write?.let { store(it) }
-        return derivation.plan?.let { Result.success(it) } ?: Result.failure(
+        return planOf(derivation)
+    }
+
+    /**
+     * [process] for a project whose live overrides already hold a source pin on [pinnedItemId], and
+     * what the planner picks for that item without it (MCO-815). One derivation, so one set of
+     * reads; the engine runs twice, once with the overrides minus the pin. The pin route writes
+     * first and derives after, so the plan it renders is read from what is stored.
+     *
+     * The pick is the planner's own answer with no pin on the item at all, not the source a pin
+     * being replaced had chosen: a re-pin records what the planner says, not what the user said
+     * last time.
+     */
+    suspend fun processLeavingOutPin(input: GatheringPlanInput, pinnedItemId: String): PinnedDerivation {
+        val derivation = when (val r = derive(input, leaveOutPin = pinnedItemId)) {
+            is Result.Success -> r.value
+            is Result.Failure -> return PinnedDerivation(r, plannerPick = null)
+        }
+        derivation.write?.let { store(it) }
+        return PinnedDerivation(planOf(derivation), derivation.pickWithoutPin)
+    }
+
+    private fun planOf(derivation: Derivation): Result<AppFailure, GatheringPlan> =
+        derivation.plan?.let { Result.success(it) } ?: Result.failure(
             AppFailure.customValidationError("targets", "Everything is collected, so there is nothing left to plan")
         )
-    }
 
     /**
      * The read half: everything up to the plan, and what [store] would write for it. Split from
      * [process] so a test can land an invalidation between the two (MCO-584); nothing else calls
      * it. A null plan is "nothing left to plan".
      */
-    internal suspend fun derive(input: GatheringPlanInput): Result<AppFailure, Derivation> {
+    internal suspend fun derive(input: GatheringPlanInput, leaveOutPin: String? = null): Result<AppFailure, Derivation> {
         // 0. The generation of the project's stored demand, before any input is read: the write
         // lands only if no invalidation has happened since (SaveProjectDemandStep). Hypothetical
         // plans are never written, so never need it. A failed read only loses the write-through,
@@ -314,11 +346,19 @@ object GenerateGatheringPlanStep : Step<GatheringPlanInput, AppFailure, Gatherin
         // picker's "best" is the same call the plan ranked with (MCO-521). Building one is a
         // whole-graph relaxation (~100 ms) and plans are re-derived on every read, so it is cached
         // per (graph, supplied) rather than constructed here.
+        val context = PlanContext(woodSpecies = woodSpecies, assumeTagBelowShare = ASSUME_TAG_BELOW_SHARE)
+        val costModel = PlanCostModel.of(versionString, cachedGraph.builtAt, graph, supplied)
         val plan = chargeEngine {
-            GatheringPlanner.plan(
-                graph, targets, supplied, overrides, PlanContext(woodSpecies = woodSpecies, assumeTagBelowShare = ASSUME_TAG_BELOW_SHARE),
-                costModel = PlanCostModel.of(versionString, cachedGraph.builtAt, graph, supplied),
-            )
+            GatheringPlanner.plan(graph, targets, supplied, overrides, context, costModel = costModel)
+        }
+
+        // 8b. The same inputs with one source pin left out (processLeavingOutPin): what the planner
+        // itself picks for that item. Engine work only — every read above is shared.
+        val pickWithoutPin = leaveOutPin?.let { item ->
+            val withoutPin = overrides.copy(sourceByItem = overrides.sourceByItem - item)
+            chargeEngine {
+                GatheringPlanner.plan(graph, targets, supplied, withoutPin, context, costModel = costModel)
+            }.nodes[item]?.source?.getKey()
         }
 
         // 9. Materialise the demand this plan implies (MCO-316), so the roadmap can match farms
@@ -331,7 +371,7 @@ object GenerateGatheringPlanStep : Step<GatheringPlanInput, AppFailure, Gatherin
             demandWrite(input.projectId, it, versionString, gameDataEpoch, activeItems, supplied, overrides, plan, woodSpecies)
         }
 
-        return Result.success(Derivation(plan = plan, write = write))
+        return Result.success(Derivation(plan = plan, write = write, pickWithoutPin = pickWithoutPin))
     }
 
     private fun demandWrite(

@@ -4,6 +4,8 @@ import app.mcorg.pipeline.minecraft.stackSizesForWorld
 import app.mcorg.pipeline.minecraft.isRenewableInWorld
 import app.mcorg.domain.model.user.Role
 import app.mcorg.pipeline.Result
+import app.mcorg.pipeline.failure.AppFailure
+import app.mcorg.engine.plan.GatheringPlan
 import app.mcorg.pipeline.project.commonsteps.GetProjectByIdStep
 import app.mcorg.domain.model.world.World
 import app.mcorg.pipeline.resources.GetFarmScaleThresholdStep
@@ -48,12 +50,19 @@ suspend fun ApplicationCall.handleGetDetailContent() =
  * can answer with the plan rather than with a patch of it — the farm-suggestion dismissal
  * (MCO-407) removes a roll-up line, a design row and a row badge in three different places at
  * once, and three out-of-band swaps of one decision is three chances to disagree.
+ *
+ * [derived] is a plan the caller already derived in this request, from [derivePlanForPage], so the
+ * render does not derive it a second time (MCO-815). Pass it only when the caller's write is not an
+ * input to derivation — a reorder, a dismissal — so the plan before the write is the plan after it.
+ * Null means "not derived yet", which is different from a derived `Result.success(null)`, "nothing
+ * to plan".
  */
 suspend fun ApplicationCall.respondGatheringPlannerContent(
     outOfBand: Boolean = false,
     extra: String = "",
     /** Arrange mode of the PLAN panel (MCO-736): the task and gathering moves answer in it. */
     arrange: Boolean = false,
+    derived: Result<AppFailure, GatheringPlan?>? = null,
 ) {
     val worldId = getWorldId()
     val projectId = getProjectId()
@@ -79,7 +88,7 @@ suspend fun ApplicationCall.respondGatheringPlannerContent(
 
     // Derive the gathering plan. A null plan renders the definition/empty fallback state
     // instead of grouped activity sections (see derivePlanForPage).
-    val plan = when (val result = derivePlanForPage(projectId, worldId)) {
+    val plan = when (val result = derived ?: derivePlanForPage(projectId, worldId)) {
         is Result.Success -> result.value
         is Result.Failure -> {
             defaultHandleError(result.error)
