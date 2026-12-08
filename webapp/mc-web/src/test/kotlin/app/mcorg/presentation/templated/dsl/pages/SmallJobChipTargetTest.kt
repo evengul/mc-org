@@ -26,8 +26,8 @@ import kotlin.test.assertTrue
  * the whole group. So the walk below checks every ancestor of every chip on a whole project page,
  * which is where such an attribute would arrive from.
  *
- * The page has no farm runs, so it walks the work section's chips, not a Collect block's. Those use
- * the same `smallJobChips` box, and were driven in the browser when this was written.
+ * The page has no farm runs, so it walks the work section's chips, not a Collect block's. Those go
+ * through the same `smallJobChips` box.
  */
 class SmallJobChipTargetTest {
 

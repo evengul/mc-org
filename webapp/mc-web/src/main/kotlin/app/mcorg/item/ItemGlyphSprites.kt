@@ -9,8 +9,9 @@ import java.util.Locale
  *
  * A glyph is drawn with `<use>` into [sprite], never as `<img src>`: an SVG loaded through `<img>`
  * is an isolated document and cannot inherit `currentColor`, and inheriting the surrounding colour
- * is the entire tint mechanism. `<use>` content does inherit it. Until MCO-655 each glyph's body
- * was inlined, which is how [app.mcorg.presentation.templated.dsl.lucideSvg] still draws icons.
+ * is the entire tint mechanism. `<use>` content does inherit it. Item glyphs are drawn hundreds of
+ * times per page, so they share one sprite; [app.mcorg.presentation.templated.dsl.lucideSvg]
+ * icons appear a few times each and stay inline.
  *
  * The files are also served as static assets, so anything that wants a plain URL still has one.
  */
