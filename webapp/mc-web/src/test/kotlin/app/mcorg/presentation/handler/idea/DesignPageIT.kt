@@ -235,7 +235,9 @@ class DesignPageIT : WithUser() {
 
         assertContains(uses, "All 3 modes")
         assertContains(uses, ">Mode<")
-        assertEquals(1, Regex("One mode runs at a time").findAll(body).count(), "the hint is said once, under Uses")
+        assertEquals(1, Regex("One mode runs at a time").findAll(body).count(), "the hint is said once")
+        // It is about what the farm supplies, so it stays with Makes, above Uses.
+        assertTrue(body.indexOf("One mode runs at a time") < body.indexOf("id=\"design-uses\""))
     }
 
     @Test

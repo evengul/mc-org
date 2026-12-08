@@ -31,6 +31,9 @@ import app.mcorg.pipeline.project.resources.handleAddResourcesFromSchematic
 import app.mcorg.pipeline.project.resources.handleDeleteProjectProduction
 import app.mcorg.pipeline.project.resources.handleGetProductionsPanel
 import app.mcorg.pipeline.project.resources.handleUpsertProjectProduction
+import app.mcorg.pipeline.project.resources.handleDeleteProjectUse
+import app.mcorg.pipeline.project.resources.handleGetUsesPanel
+import app.mcorg.pipeline.project.resources.handleUpsertProjectUse
 import app.mcorg.pipeline.project.handleGetChecklist
 import app.mcorg.pipeline.project.handleTickChecklistLine
 import app.mcorg.pipeline.resources.handleAdoptMeasurement
@@ -87,6 +90,7 @@ import app.mcorg.presentation.plugins.CountsFollowChestsPlugin
 import app.mcorg.presentation.plugins.InviteParamPlugin
 import app.mcorg.presentation.plugins.ProjectParamPlugin
 import app.mcorg.presentation.plugins.ProjectProductionItemParamPlugin
+import app.mcorg.presentation.plugins.ProjectProductionUseParamPlugin
 import app.mcorg.presentation.plugins.ResourceGatheringIdParamPlugin
 import app.mcorg.presentation.plugins.limitSchematicUploads
 import app.mcorg.presentation.plugins.UpdateActiveWorldPlugin
@@ -317,6 +321,16 @@ class WorldHandler {
                                 install(ProjectProductionItemParamPlugin)
                                 delete {
                                     call.handleDeleteProjectProduction()
+                                }
+                            }
+                            // What a built farm uses (MCO-452). Participant-level like what it
+                            // makes: inside a project members do what admins do (MCO-626).
+                            route("/uses") {
+                                get("/panel") { call.handleGetUsesPanel() }
+                                post { call.handleUpsertProjectUse() }
+                                route("/{useId}") {
+                                    install(ProjectProductionUseParamPlugin)
+                                    delete { call.handleDeleteProjectUse() }
                                 }
                             }
                         }

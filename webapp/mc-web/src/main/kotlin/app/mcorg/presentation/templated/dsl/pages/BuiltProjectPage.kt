@@ -60,7 +60,7 @@ internal fun FlowContent.builtProjectContent(
             productions.productions.isEmpty() -> nothingMade(project)
             else -> {
                 farmMakes(project, productions)
-                farmUses(productions)
+                farmUses(project, productions)
                 farmFeeds(
                     project.worldId, asks,
                     made = productions.suppliedItems.map { it.itemId to it.name },
@@ -73,6 +73,8 @@ internal fun FlowContent.builtProjectContent(
 }
 
 private fun productionPanelUrl(project: Project) = "${productionsBase(project.worldId, project.id)}/panel"
+
+private fun usesPanelUrl(project: Project) = "${usesBase(project.worldId, project.id)}/panel"
 
 /** Done, and nothing listed as made. */
 private fun FlowContent.nothingMade(project: Project) {
@@ -100,10 +102,19 @@ private fun FlowContent.farmMakes(project: Project, view: ProductionsView) {
         id = "farm-makes"
         div("built__head") {
             sectionHeading("Makes")
-            ghostButton(small = true) {
-                type = ButtonType.button
-                attributes["data-production-panel-url"] = productionPanelUrl(project)
-                +"Edit what it makes"
+            div("built__head-actions") {
+                ghostButton(small = true) {
+                    type = ButtonType.button
+                    attributes["data-production-panel-url"] = productionPanelUrl(project)
+                    +"Edit what it makes"
+                }
+                // A farm that uses nothing has no Uses section to carry this button, so the way
+                // in sits beside Makes' own (MCO-452). The dialog is the same one Makes opens.
+                if (view.uses.isEmpty()) ghostButton(small = true) {
+                    type = ButtonType.button
+                    attributes["data-production-panel-url"] = usesPanelUrl(project)
+                    +"+ What it uses"
+                }
             }
         }
         table("data-table makes-table") {
@@ -140,7 +151,7 @@ private fun FlowContent.farmMakes(project: Project, view: ProductionsView) {
  * USES (MCO-452, board U3): what the farm eats while it runs, in MAKES' columns, and one sentence
  * saying Seam plans none of it. Absent when it uses nothing, which is most farms.
  */
-private fun FlowContent.farmUses(view: ProductionsView) {
+private fun FlowContent.farmUses(project: Project, view: ProductionsView) {
     if (view.uses.isEmpty()) return
     val modeName = view.modes.associate { it.id to it.name }
     val rows = useRows(
@@ -151,7 +162,14 @@ private fun FlowContent.farmUses(view: ProductionsView) {
     val hasModes = rows.any { it.modes != null }
     div("built__uses") {
         id = "farm-uses"
-        div("built__head") { sectionHeading("Uses") }
+        div("built__head") {
+            sectionHeading("Uses")
+            ghostButton(small = true) {
+                type = ButtonType.button
+                attributes["data-production-panel-url"] = usesPanelUrl(project)
+                +"Edit what it uses"
+            }
+        }
         table("data-table makes-table") {
             thead {
                 tr {

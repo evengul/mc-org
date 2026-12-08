@@ -32,6 +32,7 @@ data class ProjectProductionMode(
  * makes can be handed what it uses: no supply, plan or roadmap reader sees these.
  */
 data class ProjectProductionUse(
+    val id: Int,
     val projectId: Int,
     val itemId: String,
     val name: String,

@@ -90,9 +90,9 @@ internal fun FlowContent.designMakes(modes: List<IdeaProductionMode>, items: Map
                 }
             }
         }
-        // Run modes are one farm run different ways; build variants are different builds. Said
-        // once, under the last of Makes and Uses (U4).
-        if (named && populated.none { it.isBuildTime } && modes.none { it.uses.isNotEmpty() }) {
+        // Run modes are one farm run different ways; build variants are different builds. It is
+        // about what the farm supplies, so it stays under Makes even when Uses follows.
+        if (named && populated.none { it.isBuildTime }) {
             p("form-help-text") { +"One mode runs at a time. Once built, the farm can supply any of them." }
         }
     }
@@ -137,9 +137,6 @@ internal fun FlowContent.designUses(modes: List<IdeaProductionMode>, items: Map<
                 val rate = useRateText(row.ratePerHour)
                 if (rate != null) +rate else span("design-table__muted") { +"not measured" }
             }
-        }
-        if (named && populated.none { it.isBuildTime }) {
-            p("form-help-text") { +"One mode runs at a time. Once built, the farm can supply any of them." }
         }
     }
 }

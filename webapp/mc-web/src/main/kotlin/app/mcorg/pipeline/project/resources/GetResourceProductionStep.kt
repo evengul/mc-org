@@ -82,7 +82,7 @@ val GetProjectProductionModesStep = DatabaseSteps.query<Int, List<ProjectProduct
  */
 val GetProjectUsesStep = DatabaseSteps.query<Int, List<ProjectProductionUse>>(
     sql = SafeSQL.select("""
-                SELECT project_id, item_id, name, rate_per_hour, mode_id
+                SELECT id, project_id, item_id, name, rate_per_hour, mode_id
                 FROM project_production_uses
                 WHERE project_id = ?
                 ORDER BY name
@@ -95,6 +95,7 @@ val GetProjectUsesStep = DatabaseSteps.query<Int, List<ProjectProductionUse>>(
             while (rs.next()) {
                 add(
                     ProjectProductionUse(
+                        id = rs.getInt("id"),
                         projectId = rs.getInt("project_id"),
                         itemId = rs.getString("item_id"),
                         name = rs.getString("name"),

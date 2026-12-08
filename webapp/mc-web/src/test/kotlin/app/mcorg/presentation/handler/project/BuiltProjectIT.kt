@@ -111,6 +111,9 @@ class BuiltProjectIT : WithUser() {
         assertTrue(makes in 0 until uses && uses < feeds, "Uses sits between Makes and Feeds")
         assertContains(body, "not measured")
         assertContains(body, "Keep it stocked yourself. Seam doesn't add what a farm uses to any plan.")
+        assertContains(body.substring(uses, feeds), "Edit what it uses")
+        assertContains(body.substring(uses, feeds), "/productions/uses/panel")
+        assertFalse(body.contains("+ What it uses"), "a farm with uses edits them from their own section")
         assertFalse(body.contains("Nothing asks for Bone Meal"), "Feeds lists what it makes, not what it uses")
     }
 
@@ -133,7 +136,10 @@ class BuiltProjectIT : WithUser() {
     fun `a farm that uses nothing has no Uses section`() = testApplication {
         setupRoutes()
 
-        assertFalse(page(doneFarmId).contains("id=\"farm-uses\""))
+        val body = page(doneFarmId)
+        assertFalse(body.contains("id=\"farm-uses\""))
+        // Without a section to carry it, the way to add uses sits beside "Edit what it makes".
+        assertContains(body.substringAfter("id=\"farm-makes\"").substringBefore("</table>"), "+ What it uses")
     }
 
     @Test
