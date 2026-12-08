@@ -26,7 +26,10 @@ import time
 LISTEN, TARGET, DELAY_MS, COUNT_FILE = int(sys.argv[1]), int(sys.argv[2]), float(sys.argv[3]), sys.argv[4]
 WAKE_MS = float(sys.argv[5]) if len(sys.argv) > 5 else 0.0
 total = 0
-suspended = False
+# Bumped by every USR1. A wake clears only the suspension it slept for, so a second signal during a
+# wake starts another one instead of being undone by the first.
+generation = 0
+awake_generation = 0
 waking: "asyncio.Future | None" = None
 open_writers: set = set()
 
@@ -85,31 +88,35 @@ async def server_to_client(reader, writer):
 
 
 def suspend() -> None:
-    global suspended
-    suspended = True
+    global generation
+    generation += 1
     for writer in list(open_writers):
         writer.close()
     open_writers.clear()
 
 
 async def wake() -> None:
-    global suspended, waking
-    if not suspended:
-        return
-    if waking is None:
-        waking = asyncio.get_running_loop().create_future()
-        await asyncio.sleep(WAKE_MS / 1000.0)
-        suspended = False
-        waking.set_result(None)
-        waking = None
-    else:
-        await waking
+    """Wait until the latest suspension has been slept off. Every waiter shares one wake."""
+    global awake_generation, waking
+    while awake_generation != generation:
+        if waking is None:
+            async def sleep_off(target: int) -> None:
+                global awake_generation, waking
+                await asyncio.sleep(WAKE_MS / 1000.0)
+                awake_generation = max(awake_generation, target)
+                waking = None
+            waking = asyncio.ensure_future(sleep_off(generation))
+        await asyncio.shield(waking)
 
 
 async def handle(client_reader, client_writer):
+    # Registered before the wait, so a USR1 that lands while this one is waking drops it too.
+    open_writers.add(client_writer)
     await wake()
+    if client_writer.is_closing():
+        return
     server_reader, server_writer = await asyncio.open_connection("127.0.0.1", TARGET)
-    open_writers.update((client_writer, server_writer))
+    open_writers.add(server_writer)
     await asyncio.gather(
         client_to_server(client_reader, server_writer),
         server_to_client(server_reader, client_writer),

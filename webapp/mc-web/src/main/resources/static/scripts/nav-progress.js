@@ -6,7 +6,7 @@
 // here when it fires, the bar in the shell (`[data-nav-progress]`, pageShell) gets `is-active`. A
 // warm page arrives first and the bar never shows. `pageshow` takes it away again, which matters
 // for a back/forward restore from the bfcache: that page comes back exactly as it was left, bar
-// included.
+// included. Esc, and a 10 s cap, take it away from a load that was abandoned.
 //
 // Not a navigation, so no bar:
 //   - anything another handler took over. htmx calls preventDefault on the clicks and submits it
@@ -14,38 +14,51 @@
 //     the timer fires, after every listener has had its turn, so the order the bundle's files
 //     register in does not matter.
 //   - a click with a modifier key or a button other than the main one (new tab, new window).
-//   - a link with `download`, a `target` other than _self, another origin, or only a different
+//   - a link with `download`, a `target` naming another window, another origin, or only a different
 //     #fragment of this page.
 //   - a form whose method is dialog, or that posts into another window.
 
 const DELAY_MS = 200;
-let timer = null;
+// A navigation that has not replaced the page by now was abandoned without an event to say so: the
+// browser's Stop button, or a response that keeps the page (a 204, a download). The cold first
+// page takes about a second, so this is far past any real wait.
+const GIVE_UP_MS = 10000;
+// One timer per click or submit, each checking its own event: a later click that a script takes
+// over must not cancel the bar for an earlier one that is still loading.
+const timers = new Set();
 
 function bar() {
   return document.querySelector('[data-nav-progress]');
 }
 
 function stop() {
-  if (timer !== null) {
-    clearTimeout(timer);
-    timer = null;
-  }
+  timers.forEach(clearTimeout);
+  timers.clear();
   const el = bar();
   if (el) el.classList.remove('is-active');
 }
 
-function start(event) {
-  if (timer !== null) clearTimeout(timer);
-  timer = setTimeout(function () {
-    timer = null;
-    if (event.defaultPrevented) return;
-    const el = bar();
-    if (el) el.classList.add('is-active');
-  }, DELAY_MS);
+function later(ms, fn) {
+  const id = setTimeout(function () {
+    timers.delete(id);
+    fn();
+  }, ms);
+  timers.add(id);
 }
 
+function start(event) {
+  later(DELAY_MS, function () {
+    if (event.defaultPrevented) return;
+    const el = bar();
+    if (!el) return;
+    el.classList.add('is-active');
+    later(GIVE_UP_MS, stop);
+  });
+}
+
+// The app is never framed, so _top and _parent are this window too.
 function opensHere(target) {
-  return !target || target === '_self';
+  return !target || ['_self', '_top', '_parent'].includes(target.toLowerCase());
 }
 
 function isHtmx(el) {
@@ -56,7 +69,8 @@ function navigatesAway(link) {
   if (link.hasAttribute('download') || !opensHere(link.getAttribute('target')) || isHtmx(link)) return false;
   let url;
   try {
-    url = new URL(link.href, document.baseURI);
+    // The attribute, not `link.href`: on an SVG <a> that is an SVGAnimatedString.
+    url = new URL(link.getAttribute('href'), document.baseURI);
   } catch (e) {
     return false;
   }
@@ -84,5 +98,9 @@ document.addEventListener('submit', function (event) {
 });
 
 window.addEventListener('pageshow', stop);
+// Esc stops a page load in the major browsers, and leaves this page where it was.
+document.addEventListener('keydown', function (event) {
+  if (event.key === 'Escape') stop();
+});
 // Leaving with the timer still pending would freeze it into the bfcache copy of this page.
 window.addEventListener('pagehide', stop);

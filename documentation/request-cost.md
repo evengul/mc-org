@@ -96,7 +96,7 @@ instead of paying the wake.
 
 ```bash
 python3 -I webapp/scripts/pg-latency-proxy.py 5443 5432 2.7 /tmp/latency-rig.count 900
-kill -USR1 "$(pgrep -f '^python3 -I webapp/scripts/pg-latency-proxy.py')"
+pkill -USR1 -f '^python3 -I webapp/scripts/pg-latency-proxy.py'
 ```
 
 With it, a click after the signal takes about 1.1 s end to end and a warm one about 120 ms, which is
