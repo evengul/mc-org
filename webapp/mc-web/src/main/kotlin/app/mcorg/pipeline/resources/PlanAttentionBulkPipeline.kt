@@ -138,7 +138,9 @@ internal suspend fun writeAnswers(
                         is Result.Failure -> return r
                     }
                 }
-                val ids = written.map { it.id }
+                // Only the rows this wrote: one it merely touched already said the same, and is the
+                // user's own answer, which the undo must leave alone.
+                val ids = written.filter { it.inserted }.map { it.id }
                 if (readGeneration == null) return Result.success(WrittenAnswers(ids, storeUnder = null))
                 val after = when (val r = ReadDemandGenerationStep(projectId, tx).process(Unit)) {
                     is Result.Success -> r.value

@@ -368,6 +368,25 @@ class PlanAttentionBulkIT : WithUser() {
     }
 
     @Test
+    fun `an answer the user had already given is not one the undo takes back`() {
+        // The bulk answer only touches a live row that already says the same. Its id used to go
+        // into the undo's ?ids=, and Undo deleted the user's own answer with the bulk ones.
+        val pid = questionProject()
+        val (tag, other) = foldedTags
+        val own = runBlocking {
+            (UpsertPlanOverrideStep(pid).process(PlanOverride.TagMember(tag, "minecraft:coal")) as Result.Success).value
+        }
+
+        val written = runBlocking {
+            (writeAnswers(pid, mapOf(tag to "minecraft:coal", other to "minecraft:sand"), demandState(pid).generation)
+                as Result.Success).value
+        }
+
+        assertFalse(own in written.ids, "the user's own row is not the bulk answer's to undo")
+        assertEquals(1, written.ids.size)
+    }
+
+    @Test
     fun `answering when there is nothing folded is a validation failure`() = testApplication {
         val pid = createProject()
         setupRoutes()
