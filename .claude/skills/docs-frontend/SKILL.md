@@ -237,6 +237,7 @@ emptyState("No gathering plan yet", body = "Add what the build needs, and the pl
     secondaryButton(small = true) { +"Add resources" }       // the way out, optional
 }
 emptyState("No gathering plan yet", glyph = { … }, richBody = { … }) { … }          // glyph and richBody are optional
+emptyState("Nothing planned yet.", body = …, panel = true) { … }  // .empty-state--panel: boxed, start-aligned
 emptyNote("No source selected")                                  // p.empty-note
 emptyStateCards(id = "world-empty") { … }                        // the world's two door cards
 ```
@@ -245,6 +246,9 @@ emptyStateCards(id = "world-empty") { … }                        // the world'
   ones it replaced: a heading in the page's own ink, a muted line, then the actions stacked. The
   heading is `--text-lg`, under the page title; `pageHeading = true` makes it the page's `h1`, at
   the Worlds page's 22px.
+- `panel = true` is for an empty section under a header that starts on the left (the empty
+  project, MCO-813): a bordered `--bg-surface` box, start-aligned, heading at `--text-base` as
+  MCO-611 board E2 drew it. Centred, the block floated mid-page away from the h1.
 - `emptyNote` is the roadmap's ordering line: muted body text, `--text-sm`, no box.
 - A list whose rows are a component keeps its own empty row: `personRow(empty = true)`,
   `data-table__empty`, `task-list__empty` (whose `li` holds an `emptyNote`). `worldTally` and the

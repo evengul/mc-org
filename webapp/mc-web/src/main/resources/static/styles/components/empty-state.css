@@ -43,7 +43,7 @@
 
 /* The whole page is empty (pageHeading = true): the heading is the page's h1, and keeps the
    Worlds first-run size it was designed at. An empty section inside a page stays at --text-lg,
-   under the page title (20px on the project page). */
+   under the page title (20px on the project page), except in a panel (below). */
 h1.empty-state__heading {
     font-size: 22px;
 }
@@ -196,6 +196,8 @@ h1.empty-state__heading {
     border-radius: var(--radius);
 }
 
+/* --text-base, as board E2 drew it: the box already sets the section apart, and the mono 600
+   heading reads apart from the Inter body at the same size. */
 .empty-state--panel .empty-state__heading {
     font-size: var(--text-base);
     margin-bottom: var(--space-2);
@@ -221,4 +223,17 @@ h1.empty-state__heading {
     justify-content: space-between;
     max-width: none;
     text-align: left;
+}
+
+/* The add-task input opens in the button row; at its own padding it is taller than the small
+   buttons beside it and pushes the row down. */
+.empty-state__buttons .add-task-inline__input {
+    padding-block: var(--space-1);
+}
+
+/* On a phone the panel's ways in are equal actions: all at tap height, not only the primary. */
+@media (max-width: 767px) {
+    .empty-state--panel .btn {
+        min-height: 44px;
+    }
 }
