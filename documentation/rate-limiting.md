@@ -15,10 +15,14 @@ the bill this project has been burned by before), or an outbound call.
 | --- | --- | --- |
 | `POST /api/v1/auth/device-code` | 5 / min and 20 / hour | a `device_code` row |
 | `POST /api/v1/auth/device-code/poll` | 30 / min | a read, per code sprayed |
-| `/auth/oidc/*` (the sign-in callbacks) | 20 / min | an outbound round trip to Microsoft per bogus callback |
+| `/auth/oidc/microsoft-complete` and `/auth/oidc/demo-redirect` (the sign-in callbacks) | 20 / min | an outbound round trip to Microsoft per bogus callback |
 | all of `/api/v1` | 120 / min, on top of the above | a token lookup per bad bearer token |
 | `GET /designs` and `GET /designs/{id}`, signed out (MCO-691) | 60 / min | a database read per page or search |
 | `POST /files/report`, signed in or not (MCO-780) | 5 / min and 20 / hour | a `file_report` row, and the file hidden until the operator looks |
+
+`/auth/oidc/microsoft-redirect`, Microsoft's redirect URI, is deliberately outside the limit: it
+only renders "Signing you in…" and forwards to `microsoft-complete`, which is the request that
+spends the code (MCO-772). It reads no database and calls nothing.
 
 The design limit counts only calls with no player: it is declared on all of `/designs`, so that it
 runs before the plugins that read the design, and a signed-in reader is skipped rather than

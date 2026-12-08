@@ -3,6 +3,7 @@ package app.mcorg.presentation.router
 import app.mcorg.pipeline.auth.handleGetSignIn
 import app.mcorg.pipeline.auth.handleDemoSignIn
 import app.mcorg.pipeline.auth.handleSignIn
+import app.mcorg.pipeline.auth.handleSignInPassThrough
 import app.mcorg.pipeline.auth.handleStartMicrosoftSignIn
 import app.mcorg.presentation.handler.*
 import app.mcorg.presentation.plugins.SeamRateLimit
@@ -22,9 +23,14 @@ fun Route.authRouter() {
     get("/sign-out") {
         call.handleGetSignOut()
     }
+    // Not limited: Microsoft's redirect URI only renders "Signing you in…" and forwards to the
+    // chain below, which is the request that spends the code (MCO-772).
+    get("/oidc/microsoft-redirect") {
+        call.handleSignInPassThrough()
+    }
     // The callbacks are where an anonymous caller costs something (MCO-274).
     rateLimited(SeamRateLimit.SIGN_IN) {
-        get("/oidc/microsoft-redirect") {
+        get("/oidc/microsoft-complete") {
             call.handleSignIn()
         }
         get("/oidc/demo-redirect") {

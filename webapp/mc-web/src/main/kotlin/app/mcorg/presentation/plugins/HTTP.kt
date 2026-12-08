@@ -2,6 +2,7 @@ package app.mcorg.presentation.plugins
 
 import app.mcorg.config.AppConfig
 import app.mcorg.domain.Production
+import app.mcorg.pipeline.auth.MICROSOFT_REDIRECT_PATH
 import app.mcorg.presentation.templated.dsl.AssetBundle
 import app.mcorg.item.ItemGlyphSprites
 import app.mcorg.presentation.templated.dsl.ScriptBundle
@@ -122,6 +123,22 @@ internal const val PERMISSIONS_POLICY =
         "midi=(), payment=(), usb=()"
 
 /**
+ * Send the path to same-origin navigations, only the origin cross-site. Query strings on this app
+ * can carry redirect targets and user codes (documentation/logging.md).
+ *
+ * Nothing at all from the sign-in pass-through page (MCO-772): its URL holds Microsoft's
+ * authorization code, and the page loads the stylesheet, the scripts and the chain it forwards to,
+ * all same-origin, each of which would otherwise be sent the whole URL. The chain's own 302 does not
+ * need the same: the forward leaves with no referrer at all, and a redirect's policy cannot bring one
+ * back. Measured in Chromium, on the wire and as `document.referrer` where the sign-in lands.
+ *
+ * Chosen here by path because these headers are appended before the route runs, and a second
+ * header from the route would leave the browser to pick between them.
+ */
+internal fun referrerPolicy(path: String): String =
+    if (path == MICROSOFT_REDIRECT_PATH) "no-referrer" else "strict-origin-when-cross-origin"
+
+/**
  * Response headers applied to everything (MCO-356).
  *
  * `configureHTTP` previously installed only caching and conditional headers — no CSP, no HSTS, no
@@ -134,9 +151,7 @@ private fun Application.installSecurityHeaders() {
         headers.append("Content-Security-Policy", CONTENT_SECURITY_POLICY, safeOnly = false)
         headers.append("X-Content-Type-Options", "nosniff", safeOnly = false)
         headers.append("X-Frame-Options", "DENY", safeOnly = false)
-        // Send the path to same-origin navigations, only the origin cross-site. Query strings on
-        // this app can carry redirect targets and user codes (documentation/logging.md).
-        headers.append("Referrer-Policy", "strict-origin-when-cross-origin", safeOnly = false)
+        headers.append("Referrer-Policy", referrerPolicy(call.request.path()), safeOnly = false)
         headers.append("Permissions-Policy", PERMISSIONS_POLICY, safeOnly = false)
         if (AppConfig.env == Production) {
             headers.append(HttpHeaders.StrictTransportSecurity, STRICT_TRANSPORT_SECURITY, safeOnly = false)
