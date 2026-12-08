@@ -487,6 +487,7 @@ internal fun FlowContent.nothingPlannedPanel(project: Project) {
         body = "Add what the build needs and Seam works out how to get each item. " +
             "Add tasks for the work it can't know, like clearing the site or the build steps.",
         id = "nothing-planned",
+        panel = true,
         actions = {
             div("empty-state__buttons") {
                 linkButton(ButtonVariant.PRIMARY, small = true) {

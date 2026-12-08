@@ -374,6 +374,11 @@ CSS: `.app-header`, `.app-header__desktop`, `.app-header__mobile`, `.app-header_
 - Centred, IBM Plex Mono heading, muted body, single CTA
 - CSS: `.empty-state`, `.empty-state__heading`, `.empty-state__body`
 
+**Empty section under a left-aligned header (the empty project):**
+- `emptyState(panel = true)`: a bordered `--bg-surface` panel, start-aligned, so it lines up with the
+  page's h1. Centred, it floated mid-page away from the header (MCO-611 board E2).
+- CSS: `.empty-state--panel`
+
 ### Modal
 
 - Backdrop: rgba black 60%, fade-in 150ms

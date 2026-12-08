@@ -179,3 +179,46 @@ h1.empty-state__heading {
     font-size: var(--text-sm);
     color: var(--text-muted);
 }
+
+/* --- Panel ---
+   An empty section under a header that starts on the left (the project page, MCO-611 board E2):
+   centred, it floated mid-page away from the h1. Boxed and start-aligned, it reads as the
+   section the plan will fill. */
+
+.empty-state--panel {
+    align-items: flex-start;
+    text-align: left;
+    max-width: none;
+    margin: var(--space-5) 0 0;
+    padding: var(--space-5);
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+}
+
+.empty-state--panel .empty-state__heading {
+    font-size: var(--text-base);
+    margin-bottom: var(--space-2);
+}
+
+.empty-state--panel .empty-state__body {
+    max-width: 62ch;
+    margin-bottom: var(--space-4);
+}
+
+.empty-state--panel .empty-state__actions {
+    align-items: stretch;
+    width: 100%;
+}
+
+.empty-state--panel .empty-state__buttons {
+    justify-content: flex-start;
+}
+
+.empty-state--panel .empty-state__rule {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    max-width: none;
+    text-align: left;
+}
