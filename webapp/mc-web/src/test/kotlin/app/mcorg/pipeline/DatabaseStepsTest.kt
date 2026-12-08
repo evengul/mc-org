@@ -535,4 +535,41 @@ class DatabaseStepsTest {
         verify { mockConnection.close() }
         verify { mockPreparedStatement.close() }
     }
+
+    // Transaction rollback (MCO-422)
+    //
+    // A connection killed mid-transaction (socketTimeout, a Neon backend restart) fails its
+    // rollback too, with 08003. That second failure must not replace the first: the caller should
+    // see the error the transaction actually hit, not "the connection is gone".
+
+    private fun brokenRollback() {
+        every { mockConnection.autoCommit = any() } just Runs
+        every { mockConnection.rollback() } throws SQLException("connection has been closed", "08003")
+    }
+
+    @Test
+    fun `a failed rollback after a failed step keeps the step's error`() = runBlocking {
+        brokenRollback()
+
+        val result = DatabaseSteps.transaction<Unit, Unit> {
+            Step { Result.failure(AppFailure.DatabaseError.IntegrityConstraintError) }
+        }.process(Unit)
+
+        val failure = assertIs<Result.Failure<AppFailure.DatabaseError>>(result)
+        assertEquals(AppFailure.DatabaseError.IntegrityConstraintError, failure.error)
+        verify { mockConnection.rollback() }
+    }
+
+    @Test
+    fun `a failed rollback after a thrown exception keeps the original exception's mapping`() = runBlocking {
+        brokenRollback()
+
+        val result = DatabaseSteps.transaction<Unit, Unit> {
+            Step { throw SQLException("duplicate key", "23505") }
+        }.process(Unit)
+
+        val failure = assertIs<Result.Failure<AppFailure.DatabaseError>>(result)
+        assertEquals(AppFailure.DatabaseError.IntegrityConstraintError, failure.error)
+        verify { mockConnection.rollback() }
+    }
 }

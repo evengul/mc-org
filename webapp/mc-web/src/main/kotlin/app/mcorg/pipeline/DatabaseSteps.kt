@@ -26,14 +26,20 @@ private val logger = LoggerFactory.getLogger("DatabaseSteps")
  *
  * Non-SQL exceptions (a mapper NPE, say) keep their stack trace: it carries code locations, not row
  * data. The cause chain is checked too, so a wrapper around a SQLException does not sneak through.
+ *
+ * The server fields come from the first [PSQLException] in the chain, not the first [SQLException]
+ * (MCO-422). A failed `executeBatch` raises a `BatchUpdateException` that carries the SQLState but
+ * no server error message — the `PSQLException` that has one is its cause. Reading the wrapper
+ * logged `sqlState=23505` and silently dropped which constraint and table it was.
  */
 private fun logDatabaseFailure(what: String, e: Exception) {
-    val sqlCause = generateSequence(e as Throwable?) { it.cause }.filterIsInstance<SQLException>().firstOrNull()
+    val chain = generateSequence(e as Throwable?) { it.cause }
+    val sqlCause = chain.filterIsInstance<SQLException>().firstOrNull()
     if (sqlCause == null) {
         logger.error(what, e)
         return
     }
-    val server = (sqlCause as? PSQLException)?.serverErrorMessage
+    val server = chain.filterIsInstance<PSQLException>().firstOrNull()?.serverErrorMessage
     val description = buildString {
         append(sqlCause.javaClass.simpleName)
         append(" sqlState=").append(sqlCause.sqlState ?: "unknown")
@@ -185,12 +191,12 @@ object DatabaseSteps {
                                     result
                                 }
                                 is Result.Failure -> {
-                                    connection.rollback()
+                                    rollbackQuietly(connection)
                                     result
                                 }
                             }
                         } catch (e: Exception) {
-                            connection.rollback()
+                            rollbackQuietly(connection)
                             throw e
                         }
                     }
@@ -201,6 +207,27 @@ object DatabaseSteps {
                     Result.failure(mapDatabaseException(e))
                 }
             }
+        }
+    }
+
+    /**
+     * Rolls back without letting a failed rollback replace the failure that caused it (MCO-422).
+     *
+     * A connection killed mid-transaction (socketTimeout, a Neon backend restart) fails the
+     * rollback too, with 08003. Letting that propagate reported "the connection is gone" in place
+     * of the constraint violation or mapper bug the transaction actually hit. Nothing is left
+     * half-written by swallowing it: `use` hands the connection back to Hikari, which rolls back a
+     * connection returned with uncommitted work and evicts one that raised a class-08 SQLState.
+     *
+     * Logged on its own line rather than attached with `addSuppressed`: when the original is a
+     * non-SQL exception, `logDatabaseFailure` prints its stack trace, and a suppressed driver
+     * exception's message would ride along unredacted.
+     */
+    private fun rollbackQuietly(connection: Connection) {
+        try {
+            connection.rollback()
+        } catch (e: Exception) {
+            logDatabaseFailure("Could not roll back transaction", e)
         }
     }
 }
