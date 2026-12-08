@@ -90,7 +90,12 @@ private suspend fun ApplicationCall.saveDesign(ideaId: Int?) {
             is Result.Failure -> { defaultHandleError(result.error); return }
             is Result.Success -> result.value
         }
-        val needs = sharingNeeds(data.hasMaterials, hasVersionRange = data.versionRange != null, hasCredit = data.author != null)
+        val needs = sharingNeeds(
+            data.hasMaterials,
+            hasVersionRange = data.versionRange != null,
+            hasCredit = data.author != null,
+            usesMoreThanItMakes = data.itemUsedFasterThanMade != null,
+        )
         if (visibility == IdeaVisibility.PUBLIC && needs.isNotEmpty()) {
             errors += ValidationFailure.CustomValidation(
                 SHARING_PARAM,
@@ -164,6 +169,7 @@ private suspend fun formItemNames(data: DesignFormData): Map<String, String> {
         data.productionModes.orEmpty().forEach { mode ->
             addAll(mode.rates.keys)
             addAll(mode.requirements.keys)
+            addAll(mode.uses.keys)
         }
     }
     return GetItemDisplayNamesStep.process(ids).getOrNull().orEmpty()

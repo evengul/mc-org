@@ -83,6 +83,12 @@ data class IdeaForImport(
      * is then not written separately. Empty for most designs — see [runtimeModesForImport].
      */
     val runtimeModes: List<ImportedRuntimeMode> = emptyList(),
+    /**
+     * What the farm eats per hour while it runs (MCO-452), from the same mode [production] is read
+     * from; null where unmeasured. Like [production], not written separately when there are
+     * [runtimeModes]: each carries its own.
+     */
+    val uses: Map<Item, Int?> = emptyMap(),
 )
 
 /** A [RuntimeModeForImport] whose items this world's version knows. */
@@ -90,6 +96,7 @@ data class ImportedRuntimeMode(
     val name: String,
     val position: Int,
     val production: Map<Item, Int>,
+    val uses: Map<Item, Int?> = emptyMap(),
 )
 
 /**
@@ -436,6 +443,8 @@ data class BasicIdeaInfo(
     val description: String,
     val productionRate: Map<String, Int>,
     val runtimeModes: List<RuntimeModeForImport> = emptyList(),
+    /** Null rates stay null: unlike project_productions, project_production_uses has no 0-for-unknown. */
+    val uses: Map<String, Int?> = emptyMap(),
 )
 
 private val GetIdeaForImportStep = DatabaseSteps.transaction { connection ->
@@ -523,6 +532,7 @@ private val GetIdeaForImportStep = DatabaseSteps.transaction { connection ->
             val info = ideaInfo.getOrNull()!!.copy(
                 productionRate = ratesForImport(allModes, chosen?.name),
                 runtimeModes = runtimeModesForImport(allModes),
+                uses = modeForImport(allModes, chosen?.name)?.uses.orEmpty(),
             )
             return Result.Success(
                 Triple(
@@ -578,6 +588,7 @@ data class RuntimeModeForImport(
     val name: String,
     val position: Int,
     val rates: Map<String, Int>,
+    val uses: Map<String, Int?> = emptyMap(),
 )
 
 /**
@@ -594,7 +605,7 @@ internal fun runtimeModesForImport(modes: List<IdeaProductionMode>): List<Runtim
     if (modes.any { it.isBuildTime }) return emptyList()
     val runtime = modes.runtimeModes()
     if (runtime.size < 2) return emptyList()
-    return runtime.map { mode -> RuntimeModeForImport(mode.name, mode.position, rates = mode.projectRates()) }
+    return runtime.map { mode -> RuntimeModeForImport(mode.name, mode.position, rates = mode.projectRates(), uses = mode.uses) }
 }
 
 
@@ -656,6 +667,7 @@ internal data class ValidateItemIdsStep(val availableIds: List<Item>) :
                 name = mode.name,
                 position = mode.position,
                 production = mode.rates.mapNotNull { (itemId, rate) -> catalog[itemId]?.let { it to rate } }.toMap(),
+                uses = mode.uses.knownTo(catalog),
             )
         }
 
@@ -672,6 +684,7 @@ internal data class ValidateItemIdsStep(val availableIds: List<Item>) :
                     buildTimeModes = buildTime.available,
                     chosenBuildTimeMode = buildTime.chosen,
                     runtimeModes = runtimeModes,
+                    uses = ideaInfo.uses.knownTo(catalog),
                 )
             )
         } else {
@@ -679,6 +692,14 @@ internal data class ValidateItemIdsStep(val availableIds: List<Item>) :
         }
     }
 }
+
+/**
+ * What a farm uses, keeping only the items this world's version has. An unknown id is dropped
+ * without a word, unlike an unknown production (MCO-456): uses plan nothing, and the review's
+ * notice says "it produces these", which a use is not.
+ */
+private fun Map<String, Int?>.knownTo(catalog: Map<String, Item>): Map<Item, Int?> =
+    mapNotNull { (itemId, rate) -> catalog[itemId]?.let { it to rate } }.toMap()
 
 data class CreateDependencyInput(
     val projectId: Int,
@@ -770,6 +791,7 @@ private data class CreateProjectFromIdeaStep(
 
                     val production = if (input.runtimeModes.isEmpty()) {
                         insertProductions(projectId, modeId = null, input.production, connection)
+                            .flatMap { insertUses(projectId, modeId = null, input.uses, connection) }
                     } else {
                         insertRuntimeModes(projectId, input.runtimeModes, connection)
                     }
@@ -864,7 +886,32 @@ private data class CreateProjectFromIdeaStep(
             transactionConnection = connection
         ).process(production.toList())
 
-    /** Each runtime mode, then its own rates under it (MCO-413). */
+    /** What the farm uses (MCO-452), into its own table so no supply reader sees it. */
+    private suspend fun insertUses(
+        projectId: Int,
+        modeId: Int?,
+        uses: Map<Item, Int?>,
+        connection: TransactionConnection,
+    ): Result<AppFailure.DatabaseError, Unit> {
+        if (uses.isEmpty()) return Result.success()
+        return DatabaseSteps.batchUpdate<Pair<Item, Int?>>(
+            SafeSQL.insert("""
+                INSERT INTO project_production_uses
+                    (project_id, mode_id, name, item_id, rate_per_hour)
+                    values (?, ?, ?, ?, ?)
+            """.trimIndent()),
+            parameterSetter = { statement, (item, rate) ->
+                statement.setInt(1, projectId)
+                if (modeId == null) statement.setNull(2, java.sql.Types.INTEGER) else statement.setInt(2, modeId)
+                statement.setString(3, item.name)
+                statement.setString(4, item.id)
+                if (rate == null) statement.setNull(5, java.sql.Types.INTEGER) else statement.setInt(5, rate)
+            },
+            transactionConnection = connection
+        ).process(uses.toList())
+    }
+
+    /** Each runtime mode, then its own rates and uses under it (MCO-413, MCO-452). */
     private suspend fun insertRuntimeModes(
         projectId: Int,
         modes: List<ImportedRuntimeMode>,
@@ -888,6 +935,9 @@ private data class CreateProjectFromIdeaStep(
 
             val rates = insertProductions(projectId, modeId.getOrNull()!!, mode.production, connection)
             if (rates is Result.Failure) return rates
+
+            val uses = insertUses(projectId, modeId.getOrNull()!!, mode.uses, connection)
+            if (uses is Result.Failure) return uses
         }
         return Result.success()
     }

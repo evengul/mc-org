@@ -14,6 +14,7 @@ import app.mcorg.presentation.utils.setInviteId
 import app.mcorg.presentation.utils.setProjectDependencyId
 import app.mcorg.presentation.utils.setProjectId
 import app.mcorg.presentation.utils.setProjectProductionItemId
+import app.mcorg.presentation.utils.setProjectProductionUseId
 import app.mcorg.presentation.utils.setResourceGatheringId
 import app.mcorg.presentation.utils.setTaskId
 import app.mcorg.presentation.utils.setWorldId
@@ -192,6 +193,35 @@ val ProjectProductionItemParamPlugin = createRouteScopedPlugin("ProjectProductio
                 call.defaultHandleError(AppFailure.DatabaseError.NotFound)
             } else {
                 call.defaultHandleError(checkResult.errorOrNull()!!)
+            }
+        }
+    }
+}
+
+/**
+ * One row of what a project's farm uses (MCO-452), which must belong to the project in the path.
+ * Uncached, unlike the production rows: a use is removed far more often than it is looked up, and
+ * a positive cache would answer for a row already deleted.
+ */
+val ProjectProductionUseParamPlugin = createRouteScopedPlugin("ProjectProductionUseParamPlugin") {
+    onUnansweredCall { call ->
+        val projectId = call.getProjectId()
+        val useId = call.parameters["useId"]?.toIntOrNull()
+        if (useId == null) {
+            call.defaultHandleError(AppFailure.DatabaseError.NotFound)
+        } else {
+            val exists = DatabaseSteps.query<Pair<Int, Int>, Boolean>(
+                SafeSQL.select("SELECT EXISTS(SELECT 1 FROM project_production_uses WHERE id = ? AND project_id = ?)"),
+                { statement, (use, project) ->
+                    statement.setInt(1, use)
+                    statement.setInt(2, project)
+                },
+                resultMapper = { rs -> rs.next() && rs.getBoolean(1) }
+            ).process(useId to projectId)
+            when {
+                exists is Result.Success && exists.value -> call.setProjectProductionUseId(useId)
+                exists is Result.Failure -> call.defaultHandleError(exists.error)
+                else -> call.defaultHandleError(AppFailure.DatabaseError.NotFound)
             }
         }
     }

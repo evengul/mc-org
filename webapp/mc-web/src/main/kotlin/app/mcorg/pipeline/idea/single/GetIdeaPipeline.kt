@@ -58,7 +58,7 @@ suspend fun ApplicationCall.handleGetIdea(
             { loadProductionModes(ideaId).run(Unit) },
         )
         val itemIds = materials.map { it.itemId }.toSet() +
-            productionModes.flatMap { it.rates.keys + it.requirements.keys }
+            productionModes.flatMap { it.rates.keys + it.requirements.keys + it.uses.keys }
         val items = GetItemFactsStep.run(itemIds)
         // IdeaVisibilityPlugin has already decided this reader may see the design, which is what
         // lets the page sign its image URLs (MCO-645).

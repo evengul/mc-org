@@ -98,28 +98,15 @@ private fun buildGroup(group: FormGroup, params: Parameters, selfName: String): 
         // The index groups them and is positional only — it is the order the author added them in,
         // and it is re-assigned on every save, so nothing may reference it.
         FormGroup.PRODUCTIONS -> buildJsonObject {
+            val ratesByMode = parseModeRates(params, "productionRate[")
+            // productionUse[i][<item id>] is what mode i eats per hour (MCO-452): the same shape and
+            // the same blank-is-unmeasured rule as a rate.
+            val usesByMode = parseModeRates(params, "productionUse[")
             val names = params.names()
                 .filter { it.startsWith("productionMode[") && it.endsWith("][name]") }
                 .associate { key ->
                     key.removePrefix("productionMode[").removeSuffix("][name]") to (params[key] ?: "")
                 }
-            val ratesByMode = params.names()
-                .filter { it.startsWith("productionRate[") }
-                .mapNotNull { key ->
-                    val body = key.removePrefix("productionRate[")
-                    val index = body.substringBefore("]", missingDelimiterValue = "")
-                    val itemId = body.substringAfter("][", missingDelimiterValue = "").removeSuffix("]")
-                    val raw = params[key]?.trim().orEmpty()
-                    // Blank is "produces this, never measured how fast" — a small private bamboo
-                    // farm still tells you it makes bamboo. Only a *malformed* rate is discarded,
-                    // and the item with it, since there is nothing to trust in the row.
-                    val rate = if (raw.isEmpty()) null else raw.toIntOrNull()
-                    val malformed = raw.isNotEmpty() && (rate == null || rate < 0)
-                    if (index.isBlank() || itemId.isBlank() || malformed) null
-                    else Triple(index, itemId, rate)
-                }
-                .groupBy({ it.first }, { it.second to it.third })
-
             // modeRequirements[i][<item id>] is one line of a *build-time* variant's own material
             // list, parsed from that variant's own .litematic upload (MCO-463). Same index space as
             // the rates above — one mode block owns both.
@@ -146,8 +133,8 @@ private fun buildGroup(group: FormGroup, params: Parameters, selfName: String): 
 
             // A mode with no rates says nothing about the farm, so it does not survive the form —
             // unless it is a build-time variant carrying a material list, which says what building
-            // it costs even when nobody timed what it makes (MCO-463).
-            val modes = (ratesByMode.keys + requirementsByMode.keys)
+            // it costs even when nobody timed what it makes (MCO-463), or says what it uses (MCO-452).
+            val modes = (ratesByMode.keys + requirementsByMode.keys + usesByMode.keys)
                 .sortedBy { it.toIntOrNull() ?: Int.MAX_VALUE }
             // Written even when empty (MCO-418). Saving replaces the design's modes wholesale, and an
             // author correcting a rate they got wrong has to be able to remove the last one.
@@ -160,6 +147,14 @@ private fun buildGroup(group: FormGroup, params: Parameters, selfName: String): 
                         putJsonObject("rates") {
                             ratesByMode[index].orEmpty().forEach { (itemId, rate) ->
                                 if (rate == null) put(itemId, JsonNull) else put(itemId, rate)
+                            }
+                        }
+                        val uses = usesByMode[index].orEmpty()
+                        if (uses.isNotEmpty()) {
+                            putJsonObject("uses") {
+                                uses.forEach { (itemId, rate) ->
+                                    if (rate == null) put(itemId, JsonNull) else put(itemId, rate)
+                                }
                             }
                         }
                         // Only a build-time mode owns a list. Dropping a runtime mode's stray rows
@@ -197,6 +192,28 @@ private fun buildGroup(group: FormGroup, params: Parameters, selfName: String): 
         }
     }
 }
+
+/**
+ * `<prefix>i][<item id>]` rows, grouped by mode index: item id to items per hour.
+ *
+ * Blank is "produces this, never measured how fast" — a small private bamboo farm still tells you it
+ * makes bamboo. Only a *malformed* rate is discarded, and the item with it, since there is nothing to
+ * trust in the row.
+ */
+private fun parseModeRates(params: Parameters, prefix: String): Map<String, List<Pair<String, Int?>>> =
+    params.names()
+        .filter { it.startsWith(prefix) }
+        .mapNotNull { key ->
+            val body = key.removePrefix(prefix)
+            val index = body.substringBefore("]", missingDelimiterValue = "")
+            val itemId = body.substringAfter("][", missingDelimiterValue = "").removeSuffix("]")
+            val raw = params[key]?.trim().orEmpty()
+            val rate = if (raw.isEmpty()) null else raw.toIntOrNull()
+            val malformed = raw.isNotEmpty() && (rate == null || rate < 0)
+            if (index.isBlank() || itemId.isBlank() || malformed) null
+            else Triple(index, itemId, rate)
+        }
+        .groupBy({ it.first }, { it.second to it.third })
 
 private fun buildCategoryData(fields: List<CategoryField>, params: Parameters): Map<String, CategoryValue> {
     val result = mutableMapOf<String, CategoryValue>()

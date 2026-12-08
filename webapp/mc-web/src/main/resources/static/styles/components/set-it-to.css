@@ -221,6 +221,12 @@
     gap: var(--space-2) var(--space-3);
 }
 
+.built__head-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
 .built__empty {
     display: flex;
     flex-direction: column;
@@ -249,6 +255,18 @@
 
 .makes-table__rate {
     font-variant-numeric: tabular-nums;
+}
+
+/* USES (MCO-452): a blank rate reads "not measured", in words and quietly. */
+.makes-table__unmeasured {
+    color: var(--text-muted);
+}
+
+.built__uses-note {
+    margin: var(--space-2) 0 0;
+    max-width: 60ch;
+    font-size: var(--text-sm);
+    color: var(--text-muted);
 }
 
 .made-record {

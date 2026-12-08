@@ -8,6 +8,7 @@ import app.mcorg.presentation.templated.dsl.ghostButton
 import app.mcorg.domain.model.project.Project
 import app.mcorg.domain.model.project.ProjectProduction
 import app.mcorg.domain.model.project.ProjectProductionMode
+import app.mcorg.domain.model.project.ProjectProductionUse
 import app.mcorg.presentation.templated.dsl.BadgeVariant
 import app.mcorg.presentation.templated.dsl.badge
 import kotlinx.html.*
@@ -30,6 +31,11 @@ data class ProductionsView(
     val productions: List<ProjectProduction>,
     val modes: List<ProjectProductionMode> = emptyList(),
     val lastModeId: Int? = null,
+    /**
+     * What the farm uses while it runs (MCO-452). Loaded only for a built project's page, and kept
+     * apart from [productions] so [suppliedItems] — what Feeds says the farm makes — never counts it.
+     */
+    val uses: List<ProjectProductionUse> = emptyList(),
 ) {
     fun productionsOf(mode: ProjectProductionMode): List<ProjectProduction> =
         productions.filter { it.modeId == mode.id }
@@ -238,4 +244,142 @@ private fun FlowContent.productionList(base: String, productions: List<ProjectPr
 fun productionsPanelFragment(worldId: Int, projectId: Int, view: ProductionsView): String =
     createHTML().div {
         productionsPanel(worldId, projectId, view)
+    }
+
+internal fun usesBase(worldId: Int, projectId: Int) = "${productionsBase(worldId, projectId)}/uses"
+
+/**
+ * What the farm uses, editable (MCO-452): the Produces panel's twin, opened in the same dialog by
+ * the built page's "Edit what it uses". A rate is per hour, and blank is "not measured", kept NULL.
+ *
+ * It reuses the Produces panel's element ids for the add form (`production-panel-*`), so
+ * `resource-panel.js` drives both; only one of the two is ever in the dialog. The results box
+ * carries `data-blank-rate=""` so an unrated add posts blank rather than the 0 Produces sends.
+ */
+fun FlowContent.usesPanel(worldId: Int, projectId: Int, view: ProductionsView) {
+    val base = usesBase(worldId, projectId)
+    div("resource-panel__header") {
+        button(classes = "resource-panel__close-btn") {
+            type = ButtonType.button
+            attributes["data-resource-panel-close"] = "true"
+            attributes["aria-label"] = "Back"
+            +"←"
+        }
+        button(classes = "resource-panel__close-btn resource-panel__close-btn--x") {
+            type = ButtonType.button
+            attributes["data-resource-panel-close"] = "true"
+            attributes["aria-label"] = "Close"
+            +"×"
+        }
+    }
+    div("resource-panel__title") {
+        h2("resource-panel__item-name") { +"Uses" }
+    }
+    p("production-panel__hint") { +USES_NOT_PLANNED }
+    div("resource-panel__divider") {}
+
+    if (view.modes.isEmpty()) {
+        useList(base, view.uses)
+    } else {
+        div("production-panel__modes") {
+            sectionHeading("Modes · ${view.modes.size}")
+            view.modes.forEach { mode ->
+                div("production-panel__mode") {
+                    span("production-panel__mode-name") { +mode.name }
+                    useList(base, view.uses.filter { it.modeId == mode.id }, mode)
+                }
+            }
+        }
+        div("resource-panel__divider") {}
+    }
+
+    sectionHeading("Add something it uses", classes = "production-panel__add-label")
+    div("production-panel__add") {
+        if (view.modes.isNotEmpty()) {
+            label("production-panel__mode-label") {
+                htmlFor = "production-panel-mode"
+                +"Mode"
+            }
+            select("form-control") {
+                id = "production-panel-mode"
+                view.modes.forEach { mode ->
+                    option {
+                        value = mode.id.toString()
+                        selected = mode.id == view.lastModeId
+                        +mode.name
+                    }
+                }
+            }
+        }
+        div("production-row__controls") {
+            input(type = InputType.number, classes = "form-control production-row__rate production-row__rate--use") {
+                id = "production-panel-rate"
+                placeholder = "Not measured"
+                min = "0"
+                attributes["aria-label"] = "Rate per hour for the item to add"
+            }
+            span("production-row__unit") { +"/ hour" }
+        }
+        div("item-search-field") {
+            input(type = InputType.text, classes = "form-control") {
+                id = "production-panel-item-input"
+                placeholder = "Search items by name..."
+                autoComplete = "off"
+                attributes["hx-get"] = "/items/search"
+                attributes["hx-trigger"] = "input changed delay:300ms"
+                attributes["hx-target"] = "#production-panel-item-results"
+                attributes["hx-swap"] = "innerHTML"
+                attributes["hx-vals"] = "js:{q: this.value}"
+            }
+            div("item-search-results") {
+                id = "production-panel-item-results"
+                attributes["data-production-add-url"] = base
+                attributes["data-blank-rate"] = ""
+            }
+        }
+    }
+}
+
+/** One list of used items with editable rates: the project's own, or one mode's. */
+private fun FlowContent.useList(base: String, uses: List<ProjectProductionUse>, mode: ProjectProductionMode? = null) {
+    if (uses.isEmpty()) {
+        emptyNote("Nothing it uses is listed")
+        return
+    }
+    val modeVal = mode?.let { ",modeId:\"${it.id}\"" }.orEmpty()
+    div("production-list") {
+        uses.forEach { use ->
+            div("production-row") {
+                itemName(use.itemId, use.name, classes = "production-row__name")
+                div("production-row__controls") {
+                    input(type = InputType.number, classes = "form-control production-row__rate production-row__rate--use") {
+                        value = use.ratePerHour?.toString() ?: ""
+                        placeholder = "Not measured"
+                        min = "0"
+                        attributes["aria-label"] = "${use.name} used per hour" + (mode?.let { " in ${it.name}" } ?: "")
+                        attributes["hx-post"] = base
+                        attributes["hx-vals"] = """js:{itemId:"${use.itemId}",ratePerHour:event.target.value$modeVal}"""
+                        attributes["hx-target"] = "#resource-panel-content"
+                        attributes["hx-swap"] = "innerHTML"
+                        attributes["hx-trigger"] = "change"
+                    }
+                    span("production-row__unit") { +"/ hour" }
+                    ghostButton(small = true, classes = "production-row__delete") {
+                        type = ButtonType.button
+                        attributes["aria-label"] = "Remove ${use.name}" + (mode?.let { " from ${it.name}" } ?: "")
+                        attributes["hx-delete"] = "$base/${use.id}"
+                        attributes["hx-target"] = "#resource-panel-content"
+                        attributes["hx-swap"] = "innerHTML"
+                        +"×"
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Full fragment for GET /productions/uses/panel and the POST/DELETE re-renders. */
+fun usesPanelFragment(worldId: Int, projectId: Int, view: ProductionsView): String =
+    createHTML().div {
+        usesPanel(worldId, projectId, view)
     }

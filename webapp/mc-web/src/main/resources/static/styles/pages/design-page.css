@@ -28,6 +28,7 @@
 .design-page__block--facts     { order: 1; }
 .design-page__block--import    { order: 2; }
 .design-page__block--makes     { order: 3; }
+.design-page__block--uses      { order: 3; }
 .design-page__block--materials { order: 4; }
 /* Same order as materials and later in the main column, so it follows them on a phone too. */
 .design-page__block--gallery   { order: 4; }

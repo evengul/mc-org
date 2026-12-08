@@ -61,7 +61,11 @@ class DesignPageTextTest {
         assertEquals("Before it can be shared, it needs a version range.", sharingNeedsSentence(listOf(SharingNeed.VERSION_RANGE)))
         assertEquals(
             "Before it can be shared, it needs a material list, a version range and who made it.",
-            sharingNeedsSentence(SharingNeed.entries),
+            sharingNeedsSentence(listOf(SharingNeed.MATERIALS, SharingNeed.VERSION_RANGE, SharingNeed.CREDIT)),
+        )
+        assertEquals(
+            "Before it can be shared, it needs who made it and rates that use no more of an item than it makes.",
+            sharingNeedsSentence(listOf(SharingNeed.CREDIT, SharingNeed.RATES)),
         )
     }
 }

@@ -34,6 +34,32 @@ class DesignFormSummariesTest {
     }
 
     @Test
+    fun `once it uses something the summary reads Makes N items and uses X (MCO-452, U1)`() {
+        val nanoCrop = listOf(
+            DesignFormProductionMode(
+                rates = mapOf("minecraft:carrot" to 45910, "minecraft:potato" to 45910, "minecraft:torchflower" to 18000,
+                    "minecraft:wheat" to 16000, "minecraft:beetroot" to 6650),
+                uses = mapOf("minecraft:bone_meal" to null),
+            ),
+        )
+        assertEquals("Makes 5 items · uses Bone Meal", whatItMakesSummary(nanoCrop, mapOf("minecraft:bone_meal" to "Bone Meal")))
+    }
+
+    @Test
+    fun `using more than it makes is a sentence under Save naming the item, never a refusal (MCO-452, U1)`() {
+        val data = DesignFormData(
+            productionModes = listOf(
+                DesignFormProductionMode(rates = mapOf("minecraft:bone_meal" to 100), uses = mapOf("minecraft:bone_meal" to 2400)),
+            ),
+        )
+        assertEquals(
+            "To share it later, it can't use more Bone Meal than it makes. Check the two rates.",
+            usesMoreHint(data, mapOf("minecraft:bone_meal" to "Bone Meal")),
+        )
+        assertEquals(null, usesMoreHint(DesignFormData(), emptyMap()))
+    }
+
+    @Test
     fun `About it lists what it holds, or what it asks for`() {
         assertEquals("Image, description, difficulty, links", aboutItSummary(DesignForm(null, DesignFormData())))
         val image = DesignImage(1, 0, file(), 10, 10, file())

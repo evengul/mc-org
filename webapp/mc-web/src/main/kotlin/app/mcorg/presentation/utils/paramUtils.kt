@@ -12,6 +12,9 @@ fun ApplicationCall.getProjectId(): Int = getInt("ProjectParam")
 fun ApplicationCall.setProjectProductionItemId(id: Int) = setInt("ProjectProductionItemParam", id)
 fun ApplicationCall.getProjectProductionItemId(): Int = getInt("ProjectProductionItemParam")
 
+fun ApplicationCall.setProjectProductionUseId(id: Int) = setInt("ProjectProductionUseParam", id)
+fun ApplicationCall.getProjectProductionUseId(): Int = getInt("ProjectProductionUseParam")
+
 fun ApplicationCall.setTaskId(id: Int) = setInt("TaskParam", id)
 fun ApplicationCall.getTaskId(): Int = getInt("TaskParam")
 

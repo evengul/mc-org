@@ -746,10 +746,60 @@
     display: none;
 }
 
+/* MCO-452 — what a mode uses, under what it makes, folding its search the same way (board U1). */
+.production-mode__label {
+    font-family: var(--font-ui);
+    font-size: var(--text-sm);
+    font-weight: 500;
+}
+
+.production-uses {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    /* Spacing, not a rule: a line here read stronger than the dashed one between modes, so a mode's
+       Uses hint looked like the start of the next mode. */
+    margin-top: var(--space-3);
+    padding-bottom: var(--space-3);
+}
+
+.production-uses__add {
+    display: flex;
+    gap: var(--space-2);
+    align-items: flex-end;
+    flex-wrap: wrap;
+}
+
+.production-uses__add .item-search-combo {
+    flex: 1 1 220px;
+    min-width: 0;
+}
+
+/* Like Makes, the search waits behind "+ Add something it uses" — here even before the first row,
+   since most farms use nothing and the open search would read as a question every farm must answer. */
+.production-uses:not(.production-uses--adding) .production-uses__add {
+    display: none;
+}
+
+.production-uses__another {
+    align-self: flex-start;
+}
+
+.production-uses--adding .production-uses__another {
+    display: none;
+}
+
+.production-uses__rows:empty {
+    display: none;
+}
+
 /* One output: its name, and its rate typed in place. A ruled row, not a box. */
-.production-mode__rates li.production-rate {
+.production-mode__rates li.production-rate,
+.production-uses__rows li.production-rate {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 120px auto;
+    /* Wide enough for a use's "Not measured" placeholder plus the number spinner (MCO-452);
+       Makes rows share it so the two lists line up. */
+    grid-template-columns: minmax(0, 1fr) 150px auto;
     grid-template-areas:
         "name label ."
         "name input remove";

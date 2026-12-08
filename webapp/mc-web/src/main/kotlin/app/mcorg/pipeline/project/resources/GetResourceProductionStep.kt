@@ -2,6 +2,7 @@ package app.mcorg.pipeline.project.resources
 
 import app.mcorg.domain.model.project.ProjectProduction
 import app.mcorg.domain.model.project.ProjectProductionMode
+import app.mcorg.domain.model.project.ProjectProductionUse
 import app.mcorg.pipeline.DatabaseSteps
 import app.mcorg.pipeline.SafeSQL
 import java.sql.ResultSet
@@ -72,5 +73,38 @@ val GetProjectProductionModesStep = DatabaseSteps.query<Int, List<ProjectProduct
             )
         }
         modes
+    }
+)
+
+/**
+ * What a project's farm uses while it runs (MCO-452), every mode's. Read only for the built page:
+ * nothing that plans or supplies reads `project_production_uses`.
+ */
+val GetProjectUsesStep = DatabaseSteps.query<Int, List<ProjectProductionUse>>(
+    sql = SafeSQL.select("""
+                SELECT id, project_id, item_id, name, rate_per_hour, mode_id
+                FROM project_production_uses
+                WHERE project_id = ?
+                ORDER BY name
+            """),
+    parameterSetter = { statement, projectId ->
+        statement.setInt(1, projectId)
+    },
+    resultMapper = { rs ->
+        buildList {
+            while (rs.next()) {
+                add(
+                    ProjectProductionUse(
+                        id = rs.getInt("id"),
+                        projectId = rs.getInt("project_id"),
+                        itemId = rs.getString("item_id"),
+                        name = rs.getString("name"),
+                        // getInt reads NULL as 0, and 0 is not what an unmeasured use means.
+                        ratePerHour = rs.getInt("rate_per_hour").takeUnless { rs.wasNull() },
+                        modeId = rs.getInt("mode_id").takeUnless { rs.wasNull() },
+                    )
+                )
+            }
+        }
     }
 )

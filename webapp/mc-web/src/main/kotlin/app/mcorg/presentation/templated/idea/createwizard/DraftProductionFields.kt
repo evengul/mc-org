@@ -139,7 +139,9 @@ fun FlowContent.draftProductionFields(data: DesignFormData, itemNames: Map<Strin
                     attributes["onclick"] = "addProductionMode('RUNTIME')"
                     +"It can be run another way"
                 }
-                p("form-help-text") { +"Same build, another output, like a tree farm's oak and birch modes." }
+                p("form-help-text") {
+                    +"Same build, another output, like a tree farm's oak and birch modes. Each way has its own Makes and Uses."
+                }
             }
             // The second door, and the one MCO-463 exists for. Phrased as a question about the
             // design rather than about the schema: an author knows whether their farm has a bigger
@@ -223,6 +225,7 @@ private fun FlowContent.productionModeBlock(
             }
         }
 
+        span("production-mode__label") { +"Makes" }
         ul("wizard-item-list production-mode__rates") {
             id = "production-rates-$index"
             mode.rates.entries
@@ -251,6 +254,8 @@ private fun FlowContent.productionModeBlock(
             attributes["onclick"] = "showProductionSearch(this)"
             +"+ Add another item"
         }
+
+        productionUses(index, mode, versionRange, itemNames)
 
         // A build-time variant costs different materials from its siblings, which is the whole
         // reason it is a separate mode (MCO-463). Its list comes from its own `.litematic` — the
@@ -306,16 +311,62 @@ private fun FlowContent.productionModeBlock(
 }
 
 /**
+ * What this way of running it eats per hour (MCO-452, board U1): the same two fields as Makes, item
+ * and per hour, under its own label. Blank is "not measured", stored as NULL, never 0.
+ *
+ * Its own wrapper and classes rather than a second `.production-mode__rates`: the Makes search folds
+ * away once Makes has a row (`:has(.production-mode__rates li)`), and a use must not count as one.
+ */
+private fun FlowContent.productionUses(
+    index: String,
+    mode: DesignFormProductionMode,
+    versionRange: MinecraftVersionRange,
+    itemNames: Map<String, String>,
+) {
+    div("production-uses") {
+        span("production-mode__label") { +"Uses" }
+        ul("wizard-item-list production-uses__rows") {
+            id = "production-uses-$index"
+            mode.uses.entries
+                .sortedWith(compareByDescending<Map.Entry<String, Int?>> { it.value ?: -1 }.thenBy { it.key })
+                .forEach { (itemId, rate) ->
+                    productionRateRow(index, itemId, itemDisplayName(itemId, itemNames[itemId]), rate, field = USE_FIELD)
+                }
+        }
+        div("production-uses__add") {
+            draftItemSearchCombo(
+                scope = "use-$index",
+                versionRange = versionRange,
+                placeholder = "Search items by name...",
+                labelText = "Item",
+            )
+        }
+        ghostButton(classes = "production-uses__another") {
+            type = ButtonType.button
+            attributes["onclick"] = "showUseSearch(this)"
+            +"+ Add something it uses"
+        }
+        p("form-help-text") {
+            +"What it eats while it runs. Stock to start it, like the first bone meal, belongs in Materials."
+        }
+    }
+}
+
+/** The parameter a mode's makes rows post under, and the one its uses rows do (MCO-452). */
+private const val RATE_FIELD = "productionRate"
+private const val USE_FIELD = "productionUse"
+
+/**
  * One item a mode makes, with its rate editable in place. An empty rate is an unmeasured one: knowing
  * a farm makes bamboo is worth recording even when nobody has timed it, and an invented rate would
  * be worse than none. [productionScript]'s `addProductionRate` builds the same markup client-side.
  */
-private fun UL.productionRateRow(index: String, itemId: String, name: String, rate: Int?) {
+private fun UL.productionRateRow(index: String, itemId: String, name: String, rate: Int?, field: String = RATE_FIELD) {
     li("item-req production-rate") {
         // The add-a-rate script de-duplicates on this attribute. Scoped per mode by the enclosing
         // <ul>, since one item can appear in several.
         attributes["data-item-id"] = itemId
-        val inputId = "production-rate-$index-${itemId.replace(':', '-')}"
+        val inputId = "${if (field == USE_FIELD) "production-use" else "production-rate"}-$index-${itemId.replace(':', '-')}"
         span("production-rate__name") { +name }
         label("production-rate__label") {
             htmlFor = inputId
@@ -323,9 +374,11 @@ private fun UL.productionRateRow(index: String, itemId: String, name: String, ra
         }
         input(type = InputType.number, classes = "form-control production-rate__input") {
             id = inputId
-            this.name = "productionRate[$index][$itemId]"
+            this.name = "$field[$index][$itemId]"
             min = "0"
             value = rate?.toString() ?: ""
+            // A blank use is saved as not measured, never 0, and says so (board U1).
+            if (field == USE_FIELD) placeholder = "Not measured"
         }
         ghostButton(classes = "production-rate__remove") {
             type = ButtonType.button
@@ -337,10 +390,24 @@ private fun UL.productionRateRow(index: String, itemId: String, name: String, ra
 }
 
 /**
- * The "What it makes" disclosure's summary line (board F2): "Nothing listed", or the fastest output,
- * "Ice 72,000 / hour", and how many more there are.
+ * The "What it makes and uses" disclosure's summary line (board F2): "Nothing listed", or the
+ * fastest output, "Ice 72,000 / hour", and how many more there are. A farm that uses something reads
+ * as board U1 draws it instead: "Makes 5 items · uses Bone Meal".
  */
 internal fun whatItMakesSummary(modes: List<DesignFormProductionMode>, itemNames: Map<String, String>): String {
+    // Board U1: once it uses something, "Makes 5 items · uses Bone Meal".
+    val used = modes.flatMap { it.uses.keys }.distinct()
+    if (used.isNotEmpty()) {
+        val made = modes.flatMap { it.rates.keys }.distinct().size
+        val makes = when (made) {
+            0 -> "Makes nothing listed"
+            1 -> "Makes 1 item"
+            else -> "Makes $made items"
+        }
+        val first = itemDisplayName(used.first(), itemNames[used.first()])
+        val uses = if (used.size == 1) "uses $first" else "uses $first, and ${used.size - 1} more"
+        return "$makes · $uses"
+    }
     val rates = modes.flatMap { it.rates.entries }
     if (rates.isEmpty()) return "Nothing listed"
     val top = rates.sortedWith(compareByDescending<Map.Entry<String, Int?>> { it.value ?: -1 }).first()
@@ -374,25 +441,29 @@ private fun materialsSummary(requirements: Map<String, Int>): String {
  * still checks ids server-side — drafts saved before this could carry anything.
  */
 private fun productionScript() = """
-    /** Makes the picked item's row in its mode and puts the cursor in its rate (MCO-442). */
-    function addProductionRate(block) {
+    /**
+     * Makes the picked item's row in its mode and puts the cursor in its rate (MCO-442). [uses] adds
+     * to what the mode uses rather than what it makes (MCO-452): same row, another field.
+     */
+    function addProductionRate(block, uses) {
         var index = block.dataset.modeIndex;
-        var combo = block.querySelector('.production-mode__add .item-search-combo');
+        var combo = block.querySelector((uses ? '.production-uses__add' : '.production-mode__add') + ' .item-search-combo');
         var itemId = selectedItemIn(combo);
         var itemLabel = selectedItemLabelIn(combo);
         if (!itemId) return;
 
-        var list = document.getElementById('production-rates-' + index);
+        var field = uses ? 'productionUse' : 'productionRate';
+        var list = document.getElementById((uses ? 'production-uses-' : 'production-rates-') + index);
         var existing = list.querySelector('[data-item-id="' + itemId + '"]');
         if (!existing) {
-            var inputId = 'production-rate-' + index + '-' + itemId.replace(':', '-');
+            var inputId = (uses ? 'production-use-' : 'production-rate-') + index + '-' + itemId.replace(':', '-');
             var li = document.createElement('li');
             li.className = 'item-req production-rate';
             li.dataset.itemId = itemId;
             li.innerHTML = '<span class="production-rate__name"></span>' +
                 '<label class="production-rate__label" for="' + inputId + '">Per hour</label>' +
                 '<input type="number" min="0" class="form-control production-rate__input" id="' + inputId + '"' +
-                ' name="productionRate[' + index + '][' + itemId + ']" value="">' +
+                ' name="' + field + '[' + index + '][' + itemId + ']" value=""' + (uses ? ' placeholder="Not measured"' : '') + '>' +
                 '<button type="button" class="${buttonClasses(ButtonVariant.GHOST, classes = "production-rate__remove")}" onclick="this.closest(\'li\').remove()">Remove</button>';
             // As text: the name comes from the catalog, and markup built from it is not ours to trust.
             li.querySelector('.production-rate__name').textContent = itemLabel;
@@ -402,8 +473,17 @@ private fun productionScript() = """
         }
         clearSelectedItem(combo);
         block.classList.remove('production-mode--adding');
+        var usesPart = block.querySelector('.production-uses');
+        if (usesPart) usesPart.classList.remove('production-uses--adding');
         existing.querySelector('input[type=number]').focus();
         refreshProductionRecommendation();
+    }
+
+    function showUseSearch(button) {
+        var part = button.closest('.production-uses');
+        part.classList.add('production-uses--adding');
+        var input = part.querySelector('.production-uses__add .item-search-input');
+        if (input) input.focus();
     }
 
     function showProductionSearch(button) {
@@ -419,10 +499,11 @@ private fun productionScript() = """
     // the combo.
     document.addEventListener('click', function (event) {
         var option = event.target && event.target.closest && event.target.closest('.item-search-option');
-        var add = option && option.closest('.production-mode__add');
+        var add = option && option.closest('.production-mode__add, .production-uses__add');
         if (!add) return;
         var block = add.closest('.production-mode');
-        setTimeout(function () { addProductionRate(block); }, 0);
+        var uses = add.classList.contains('production-uses__add');
+        setTimeout(function () { addProductionRate(block, uses); }, 0);
     }, true);
 
     function refreshProductionRecommendation() {

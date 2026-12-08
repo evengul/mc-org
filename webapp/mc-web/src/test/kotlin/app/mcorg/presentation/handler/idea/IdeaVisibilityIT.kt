@@ -10,6 +10,7 @@ import app.mcorg.pipeline.SafeSQL
 import app.mcorg.pipeline.idea.commonsteps.GetIdeaStep
 import app.mcorg.pipeline.idea.single.handleGetIdea
 import app.mcorg.pipeline.idea.single.handlePublishIdeaToHub
+import app.mcorg.domain.idea.SharingNeed
 import app.mcorg.presentation.plugins.AuthPlugin
 import app.mcorg.presentation.plugins.IdeaEditorPlugin
 import app.mcorg.presentation.plugins.IdeaParamPlugin
@@ -179,6 +180,39 @@ class IdeaVisibilityIT : WithUser() {
         val response = client.patch("/designs/$ideaId/public") { addAuthCookie(this, publisher) }
 
         assertEquals(HttpStatusCode.Forbidden, response.status)
+    }
+
+    @Test
+    fun `a design that uses more of an item than it makes cannot be shared, and says why (MCO-452)`() = testApplication {
+        val publisher = createExtraUser("idea_creator")
+        val ideaId = createIdea(IdeaVisibility.PRIVATE, publisher)
+        runBlocking {
+            val modeId = (DatabaseSteps.update<Int>(
+                sql = SafeSQL.insert("INSERT INTO idea_production_modes (idea_id, name, position) VALUES (?, 'Default', 0) RETURNING id"),
+                parameterSetter = { stmt, id -> stmt.setInt(1, id) },
+            ).process(ideaId) as Result.Success).value
+            DatabaseSteps.update<Int>(
+                sql = SafeSQL.insert(
+                    "INSERT INTO idea_production_rates (mode_id, item_id, rate_per_hour) VALUES (?, 'minecraft:bone_meal', 100)"
+                ),
+                parameterSetter = { stmt, id -> stmt.setInt(1, id) },
+            ).process(modeId)
+            DatabaseSteps.update<Int>(
+                sql = SafeSQL.insert(
+                    "INSERT INTO idea_production_uses (mode_id, item_id, rate_per_hour) VALUES (?, 'minecraft:bone_meal', 2400)"
+                ),
+                parameterSetter = { stmt, id -> stmt.setInt(1, id) },
+            ).process(modeId)
+        }
+        installIdeaRoutes()
+
+        val response = client.patch("/designs/$ideaId/public") {
+            addAuthCookie(this, publisher)
+            header("HX-Request", "true")
+        }
+
+        assertEquals(IdeaVisibility.PRIVATE, visibilityOf(ideaId))
+        assertContains(response.bodyAsText(), SharingNeed.RATES.phrase)
     }
 
     private fun visibilityOf(ideaId: Int): IdeaVisibility = runBlocking {

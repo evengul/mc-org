@@ -79,6 +79,7 @@ internal val MakeIdeaPrivateStep = DatabaseSteps.update<Int>(
 /**
  * What a stored design still needs before it can be shared. Materials count from either list: the
  * base one, or a build-time variant's own (MCO-463) — both are rows of `idea_item_requirements`.
+ * [DesignPageData.sharingNeeds] and the form's save answer the same question from what they hold.
  */
 val GetIdeaSharingNeedsStep = DatabaseSteps.query<Int, List<SharingNeed>>(
     sql = SafeSQL.select(
@@ -86,7 +87,16 @@ val GetIdeaSharingNeedsStep = DatabaseSteps.query<Int, List<SharingNeed>>(
         SELECT
             EXISTS(SELECT 1 FROM idea_item_requirements r WHERE r.idea_id = i.id) AS has_materials,
             i.minecraft_version_range IS NOT NULL AS has_version_range,
-            i.author IS NOT NULL AS has_author
+            i.author IS NOT NULL AS has_author,
+            -- firstItemUsedFasterThanMade, in SQL: one mode, one item, both rates measured (a
+            -- comparison with NULL is never true).
+            EXISTS(
+                SELECT 1
+                FROM idea_production_uses u
+                JOIN idea_production_rates r ON r.mode_id = u.mode_id AND r.item_id = u.item_id
+                JOIN idea_production_modes m ON m.id = u.mode_id
+                WHERE m.idea_id = i.id AND u.rate_per_hour > r.rate_per_hour
+            ) AS uses_more_than_it_makes
         FROM ideas i
         WHERE i.id = ?
         """.trimIndent()
@@ -98,6 +108,7 @@ val GetIdeaSharingNeedsStep = DatabaseSteps.query<Int, List<SharingNeed>>(
             hasMaterials = rs.getBoolean("has_materials"),
             hasVersionRange = rs.getBoolean("has_version_range"),
             hasCredit = rs.getBoolean("has_author"),
+            usesMoreThanItMakes = rs.getBoolean("uses_more_than_it_makes"),
         )
     }
 )

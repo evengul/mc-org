@@ -1,6 +1,7 @@
 package app.mcorg.pipeline.idea.form
 
 import app.mcorg.domain.idea.SharingNeed
+import app.mcorg.domain.idea.firstItemUsedFasterThanMade
 import app.mcorg.domain.idea.sharingNeeds
 import app.mcorg.domain.model.idea.Author
 import app.mcorg.domain.model.idea.IdeaCategory
@@ -127,9 +128,70 @@ class DesignFormRulesTest {
     fun `sharing needs a material list, a chosen range and an answer to Who made it`() {
         assertEquals(
             listOf(SharingNeed.MATERIALS, SharingNeed.VERSION_RANGE, SharingNeed.CREDIT),
-            sharingNeeds(hasMaterials = false, hasVersionRange = false, hasCredit = false),
+            sharingNeeds(hasMaterials = false, hasVersionRange = false, hasCredit = false, usesMoreThanItMakes = false),
         )
-        assertEquals(emptyList(), sharingNeeds(hasMaterials = true, hasVersionRange = true, hasCredit = true))
+        assertEquals(emptyList(), sharingNeeds(hasMaterials = true, hasVersionRange = true, hasCredit = true, usesMoreThanItMakes = false))
+    }
+
+    @Test
+    fun `the form parses what each mode uses, a blank rate as not measured (MCO-452)`() {
+        val data = parseDesignForm(
+            params(
+                "productionMode[0][name]" to "",
+                "productionRate[0][minecraft:carrot]" to "45910",
+                "productionUse[0][minecraft:bone_meal]" to "",
+                "productionMode[1][name]" to "Idle",
+                "productionUse[1][minecraft:bone_meal]" to "10",
+                "productionUse[1][minecraft:water_bucket]" to "-3",
+            )
+        )
+        val modes = data.productionModes.orEmpty()
+        assertEquals(mapOf("minecraft:bone_meal" to null), modes[0].uses)
+        assertEquals(mapOf("minecraft:carrot" to 45910), modes[0].rates)
+        // A mode that only says what it uses survives the form; a malformed rate drops its row.
+        assertEquals(mapOf("minecraft:bone_meal" to 10), modes[1].uses)
+    }
+
+    @Test
+    fun `a farm that uses what it does not make, like the Nano Crop Farm's bone meal, can be shared (MCO-452)`() {
+        val nanoCrop = DesignFormData(
+            productionModes = listOf(
+                DesignFormProductionMode(
+                    rates = mapOf("minecraft:carrot" to 45910, "minecraft:wheat" to 16000),
+                    uses = mapOf("minecraft:bone_meal" to null),
+                )
+            ),
+        )
+        assertNull(nanoCrop.itemUsedFasterThanMade)
+    }
+
+    @Test
+    fun `using more of an item than the same mode makes is the one rates case sharing refuses (MCO-452)`() {
+        val modes = listOf(
+            DesignFormProductionMode(name = "Oak", rates = mapOf("minecraft:bone_meal" to 100), uses = mapOf("minecraft:bone_meal" to 2400)),
+        )
+        assertEquals("minecraft:bone_meal", DesignFormData(productionModes = modes).itemUsedFasterThanMade)
+        assertEquals(
+            listOf(SharingNeed.RATES),
+            sharingNeeds(hasMaterials = true, hasVersionRange = true, hasCredit = true, usesMoreThanItMakes = true),
+        )
+    }
+
+    @Test
+    fun `uses and makes are compared within one mode, and an unmeasured rate is no evidence (MCO-452)`() {
+        // Cherry uses bone meal fast, but only Birch makes it: two modes, no contradiction.
+        assertNull(
+            firstItemUsedFasterThanMade(
+                listOf(
+                    mapOf<String, Int?>() to mapOf("minecraft:bone_meal" to 2400),
+                    mapOf<String, Int?>("minecraft:bone_meal" to 100) to mapOf(),
+                )
+            )
+        )
+        assertNull(firstItemUsedFasterThanMade(listOf(mapOf<String, Int?>("minecraft:bone_meal" to null) to mapOf("minecraft:bone_meal" to 2400))))
+        assertNull(firstItemUsedFasterThanMade(listOf(mapOf<String, Int?>("minecraft:bone_meal" to 2400) to mapOf("minecraft:bone_meal" to null))))
+        // Equal is a farm that breaks even, not one that empties itself.
+        assertNull(firstItemUsedFasterThanMade(listOf(mapOf<String, Int?>("minecraft:bone_meal" to 2400) to mapOf("minecraft:bone_meal" to 2400))))
     }
 
     @Test

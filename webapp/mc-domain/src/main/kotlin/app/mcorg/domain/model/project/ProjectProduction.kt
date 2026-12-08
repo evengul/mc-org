@@ -23,3 +23,21 @@ data class ProjectProductionMode(
     val name: String,
     val position: Int,
 )
+
+/**
+ * Something a built farm eats per hour while it runs (MCO-452), copied from the design's mode at
+ * import.
+ *
+ * Its own type rather than a [ProjectProduction] with a flag, so nothing that takes what a farm
+ * makes can be handed what it uses: no supply, plan or roadmap reader sees these.
+ */
+data class ProjectProductionUse(
+    val id: Int,
+    val projectId: Int,
+    val itemId: String,
+    val name: String,
+    /** Items per hour, or null for "uses this, not measured". Never 0 for unknown. */
+    val ratePerHour: Int?,
+    /** The runtime mode it belongs to, or null on a project without modes. */
+    val modeId: Int? = null,
+)

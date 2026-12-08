@@ -207,6 +207,50 @@ class DesignPageIT : WithUser() {
     }
 
     @Test
+    fun `what a design uses sits under Makes, and a blank rate reads not measured (MCO-452, U2)`() = testApplication {
+        val ideaId = createIdea(user)
+        addMode(ideaId, "Default", mapOf("minecraft:carrot" to 45910))
+        addUse(ideaId, "Default", "minecraft:bone_meal", null)
+
+        val body = app().get("/designs/$ideaId") { addAuthCookie(this) }.bodyAsText()
+
+        assertContains(body, "id=\"design-uses\"")
+        assertContains(body, "not measured")
+        assertFalse(body.contains(">Mode<"), "one mode is not a choice, so no Mode column")
+        assertTrue(body.indexOf("id=\"design-makes\"") < body.indexOf("id=\"design-uses\""), "Uses comes right after Makes")
+    }
+
+    @Test
+    fun `a use every mode shares is one row saying so, under a Mode column (MCO-452, U4)`() = testApplication {
+        val ideaId = createIdea(user)
+        listOf("Oak", "Birch", "Cherry").forEachIndexed { i, name ->
+            // Not real log ids: the test database is shared, and a design of this user's making real oak
+            // logs would answer FarmSuggestionIT's "nothing in the bank makes oak logs".
+            addMode(ideaId, name, mapOf("minecraft:mco452_${name.lowercase()}_log" to 50000), position = i)
+            addUse(ideaId, name, "minecraft:bone_meal", null)
+        }
+
+        val body = app().get("/designs/$ideaId") { addAuthCookie(this) }.bodyAsText()
+        val uses = body.substringAfter("id=\"design-uses\"")
+
+        assertContains(uses, "All 3 modes")
+        assertContains(uses, ">Mode<")
+        assertEquals(1, Regex("One mode runs at a time").findAll(body).count(), "the hint is said once")
+        // It is about what the farm supplies, so it stays with Makes, above Uses.
+        assertTrue(body.indexOf("One mode runs at a time") < body.indexOf("id=\"design-uses\""))
+    }
+
+    @Test
+    fun `a design that uses nothing has no Uses section`() = testApplication {
+        val ideaId = createIdea(user)
+        addMode(ideaId, "Default", mapOf("minecraft:gravel" to 82901))
+
+        val body = app().get("/designs/$ideaId") { addAuthCookie(this) }.bodyAsText()
+
+        assertFalse(body.contains("id=\"design-uses\""))
+    }
+
+    @Test
     fun `materials sit in a closed disclosure with a summary`() = testApplication {
         val ideaId = createIdea(user)
         addMaterial(ideaId, "minecraft:hopper", 448)
@@ -324,6 +368,21 @@ class DesignPageIT : WithUser() {
                 }
             ).process(Unit)
         }
+    }
+
+    private fun addUse(ideaId: Int, modeName: String, itemId: String, rate: Int?) = runBlocking {
+        DatabaseSteps.update<Unit>(
+            sql = SafeSQL.insert(
+                "INSERT INTO idea_production_uses (mode_id, item_id, rate_per_hour) " +
+                    "SELECT id, ?, ? FROM idea_production_modes WHERE idea_id = ? AND name = ?"
+            ),
+            parameterSetter = { stmt, _ ->
+                stmt.setString(1, itemId)
+                if (rate == null) stmt.setNull(2, java.sql.Types.INTEGER) else stmt.setInt(2, rate)
+                stmt.setInt(3, ideaId)
+                stmt.setString(4, modeName)
+            }
+        ).process(Unit)
     }
 
     private fun visibilityOf(ideaId: Int): String = runBlocking {

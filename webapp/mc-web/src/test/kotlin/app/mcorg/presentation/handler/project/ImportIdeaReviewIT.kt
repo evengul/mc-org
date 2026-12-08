@@ -69,6 +69,7 @@ class ImportIdeaReviewIT : WithUser() {
     private var unknownProductionIdeaId: Int = 0
     private var placedIdeaId: Int = 0
     private var cobbleIdeaId: Int = 0
+    private var nanoCropIdeaId: Int = 0
 
     @BeforeAll
     fun setup() {
@@ -140,6 +141,17 @@ class ImportIdeaReviewIT : WithUser() {
             "Everything on",
             listOf("minecraft:bone" to 500, "minecraft:blaze_rod" to 400, "minecraft:blaze_powder" to null),
         )
+
+        // MCO-452, the Nano Crop Farm: one mode that eats bone meal nobody has timed. The second
+        // use is an id no IT seeds, which this version cannot record.
+        seedItem("minecraft:bone_meal", "Bone Meal")
+        seedItem("minecraft:carrot", "Carrot")
+        nanoCropIdeaId = createIdea("Nano Crop Farm")
+        addRequirement(nanoCropIdeaId, "minecraft:oak_planks", 5)
+        addProductionMode(nanoCropIdeaId, "Default", listOf("minecraft:carrot" to 45_910))
+        addUse(nanoCropIdeaId, "Default", "minecraft:bone_meal", null)
+        addUse(nanoCropIdeaId, "Default", "minecraft:mco452_unseeded_fertiliser", 10)
+        addUse(multiModeIdeaId, "Everything on", "minecraft:bone_meal", 120)
 
         // MCO-456: an idea claiming to produce something this world's version has no item for.
         // Never seeded into minecraft_items by any IT class — the container is shared, so an id
@@ -457,6 +469,44 @@ class ImportIdeaReviewIT : WithUser() {
             readSuppliedItems(projectId),
             "once Done the farm supplies what every mode makes, bone once although both modes make it",
         )
+    }
+
+    @Test
+    fun `what a design uses follows the import, and an unmeasured rate stays unmeasured (MCO-452)`() = testApplication {
+        setupRoutes()
+        val client = createClient { followRedirects = false }
+
+        val response = client.post("/designs/$nanoCropIdeaId/import") {
+            addAuthCookie(this)
+            contentType(ContentType.Application.FormUrlEncoded)
+            setBody("worldId=$worldId&" + materials("minecraft:oak_planks" to 5))
+        }
+
+        assertEquals(HttpStatusCode.SeeOther, response.status, response.bodyAsText())
+        val projectId = response.headers["Location"]!!.substringAfterLast("/").toInt()
+
+        // NULL, not project_productions' 0: a blank rate is "not measured", never zero. The id this
+        // version has no item for is dropped rather than failing the import.
+        assertEquals(listOf(Triple("minecraft:bone_meal", null as Int?, null as String?)), readUses(projectId))
+        assertEquals(listOf("minecraft:carrot" to 45_910), readProductions(projectId))
+        assertEquals(listOf("minecraft:carrot"), readSuppliedItems(projectId), "a farm never supplies what it uses")
+    }
+
+    @Test
+    fun `each runtime mode brings its own uses (MCO-452)`() = testApplication {
+        setupRoutes()
+        val client = createClient { followRedirects = false }
+
+        val response = client.post("/designs/$multiModeIdeaId/import") {
+            addAuthCookie(this)
+            contentType(ContentType.Application.FormUrlEncoded)
+            setBody("worldId=$worldId&" + materials("minecraft:oak_planks" to 10))
+        }
+
+        assertEquals(HttpStatusCode.SeeOther, response.status, response.bodyAsText())
+        val projectId = response.headers["Location"]!!.substringAfterLast("/").toInt()
+
+        assertEquals(listOf(Triple("minecraft:bone_meal", 120 as Int?, "Everything on" as String?)), readUses(projectId))
     }
 
     @Test
@@ -1371,6 +1421,43 @@ class ImportIdeaReviewIT : WithUser() {
                 rows
             }
         ).process(Unit)
+        (result as Result.Success).value
+    }
+
+    /** A use on the idea's mode called [modeName] (MCO-452). */
+    private fun addUse(ideaId: Int, modeName: String, itemId: String, rate: Int?) = runBlocking {
+        DatabaseSteps.update<Unit>(
+            SafeSQL.insert(
+                "INSERT INTO idea_production_uses (mode_id, item_id, rate_per_hour) " +
+                    "SELECT id, ?, ? FROM idea_production_modes WHERE idea_id = ? AND name = ?"
+            ),
+            parameterSetter = { stmt, _ ->
+                stmt.setString(1, itemId)
+                if (rate == null) stmt.setNull(2, java.sql.Types.INTEGER) else stmt.setInt(2, rate)
+                stmt.setInt(3, ideaId)
+                stmt.setString(4, modeName)
+            }
+        ).process(Unit)
+    }
+
+    /** item id, rate (null when unmeasured), and the mode's name (null without modes). */
+    private fun readUses(projectId: Int): List<Triple<String, Int?, String?>> = runBlocking {
+        val result = DatabaseSteps.query<Int, List<Triple<String, Int?, String?>>>(
+            sql = SafeSQL.select(
+                "SELECT u.item_id, u.rate_per_hour, m.name FROM project_production_uses u " +
+                    "LEFT JOIN project_production_modes m ON m.id = u.mode_id " +
+                    "WHERE u.project_id = ? ORDER BY u.item_id"
+            ),
+            parameterSetter = { stmt, id -> stmt.setInt(1, id) },
+            resultMapper = { rs ->
+                buildList {
+                    while (rs.next()) {
+                        val rate = rs.getInt("rate_per_hour").takeUnless { rs.wasNull() }
+                        add(Triple(rs.getString("item_id"), rate, rs.getString("name")))
+                    }
+                }
+            }
+        ).process(projectId)
         (result as Result.Success).value
     }
 

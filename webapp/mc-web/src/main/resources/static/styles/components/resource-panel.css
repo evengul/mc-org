@@ -300,6 +300,11 @@ dialog#resource-panel::backdrop {
     width: 6.5rem;
 }
 
+/* A use's blank rate says "Not measured" (MCO-452), which needs the room a number does not. */
+.production-row__rate--use {
+    width: 9.5rem;
+}
+
 .production-row__unit {
     font-family: var(--font-ui);
     font-size: var(--text-sm);

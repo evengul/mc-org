@@ -31,6 +31,7 @@ import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.extension.ExtendWith
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -129,6 +130,53 @@ class DesignItemNamesIT : WithUser() {
         }.also { assertEquals(HttpStatusCode.UnprocessableEntity, it.status) }.bodyAsText()
 
         assertRowsNamed(body)
+    }
+
+    @Test
+    fun `what a mode uses is a named row under Uses, and using more than it makes still saves (MCO-452, U1)`() = testApplication {
+        val user = createExtraUser("idea_creator")
+
+        routing {
+            install(AuthPlugin)
+            route("/designs/create") { post { call.handleCreateDesign() } }
+            route("/designs/{ideaId}") {
+                install(IdeaParamPlugin)
+                route("/edit") {
+                    install(IdeaEditorPlugin)
+                    get { call.handleGetEditDesignForm() }
+                }
+            }
+        }
+
+        val saved = client.submitForm(
+            url = "/designs/create",
+            formParameters = Parameters.build {
+                append("name", "Ice eater")
+                append("category", "FARM")
+                append("productionMode[0][kind]", "RUNTIME")
+                append("productionMode[0][name]", "")
+                append("productionRate[0][minecraft:ice]", "100")
+                append("productionUse[0][minecraft:ice]", "2400")
+                append("productionUse[0][minecraft:redstone]", "")
+            },
+        ) {
+            addAuthCookie(this, user)
+            header("HX-Request", "true")
+        }
+        assertEquals(HttpStatusCode.OK, saved.status, saved.bodyAsText())
+        val ideaId = saved.headers["HX-Redirect"]!!.substringAfterLast("/").toInt()
+
+        val body = client.get("/designs/$ideaId/edit") { addAuthCookie(this, user) }
+            .also { assertEquals(HttpStatusCode.OK, it.status) }
+            .bodyAsText()
+
+        assertContains(body, "What it makes and uses")
+        assertContains(body, "Makes 1 item · uses Ice, and 1 more")
+        val rows = rowTexts(body.substringAfter("id=\"production-uses-0\"").substringBefore("</ul>"))
+        assertTrue(rows.any { it.startsWith("Redstone DustPer hour") }, "use row by name: $rows")
+        assertTrue(Regex("""name="productionUse\[0]\[minecraft:ice]"[^>]*value="2400"""").containsMatchIn(body), "the use's rate is on its row")
+        assertTrue(Regex("""name="productionUse\[0]\[minecraft:redstone]"[^>]*value=""""").containsMatchIn(body), "unmeasured stays blank, not 0")
+        assertContains(body, "use more Ice than it makes. Check the two rates.")
     }
 
     @Test

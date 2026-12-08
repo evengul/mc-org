@@ -9,7 +9,10 @@ import app.mcorg.presentation.templated.dsl.ButtonVariant
 import app.mcorg.presentation.templated.dsl.buttonClasses
 import app.mcorg.presentation.templated.dsl.formatPlainCount
 import app.mcorg.presentation.templated.dsl.itemKind
+import app.mcorg.presentation.templated.dsl.pages.ModeUse
 import app.mcorg.presentation.templated.dsl.pages.ratePerHourText
+import app.mcorg.presentation.templated.dsl.pages.useRateText
+import app.mcorg.presentation.templated.dsl.pages.useRows
 import app.mcorg.presentation.templated.dsl.itemName
 import app.mcorg.presentation.templated.dsl.quantity
 import app.mcorg.presentation.templated.dsl.sectionHeading
@@ -87,9 +90,53 @@ internal fun FlowContent.designMakes(modes: List<IdeaProductionMode>, items: Map
                 }
             }
         }
-        // Run modes are one farm run different ways; build variants are different builds.
+        // Run modes are one farm run different ways; build variants are different builds. It is
+        // about what the farm supplies, so it stays under Makes even when Uses follows.
         if (named && populated.none { it.isBuildTime }) {
             p("form-help-text") { +"One mode runs at a time. Once built, the farm can supply any of them." }
+        }
+    }
+}
+
+/**
+ * Uses (MCO-452, boards U2 and U4): what the farm eats while it runs, right under Makes in the same
+ * table, Item, Mode, Rate. The mode column appears when the farm has more than one mode, even if
+ * only one row, and modes sharing a rate share a row ("All 7 modes"). A blank rate reads "not
+ * measured". A design that uses nothing has no section.
+ *
+ * The stock it needs to start stays in Materials: that is a build cost, this is upkeep.
+ */
+internal fun FlowContent.designUses(modes: List<IdeaProductionMode>, items: Map<String, ItemFacts>) {
+    if (modes.none { it.uses.isNotEmpty() }) return
+    val populated = modes.filter { it.rates.isNotEmpty() || it.uses.isNotEmpty() }
+    val rows = useRows(
+        populated.flatMap { mode -> mode.uses.map { (itemId, rate) -> ModeUse(itemId, mode.name, rate) } },
+        allModes = populated.map { it.name },
+    )
+    val named = rows.any { it.modes != null }
+
+    section("design-page__block design-page__block--uses design-makes") {
+        id = "design-uses"
+        div("design-page__head") {
+            sectionHeading("Uses", note = rows.size.toString(), classes = "design-page__heading")
+        }
+        foldedTable(
+            rows = rows,
+            shown = MAKES_SHOWN,
+            foldId = "design-uses-all",
+            split = !named,
+            head = {
+                th { +"Item" }
+                if (named) th { +"Mode" }
+                th(classes = "design-table__num") { +"Rate" }
+            },
+        ) { row ->
+            td { itemName(row.itemId, items[row.itemId]?.name ?: row.itemId.prettifyId()) }
+            if (named) td("design-table__mode") { +(row.modes ?: "") }
+            td("design-table__num") {
+                val rate = useRateText(row.ratePerHour)
+                if (rate != null) +rate else span("design-table__muted") { +"not measured" }
+            }
         }
     }
 }

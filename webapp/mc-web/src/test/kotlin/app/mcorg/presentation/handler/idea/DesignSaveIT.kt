@@ -294,6 +294,37 @@ class DesignSaveIT : WithUser() {
     }
 
     @Test
+    fun `editing a design keeps what each mode uses, an unmeasured use as null (MCO-452)`() = runBlocking {
+        val ideaId = design(
+            user,
+            modes = listOf(
+                DesignFormProductionMode("Oak", mapOf("minecraft:oak_log" to 48000), uses = mapOf("minecraft:bone_meal" to null)),
+                DesignFormProductionMode("Birch", mapOf("minecraft:birch_log" to 57700), uses = mapOf("minecraft:bone_meal" to 1800)),
+                // Says what it uses and nothing it makes: still a mode worth keeping.
+                DesignFormProductionMode("Idle", uses = mapOf("minecraft:bone_meal" to 10)),
+            ),
+        )
+
+        val stored = GetIdeaProductionModesStep(ideaId).process(Unit).getOrNull()
+        assertNotNull(stored)
+        assertEquals(listOf("Oak", "Birch", "Idle"), stored.map { it.name })
+        assertEquals(mapOf("minecraft:bone_meal" to null), stored[0].uses)
+        assertEquals(mapOf("minecraft:bone_meal" to 1800), stored[1].uses)
+        assertEquals(emptyMap(), stored[2].rates)
+
+        val data = (GetDesignFormDataStep.process(ideaId) as Result.Success).value
+        assertNotNull(data)
+        assertEquals(mapOf("minecraft:bone_meal" to null), data.productionModes.orEmpty()[0].uses)
+
+        // Writing what was read leaves the uses as they were: the save replaces modes wholesale.
+        assertTrue(app.mcorg.pipeline.idea.form.UpdateDesignStep.process(
+            app.mcorg.pipeline.idea.form.UpdateDesignInput(ideaId, data.toCreateInput())
+        ) is Result.Success)
+        val again = GetIdeaProductionModesStep(ideaId).process(Unit).getOrNull()
+        assertEquals(stored.map { it.name to it.uses }, again?.map { it.name to it.uses })
+    }
+
+    @Test
     fun `a design that produces nothing reads back with no modes`() = runBlocking {
         val data = (GetDesignFormDataStep.process(design(user)) as Result.Success).value
         assertNotNull(data)
