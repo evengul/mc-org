@@ -32,6 +32,8 @@
 .design-page__block--materials { order: 4; }
 /* Same order as materials and later in the main column, so it follows them on a phone too. */
 .design-page__block--gallery   { order: 4; }
+/* The schematic shares the reference's place, before it in the source: after Import (MCO-644's slot). */
+.design-page__block--schematic { order: 5; }
 .design-page__block--reference { order: 5; }
 .design-page__block--sharing   { order: 6; }
 .design-page__block--comments  { order: 7; }
@@ -371,6 +373,18 @@
 .design-schematic__download {
     font-family: var(--font-ui);
     font-size: var(--text-sm);
+}
+
+/* Classed links miss reset.css's a:not([class]) ink, so they take it here. */
+.design-schematic__download,
+.design-facts__source {
+    color: var(--accent);
+    overflow-wrap: anywhere;
+}
+
+.design-schematic__download:hover,
+.design-facts__source:hover {
+    color: var(--accent-hover);
 }
 
 .design-schematic__variant,
