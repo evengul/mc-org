@@ -300,4 +300,24 @@ class RedactionTest {
             ).toString()
         )
     }
+
+    @Test
+    fun `a design's file names and source link are hidden (MCO-455)`() {
+        val id = java.util.UUID.randomUUID()
+        val file = app.mcorg.pipeline.idea.schematics.DesignFormFile(id, secret, variant = "$secret-variant")
+        assertRedacted(file.toString(), "$secret-variant")
+        assertRedacted(app.mcorg.pipeline.idea.schematics.DroppedSchematic(secret, ByteArray(3)).toString())
+        assertRedacted(
+            app.mcorg.pipeline.idea.schematics.SaveDesignSchematicsInput(1, 2, listOf(file), "https://$secret", filesAtSource = false).toString()
+        )
+        val stored = app.mcorg.storage.StoredFile(
+            id, 2, app.mcorg.storage.FileKind.LITEMATIC, "application/octet-stream", 3, "0".repeat(64),
+            java.time.Instant.EPOCH, app.mcorg.storage.FileStatus.OFFERED,
+        )
+        val schematic = app.mcorg.pipeline.idea.schematics.DesignSchematic(stored, secret, null)
+        assertRedacted(schematic.toString())
+        assertRedacted(
+            app.mcorg.pipeline.idea.schematics.DesignSchematics(listOf(schematic), "https://$secret", false, "creator").toString()
+        )
+    }
 }
