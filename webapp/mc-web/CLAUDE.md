@@ -82,8 +82,9 @@ token past its lifetime gets `401 invalid_token`, which the mod reads as "re-lin
 is *not* revoked when the admin who minted it is demoted (MCO-556): the lifetime bounds a stale copy,
 and world settings shows each token's minter, last sweep and expiry. A **global ban** of the minter
 does stop it (MCO-791): `ApiReporterAuthPlugin` runs the ban gate against `created_by`, so the push
-gets 403 until another admin mints a new token. A ban is not a demotion — a demoted admin is still a trusted
-member, a banned user is not.
+gets 403 until another admin mints a new token. A ban is not a demotion — a demoted admin is still a
+trusted member, a banned user is not. A **world** ban (world role `BANNED`) counts as a demotion
+here and leaves the token working: only the global ban stops it (decided 2026-12-08).
 
 **Secret-bearing types:** any data class holding a token, a bearer or HMAC secret, a verbatim
 upstream response body, or user-authored content (a filename, a claim value read from a request, free
