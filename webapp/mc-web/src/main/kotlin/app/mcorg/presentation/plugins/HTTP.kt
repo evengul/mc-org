@@ -152,20 +152,14 @@ fun Application.configureHTTP() {
                 when (outgoingContent.contentType?.withoutParameters()) {
                     ContentType.Text.CSS -> bundleCaching(StylesheetBundle, call.request.path(), unbundledMaxAge = ONE_DAY)
                     ContentType.Text.JavaScript -> bundleCaching(ScriptBundle, call.request.path(), unbundledMaxAge = 15 * 60)
-                    ContentType.Text.Xml -> CachingOptions(CacheControl.MaxAge(maxAgeSeconds = 24 * 60 * 60))
-                    ContentType.Font.Any -> CachingOptions(CacheControl.MaxAge(maxAgeSeconds = 24 * 60 * 60))
-                    else -> null
+                    else -> staticFileCaching(call.request.path(), outgoingContent.contentType)
                 }
             }
         }
     } else {
         install(CachingHeaders) {
-            options { _, outgoingContent ->
-                when (outgoingContent.contentType?.withoutParameters()) {
-                    ContentType.Text.Xml -> CachingOptions(CacheControl.MaxAge(maxAgeSeconds = 24 * 60 * 60))
-                    ContentType.Font.Any -> CachingOptions(CacheControl.MaxAge(maxAgeSeconds = 24 * 60 * 60))
-                    else -> null
-                }
+            options { call, outgoingContent ->
+                staticFileCaching(call.request.path(), outgoingContent.contentType)
             }
         }
     }
@@ -174,6 +168,27 @@ fun Application.configureHTTP() {
 
 private const val ONE_DAY = 24 * 60 * 60
 private const val ONE_YEAR = 365 * ONE_DAY
+
+/**
+ * Fonts and images under `/static` are kept for a day (MCO-652). Their file names carry no hash,
+ * so a year would pin a changed logo or font for that long; a day is what a deploy can wait for.
+ *
+ * A content type is a pattern here, not a value: `ContentType.Font.Any` *matches* `font/woff2` but is not equal
+ * to it, and comparing with `when (contentType)` left fonts with no `Cache-Control` at all.
+ *
+ * Only `/static`: a route that answers with an image sets its own caching (the player head is
+ * `private`), and a second rule here would append a second, public-looking `Cache-Control` to it.
+ */
+internal fun staticFileCaching(path: String, contentType: ContentType?): CachingOptions? {
+    val type = contentType?.withoutParameters() ?: return null
+    return when {
+        type == ContentType.Text.Xml -> CachingOptions(CacheControl.MaxAge(maxAgeSeconds = ONE_DAY))
+        !path.startsWith("/static/") -> null
+        type.match(ContentType.Font.Any) || type.match(ContentType.Image.Any) ->
+            CachingOptions(CacheControl.MaxAge(maxAgeSeconds = ONE_DAY))
+        else -> null
+    }
+}
 
 /**
  * A bundle is content-addressed, so the URL that names the current version can be held for a
