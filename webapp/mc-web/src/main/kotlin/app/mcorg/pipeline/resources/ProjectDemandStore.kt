@@ -97,19 +97,38 @@ data class GetStoredDemandFingerprintStep(val projectId: Int) :
 }
 
 /**
- * How many times a project's stored demand has been invalidated: 0 when it never has, or has no
- * state row at all.
- *
- * A derivation reads this **before** it reads any input, and hands it to [SaveProjectDemandStep],
- * which writes only if it is unchanged (MCO-584). Read after the inputs instead, an invalidation
- * committing between the two would be counted as seen while its input change was not.
+ * A project's demand state row. [generation] is how many times its stored demand has been
+ * invalidated: 0 when it never has, or has no state row at all. [fingerprint] is null when nothing
+ * current is stored.
  */
-data class GetDemandGenerationStep(val projectId: Int) : Step<Unit, AppFailure.DatabaseError, Long> {
-    override suspend fun process(input: Unit): Result<AppFailure.DatabaseError, Long> =
-        DatabaseSteps.query<Unit, Long>(
-            sql = SafeSQL.select("SELECT generation FROM project_demand_state WHERE project_id = ?"),
+data class DemandState(val generation: Long, val fingerprint: DemandFingerprint?)
+
+/**
+ * The [DemandState], for a derivation that will store its result.
+ *
+ * A derivation reads this **before** it reads any input, and hands the generation to
+ * [SaveProjectDemandStep], which writes only if it is unchanged (MCO-584). Read after the inputs
+ * instead, an invalidation committing between the two would be counted as seen while its input
+ * change was not.
+ *
+ * The fingerprint rides along so the store needs no second read of the same row (MCO-814).
+ * Reading the fingerprint early is safe. It only decides whether to skip a write: a fingerprint
+ * that changed since is either an invalidation, which also bumped the generation and so fails the
+ * compare-and-set whatever is decided here, or another derivation's store, which a second write
+ * of the same inputs repeats harmlessly.
+ */
+data class GetDemandStateStep(val projectId: Int) : Step<Unit, AppFailure.DatabaseError, DemandState> {
+    override suspend fun process(input: Unit): Result<AppFailure.DatabaseError, DemandState> =
+        DatabaseSteps.query<Unit, DemandState>(
+            sql = SafeSQL.select("SELECT generation, fingerprint FROM project_demand_state WHERE project_id = ?"),
             parameterSetter = { statement, _ -> statement.setInt(1, projectId) },
-            resultMapper = { if (it.next()) it.getLong("generation") else 0L },
+            resultMapper = {
+                if (it.next()) {
+                    DemandState(it.getLong("generation"), it.getString("fingerprint")?.let(::DemandFingerprint))
+                } else {
+                    DemandState(0L, null)
+                }
+            },
         ).process(Unit)
 }
 
@@ -122,7 +141,7 @@ data class GetDemandGenerationStep(val projectId: Int) : Step<Unit, AppFailure.D
  * A derivation reads its inputs, plans for ~0.7 s, and then lands here. An invalidation in that
  * window (the mod syncing a count, a farm marked DONE, a version switch) is about a plan this
  * derivation never saw, so storing its result would file the old inputs' plan as current, and
- * nothing would mark it stale again. [generation] is what [GetDemandGenerationStep] read before the
+ * nothing would mark it stale again. [generation] is what [GetDemandStateStep] read before the
  * inputs; the state row is written only while it still holds, and nothing else is written if not.
  * The project then stays uncovered and the next roadmap load derives it again from the new inputs.
  *

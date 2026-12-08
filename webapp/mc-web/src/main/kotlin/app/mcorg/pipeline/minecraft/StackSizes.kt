@@ -33,6 +33,22 @@ class StackSizes(private val byItem: Map<String, Int>) {
 suspend fun stackSizesForWorld(worldId: Int): StackSizes =
     GetStackSizesForWorldStep.process(worldId).getOrNull() ?: StackSizes.UNKNOWN
 
+/** [stackSizesForWorld] for a caller that has already read the world's version (MCO-814). */
+suspend fun stackSizesForVersion(version: String?): StackSizes =
+    version?.let { GetStackSizesForVersionStep.process(it).getOrNull() } ?: StackSizes.UNKNOWN
+
+private val GetStackSizesForVersionStep = DatabaseSteps.query<String, StackSizes>(
+    sql = SafeSQL.select("SELECT item_id, max_stack_size FROM minecraft_items WHERE version = ? AND max_stack_size IS NOT NULL"),
+    parameterSetter = { statement, version -> statement.setString(1, version) },
+    resultMapper = { rs ->
+        StackSizes(
+            buildMap {
+                while (rs.next()) put(rs.getString("item_id"), rs.getInt("max_stack_size"))
+            }
+        )
+    }
+)
+
 /** A world's stack sizes, by world id. Not cached: ~1,400 small rows, and an ingest updates them. */
 val GetStackSizesForWorldStep = DatabaseSteps.query<Int, StackSizes>(
     sql = SafeSQL.select(

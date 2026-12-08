@@ -1,5 +1,6 @@
 package app.mcorg.pipeline.resources
 
+import app.mcorg.config.CacheManager
 import app.mcorg.pipeline.DatabaseSteps
 import app.mcorg.pipeline.Result
 import app.mcorg.pipeline.SafeSQL
@@ -295,7 +296,7 @@ object FollowMeasurementStep : Step<Int, AppFailure.DatabaseError, Int> {
     fun within(tx: TransactionConnection): Step<Int, AppFailure.DatabaseError, Int> =
         object : Step<Int, AppFailure.DatabaseError, Int> {
             override suspend fun process(input: Int): Result<AppFailure.DatabaseError, Int> {
-                DatabaseSteps.update<Int>(
+                val switchedOff = DatabaseSteps.update<Int>(
                     sql = SafeSQL.update(
                         """
                         UPDATE projects SET storage_tracked = false
@@ -309,6 +310,7 @@ object FollowMeasurementStep : Step<Int, AppFailure.DatabaseError, Int> {
                     },
                     transactionConnection = tx,
                 ).process(input).getOrElse { return Result.failure(it) }
+                if (switchedOff > 0) tx.afterCommit { CacheManager.onStorageTrackedChanged(input) }
 
                 return DatabaseSteps.update<Int>(
                     sql = FOLLOW_SQL,
@@ -414,6 +416,7 @@ object SetStorageTrackedStep : Step<SetStorageTrackedInput, AppFailure, StorageT
                         },
                         transactionConnection = tx,
                     ).process(input).getOrElse { return Result.failure(it) }
+                    tx.afterCommit { CacheManager.onStorageTrackedChanged(input.projectId) }
                     return FollowMeasurementStep.within(tx).process(input.projectId)
                 }
             }

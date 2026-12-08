@@ -98,6 +98,18 @@ object CacheManager {
         .expireAfterWrite(5, TimeUnit.MINUTES)
         .build()
 
+    /**
+     * Whether a project's counts follow its chests (MCO-818): the guard `CountsFollowChestsPlugin`
+     * runs before every counter press and checklist tick, the two most-pressed buttons.
+     * Key: projectId. Dropped after the commit of every write to `projects.storage_tracked`
+     * ([onStorageTrackedChanged]); a project id is never reused, so a deleted project's entry
+     * only ages out.
+     */
+    val storageTracked: Cache<Int, Boolean> = Caffeine.newBuilder()
+        .maximumSize(2_000)
+        .expireAfterWrite(5, TimeUnit.MINUTES)
+        .build()
+
     // ── Tier 2: Reference data ───────────────────────────────────────────
 
     /** Supported Minecraft versions. Key: "versions" (singleton) */
@@ -199,7 +211,13 @@ object CacheManager {
 
     fun onProjectDeleted(worldId: Int, projectId: Int) {
         projectExists.invalidate("$worldId:$projectId")
+        storageTracked.invalidate(projectId)
         logger.debug("Cache: project {}:{} invalidated", worldId, projectId)
+    }
+
+    fun onStorageTrackedChanged(projectId: Int) {
+        storageTracked.invalidate(projectId)
+        logger.debug("Cache: storage tracking for project {} invalidated", projectId)
     }
 
     fun onTaskCreated(projectId: Int, taskId: Int) {
@@ -308,6 +326,7 @@ object CacheManager {
         worldMemberExists.invalidateAll()
         projectProductionItemExists.invalidateAll()
         projectDependencyExists.invalidateAll()
+        storageTracked.invalidateAll()
         supportedVersions.invalidateAll()
         itemSourceGraph.invalidateAll()
         renewability.invalidateAll()

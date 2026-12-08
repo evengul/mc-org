@@ -202,8 +202,9 @@ object DatabaseSteps {
                     Database.getConnection().use { connection ->
                         connection.autoCommit = false
                         cost?.recordDb(0, System.nanoTime() - borrowStart)
+                        val tx = TransactionConnection(connection)
                         val result = try {
-                            step(TransactionConnection(connection)).process(input)
+                            step(tx).process(input)
                         } catch (e: Exception) {
                             endTransaction(cost) { rollbackQuietly(connection) }
                             throw e
@@ -214,7 +215,7 @@ object DatabaseSteps {
                                 is Result.Failure -> rollbackQuietly(connection)
                             }
                         }
-                        result
+                        result.also { if (it is Result.Success) tx.committed() }
                     }
                 } catch (e: CancellationException) {
                     throw e
@@ -330,4 +331,27 @@ internal fun mapDatabaseException(e: Throwable): AppFailure.DatabaseError {
     }
 }
 
-data class TransactionConnection(val connection: Connection)
+data class TransactionConnection(val connection: Connection) {
+    private val afterCommit = mutableListOf<() -> Unit>()
+
+    /**
+     * Runs [action] once the transaction has committed, and not at all if it rolls back (MCO-818).
+     * For a cache entry about a row the transaction writes: dropped before the commit, a read in
+     * between would cache the uncommitted-over value again, and nothing would drop it a second time.
+     *
+     * Only [DatabaseSteps.transaction] runs these. The ingestion builds its own connection and never
+     * does, which is fine for what it writes.
+     */
+    fun afterCommit(action: () -> Unit) {
+        afterCommit += action
+    }
+
+    /** A hook that throws is logged, never reported as the transaction failing: it has committed. */
+    internal fun committed() = afterCommit.forEach { action ->
+        try {
+            action()
+        } catch (e: Exception) {
+            logger.warn("An after-commit action failed: {}", e.javaClass.simpleName)
+        }
+    }
+}

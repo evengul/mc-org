@@ -1,5 +1,6 @@
 package app.mcorg.presentation.plugins
 
+import app.mcorg.config.CacheManager
 import app.mcorg.pipeline.resources.IsStorageTrackedStep
 import app.mcorg.presentation.handler.respondRefusal
 import app.mcorg.presentation.utils.getProjectId
@@ -21,8 +22,16 @@ import io.ktor.server.application.createRouteScopedPlugin
 val CountsFollowChestsPlugin = createRouteScopedPlugin("CountsFollowChestsPlugin") {
     onUnansweredCall {
         // A failed lookup reads as untracked: the write right after it goes to the same database,
-        // and a count that does slip through is put back by the next sweep.
-        val tracked = IsStorageTrackedStep.process(it.getProjectId()).getOrNull() ?: false
+        // and a count that does slip through is put back by the next sweep. Only a lookup that
+        // answered is cached, so a failure is asked again on the next press (MCO-818). A press that
+        // reads just before a switch commits can cache the old answer after the switch dropped it,
+        // for the cache's five minutes; that window is one statement long, and a stale "untracked"
+        // fails open like a failed lookup does.
+        val projectId = it.getProjectId()
+        val tracked = CacheManager.storageTracked.getIfPresent(projectId)
+            ?: IsStorageTrackedStep.process(projectId).getOrNull()
+                ?.also { answer -> CacheManager.storageTracked.put(projectId, answer) }
+            ?: false
         if (tracked) {
             it.respondRefusal(
                 HttpStatusCode.Conflict,
