@@ -25,13 +25,38 @@ System structure, domain model, plugin chain, file locations for MC-ORG.
 ```
 HTTP Request
   ↓ EnvPlugin        — environment validation
-  ↓ AuthPlugin       — JWT validation, extracts TokenProfile
+  ↓ AuthPlugin       — JWT validation, extracts TokenProfile, replaces its roles from the
+                       database (cached), refreshes the session once a day
   ↓ BannedPlugin     — checks global ban status
   ↓ WorldParamPlugin — extracts + validates worldId from path
   ↓ ProjectParamPlugin — extracts + validates projectId
   ↓ TaskParamPlugin  — extracts + validates taskId
   ↓ Handler          — business logic (only runs if all plugins pass)
 ```
+
+### Sessions (MCO-638)
+
+The session is a stateless HS256 JWT in an httpOnly cookie (`seam-webapp` audience). Its limits are
+in `presentation/security/SessionPolicy.kt`:
+
+| Limit | Value | What it means |
+|-------|-------|---------------|
+| Idle timeout | 7 days | A token expires 7 days after it was minted. |
+| Refresh | after 24 h | A request with a token at least a day old gets a new one, so a person is signed out after 6–7 days without a request. |
+| Absolute cap | 30 days | No token expires later than 30 days after the sign-in it descends from (`auth_time`, carried by every re-mint). |
+
+- **Re-mints** go through `reissueSession` (`SessionRefresh.kt`): the daily refresh and
+  `UpdateActiveWorldPlugin`'s world switch. Claims come from the database, never copied from the
+  old token; `auth_time` is carried over. A prefetch (`Sec-Purpose`) re-mints nothing.
+- **Roles are not read from the token.** `AuthPlugin` replaces the `roles` claim with
+  `GetGlobalRolesStep` (the ban check's lookup, cached 5 minutes per machine) before anything
+  reads the user. A role revoked in the database takes effect within those 5 minutes.
+  Pages drawn without `AuthPlugin` (`currentUserOrNull` on `/privacy` and the status pages) read
+  the claim for display only; it is at most a day old.
+- **No revocation yet.** Signing out clears this browser's cookie only; a copied cookie works
+  until it expires. A per-user `sessions_valid_after` is the planned follow-up.
+- `/api/v1` bearer and reporter tokens are a separate scheme with their own lifetime (mc-web
+  CLAUDE.md → "API token lifetime").
 
 ### Route with plugins example
 

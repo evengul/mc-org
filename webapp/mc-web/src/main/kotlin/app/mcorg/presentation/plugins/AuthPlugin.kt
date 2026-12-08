@@ -2,17 +2,20 @@ package app.mcorg.presentation.plugins
 
 import app.mcorg.pipeline.Result
 import app.mcorg.pipeline.pipelineResult
-import app.mcorg.pipeline.auth.commonsteps.ConvertTokenStep
+import app.mcorg.pipeline.auth.commonsteps.VerifiedSession
+import app.mcorg.pipeline.auth.commonsteps.VerifySessionStep
 import app.mcorg.pipeline.auth.commonsteps.GetTokenStep
 import app.mcorg.pipeline.failure.AppFailure
 import app.mcorg.presentation.consts.AUTH_COOKIE
 import app.mcorg.presentation.consts.ISSUER
+import app.mcorg.presentation.security.refreshSessionIfDue
+import app.mcorg.presentation.security.storeSession
+import app.mcorg.presentation.security.withStoredRoles
 import app.mcorg.presentation.utils.getHost
 import app.mcorg.presentation.utils.pageUri
 import app.mcorg.presentation.utils.redirectClientOrBrowser
 import app.mcorg.presentation.utils.removeToken
 import app.mcorg.presentation.utils.signInRedirectUrl
-import app.mcorg.presentation.utils.storeUser
 import io.ktor.http.HttpMethod
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.application.createRouteScopedPlugin
@@ -114,12 +117,18 @@ val AuthPlugin = createRouteScopedPlugin("AuthPlugin") {
         if (path in AUTH_EXEMPT_PATHS || AUTH_EXEMPT_PREFIXES.any { prefix -> path.startsWith(prefix) }) {
             return@onUnansweredCall
         }
-        val result = pipelineResult<AppFailure, Unit> {
+        val result = pipelineResult<AppFailure, VerifiedSession> {
             val token = GetTokenStep(AUTH_COOKIE).run(it.request.cookies)
-            val user = ConvertTokenStep(ISSUER).run(token)
-            it.storeUser(user)
+            VerifySessionStep(ISSUER).run(token)
         }
-        if (result is Result.Success) return@onUnansweredCall
+        if (result is Result.Success) {
+            // The roles claim is not authority (MCO-638): the database's answer replaces it before
+            // any plugin or handler reads the user, then the session is refreshed if it is due.
+            val session = result.value.copy(profile = withStoredRoles(result.value.profile))
+            it.storeSession(session)
+            it.refreshSessionIfDue(session)
+            return@onUnansweredCall
+        }
         // No player, or a cookie that does not verify: on a readable route the page is drawn
         // signed out. The cookie is left alone, as `currentUserOrNull` leaves it; the next route
         // that needs a player clears it and redirects.

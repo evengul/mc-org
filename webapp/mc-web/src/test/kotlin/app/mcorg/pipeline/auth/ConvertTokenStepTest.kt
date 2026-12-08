@@ -16,6 +16,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.time.Instant
 import java.util.*
+import kotlinx.coroutines.runBlocking
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
@@ -481,5 +482,26 @@ class ConvertTokenStepTest {
         val tokenProfile = TestUtils.executeAndAssertSuccess(convertTokenStep, tokenWithUserRoles)
         assertTrue(!tokenProfile.isSuperAdmin, "User should not be identified as super admin")
         assertTrue(!tokenProfile.isModerator, "User should not be identified as moderator")
+    }
+
+    @Test
+    fun `a verified session carries its issue time and sign-in time`(): Unit = runBlocking {
+        val now = Instant.now().truncatedTo(java.time.temporal.ChronoUnit.SECONDS)
+        val authTime = now.minus(java.time.Duration.ofDays(3))
+        val profile = app.mcorg.test.fixtures.TestDataFactory.createTestTokenProfile()
+        val token = app.mcorg.pipeline.auth.commonsteps.CreateTokenStep.mint(profile, authTime, now).getOrNull()!!.token
+
+        val session = app.mcorg.pipeline.auth.commonsteps.VerifySessionStep(ISSUER).process(token).getOrNull()!!
+
+        assertEquals(now, session.issuedAt)
+        assertEquals(authTime, session.authTime)
+        assertEquals(profile.id, session.profile.id)
+    }
+
+    @Test
+    fun `a token from before auth_time existed verifies with no sign-in time`(): Unit = runBlocking {
+        val session = app.mcorg.pipeline.auth.commonsteps.VerifySessionStep(ISSUER).process(createValidJwtToken()).getOrNull()!!
+
+        assertEquals(null, session.authTime)
     }
 }

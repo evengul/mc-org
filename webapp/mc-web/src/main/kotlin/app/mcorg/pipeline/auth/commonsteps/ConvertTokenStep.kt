@@ -11,9 +11,28 @@ import app.mcorg.presentation.security.algorithm
 import com.auth0.jwt.JWT
 import com.auth0.jwt.exceptions.*
 import org.slf4j.LoggerFactory
+import java.time.Instant
 
+/**
+ * A verified session token: the player, and the two times the refresh needs (MCO-638).
+ *
+ * [authTime] is null on a token minted before `auth_time` existed. Such a token is not refreshed:
+ * it lives out its 8 hours and the next sign-in mints one with the claim.
+ */
+data class VerifiedSession(
+    val profile: TokenProfile,
+    val issuedAt: Instant?,
+    val authTime: Instant?,
+)
+
+/** The player in a session token. [VerifySessionStep] when the token's times are needed too. */
 data class ConvertTokenStep(val issuer: String = ISSUER) : Step<String, AppFailure.AuthError.ConvertTokenError, TokenProfile> {
-    override suspend fun process(input: String): Result<AppFailure.AuthError.ConvertTokenError, TokenProfile> {
+    override suspend fun process(input: String): Result<AppFailure.AuthError.ConvertTokenError, TokenProfile> =
+        VerifySessionStep(issuer).process(input).map { it.profile }
+}
+
+data class VerifySessionStep(val issuer: String = ISSUER) : Step<String, AppFailure.AuthError.ConvertTokenError, VerifiedSession> {
+    override suspend fun process(input: String): Result<AppFailure.AuthError.ConvertTokenError, VerifiedSession> {
         val logger = LoggerFactory.getLogger(ConvertTokenStep::class.java)
 
         if (input.trim().isBlank()) {
@@ -56,13 +75,18 @@ data class ConvertTokenStep(val issuer: String = ISSUER) : Step<String, AppFailu
             }
         }
 
-        return Result.success(TokenProfile(
+        val profile = TokenProfile(
             jwt.getClaim("sub").asInt(),
             jwt.getClaim("minecraft_uuid").asString(),
             jwt.getClaim("minecraft_username").asString(),
             jwt.getClaim("display_name").asString(),
             jwt.getClaim("roles").asList(String::class.java) ?: emptyList(),
             jwt.getClaim("active_world_id").asInt()
+        )
+        return Result.success(VerifiedSession(
+            profile = profile,
+            issuedAt = jwt.issuedAtAsInstant,
+            authTime = jwt.getClaim(AUTH_TIME_CLAIM).asDate()?.toInstant(),
         ))
     }
 }

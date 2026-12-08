@@ -5,13 +5,22 @@ import app.mcorg.domain.Local
 import app.mcorg.pipeline.Result
 import app.mcorg.pipeline.Step
 import app.mcorg.presentation.consts.AUTH_COOKIE
+import app.mcorg.presentation.security.SessionPolicy
 import io.ktor.server.response.*
 import io.ktor.util.date.*
 import java.time.Instant
 
-data class AddCookieStep(val cookies: ResponseCookies, val host: String) : Step<String, Nothing, Unit> {
+/**
+ * Sets the session cookie. It expires with the token it carries: pass [expiresAt] from
+ * [MintedSession] when there is one. The default matches a token minted now for a fresh sign-in.
+ */
+data class AddCookieStep(
+    val cookies: ResponseCookies,
+    val host: String,
+    val expiresAt: Instant? = null,
+) : Step<String, Nothing, Unit> {
     override suspend fun process(input: String): Result<Nothing, Unit> {
-        val expires = GMTDate(timestamp = Instant.now().plusSeconds(8 * 60 * 60).toEpochMilli())
+        val expires = GMTDate(timestamp = (expiresAt ?: Instant.now().plus(SessionPolicy.IDLE_TIMEOUT)).toEpochMilli())
         // SameSite=Lax blunts CSRF on state-changing POSTs (e.g. /link) while keeping top-level
         // navigations authenticated.
         //

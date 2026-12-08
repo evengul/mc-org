@@ -9,11 +9,11 @@ import app.mcorg.config.CacheManager
  * A real failure rather than `mockkObject(IsUserBannedStep)`: `unmockkObject` did not restore that
  * object here, and the stub leaked into the next test (MCO-275).
  *
- * [CacheManager.bannedUsers] is process-wide while user ids repeat between test classes, so the
+ * [CacheManager.globalRoles] is process-wide while user ids repeat between test classes, so the
  * user's cached answer, which may belong to another class's user with the same id, is dropped first.
  */
 suspend fun <T> withBrokenBanLookup(userId: Int, block: suspend () -> T): T {
-    CacheManager.bannedUsers.invalidate(userId)
+    CacheManager.globalRoles.invalidate(userId)
     return withUnreadableTable("global_user_roles", block)
 }
 
