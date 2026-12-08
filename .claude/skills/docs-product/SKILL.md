@@ -464,12 +464,15 @@ Minimal. Functional tool.
 |---------|-----------|
 | Progress bar fill | 200ms ease on width change |
 | Modal | 150ms fade-in + scale 0.97 → 1.0 |
-| Between pages | Header and world tabs held in place, the rest cross-fades in 150ms (MCO-821) |
+| Between pages | Header held in place, the rest cross-fades, 150ms ease-in-out (MCO-821) |
 
 **Between pages** is the browser's cross-document view transition, opted into in
-`components/app-header.css`. The named frame is `view-transition-name: app-header` on
-`.app-header` and `world-tabs` on `.world-tabs`, set by class. A name must appear at most once per
-page, or Chromium drops the whole transition, so name only shell elements a page draws once. Under
+`components/app-header.css`. Only the header is named (`view-transition-name: app-header` on
+`.app-header`). It is sticky, so it is at the same place on every page. Don't name an element that
+scrolls with the page, such as the world tabs. A named element animates from its old position to
+its new one, so a scrolled page made the tabs slide 600px. A name must appear at most once per
+page, or Chromium drops the whole transition. While the phone drawer is open the header is not
+named: the drawer is in the top layer, and a named header would be drawn above it. Under
 `prefers-reduced-motion: reduce` there is no opt-in and navigation is a plain load. htmx swaps are
 same-document and unaffected (htmx's `transitions` config is off). Chromium and Safari 18.2+ draw
 it; other browsers load pages as before. *(This row said "Page transitions: None" until

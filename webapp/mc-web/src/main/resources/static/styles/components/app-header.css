@@ -14,8 +14,13 @@
 
 /* --- Between pages (MCO-821) ---
    Every navigation is a full page load. Opting into cross-document view transitions lets the
-   browser hold the named frame (this header, the world tabs) in place and cross-fade the rest,
-   instead of blanking and redrawing it. It is a browser feature, so it costs no request.
+   browser hold this header in place and cross-fade the rest, instead of blanking and redrawing
+   it. It is a browser feature, so it costs no request.
+
+   Only the header is named because it is sticky, so it is at the same place on every page. The
+   world tabs scroll with the page: named, they slid from where they were on a scrolled roadmap
+   to the top of settings (600px on a phone). Unnamed, they cross-fade with the content, which
+   looks static when they sit at the same pixels on both pages.
 
    The opt-in sits here rather than in reset.css or design-tokens.css because those two are
    vendored by seam-server-dashboard, and this is the webapp's behaviour, not a token.
@@ -31,12 +36,21 @@
     }
 }
 
-/* The system's base duration (--transition-base) instead of the browser's 250ms. A token cannot
-   be used here: --transition-base is a shorthand with its easing. */
+/* The phone drawer is a modal dialog, so it is in the top layer and lands in the root snapshot.
+   A named header is drawn above root, so navigating from the open drawer put the header on top
+   of the scrim and the drawer for the whole transition. With the drawer open nothing is named
+   and the whole page cross-fades. */
+html:has(.nav-drawer[open]) .app-header {
+    view-transition-name: none;
+}
+
+/* The system's base timing, --transition-base (150ms ease-in-out), instead of the browser's
+   250ms ease. The token cannot be used here: it is a transition shorthand. */
 ::view-transition-group(*),
 ::view-transition-old(*),
 ::view-transition-new(*) {
     animation-duration: 150ms;
+    animation-timing-function: ease-in-out;
 }
 
 /* --- Desktop layout --- */
