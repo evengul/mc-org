@@ -1,6 +1,6 @@
 // The app's shared vocabulary of small behaviours (MCO-789): a `data-` attribute on the element,
 // and one delegated listener here per behaviour, instead of an inline on* handler per site. The
-// CSP's 'unsafe-inline' (MCO-415) cannot go while any inline handler is left.
+// CSP has no 'unsafe-inline' (MCO-415), so an inline handler would not run.
 //
 // One name per behaviour. The attribute is `data-<name>`; `data-on-success` (below) lists the
 // same names as tokens, so a verb means one thing in both places: both call the same function.

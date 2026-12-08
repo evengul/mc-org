@@ -169,6 +169,7 @@ email notifier, **Seam alerts**, at `alerts@seam.gg`, which a Cloudflare Email R
 |---------|------|------------|
 | Ingest: no success line in 26 h | Threshold, every 30 min over 1560 min, below 1 | `Server-files ingestion completed successfully` has not been logged for 26 h |
 | Ingest: run failed or lock stuck | Match event | a line has `Server-files ingestion failed`, `Unexpected error during server-files ingestion` or `looks stuck` |
+| Ingest: advisory lock lost, or ingestion went through the pooler | Match event | a line has `was not held at release time`, `changed backend mid-run` or `Failed to release ingestion advisory lock`, or a HikariCP pool init with `(pooled)` comes from a machine whose `fly.app.process_group` is not `app` (MCO-348) |
 | Ingest: version has items with no Seam glyph | Match event, low priority | an `unmappedItemCount=N` summary line has N > 0 (MCO-713) |
 | Webhooks: delivery poller cannot reach the outbox | Threshold, every 5 min over 30 min, at or above 4 | the webhook poll loop failed to claim, or threw, 4 or more times (MCO-793) |
 | Webhooks: subscription auto-deactivated | Match event | a subscription switched itself off after 10 failed deliveries in a row (MCO-793) |
@@ -190,6 +191,8 @@ Three facts about these lines, measured on 2026-12-07:
 
 - **The ingest machine has no process group.** Its `fly.app.process_group` is empty, while the web
   machine's is `app`. Filter on `message`, never on the process group, or the monitor sees nothing.
+  The one safe use is excluding the web machine: `!= "app"` does match the empty value (the pooler
+  monitor relies on it, checked 2026-12-08 against three days of pool-init lines).
 - **Every deploy runs an ingest.** `prod.yml` recreates `ingest-scheduler`, a new machine starts at
   once, and Fly's `daily` schedule then counts from that moment. So the run time drifts with
   deploys. The 26 h window does not depend on it.
