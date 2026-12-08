@@ -2,8 +2,11 @@ app = 'mcorg'
 # Frankfurt, next to the Neon database (aws-eu-central-1). A SELECT 1 round trip is 2.7 ms from
 # fra and 23 ms from arn (MCO-636), paid once per statement, so a page of 25 statements saves
 # about half a second. The same region is pinned in dev.fly.toml, prod.yml's ingest-scheduler,
-# ingest-machine.sh and the privacy page. Changing it here does not move running machines:
-# `fly deploy` updates them where they are, so a move is `fly scale count` in the new region.
+# ingest-machine.sh, log-shipper/fly.toml and the privacy page.
+#
+# Changing it here does not move running machines: `fly deploy` updates them where they are. A
+# move is `fly machine clone <id> --region <new>`, then destroying the old machine once the new
+# region is primary, because min_machines_running only holds machines in the primary region.
 primary_region = 'fra'
 
 [build]
