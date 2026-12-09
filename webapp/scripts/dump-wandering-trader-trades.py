@@ -137,7 +137,7 @@ def render(version, pools, trades):
         "# trade's chance of being on offer at one visit is amount / size. No version before 26.1",
         "# has trade data. Older 26.x pools are slightly smaller (26.2: 97 trades, 26.4: 102, none",
         "# removed), so their chances are a few percent higher than these; the newest version is",
-        "# snapshotted, and a trade missing here is priced at the rarest pool's chance.",
+        "# snapshotted, and a trade missing here is priced at the rarest pool's chance and one use.",
         "#",
         f"# max_uses is how many times one trader sells the trade; absent in the jar means {DEFAULT_MAX_USES}.",
         f"version={version}",

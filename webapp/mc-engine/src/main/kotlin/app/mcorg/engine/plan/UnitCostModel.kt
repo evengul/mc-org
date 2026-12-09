@@ -1288,9 +1288,9 @@ class EffortTable(
          * **[WANDERING_TRADER] is a different animal: it is the wait for a trader, [TRADER_WAIT]
          * minutes.** Not a transaction price at all — no amount of setup makes a random trader
          * turn up sooner. Which trade that trader offers, and how many times it sells it, is the
-         * source's half, `1 / (chance x max_uses)`, in [findFactor] (MCO-850). It was a flat eight until then, and the sweep reported **no
-         * plateau** anywhere in its range: one number was standing in for an availability that
-         * differs per trade. At eight the trader won fish buckets and a potion at 11–14 minutes,
+         * source's half, `1 / (chance x max_uses)`, in [findFactor] (MCO-850). It was a flat
+         * eight until then, and the sweep reported **no plateau** anywhere in its range: one
+         * number was standing in for an availability that differs per trade. At eight the trader won fish buckets and a potion at 11–14 minutes,
          * for trades a player meets once in 8–16 traders.
          *
          * **One number per profession is defensible; one number per *level* is not.** Sweeping
