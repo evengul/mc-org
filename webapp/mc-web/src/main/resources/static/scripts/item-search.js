@@ -37,6 +37,42 @@ document.addEventListener('click', function (e) {
 });
 
 /**
+ * The field's × (ItemSearchField.kt): empties the text and the results, and the pick when the field
+ * sits in a combo, then hands focus back to the input so the next search can be typed straight away
+ * (on a phone the keyboard stays up). Null-safe throughout: the production and resource panels'
+ * fields have no combo, and the checklist's combo has no label.
+ *
+ *
+ * Two htmx steps after that. `htmx:abort` stops a search already in flight, which otherwise
+ * repainted the old results under the emptied input. An `input` event then runs htmx's own search
+ * once more with the empty value: it resets the `changed` filter, which still held the old text
+ * and so sent nothing when the same text was searched again. A blank `q` is answered with an
+ * empty list before any database read (SearchItemsPipeline).
+ */
+document.addEventListener('click', function (e) {
+    var clear = e.target instanceof Element && e.target.closest('.item-search-clear');
+    if (!clear) return;
+    var field = clear.closest('.item-search-field');
+    if (!field) return;
+    var input = field.querySelector('input');
+    var results = field.querySelector('.item-search-results');
+    if (input) input.value = '';
+    if (results) results.innerHTML = '';
+    var combo = field.closest('.item-search-combo');
+    if (combo) {
+        var idField = combo.querySelector('.item-search-selected-id');
+        var label = combo.querySelector('.item-search-selected-label');
+        if (idField) idField.value = '';
+        if (label) label.textContent = '';
+    }
+    if (input) {
+        input.focus();
+        if (window.htmx) window.htmx.trigger(input, 'htmx:abort');
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+});
+
+/**
  * The combo's readers, for the design form's two scripts (design-form.js, design-ways.js), which
  * both read a combo once its pick has filled it.
  */

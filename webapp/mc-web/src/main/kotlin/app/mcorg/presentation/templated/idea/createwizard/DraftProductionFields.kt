@@ -324,7 +324,7 @@ private fun FlowContent.productionModeBlock(
                     scope = "production-$index",
                     versionRange = versionRange,
                     placeholder = "Search items by name...",
-                    labelText = "Item",
+                    ariaLabel = "Item it makes",
                 )
             }
             ghostButton(classes = "production-mode__another") {
@@ -391,7 +391,7 @@ private fun FlowContent.productionUses(
                 scope = "use-$index",
                 versionRange = versionRange,
                 placeholder = "Search items by name...",
-                labelText = "Item",
+                ariaLabel = "Item it uses",
             )
         }
         ghostButton(classes = "production-uses__another") {

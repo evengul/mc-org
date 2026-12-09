@@ -2,12 +2,10 @@ package app.mcorg.presentation.templated.idea.createwizard
 
 import app.mcorg.domain.idea.toParams
 import app.mcorg.domain.model.minecraft.MinecraftVersionRange
+import app.mcorg.presentation.templated.dsl.itemSearchField
 import kotlinx.html.FlowContent
-import kotlinx.html.InputType
 import kotlinx.html.div
 import kotlinx.html.hiddenInput
-import kotlinx.html.id
-import kotlinx.html.input
 import kotlinx.html.label
 import kotlinx.html.span
 
@@ -32,6 +30,8 @@ fun FlowContent.draftItemSearchCombo(
     extraClasses: String = "",
     /** Rendered as the combo's first child, where `.item-search-combo`'s column gap applies to it. */
     labelText: String? = null,
+    /** The input's accessible name where a visible label would only repeat the heading above it. */
+    ariaLabel: String? = null,
 ) {
     div(("item-search-combo $extraClasses").trim()) {
         if (labelText != null) {
@@ -41,25 +41,16 @@ fun FlowContent.draftItemSearchCombo(
             }
         }
 
-        div("item-search-field") {
-            input(type = InputType.text, classes = "form-control item-search-input") {
-                inputId?.let { id = it }
-                // What htmx sends as the query: on a GET it sends the triggering input's own value,
-                // and nothing from the enclosing form. Save posts it too, and the design's parsing
-                // reads its fields by prefix, so `q` is ignored there.
-                name = "q"
-                this.placeholder = placeholder
-                autoComplete = "off"
-                attributes["hx-get"] = "/items/search"
-                attributes["hx-trigger"] = "input changed delay:300ms"
-                attributes["hx-target"] = "#item-search-results-$scope"
-                attributes["hx-swap"] = "innerHTML"
-                attributes["hx-vals"] = versionRange.toSearchVals()
-            }
-            div("item-search-results") {
-                id = "item-search-results-$scope"
-            }
-        }
+        // Save posts the input's `q` too; the design's parsing reads its fields by prefix and ignores it.
+        itemSearchField(
+            resultsId = "item-search-results-$scope",
+            inputId = inputId,
+            placeholder = placeholder,
+            searchVals = versionRange.toSearchVals(),
+            input = {
+                ariaLabel?.let { attributes["aria-label"] = it }
+            },
+        )
 
         hiddenInput(classes = "item-search-selected-id")
         span("item-selected-label item-search-selected-label")

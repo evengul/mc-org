@@ -158,23 +158,28 @@ class ScriptBundleTest {
     }
 
     /**
-     * Every item-search combo renders the hooks the one `selectSearchedItem` resolves from, so a
-     * result click writes somewhere. A combo is a template whose input `hx-get`s `/items/search`;
-     * the two panels in resource-panel.js intercept their own clicks in the capture phase and are
-     * exempt.
+     * Every item search is an [itemSearchField], so each looks the same and has the same clear
+     * button: no template wires `/items/search` by hand. And every host of one renders the hooks
+     * the one `selectSearchedItem` resolves from, so a result click writes somewhere; the two
+     * panels in resource-panel.js intercept their own clicks in the capture phase and are exempt.
      */
     @Test
-    fun `every item-search combo renders the class hooks selectSearchedItem resolves`() {
-        val wiresSearch = listOf("hx-get\"] = \"/items/search\"", "hxGet(\"/items/search\")")
-        val combos = sourceRoot.walkTopDown()
-            .filter { it.isFile && it.extension == "kt" }
+    fun `every item search is an itemSearchField with the class hooks selectSearchedItem resolves`() {
+        val sources = sourceRoot.walkTopDown()
+            .filter { it.isFile && it.extension == "kt" && it.name != "ItemSearchField.kt" }
             .map { it.relativeTo(sourceRoot).path to it.readText() }
-            .filter { (_, text) -> wiresSearch.any { text.contains(it) } }
             .toList()
-        assertEquals(5, combos.size, "expected the draft form, the farm modal, the add-resource form and the two panels: ${combos.map { it.first }}")
-        val missing = combos.filter { (path, text) ->
+
+        val wiresSearch = listOf("hx-get\"] = \"/items/search\"", "hxGet(\"/items/search\")")
+        val byHand = sources.filter { (_, text) -> wiresSearch.any { text.contains(it) } }.map { it.first }
+        assertTrue(byHand.isEmpty(), "These wire an item search by hand instead of itemSearchField:\n" + byHand.joinToString("\n") { "  $it" })
+
+        val hosts = sources.filter { (_, text) -> text.contains("itemSearchField(") }
+        assertEquals(5, hosts.size, "expected the draft form, the farm modal, the add-resource form and the two panels: ${hosts.map { it.first }}")
+        val missing = hosts.filter { (path, text) ->
             val intercepted = path.endsWith("ProductionPanel.kt") || path.endsWith("ResourceDetailPanel.kt")
-            !intercepted && !(text.contains("item-search-combo") && text.contains("item-search-input") && text.contains("item-search-selected-id"))
+            // The input's class is itemSearchField's default unless the host overrides it.
+            !intercepted && !(text.contains("item-search-combo") && !text.contains("inputClasses") && text.contains("item-search-selected-id"))
         }.map { it.first }
         assertTrue(missing.isEmpty(), "These render an item search without the hooks item-search.js needs:\n" + missing.joinToString("\n") { "  $it" })
     }
