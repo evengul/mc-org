@@ -75,6 +75,8 @@ fun FlowContent.draftDescriptionField(data: DesignFormData, messages: FieldMessa
             placeholder = "How it works, and anything you'd want to remember later"
             +(data.description ?: "")
         }
+        // The design page renders a small Markdown subset (MCO-839); one line says what it is.
+        p("form-help-text") { +"Lists, **bold**, *italic*, ## headings and links work." }
         fieldError("description", messages["description"])
     }
 }
