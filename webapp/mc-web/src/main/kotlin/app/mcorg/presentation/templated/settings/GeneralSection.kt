@@ -9,6 +9,8 @@ import app.mcorg.domain.model.world.World
 import app.mcorg.pipeline.world.settings.general.WorldVersionImpact
 import app.mcorg.presentation.*
 import app.mcorg.presentation.templated.dsl.ALERT_CONTAINER_ID
+import app.mcorg.presentation.templated.dsl.AlertType
+import app.mcorg.presentation.templated.dsl.createAlert
 import app.mcorg.presentation.templated.dsl.settingsSection
 import kotlinx.html.*
 import kotlinx.html.stream.createHTML
@@ -267,6 +269,9 @@ private fun FlowContent.versionImpactBody(worldId: Int, impact: WorldVersionImpa
             hxInclude("#world-version-select")
             hxTarget("#$ALERT_CONTAINER_ID")
             hxSwap("afterbegin")
+            // htmx 4 queues a second click behind the first rather than dropping it, so a
+            // double click would switch twice. Disabled until the answer removes the button.
+            attributes["hx-disable"] = "this"
             +"Switch to ${impact.version}"
         }
     }
@@ -275,23 +280,53 @@ private fun FlowContent.versionImpactBody(worldId: Int, impact: WorldVersionImpa
 private fun countPhrase(count: Int, noun: String): String =
     if (count == 1) "1 $noun" else "$count ${noun}s"
 
+const val VERSION_GAP_NOTICE_ID = "world-version-gap-notice"
+
 /**
  * The same gap list, shown unprompted when the world's *current* version already strands ids —
  * a world can arrive here by a switch made earlier, and the notice should not depend on having
  * just used the selector.
+ *
+ * The slot is always rendered, hidden when there is nothing to say, so a switch's answer has an
+ * element to replace whether the notice appears, stays or goes ([versionSwitchedFragment]).
  */
-fun FlowContent.currentVersionGapNotice(impact: WorldVersionImpact) {
-    if (impact.isEmpty) return
-    div("callout") {
-        id = "world-version-gap-notice"
+fun FlowContent.currentVersionGapNotice(impact: WorldVersionImpact?, outOfBand: Boolean = false) {
+    val gap = impact?.takeUnless { it.isEmpty }
+    // No `callout` class on the empty slot: its `display: flex` would override `hidden`.
+    div(if (gap == null) null else "callout") {
+        id = VERSION_GAP_NOTICE_ID
+        if (outOfBand) hxOutOfBands("true")
+        if (gap == null) {
+            hidden = true
+            return@div
+        }
         div("callout__body") {
             span("callout__lead") { +"Items missing." }
             +" This world refers to "
-            +countPhrase(impact.itemCount, "item")
-            +" that Minecraft ${impact.version} does not have. They show as missing in the affected plans."
+            +countPhrase(gap.itemCount, "item")
+            +" that Minecraft ${gap.version} does not have. They show as missing in the affected plans."
         }
     }
 }
+
+/**
+ * MCO-717: the answer to the Switch button. Its target is the alert container, so the alert is the
+ * main swap; the preview it came from is emptied and the current-version notice redrawn out of
+ * band, or the page would keep offering a switch to the version the world is already on.
+ */
+fun versionSwitchedFragment(version: MinecraftVersion, currentImpact: WorldVersionImpact?): String =
+    createHTML().li {
+        createAlert(
+            id = "world-version-updated-success-alert",
+            type = AlertType.SUCCESS,
+            title = "World version updated",
+            message = "This world now plans against Minecraft $version.",
+        )
+    } + createHTML().div {
+        id = VERSION_IMPACT_ID
+        hxOutOfBands("true")
+    } + createHTML().div { currentVersionGapNotice(currentImpact, outOfBand = true) }
+        .removePrefix("<div>").removeSuffix("</div>")
 
 fun DIV.generalSection(data: SettingsPageData) {
     settingsSection(
@@ -300,7 +335,7 @@ fun DIV.generalSection(data: SettingsPageData) {
         card = true,
     ) {
         worldGeneralForm(data.world)
-        data.currentVersionImpact?.let { currentVersionGapNotice(it) }
+        currentVersionGapNotice(data.currentVersionImpact)
         form { worldVersionForm(data.world, data.supportedVersions) }
     }
 }
