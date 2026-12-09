@@ -55,6 +55,9 @@ const val SOURCE_PARAM = "source"
 /** Ticked when the maker offers the file at the source link, so Seam keeps the link and not the file. */
 const val FILES_AT_SOURCE_PARAM = "filesAtSource"
 
+/** Ticked when the source post offers a world download too (MCO-838). Seam only says so; it never hosts one. */
+const val WORLD_DOWNLOAD_AT_SOURCE_PARAM = "worldDownloadAtSource"
+
 /**
  * A file as the form lists it: dropped and not yet saved, or already the design's. [variant] is the
  * name of the build-time variant it was dropped for (MCO-463), null for the base list.
@@ -88,8 +91,13 @@ data class DesignSchematics(
     val sourceUrl: String?,
     val filesAtSource: Boolean,
     val creatorName: String?,
+    /** The box as saved, Source or not; [worldDownloadOffered] is what the page shows. */
+    val worldDownloadAtSource: Boolean = false,
 ) {
-    override fun toString() = "DesignSchematics(files=$files, sourceUrl=${redacted(sourceUrl)}, filesAtSource=$filesAtSource)"
+    override fun toString() = "DesignSchematics(files=$files, sourceUrl=${redacted(sourceUrl)}, filesAtSource=$filesAtSource, worldDownloadAtSource=$worldDownloadAtSource)"
+
+    /** The source post offers a world download. Without a Source there is nowhere to point, so nothing is said. */
+    val worldDownloadOffered: Boolean get() = worldDownloadAtSource && sourceUrl != null
 
     /** The maker offers the file at the source, and Seam keeps only that link. */
     val offeredAtSource: Boolean get() = filesAtSource && sourceUrl != null
@@ -148,6 +156,8 @@ fun parseDesignFormFilesOfPostedWays(params: Parameters): List<DesignFormFile> =
 fun parseSourceUrl(params: Parameters): String? = params[SOURCE_PARAM]?.trim()?.takeIf { it.isNotEmpty() }
 
 fun parseFilesAtSource(params: Parameters): Boolean = !params[FILES_AT_SOURCE_PARAM].isNullOrBlank()
+
+fun parseWorldDownloadAtSource(params: Parameters): Boolean = !params[WORLD_DOWNLOAD_AT_SOURCE_PARAM].isNullOrBlank()
 
 /**
  * What stops a save about the source and the files (MCO-455). Leaving the source empty never does:
@@ -302,26 +312,31 @@ object GetDesignSchematicsStep : Step<Int, AppFailure.DatabaseError, DesignSchem
         },
     )
 
-    private data class Provenance(val sourceUrl: String?, val filesAtSource: Boolean, val creatorName: String?)
+    private data class Provenance(val sourceUrl: String?, val filesAtSource: Boolean, val creatorName: String?, val worldDownloadAtSource: Boolean)
 
     private val provenance = DatabaseSteps.query<Int, Provenance>(
         SafeSQL.select(
             """
-            SELECT i.source_url, i.files_at_source,
+            SELECT i.source_url, i.files_at_source, i.world_download_at_source,
                    (SELECT mp.username FROM minecraft_profiles mp WHERE mp.user_id = i.created_by LIMIT 1) AS creator_name
             FROM ideas i WHERE i.id = ?
             """
         ),
         parameterSetter = { statement, ideaId -> statement.setInt(1, ideaId) },
         resultMapper = { rs ->
-            if (!rs.next()) Provenance(null, false, null)
-            else Provenance(rs.getString("source_url"), rs.getBoolean("files_at_source"), rs.getString("creator_name"))
+            if (!rs.next()) Provenance(null, false, null, false)
+            else Provenance(
+                rs.getString("source_url"),
+                rs.getBoolean("files_at_source"),
+                rs.getString("creator_name"),
+                rs.getBoolean("world_download_at_source"),
+            )
         },
     )
 
     override suspend fun process(input: Int): Result<AppFailure.DatabaseError, DesignSchematics> =
         files.process(input).flatMap { list ->
-            provenance.process(input).map { DesignSchematics(list, it.sourceUrl, it.filesAtSource, it.creatorName) }
+            provenance.process(input).map { DesignSchematics(list, it.sourceUrl, it.filesAtSource, it.creatorName, it.worldDownloadAtSource) }
         }
 }
 
@@ -339,8 +354,9 @@ data class SaveDesignSchematicsInput(
     val files: List<DesignFormFile>,
     val sourceUrl: String?,
     val filesAtSource: Boolean,
+    val worldDownloadAtSource: Boolean = false,
 ) {
-    override fun toString() = "SaveDesignSchematicsInput(ideaId=$ideaId, userId=$userId, files=$files, sourceUrl=${redacted(sourceUrl)}, filesAtSource=$filesAtSource)"
+    override fun toString() = "SaveDesignSchematicsInput(ideaId=$ideaId, userId=$userId, files=$files, sourceUrl=${redacted(sourceUrl)}, filesAtSource=$filesAtSource, worldDownloadAtSource=$worldDownloadAtSource)"
 
     /** The maker offers the file at the source: keep the link, none of the files. */
     val keepsNoFile: Boolean get() = filesAtSource && sourceUrl != null
@@ -453,11 +469,13 @@ class SaveDesignSchematicsStep(
     )
 
     private fun writeSource(connection: TransactionConnection) = DatabaseSteps.update<SaveDesignSchematicsInput>(
-        SafeSQL.update("UPDATE ideas SET source_url = ?, files_at_source = ? WHERE id = ?"),
+        SafeSQL.update("UPDATE ideas SET source_url = ?, files_at_source = ?, world_download_at_source = ? WHERE id = ?"),
         parameterSetter = { statement, input ->
             statement.setString(1, input.sourceUrl)
             statement.setBoolean(2, input.keepsNoFile)
-            statement.setInt(3, input.ideaId)
+            // Kept as ticked even without a Source, so adding the link later needs no second tick.
+            statement.setBoolean(3, input.worldDownloadAtSource)
+            statement.setInt(4, input.ideaId)
         },
         transactionConnection = connection,
     )

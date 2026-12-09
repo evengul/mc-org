@@ -61,6 +61,17 @@ fun FlowContent.designSourceLink(sourceUrl: String) {
     }
 }
 
+/**
+ * Under the Source link when its post also offers a world download (MCO-838). Seam links to it and
+ * never hosts it, because it can't vouch for what a .zip holds; the second line says so, plainly.
+ */
+fun FlowContent.designWorldDownloadNote() {
+    span("design-facts__world-download") { +"World download at the source" }
+    p("design-facts__world-download-risk") {
+        +"Seam hasn't checked the files at the source. Download them at your own risk."
+    }
+}
+
 private fun FlowContent.schematicFile(schematic: DesignSchematic) {
     val url = schematic.downloadUrl()
     if (url == null) {

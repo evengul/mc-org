@@ -8,6 +8,7 @@ import app.mcorg.pipeline.idea.schematics.DESIGN_FILE_PARAM
 import app.mcorg.pipeline.idea.schematics.DesignFormFile
 import app.mcorg.pipeline.idea.schematics.FILES_AT_SOURCE_PARAM
 import app.mcorg.pipeline.idea.schematics.SOURCE_PARAM
+import app.mcorg.pipeline.idea.schematics.WORLD_DOWNLOAD_AT_SOURCE_PARAM
 import app.mcorg.pipeline.idea.schematics.designFileNameParam
 import app.mcorg.pipeline.idea.schematics.designFileVariantParam
 import app.mcorg.presentation.hxPartial
@@ -76,7 +77,7 @@ fun FlowContent.designFileFields(data: DesignFormData, files: List<DesignFormFil
  * message, on every design. Under the credit, because it is the other half of "where is this from".
  * Saving never needs it; sharing one not credited "I did" does.
  */
-fun FlowContent.designSourceField(sourceUrl: String?) {
+fun FlowContent.designSourceField(sourceUrl: String?, worldDownloadAtSource: Boolean) {
     div("form-group design-source") {
         label("form-label") {
             htmlFor = DESIGN_SOURCE_INPUT_ID
@@ -97,6 +98,15 @@ fun FlowContent.designSourceField(sourceUrl: String?) {
             +"Sharing needs it unless you made it."
         }
         fieldError(SOURCE_PARAM)
+        // MCO-838: Seam never hosts a world download, only says the post has one.
+        label("filter-checkbox-label design-source__world") {
+            input(type = InputType.checkBox) {
+                name = WORLD_DOWNLOAD_AT_SOURCE_PARAM
+                value = "on"
+                checked = worldDownloadAtSource
+            }
+            span { +"There's a world download at the source" }
+        }
     }
 }
 

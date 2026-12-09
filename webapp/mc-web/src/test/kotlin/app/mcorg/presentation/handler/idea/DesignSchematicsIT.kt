@@ -294,6 +294,60 @@ class DesignSchematicsIT : WithUser() {
         assertContains(page, "from the original post")
     }
 
+    // --- World download at the source (MCO-838) ---------------------------------------------------
+
+    @Test
+    fun `a ticked world download shows beside the Source with the risk line, and editing keeps it`() = testApplication {
+        val owner = createExtraUser()
+        val design = createDesign(owner, IdeaVisibility.PRIVATE)
+        val client = app()
+
+        val saved = client.submitForm(
+            "/designs/$design/edit",
+            form("name" to "Spider farm", "category" to "FARM", "source" to DISCORD, "worldDownloadAtSource" to "on"),
+        ) { addAuthCookie(this, owner); htmx() }
+        assertEquals(HttpStatusCode.OK, saved.status, saved.bodyAsText())
+        assertTrue(schematics(design).worldDownloadOffered)
+
+        val page = client.get("/designs/$design") { addAuthCookie(this, owner) }.bodyAsText()
+        assertContains(page, "World download at the source")
+        assertContains(page, "Seam hasn't checked the files at the source. Download them at your own risk.")
+
+        val edit = client.get("/designs/$design/edit") { addAuthCookie(this, owner) }.bodyAsText()
+        assertTrue(
+            Regex("""<input[^>]*name="worldDownloadAtSource"[^>]*checked""").containsMatchIn(edit),
+            "the edit form lost the ticked box",
+        )
+
+        // Saving the form as it was posted back, box unticked, takes the marker off.
+        client.submitForm(
+            "/designs/$design/edit",
+            form("name" to "Spider farm", "category" to "FARM", "source" to DISCORD),
+        ) { addAuthCookie(this, owner); htmx() }
+        assertFalse(schematics(design).worldDownloadAtSource)
+        val unticked = client.get("/designs/$design") { addAuthCookie(this, owner) }.bodyAsText()
+        assertFalse(unticked.contains("World download at the source"))
+        assertFalse(unticked.contains("own risk"))
+    }
+
+    @Test
+    fun `a ticked world download with no Source says nothing on the page and is kept for later`() = testApplication {
+        val owner = createExtraUser()
+        val design = createDesign(owner, IdeaVisibility.PRIVATE)
+        val client = app()
+
+        val saved = client.submitForm(
+            "/designs/$design/edit",
+            form("name" to "Spider farm", "category" to "FARM", "worldDownloadAtSource" to "on"),
+        ) { addAuthCookie(this, owner); htmx() }
+        assertEquals(HttpStatusCode.OK, saved.status, saved.bodyAsText())
+        assertTrue(schematics(design).worldDownloadAtSource)
+
+        val page = client.get("/designs/$design") { addAuthCookie(this, owner) }.bodyAsText()
+        assertFalse(page.contains("World download at the source"))
+        assertFalse(page.contains("own risk"))
+    }
+
     @Test
     fun `sharing needs a source unless it is credited I did, and saving never does`() = testApplication {
         val owner = createExtraUser("idea_reviewer")

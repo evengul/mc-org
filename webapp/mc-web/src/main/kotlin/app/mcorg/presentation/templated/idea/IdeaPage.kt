@@ -5,6 +5,7 @@ import app.mcorg.domain.model.idea.Idea
 import app.mcorg.domain.model.idea.IdeaVisibility
 import app.mcorg.domain.model.idea.schema.CategoryValue
 import app.mcorg.domain.model.user.TokenProfile
+import app.mcorg.pipeline.idea.schematics.DesignSchematics
 import app.mcorg.pipeline.idea.single.DesignPageData
 import app.mcorg.pipeline.idea.single.ImportWorld
 import app.mcorg.pipeline.idea.single.SharingState
@@ -80,7 +81,7 @@ fun ideaPage(
                 designHeading(idea, canManage)
                 div("design-page__cols") {
                     div("design-page__aside") {
-                        designFacts(idea, canManage, page.worldShares.filter { it.shared }.map { it.worldName }, page.schematics.sourceUrl)
+                        designFacts(idea, canManage, page.worldShares.filter { it.shared }.map { it.worldName }, page.schematics)
                         if (user == null) visitorImport(signInHref) else designImport(idea, page.importWorlds, page.runsAnyWorld, page.importLimitedToShares)
                         designSchematic(idea, page.schematics)
                         designReferences(idea)
@@ -130,7 +131,8 @@ private fun FlowContent.designHeading(idea: Idea, canManage: Boolean) {
 }
 
 /** Category, the versions it works in, where it came from, and for its owner whether it is shared: words, never a badge. */
-private fun FlowContent.designFacts(idea: Idea, canManage: Boolean, sharedWith: List<String>, sourceUrl: String?) {
+private fun FlowContent.designFacts(idea: Idea, canManage: Boolean, sharedWith: List<String>, schematics: DesignSchematics) {
+    val sourceUrl = schematics.sourceUrl
     div("design-page__block design-page__block--facts") {
         dl("design-facts") {
             dt { +"Category" }
@@ -145,7 +147,10 @@ private fun FlowContent.designFacts(idea: Idea, canManage: Boolean, sharedWith: 
             // Where it came from (MCO-455), so a design taken from a post can be traced back to it.
             if (sourceUrl != null) {
                 dt { +"Source" }
-                dd { designSourceLink(sourceUrl) }
+                dd {
+                    designSourceLink(sourceUrl)
+                    if (schematics.worldDownloadOffered) designWorldDownloadNote()
+                }
             }
             if (canManage) {
                 dt { +"Visibility" }
