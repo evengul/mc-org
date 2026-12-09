@@ -1,5 +1,6 @@
 package app.mcorg.presentation.templated.dsl.pages
 
+import app.mcorg.presentation.templated.dsl.itemSearchField
 import app.mcorg.presentation.templated.dsl.ItemSize
 import app.mcorg.presentation.templated.dsl.itemName
 import app.mcorg.presentation.templated.dsl.sectionHeading
@@ -250,25 +251,13 @@ fun FlowContent.resourcePanelVariantSection(
         sectionHeading(classes = "resource-panel__variant-label") {
             +(if (variantSuggestions.isEmpty()) "Swap to any item" else "Or search any item")
         }
-        div("item-search-field") {
-            input(type = InputType.text, classes = "form-control") {
-                id = "resource-panel-variant-input"
-                placeholder = "Search items by name..."
-                autoComplete = "off"
-                attributes["hx-get"] = "/items/search"
-                attributes["hx-trigger"] = "input changed delay:300ms"
-                attributes["hx-target"] = "#resource-panel-variant-results"
-                attributes["hx-swap"] = "innerHTML"
-                name = "q"
-                if (version != null) {
-                    attributes["hx-vals"] = """{"versionRangeType":"bounded","versionFrom":"$version","versionTo":"$version"}"""
-                }
-            }
-            div("item-search-results") {
-                id = "resource-panel-variant-results"
-                attributes["data-swap-url"] = swapUrl
-            }
-        }
+        itemSearchField(
+            resultsId = "resource-panel-variant-results",
+            inputId = "resource-panel-variant-input",
+            searchVals = version?.let { """{"versionRangeType":"bounded","versionFrom":"$it","versionTo":"$it"}""" },
+            inputClasses = "form-control",
+            results = { attributes["data-swap-url"] = swapUrl },
+        )
     }
 }
 

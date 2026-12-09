@@ -1,5 +1,6 @@
 package app.mcorg.presentation.templated.dsl.pages
 
+import app.mcorg.presentation.templated.dsl.itemSearchField
 import app.mcorg.presentation.templated.dsl.modal
 import app.mcorg.presentation.templated.dsl.modalActions
 import app.mcorg.presentation.templated.dsl.primaryButton
@@ -268,19 +269,7 @@ private fun kotlinx.html.FlowContent.recordFarmModal(worldId: Int) {
                 span("required-indicator") { +"*" }
             }
             div("item-search-combo") {
-                div("item-search-field") {
-                    input(type = InputType.text, classes = "form-control item-search-input") {
-                        id = "record-farm-item-input"
-                        placeholder = "Search items by name..."
-                        autoComplete = "off"
-                        attributes["hx-get"] = "/items/search"
-                        attributes["hx-trigger"] = "input changed delay:300ms"
-                        attributes["hx-target"] = "#record-farm-item-results"
-                        attributes["hx-swap"] = "innerHTML"
-                        name = "q"
-                    }
-                    div("item-search-results") { id = "record-farm-item-results" }
-                }
+                itemSearchField(resultsId = "record-farm-item-results", inputId = "record-farm-item-input")
                 input(type = InputType.hidden, classes = "item-search-selected-id") { id = "record-farm-selected-item-id" }
                 span("item-selected-label item-search-selected-label") { id = "record-farm-selected-item-label" }
             }

@@ -2,14 +2,10 @@ package app.mcorg.presentation.templated.idea.createwizard
 
 import app.mcorg.domain.idea.toParams
 import app.mcorg.domain.model.minecraft.MinecraftVersionRange
-import kotlinx.html.ButtonType
+import app.mcorg.presentation.templated.dsl.itemSearchField
 import kotlinx.html.FlowContent
-import kotlinx.html.button
-import kotlinx.html.InputType
 import kotlinx.html.div
 import kotlinx.html.hiddenInput
-import kotlinx.html.id
-import kotlinx.html.input
 import kotlinx.html.label
 import kotlinx.html.span
 
@@ -45,32 +41,16 @@ fun FlowContent.draftItemSearchCombo(
             }
         }
 
-        div("item-search-field") {
-            input(type = InputType.text, classes = "form-control item-search-input") {
-                inputId?.let { id = it }
-                // What htmx sends as the query: on a GET it sends the triggering input's own value,
-                // and nothing from the enclosing form. Save posts it too, and the design's parsing
-                // reads its fields by prefix, so `q` is ignored there.
-                name = "q"
-                this.placeholder = placeholder
+        // Save posts the input's `q` too; the design's parsing reads its fields by prefix and ignores it.
+        itemSearchField(
+            resultsId = "item-search-results-$scope",
+            inputId = inputId,
+            placeholder = placeholder,
+            searchVals = versionRange.toSearchVals(),
+            input = {
                 ariaLabel?.let { attributes["aria-label"] = it }
-                autoComplete = "off"
-                attributes["hx-get"] = "/items/search"
-                attributes["hx-trigger"] = "input changed delay:300ms"
-                attributes["hx-target"] = "#item-search-results-$scope"
-                attributes["hx-swap"] = "innerHTML"
-                attributes["hx-vals"] = versionRange.toSearchVals()
-            }
-            // Shown only while the input holds text (`:placeholder-shown`, item-search.css), so it needs
-            // no script to appear. item-search.js empties the combo — text, pick and results.
-            button(type = ButtonType.button, classes = "item-search-clear") {
-                attributes["aria-label"] = "Clear search"
-                +"×"
-            }
-            div("item-search-results") {
-                id = "item-search-results-$scope"
-            }
-        }
+            },
+        )
 
         hiddenInput(classes = "item-search-selected-id")
         span("item-selected-label item-search-selected-label")

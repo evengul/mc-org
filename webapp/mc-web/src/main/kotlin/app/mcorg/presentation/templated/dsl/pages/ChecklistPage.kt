@@ -1,5 +1,6 @@
 package app.mcorg.presentation.templated.dsl.pages
 
+import app.mcorg.presentation.templated.dsl.itemSearchField
 import app.mcorg.domain.model.project.Project
 import app.mcorg.domain.model.resources.ResourceGatheringItem
 import app.mcorg.domain.model.user.TokenProfile
@@ -300,19 +301,7 @@ private fun FlowContent.resourceEditor(
                             htmlFor = "plan-item-search"
                             +"Item"
                         }
-                        div("item-search-field") {
-                            input(type = InputType.text, classes = "form-control item-search-input") {
-                                id = "plan-item-search"
-                                placeholder = "Search items by name..."
-                                autoComplete = "off"
-                                hxGet("/items/search")
-                                hxTrigger("input changed delay:300ms")
-                                hxTarget("#plan-item-search-results")
-                                hxSwap("innerHTML")
-                                name = "q"
-                            }
-                            div("item-search-results") { id = "plan-item-search-results" }
-                        }
+                        itemSearchField(resultsId = "plan-item-search-results", inputId = "plan-item-search")
                         hiddenInput(classes = "item-search-selected-id") {
                             id = "plan-selected-item-id"
                             name = "requiredItemId"

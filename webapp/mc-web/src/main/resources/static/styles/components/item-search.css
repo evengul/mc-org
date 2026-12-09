@@ -35,11 +35,11 @@
 }
 
 /* Room for the clear button, so a long name runs under it rather than behind it. */
-.item-search-field:has(.item-search-clear) .item-search-input {
+.item-search-field:has(.item-search-clear) > input {
     padding-right: 2.75rem;
 }
 
-/* Clears the search in one tap (item-search.js). Full input height and 44px wide: a touch target. */
+/* Clears the search in one tap (item-search.js), on every item search (ItemSearchField.kt). Full input height and 44px wide: a touch target. */
 .item-search-clear {
     position: absolute;
     top: 0;
@@ -53,11 +53,17 @@
     border: 0;
     background: none;
     border-radius: 0 var(--radius) var(--radius) 0;
-    font-family: var(--font-body);
-    font-size: var(--text-lg);
-    line-height: 1;
     color: var(--text-muted);
     cursor: pointer;
+}
+
+/* Spelled out rather than borrowed from worlds.css's `svg.icon`, which belongs to the breadcrumb. */
+.item-search-clear svg {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    pointer-events: none;
 }
 
 .item-search-clear:hover {
@@ -69,8 +75,9 @@
     outline-offset: -4px;
 }
 
-/* Nothing typed, nothing to clear. The default placeholder is never blank, so this always holds. */
-.item-search-input:placeholder-shown + .item-search-clear {
+/* Nothing typed, nothing to clear. By the input's position, not its class: the panels' inputs carry
+   no `.item-search-input`. Needs a placeholder, which itemSearchField always gives. */
+.item-search-field > input:placeholder-shown + .item-search-clear {
     display: none;
 }
 

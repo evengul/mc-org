@@ -1,7 +1,8 @@
 package app.mcorg.presentation.templated.dsl
 
 /**
- * The one inline [Lucide](https://lucide.dev) icon the app still draws: the breadcrumb's chevron.
+ * The inline [Lucide](https://lucide.dev) icons the app still draws: the breadcrumb's chevron, and
+ * the item search's clear (an icon, since the checklist keeps the "×" character out of its rows).
  * Everything else on the Worlds page was words instead of icons (MCO-733), and `lucide()`, which
  * emitted an icon as a child of any element, went with it.
  *
@@ -15,5 +16,6 @@ fun lucideSvg(name: String, size: Int = 16, vararg extraClasses: String): String
 
 private fun lucidePath(name: String): String = when (name) {
     "chevron-right" -> """<path d="m9 18 6-6-6-6"/>"""
+    "x" -> """<path d="M18 6 6 18"/><path d="m6 6 12 12"/>"""
     else -> ""
 }

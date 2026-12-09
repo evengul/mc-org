@@ -37,19 +37,28 @@ document.addEventListener('click', function (e) {
 });
 
 /**
- * The combo's × (DraftItemSearchCombo.kt): empties text, pick and results, and hands focus back to
- * the input so the next search can be typed straight away (on a phone the keyboard stays up).
+ * The field's × (ItemSearchField.kt): empties the text and the results, and the pick when the field
+ * sits in a combo, then hands focus back to the input so the next search can be typed straight away
+ * (on a phone the keyboard stays up). Null-safe throughout: the production and resource panels'
+ * fields have no combo, and the checklist's combo has no label.
  * Not via an `input` event: htmx would search for the empty string.
  */
 document.addEventListener('click', function (e) {
     var clear = e.target instanceof Element && e.target.closest('.item-search-clear');
     if (!clear) return;
-    var combo = clear.closest('.item-search-combo');
-    if (!combo) return;
-    window.clearSelectedItem(combo);
-    var results = combo.querySelector('.item-search-results');
+    var field = clear.closest('.item-search-field');
+    if (!field) return;
+    var input = field.querySelector('input');
+    var results = field.querySelector('.item-search-results');
+    if (input) input.value = '';
     if (results) results.innerHTML = '';
-    var input = combo.querySelector('.item-search-input');
+    var combo = field.closest('.item-search-combo');
+    if (combo) {
+        var idField = combo.querySelector('.item-search-selected-id');
+        var label = combo.querySelector('.item-search-selected-label');
+        if (idField) idField.value = '';
+        if (label) label.textContent = '';
+    }
     if (input) input.focus();
 });
 

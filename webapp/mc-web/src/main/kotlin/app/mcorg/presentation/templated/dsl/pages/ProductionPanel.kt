@@ -1,5 +1,6 @@
 package app.mcorg.presentation.templated.dsl.pages
 
+import app.mcorg.presentation.templated.dsl.itemSearchField
 import app.mcorg.presentation.templated.dsl.ItemSize
 import app.mcorg.presentation.templated.dsl.itemName
 import app.mcorg.presentation.templated.dsl.sectionHeading
@@ -183,22 +184,14 @@ fun FlowContent.productionsPanel(worldId: Int, projectId: Int, view: Productions
             }
             span("production-row__unit") { +"/ hour" }
         }
-        div("item-search-field") {
-            input(type = InputType.text, classes = "form-control") {
-                id = "production-panel-item-input"
-                placeholder = "Search items by name..."
-                autoComplete = "off"
-                attributes["hx-get"] = "/items/search"
-                attributes["hx-trigger"] = "input changed delay:300ms"
-                attributes["hx-target"] = "#production-panel-item-results"
-                attributes["hx-swap"] = "innerHTML"
-                name = "q"
-            }
-            div("item-search-results") {
-                id = "production-panel-item-results"
+        itemSearchField(
+            resultsId = "production-panel-item-results",
+            inputId = "production-panel-item-input",
+            inputClasses = "form-control",
+            results = {
                 attributes["data-production-add-url"] = base
-            }
-        }
+            },
+        )
     }
 }
 
@@ -321,23 +314,15 @@ fun FlowContent.usesPanel(worldId: Int, projectId: Int, view: ProductionsView) {
             }
             span("production-row__unit") { +"/ hour" }
         }
-        div("item-search-field") {
-            input(type = InputType.text, classes = "form-control") {
-                id = "production-panel-item-input"
-                placeholder = "Search items by name..."
-                autoComplete = "off"
-                attributes["hx-get"] = "/items/search"
-                attributes["hx-trigger"] = "input changed delay:300ms"
-                attributes["hx-target"] = "#production-panel-item-results"
-                attributes["hx-swap"] = "innerHTML"
-                name = "q"
-            }
-            div("item-search-results") {
-                id = "production-panel-item-results"
+        itemSearchField(
+            resultsId = "production-panel-item-results",
+            inputId = "production-panel-item-input",
+            inputClasses = "form-control",
+            results = {
                 attributes["data-production-add-url"] = base
                 attributes["data-blank-rate"] = ""
-            }
-        }
+            },
+        )
     }
 }
 
