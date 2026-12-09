@@ -1,6 +1,7 @@
 package app.mcorg.pipeline.idea
 
 import app.mcorg.domain.model.idea.Author
+import app.mcorg.domain.model.idea.DesignCredit
 import app.mcorg.domain.model.idea.IdeaCategory
 import app.mcorg.domain.model.idea.IdeaDifficulty
 import app.mcorg.domain.model.idea.PerformanceTestData
@@ -28,7 +29,8 @@ data class CreateIdeaInput(
     val labels: List<String>,
     /** Null until "Who made it" is answered; a private design may be saved without it (MCO-640). */
     val author: Author?,
-    val subAuthors: List<Author>,
+    /** Who did which part, beside the designer [author] (MCO-837). In the order they were given. */
+    val credits: List<DesignCredit> = emptyList(),
     /** Null until a range is chosen (MCO-640). */
     val versions: DesignVersions?,
     val testData: PerformanceTestData?,
@@ -64,7 +66,7 @@ data class CreateIdeaStep(val userId: Int) : Step<CreateIdeaInput, AppFailure.Da
                                 difficulty, minecraft_version_range, category_data, created_by,
                                 dupes_tnt, dupes_blocks, created_at, updated_at
                             )
-                            VALUES (?, ?, ?, ?::jsonb, ?::jsonb[], ?, ?, ?::jsonb, ?::jsonb, ?, ?, ?, NOW(), NOW())
+                            VALUES (?, ?, ?, ?::jsonb, ARRAY(SELECT jsonb_array_elements(?::jsonb)), ?, ?, ?::jsonb, ?::jsonb, ?, ?, ?, NOW(), NOW())
                             RETURNING id
                         """),
                             parameterSetter = { statement, _ ->
@@ -73,9 +75,8 @@ data class CreateIdeaStep(val userId: Int) : Step<CreateIdeaInput, AppFailure.Da
                                 statement.setString(3, input.category.name)
                                 statement.setString(4, authorJson)
 
-                                // Convert array to PostgreSQL array format
-                                val subAuthorsArray = statement.connection.createArrayOf("jsonb", emptyArray())
-                                statement.setArray(5, subAuthorsArray)
+                                // Credits (MCO-837), one jsonb element each: see DesignCreditsJson.
+                                statement.setString(5, DesignCreditsJson.encode(input.credits))
 
                                 // Convert labels to PostgreSQL array
                                 val labelsArray = statement.connection.createArrayOf("text", emptyArray())

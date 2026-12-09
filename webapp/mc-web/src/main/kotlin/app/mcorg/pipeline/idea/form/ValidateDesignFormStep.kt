@@ -37,6 +37,7 @@ object ValidateDesignFormStep : Step<ValidateDesignFormInput, AppFailure, List<V
             (ValidateIdeaAuthorStep(input.selfName).process(params) as? Result.Failure)?.let { add(it.error) }
 
             addAll(worksInFailures(params))
+            addAll(creditFailures(params))
 
             // A non-numeric or negative rate is dropped while the form is parsed, and a design that
             // produces nothing is the normal case rather than an error. What *is* rejected is a
@@ -75,3 +76,9 @@ internal fun worksInFailures(params: Parameters): List<ValidationFailure> {
         }
     }
 }
+
+/** A credit row that names people but not what they did (MCO-837): kept, rather than dropping the names. */
+internal fun creditFailures(params: Parameters): List<ValidationFailure> =
+    creditsWithoutRole(params).map {
+        ValidationFailure.CustomValidation("$DESIGN_CREDIT_PARAM[${it.index}][role]", "Say what they did, such as \"Inspiration\".")
+    }

@@ -10,7 +10,8 @@ data class Idea(
     val category: IdeaCategory,
     /** Null until its author answers "Who made it" — a private design may not have yet (MCO-640). */
     val author: Author?,
-    val subAuthors: List<Author>,
+    /** Who did which part, beside the designer [author] (MCO-837). In the order they were given. */
+    val credits: List<DesignCredit> = emptyList(),
     val labels: List<String>,
     val favouritesCount: Int,
     val rating: RatingSummary,

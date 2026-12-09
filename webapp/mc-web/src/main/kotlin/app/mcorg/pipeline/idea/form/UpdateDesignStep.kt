@@ -11,6 +11,7 @@ import app.mcorg.pipeline.idea.commonsteps.listsToSave
 import app.mcorg.pipeline.idea.commonsteps.replaceIdeaProductionModes
 import app.mcorg.pipeline.failure.AppFailure
 import app.mcorg.pipeline.idea.CreateIdeaInput
+import app.mcorg.pipeline.idea.DesignCreditsJson
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
@@ -18,7 +19,7 @@ import kotlinx.serialization.json.Json
 data class UpdateDesignInput(val ideaId: Int, val createInput: CreateIdeaInput)
 
 /**
- * Saves a design in place (MCO-640): its row, its material list and its production modes, in one
+ * Saves a design in place (MCO-640): its row (credits included, MCO-837), its material list and its production modes, in one
  * transaction. The design stays visible to everyone who could see it throughout — there is no
  * longer a revert-to-draft that hid it until the next save.
  *
@@ -42,7 +43,9 @@ object UpdateDesignStep : Step<UpdateDesignInput, AppFailure.DatabaseError, Int>
                                 UPDATE ideas SET
                                     name = ?, description = ?, category = ?, author = ?::jsonb,
                                     difficulty = ?, minecraft_version_range = ?::jsonb, category_data = ?::jsonb,
-                                    dupes_tnt = ?, dupes_blocks = ?, updated_at = NOW()
+                                    dupes_tnt = ?, dupes_blocks = ?,
+                                    sub_authors = ARRAY(SELECT jsonb_array_elements(?::jsonb)),
+                                    updated_at = NOW()
                                 WHERE id = ?
                             """.trimIndent()),
                             parameterSetter = { stmt, _ ->
@@ -55,7 +58,8 @@ object UpdateDesignStep : Step<UpdateDesignInput, AppFailure.DatabaseError, Int>
                                 stmt.setString(7, categoryDataJson)
                                 stmt.setBoolean(8, input.createInput.dupesTnt)
                                 stmt.setBoolean(9, input.createInput.dupesBlocks)
-                                stmt.setInt(10, input.ideaId)
+                                stmt.setString(10, DesignCreditsJson.encode(input.createInput.credits))
+                                stmt.setInt(11, input.ideaId)
                             },
                             connection
                         ).process(input)

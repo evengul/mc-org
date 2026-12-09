@@ -1295,6 +1295,60 @@
     flex-direction: column;
 }
 
+/* --- Credits (MCO-837), under "Who made it" ---
+   One row per role: Role, Names and Remove side by side where there is room. */
+
+.design-credits {
+    margin-top: var(--space-4);
+}
+
+.design-credits__rows {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.design-credits__rows:empty {
+    display: none;
+}
+
+.design-credit {
+    display: grid;
+    grid-template-columns: 1fr 2fr auto;
+    gap: var(--space-2);
+    align-items: end;
+}
+
+/* Level with the inputs, which sit above their label's bottom margin. */
+.design-credit__remove {
+    min-height: 44px;
+    margin-bottom: var(--space-1);
+}
+
+.design-credit .form-error {
+    grid-column: 1 / -1;
+}
+
+.design-credit .form-error:empty {
+    display: none;
+}
+
+.design-credits__add {
+    align-self: flex-start;
+}
+
+@media (max-width: 640px) {
+    .design-credit {
+        grid-template-columns: 1fr;
+        padding-bottom: var(--space-2);
+        border-bottom: 1px solid var(--border);
+    }
+
+    .design-credit__remove {
+        justify-self: start;
+    }
+}
+
 /* --- Source (MCO-455), under the credit --- */
 
 .design-source {

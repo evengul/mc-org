@@ -332,7 +332,6 @@ private fun seedIdea(name: String, description: String, produces: Map<String, In
         difficulty = IdeaDifficulty.MID_GAME,
         labels = emptyList(),
         author = Author.SingleAuthor("Seam demo"),
-        subAuthors = emptyList(),
         versions = DesignVersions.All,
         testData = null,
         itemRequirements = requirements,

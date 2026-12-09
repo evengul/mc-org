@@ -111,6 +111,15 @@
     color: var(--text-primary);
 }
 
+/* Credits: one role per line, "unknown" muted so it never reads as a name (MCO-837, MCO-453). */
+.design-facts__credit {
+    display: block;
+}
+
+.design-facts__credit-unknown {
+    color: var(--text-muted);
+}
+
 /* Works in: one range per line, a with-changes one muted, then the note (MCO-454). */
 .design-facts__range {
     display: block;

@@ -13,12 +13,13 @@
 //   (Remove this way and Keep, data-way-remove and data-way-keep, are design-ways.js's.)
 //   data-way-item-search="makes|uses"   unfolds a way's search for one more item.
 //   data-version-range-add        a Works in row from #version-range-template.
+//   data-credit-add               a Credits row from #design-credit-template (MCO-837).
 //   data-review-count             on a .litematic review: keeps "Add 2 sections · …" true.
 //   data-map-add-row="<id>"       a blank copy of the last row of that map field.
 //   data-credited-to="<name>"     the "Credited to …" line under "I did", kept to what is typed.
 //
 // A Kotlin-rendered <template> names the placeholder it carries (data-mode-index-token,
-// data-range-index-token, data-item-token), so nothing here is interpolated by the server and the
+// data-range-index-token, data-credit-index-token, data-item-token), so nothing here is interpolated by the server and the
 // markup has one source. Every Remove is dom-actions.js's data-remove-closest; the listeners that
 // follow a removal resolve what they refresh in the capture phase, before the row is gone.
 //
@@ -300,6 +301,26 @@ function addVersionRange() {
   if (row) rows.appendChild(row);
 }
 
+// --- Credits (MCO-837) ---------------------------------------------------------------------------
+
+/** A Credits row from the template at the next free index, its Role focused. */
+function addCredit() {
+  const rows = document.getElementById('design-credit-rows');
+  const template = document.getElementById('design-credit-template');
+  if (!rows || !template) return;
+  const used = Array.from(rows.querySelectorAll('[data-credit-index]')).map(function (r) {
+    return parseInt(r.dataset.creditIndex, 10) || 0;
+  });
+  const next = used.length ? Math.max.apply(null, used) + 1 : 0;
+  const holder = document.createElement('div');
+  holder.innerHTML = template.innerHTML.split(template.getAttribute('data-credit-index-token')).join(String(next));
+  const row = holder.querySelector('.design-credit');
+  if (!row) return;
+  rows.appendChild(row);
+  const role = row.querySelector('input');
+  if (role) role.focus();
+}
+
 // --- A category's map field ----------------------------------------------------------------------
 
 /**
@@ -333,6 +354,7 @@ document.addEventListener('click', function (e) {
   else if ((hook = target.closest('[data-way-add]'))) addProductionMode(hook.getAttribute('data-way-add'));
   else if ((hook = target.closest('[data-way-item-search]'))) showItemSearch(hook, hook.getAttribute('data-way-item-search'));
   else if ((hook = target.closest('[data-version-range-add]'))) addVersionRange();
+  else if ((hook = target.closest('[data-credit-add]'))) addCredit();
   else if ((hook = target.closest('[data-map-add-row]'))) addMapRow(hook.getAttribute('data-map-add-row'));
 });
 

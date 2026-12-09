@@ -10,6 +10,7 @@ import app.mcorg.presentation.templated.dsl.primaryButton
 import app.mcorg.domain.model.minecraft.MinecraftVersion
 import app.mcorg.domain.model.user.TokenProfile
 import app.mcorg.pipeline.failure.ValidationFailure
+import app.mcorg.pipeline.idea.form.DESIGN_CREDIT_PARAM
 import app.mcorg.pipeline.idea.form.DesignFormData
 import app.mcorg.pipeline.idea.form.SHARING_PARAM
 import app.mcorg.presentation.templated.idea.itemDisplayName
@@ -186,6 +187,7 @@ private fun FlowContent.designFormContent(
             draftVersionFields(data, supportedVersions, messages)
             hr("idea-form__rule")
             draftAuthorFields(data, defaultAuthorName)
+            draftCreditFields(data.credits.orEmpty(), messages)
             designSourceField(form.sourceUrl, form.worldDownloadAtSource)
         }
 
@@ -363,7 +365,7 @@ private fun FlowContent.optionalSection(
 }
 
 private val VERSIONS_AND_CREDIT_PARAMS =
-    setOf(CreditAnswer.PARAM, CreditAnswer.NAMES_PARAM, WORKS_IN_PARAM, VERSION_RANGE_PARAM, VERSION_NOTE_PARAM, SOURCE_PARAM)
+    setOf(CreditAnswer.PARAM, CreditAnswer.NAMES_PARAM, WORKS_IN_PARAM, VERSION_RANGE_PARAM, VERSION_NOTE_PARAM, SOURCE_PARAM, DESIGN_CREDIT_PARAM)
 
 /**
  * What the "Versions and credit" section holds, readable while it is collapsed (boards F1, F2, F6,
@@ -376,5 +378,6 @@ internal fun versionsAndCreditSummary(data: DesignFormData): String {
         DesignVersions.All -> "All versions"
         is DesignVersions.Some -> v.short()
     }
-    return versions + " · " + (data.author?.creditPhrase() ?: "credit not set")
+    val credits = data.credits.orEmpty().size.takeIf { it > 0 }?.let { if (it == 1) " · 1 credit" else " · $it credits" }.orEmpty()
+    return versions + " · " + (data.author?.creditPhrase() ?: "credit not set") + credits
 }
