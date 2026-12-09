@@ -97,5 +97,8 @@ sealed interface Link {
 
         /** A reported file (MCO-780): `DELETE` removes it for good, `POST …/restore` offers it again. */
         fun file(fileId: java.util.UUID): String = "$to/files/$fileId"
+
+        /** Whether a user reviews designs (MCO-311): `PUT` makes them a reviewer, `DELETE` stops it. */
+        fun reviewer(userId: Int): String = "$to/users/$userId/reviewer"
     }
 }

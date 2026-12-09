@@ -220,12 +220,12 @@ class SessionRefreshIT : WithUser() {
     @Test
     fun `a refreshed token carries the database's roles, not the old claim`() = testApplication {
         val client = setup()
-        val revoked = createExtraUser("idea_creator").copy(roles = listOf("superadmin", "idea_creator"))
+        val revoked = createExtraUser("idea_reviewer").copy(roles = listOf("superadmin", "idea_reviewer"))
 
         val response = client.get("/page") { session(revoked, now.minus(Duration.ofDays(2)), issuedAt = now.minus(Duration.ofHours(25))) }
 
         val token = JWT.decode(assertNotNull(response.sessionCookie()).value)
-        assertEquals(listOf("idea_creator"), token.getClaim("roles").asList(String::class.java))
+        assertEquals(listOf("idea_reviewer"), token.getClaim("roles").asList(String::class.java))
     }
 
     @Test

@@ -222,7 +222,7 @@ class DesignSaveIT : WithUser() {
 
     @Test
     fun `editing a shared design keeps it visible to others throughout`() = testApplication {
-        val owner = createExtraUser("idea_creator")
+        val owner = createExtraUser("idea_reviewer")
         val reader = createExtraUser()
         val ideaId = design(owner, complete = true, visibility = IdeaVisibility.PUBLIC)
         val client = app()
@@ -248,7 +248,7 @@ class DesignSaveIT : WithUser() {
 
     @Test
     fun `a shared design can't be saved without what sharing needs`() = testApplication {
-        val owner = createExtraUser("idea_creator")
+        val owner = createExtraUser("idea_reviewer")
         val ideaId = design(owner, complete = true, visibility = IdeaVisibility.PUBLIC)
 
         // The materials and the version range are taken out; the credit stays.
@@ -266,7 +266,7 @@ class DesignSaveIT : WithUser() {
 
     @Test
     fun `made private again, it saves without them`() = testApplication {
-        val owner = createExtraUser("idea_creator")
+        val owner = createExtraUser("idea_reviewer")
         val ideaId = design(owner, complete = true, visibility = IdeaVisibility.PUBLIC)
         val client = app()
 
@@ -286,8 +286,8 @@ class DesignSaveIT : WithUser() {
 
     @Test
     fun `only the design's creator can edit it, or make it private`() = testApplication {
-        val owner = createExtraUser("idea_creator")
-        val stranger = createExtraUser("idea_creator")
+        val owner = createExtraUser("idea_reviewer")
+        val stranger = createExtraUser("idea_reviewer")
         val ideaId = design(owner, complete = true, visibility = IdeaVisibility.PUBLIC)
         val client = app()
 
@@ -382,7 +382,7 @@ class DesignSaveIT : WithUser() {
 
     @Test
     fun `Share is not offered until the list is met, and the page says what is missing`() = testApplication {
-        val owner = createExtraUser("idea_creator")
+        val owner = createExtraUser("idea_reviewer")
         val ideaId = design(owner)
 
         val body = app().get("/designs/$ideaId") { addAuthCookie(this, owner) }.bodyAsText()
@@ -393,7 +393,7 @@ class DesignSaveIT : WithUser() {
 
     @Test
     fun `Share is offered once the list is met, with no difficulty or description`() = testApplication {
-        val owner = createExtraUser("idea_creator")
+        val owner = createExtraUser("idea_reviewer")
         val ideaId = design(owner, complete = true)
         val client = app()
 
@@ -414,7 +414,7 @@ class DesignSaveIT : WithUser() {
 
     @Test
     fun `sharing a design that lacks the list is refused with what is missing`() = testApplication {
-        val owner = createExtraUser("idea_creator")
+        val owner = createExtraUser("idea_reviewer")
         val ideaId = design(owner, versionRange = MinecraftVersionRange.Unbounded)
 
         val response = app().patch("/designs/$ideaId/public") { addAuthCookie(this, owner); htmx() }
@@ -427,7 +427,7 @@ class DesignSaveIT : WithUser() {
     /** MCO-454: overlapping ranges, and a with-changes range without its note, save but do not share. */
     @Test
     fun `sharing is refused for overlapping ranges, and for changes nobody described`() = testApplication {
-        val owner = createExtraUser("idea_creator")
+        val owner = createExtraUser("idea_reviewer")
         val ideaId = design(owner, complete = true)
         setVersions(
             ideaId,
@@ -451,7 +451,7 @@ class DesignSaveIT : WithUser() {
 
     @Test
     fun `All versions counts as a chosen range, and unknown as an answer to Who made it`() = testApplication {
-        val owner = createExtraUser("idea_creator")
+        val owner = createExtraUser("idea_reviewer")
         val ideaId = design(
             owner,
             versionRange = MinecraftVersionRange.Unbounded,
@@ -468,7 +468,7 @@ class DesignSaveIT : WithUser() {
 
     @Test
     fun `a build-time variant's own material list counts as materials (MCO-463)`() = testApplication {
-        val owner = createExtraUser("idea_creator")
+        val owner = createExtraUser("idea_reviewer")
         val ideaId = design(
             owner,
             versionRange = MinecraftVersionRange.Unbounded,

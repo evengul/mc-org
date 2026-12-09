@@ -10,12 +10,12 @@ import io.ktor.server.application.createRouteScopedPlugin
  * a role only a database INSERT could grant — and the bank stayed empty. Creation is now open to
  * everyone; the curated step is putting a design in front of the community.
  *
- * The underlying role is still named `idea_creator` (`isIdeaCreator`): that string is a stored
- * value in `global_user_roles`, so renaming it needs a migration and is not worth one yet.
+ * The role is `idea_reviewer` (MCO-311, V2_114_0 renamed it from `idea_creator`): a reviewer
+ * approves other authors' designs, and shares their own without asking anyone.
  */
 val IdeaPublisherPlugin = createRouteScopedPlugin("IdeaPublisherPlugin") {
     onUnansweredCall {
-        if (!it.getUser().isIdeaCreator) {
+        if (!it.getUser().isIdeaReviewer) {
             it.forbid("You don't have permission to share designs with the community.")
         }
     }

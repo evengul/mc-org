@@ -30,6 +30,9 @@ data class Profile(
         get() = null
 }
 
+/** The `global_user_roles.role` value of a design reviewer. Was `idea_creator` until V2_114_0. */
+const val IDEA_REVIEWER_ROLE = "idea_reviewer"
+
 data class TokenProfile(
     override val id: Int,
     val uuid: String,
@@ -42,8 +45,9 @@ data class TokenProfile(
         get() = roles.contains("superadmin")
     val isModerator: Boolean
         get() = isSuperAdmin || roles.contains("moderator")
-    val isIdeaCreator: Boolean
-        get() = isSuperAdmin || roles.contains("idea_creator")
+    /** May share a design with the community, and decides on other authors' submissions (MCO-311). */
+    val isIdeaReviewer: Boolean
+        get() = isSuperAdmin || roles.contains(IDEA_REVIEWER_ROLE)
     val isBanned: Boolean
         get() = roles.contains("banned")
     val isDemoUser: Boolean

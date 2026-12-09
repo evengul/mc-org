@@ -4,11 +4,13 @@ import app.mcorg.presentation.templated.dsl.ghostButton
 import app.mcorg.presentation.templated.dsl.dangerButton
 import app.mcorg.domain.model.admin.ManagedUser
 import app.mcorg.domain.model.admin.ManagedWorld
-import app.mcorg.domain.model.user.Role
+import app.mcorg.domain.model.admin.ManagedUserStatus
 import app.mcorg.domain.model.user.TokenProfile
 import app.mcorg.storage.OpenFileReport
 import app.mcorg.pipeline.resources.SourceReportGroup
+import app.mcorg.presentation.hxDelete
 import app.mcorg.presentation.hxDeleteWithConfirm
+import app.mcorg.presentation.hxPut
 import app.mcorg.presentation.hxGet
 import app.mcorg.presentation.hxInclude
 import app.mcorg.presentation.hxSwap
@@ -30,6 +32,7 @@ import kotlinx.html.ButtonType
 import kotlinx.html.FlowContent
 import kotlinx.html.InputType
 import kotlinx.html.TBODY
+import kotlinx.html.TR
 import kotlinx.html.div
 import kotlinx.html.id
 import kotlinx.html.input
@@ -129,6 +132,7 @@ private fun FlowContent.userManagementTable(
                 th { +"Status" }
                 th { +"Joined" }
                 th { +"Last active" }
+                th { +"Reviewer" }
             }
         }
         tbody {
@@ -137,7 +141,7 @@ private fun FlowContent.userManagementTable(
         tfoot {
             tr {
                 td {
-                    attributes["colspan"] = "5"
+                    attributes["colspan"] = "6"
                     paginationInfo(totalUserCount, currentPage, AdminTable.USERS)
                 }
             }
@@ -150,43 +154,87 @@ fun TBODY.userRows(users: List<ManagedUser>) {
     if (users.isEmpty()) {
         tr("data-table__empty") {
             td {
-                attributes["colspan"] = "5"
+                attributes["colspan"] = "6"
                 +"No matches"
             }
         }
         return
     }
-    users.forEach { user ->
-        tr {
-            td {
-                attributes["data-label"] = "User"
-                +user.displayName
-            }
-            td {
-                attributes["data-label"] = "Username"
-                +user.minecraftUsername
-            }
-            td {
-                attributes["data-label"] = "Status"
-                userStatus(user.globalRole)
-            }
-            td {
-                attributes["data-label"] = "Joined"
-                +user.joinedAt.formatAsDate()
-            }
-            td {
-                attributes["data-label"] = "Last active"
-                +(user.lastSeen?.formatAsRelative() ?: "never")
-            }
+    users.forEach { userRow(it) }
+}
+
+fun userRowId(userId: Int) = "user-row-$userId"
+
+private fun TBODY.userRow(user: ManagedUser) {
+    tr {
+        id = userRowId(user.id)
+        userCells(user)
+    }
+}
+
+/**
+ * One user's cells. The reviewer toggle answers with them in a bare `<tr>` partial (MCO-311): a
+ * `<tbody>` around it would nest inside the table's own and knock the row out of its columns.
+ */
+fun TR.userCells(user: ManagedUser) {
+    td {
+        attributes["data-label"] = "User"
+        +user.displayName
+    }
+    td {
+        attributes["data-label"] = "Username"
+        +user.minecraftUsername
+    }
+    td {
+        attributes["data-label"] = "Status"
+        userStatus(user.status)
+    }
+    td {
+        attributes["data-label"] = "Joined"
+        +user.joinedAt.formatAsDate()
+    }
+    td {
+        attributes["data-label"] = "Last active"
+        +(user.lastSeen?.formatAsRelative() ?: "never")
+    }
+    td {
+        attributes["data-label"] = "Reviewer"
+        reviewerToggle(user)
+    }
+}
+
+/**
+ * Board RV5 (MCO-311 round). A superadmin passes every reviewer check already, so their row says
+ * so instead of offering a grant that would change nothing. Removing needs no confirm: it is one
+ * click back.
+ */
+private fun FlowContent.reviewerToggle(user: ManagedUser) {
+    if (user.isSuperAdmin) {
+        span("admin-reviewer__always") { +"Always" }
+        return
+    }
+    // A ban blocks every request, so a grant would do nothing now and come back with the account
+    // if the ban were lifted. That is a decision for then, not a side effect of now.
+    if (user.banned) return
+    ghostButton(small = true) {
+        type = ButtonType.button
+        if (user.isIdeaReviewer) hxDelete(Link.AdminDashboard.reviewer(user.id)) else hxPut(Link.AdminDashboard.reviewer(user.id))
+        hxTarget("#${userRowId(user.id)}")
+        hxSwap("outerHTML")
+        if (user.isIdeaReviewer) {
+            attributes["aria-label"] = "Remove ${user.displayName} as reviewer"
+            +"Remove"
+        } else {
+            +"Make reviewer"
         }
     }
 }
 
-private fun FlowContent.userStatus(role: Role) {
-    if (role == Role.BANNED) {
-        badge(role.toPrettyEnumName(), BadgeVariant.DANGER)
+private fun FlowContent.userStatus(status: ManagedUserStatus) {
+    if (status == ManagedUserStatus.BANNED) {
+        badge(status.toPrettyEnumName(), BadgeVariant.DANGER)
     } else {
-        +role.toPrettyEnumName()
+        +status.toPrettyEnumName()
     }
 }
 

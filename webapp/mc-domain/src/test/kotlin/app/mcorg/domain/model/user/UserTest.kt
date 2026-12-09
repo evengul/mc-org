@@ -202,7 +202,7 @@ class UserTest {
         val testCases = listOf(
             listOf("superadmin") to arrayOf(true, true, true, false),
             listOf("moderator") to arrayOf(false, true, false, false),
-            listOf("idea_creator") to arrayOf(false, false, true, false),
+            listOf("idea_reviewer") to arrayOf(false, false, true, false),
             listOf("banned") to arrayOf(false, false, false, true),
             listOf("superadmin", "moderator") to arrayOf(true, true, true, false),
             emptyList<String>() to arrayOf(false, false, false, false)
@@ -221,7 +221,7 @@ class UserTest {
             // Assert
             assertEquals(expected[0], tokenProfile.isSuperAdmin, "isSuperAdmin failed for roles: $roles")
             assertEquals(expected[1], tokenProfile.isModerator, "isModerator failed for roles: $roles")
-            assertEquals(expected[2], tokenProfile.isIdeaCreator, "isIdeaCreator failed for roles: $roles")
+            assertEquals(expected[2], tokenProfile.isIdeaReviewer, "isIdeaReviewer failed for roles: $roles")
             assertEquals(expected[3], tokenProfile.isBanned, "isBanned failed for roles: $roles")
         }
     }

@@ -296,7 +296,7 @@ class DesignSchematicsIT : WithUser() {
 
     @Test
     fun `sharing needs a source unless it is credited I did, and saving never does`() = testApplication {
-        val owner = createExtraUser("idea_creator")
+        val owner = createExtraUser("idea_reviewer")
         val client = app()
 
         val taken = createDesign(owner, IdeaVisibility.PRIVATE, author = """{"type": "app.mcorg.domain.model.idea.Author.SingleAuthor", "name": "Mossbottom"}""")
