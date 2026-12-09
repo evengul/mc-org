@@ -23,6 +23,28 @@ import org.junit.jupiter.api.Test
 class RateLimitsTest {
 
     @Nested
+    inner class Keys {
+
+        @Test
+        fun `a per-player limit counts the player, wherever they are`() {
+            val limit = SeamRateLimit.SOURCE_REPORT_BURST
+            assertEquals("player:7", rateLimitKey(limit, userId = 7, address = "10.0.0.1"))
+            assertEquals("player:7", rateLimitKey(limit, userId = 7, address = "10.0.0.2"))
+            assertEquals("player:8", rateLimitKey(limit, userId = 8, address = "10.0.0.1"), "a housemate has their own")
+        }
+
+        @Test
+        fun `a per-player limit falls back to the address with no player`() {
+            assertEquals("10.0.0.1", rateLimitKey(SeamRateLimit.SOURCE_REPORT_BURST, userId = null, address = "10.0.0.1"))
+        }
+
+        @Test
+        fun `any other limit counts the address, signed in or not`() {
+            assertEquals("10.0.0.1", rateLimitKey(SeamRateLimit.FILE_REPORT_BURST, userId = 7, address = "10.0.0.1"))
+        }
+    }
+
+    @Nested
     inner class Windows {
 
         private var now = 1_000_000L

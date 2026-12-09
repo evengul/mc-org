@@ -1,0 +1,212 @@
+/* ==========================================================================
+   Report a wrong source (MCO-249)
+   Covers: the quiet "Report a wrong source" button and the form it opens in
+   place (.source-report-slot, .source-report), on the drill view and in a work
+   row's Log strip; and the admin queue of reports (.source-report-queue).
+   ========================================================================== */
+
+.drill-report,
+.work-strip__report {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-2);
+}
+
+.drill-report {
+    margin-top: var(--space-4);
+}
+
+/* While a form is open its own heading names it; the button would only re-open it and lose the note.
+   Cancel removes the form, and the button comes back. */
+.drill-report:has(.source-report) > .source-report__open,
+.work-strip__report:has(.source-report) > .source-report__open {
+    display: none;
+}
+
+.source-report-slot {
+    align-self: stretch;
+}
+
+.source-report {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    /* A form's measure, not a layout width: about 70 characters of the lead at --text-sm. */
+    max-width: 560px;
+    padding: var(--space-4);
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+}
+
+.source-report__lead {
+    margin: 0;
+    font-family: var(--font-body);
+    font-size: var(--text-sm);
+    color: var(--text-muted);
+}
+
+.source-report__field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+}
+
+.source-report__label {
+    font-family: var(--font-ui);
+    font-size: var(--text-sm);
+    font-weight: 500;
+    color: var(--text-muted);
+}
+
+.source-report__kinds {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    border: 0;
+    margin: 0;
+    padding: 0;
+    min-inline-size: 0;
+}
+
+.source-report__kinds legend {
+    padding: 0;
+    margin-bottom: var(--space-1);
+}
+
+/* An empty field-error slot would add its min-height to the column's gap. */
+.source-report .form-error:empty {
+    display: none;
+}
+
+.source-report__actions {
+    align-items: center;
+}
+
+@media (max-width: 767px) {
+    .source-report__open,
+    .source-report__actions .btn {
+        min-height: 44px;
+    }
+}
+
+.source-report__note {
+    resize: vertical;
+}
+
+.source-report__sent {
+    margin: 0;
+    font-family: var(--font-body);
+    font-size: var(--text-sm);
+    color: var(--text-primary);
+}
+
+/* The admin queue */
+
+.source-report-queue {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.source-report-queue__group {
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--bg-surface);
+}
+
+.source-report-queue__summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-4);
+    padding: var(--space-3);
+    cursor: pointer;
+    list-style: none;
+}
+
+/* As the import review's region summaries: flex drops the native marker, so draw one. */
+.source-report-queue__summary::-webkit-details-marker {
+    display: none;
+}
+
+.source-report-queue__summary::after {
+    content: "";
+    flex: 0 0 auto;
+    width: 8px;
+    height: 8px;
+    margin-left: auto;
+    margin-right: var(--space-1);
+    border-right: 2px solid var(--text-muted);
+    border-bottom: 2px solid var(--text-muted);
+    transform: rotate(45deg) translate(-2px, -2px);
+}
+
+.source-report-queue__group > details[open] > .source-report-queue__summary::after {
+    transform: rotate(-135deg) translate(-2px, -2px);
+}
+
+.source-report-queue__summary:hover .source-report-queue__item {
+    color: var(--accent);
+}
+
+.source-report-queue__summary:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+.source-report-queue__item {
+    font-family: var(--font-ui);
+    font-size: var(--text-ui);
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+.source-report-queue__meta {
+    font-family: var(--font-ui);
+    font-size: var(--text-sm);
+    color: var(--text-muted);
+    overflow-wrap: anywhere;
+}
+
+.source-report-queue__body {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-2);
+    padding: 0 var(--space-3) var(--space-3);
+}
+
+.source-report-queue__reports {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    font-family: var(--font-body);
+    font-size: var(--text-sm);
+}
+
+.source-report-queue__note {
+    margin: var(--space-1) 0 0;
+    color: var(--text-muted);
+    white-space: pre-wrap;
+}
+
+.source-report-queue__pre {
+    align-self: stretch;
+    margin: 0;
+    padding: var(--space-2);
+    overflow-x: auto;
+    font-family: var(--font-ui);
+    font-size: var(--text-xs);
+    color: var(--text-primary);
+    background: var(--bg-base);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+}

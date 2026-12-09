@@ -4,6 +4,7 @@ import app.mcorg.pipeline.admin.handleDeleteManagedWorld
 import app.mcorg.pipeline.admin.handleGetAdminPage
 import app.mcorg.pipeline.admin.handleRemoveReportedFile
 import app.mcorg.pipeline.admin.handleRestoreReportedFile
+import app.mcorg.pipeline.admin.handleResolveSourceReports
 import app.mcorg.pipeline.admin.handleSearchManagedUsers
 import app.mcorg.pipeline.admin.handleSearchManagedWorlds
 import app.mcorg.presentation.plugins.AdminPlugin
@@ -32,6 +33,10 @@ class AdminHandler {
                 delete {
                     call.handleRemoveReportedFile()
                 }
+            }
+            // Reported sources (MCO-249): one Resolve closes a whole (version, item, source) line.
+            post("/source-reports/resolve") {
+                call.handleResolveSourceReports()
             }
             route("/worlds") {
                 get("/search") {

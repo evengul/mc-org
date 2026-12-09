@@ -19,6 +19,7 @@ the bill this project has been burned by before), or an outbound call.
 | all of `/api/v1` | 120 / min, on top of the above | a token lookup per bad bearer token |
 | `GET /designs` and `GET /designs/{id}`, signed out (MCO-691) | 60 / min | a database read per page or search |
 | `POST /files/report`, signed in or not (MCO-780) | 5 / min and 20 / hour | a `file_report` row, and the file hidden until the operator looks |
+| `POST .../plan/chain/{item}/report`, signed in (MCO-249) | 5 / min and 30 / hour **per player** | a plan derivation and a `source_report` row |
 
 `/auth/oidc/microsoft-redirect`, Microsoft's redirect URI, is deliberately outside the limit: it
 only renders "Signing you in…" and forwards to `microsoft-complete`, which is the request that
@@ -40,13 +41,15 @@ while the row exists.
 
 **Not limited, deliberately:**
 
-- **Signed-in HTML routes.** Every one of them is behind a session (the two design reads above are
-  limited only for a reader who is not signed in), and the expensive ones are
+- **Signed-in HTML routes**, apart from reporting a wrong source above. Every one of them is behind a
+  session (the two design reads above are limited only for a reader who is not signed in), and the expensive ones are
   bounded on their own terms — schematic parses are capped in size and run two at a time (MCO-426).
   Six people have accounts. The signal that brings this back is a signed-in user (or a stolen
   session) measurably loading the app — in Axiom's `mcorg` dataset or Neon's active time
   (`get_branch_consumption`, see [connectors.md](connectors.md)) — not a hypothetical.
-  When it comes, the key is the user id, not the address.
+  When it comes, the key is the user id, not the address: `SeamRateLimit.perPlayer`, which the
+  source report already uses (MCO-249). It is limited because it is a write any player can repeat
+  from any line of any plan, and each one re-derives the plan.
 - **`/integrations/*` and `/test/ready`.** Gated by `WEBHOOK_ADMIN_SECRET`; a caller without it is
   refused before any work.
 - **The report form, `GET /files/report`.** A constant page; it reads nothing. Only its POST is a

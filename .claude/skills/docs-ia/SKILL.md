@@ -220,6 +220,7 @@ Tasks — N / M                                         (collapsed)
 - **The work list is the page.** It is grouped by what the player does (`ActivityGroup`), and each line is a `WorkRow` with a "Log" strip for counting.
 - **"What I need"** replaces the work list in place when the quiet toggle is pressed, and "← Back to the work list" returns. It is the list of targets the player defined: where a resource is added, a quantity changed, or a schematic uploaded. The choice is kept per project in `sessionStorage`, so it survives `#project-content` re-renders but is not stored on the server.
 - **A source chain** (`?drill=:itemId`, the "⇄" buttons) replaces `#project-content` with one target's tree and a node picker. It took the place of the production path page.
+- **"Report a wrong source"** (MCO-249) is a quiet button below the source chain and in a row's Log strip, never on the collapsed rows. It opens a small form in place (which step, what's wrong, an optional note); the server writes down the plan itself, and the reports wait in a queue on `/admin`, one line per item and chosen source.
 - **A resource row's detail** opens in the `#resource-panel` dialog: a slide-over on desktop, a bottom sheet on a phone.
 - **Tasks** sit below everything and are collapsed.
 
@@ -368,7 +369,7 @@ The design pages keep their own confirms (idea delete, "Edit this design", comme
 
 ### Admin (Q9)
 
-`/admin` is linked from Profile for superadmins. The buttons that do nothing are removed until they work (MCO-619). Today nothing links to it.
+`/admin` is linked from Profile for superadmins. Its sections: Reported files (MCO-780), Reported sources (MCO-249), Users, Worlds. The buttons that do nothing are removed until they work (MCO-619). Today nothing links to it.
 
 ### Components (Q10)
 

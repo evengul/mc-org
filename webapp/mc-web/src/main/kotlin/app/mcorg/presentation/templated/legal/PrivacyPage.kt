@@ -57,6 +57,7 @@ private fun renderPrivacyPage(user: TokenProfile?): String = pageShell(pageTitle
                 theMod()
                 whoSees()
                 uploads()
+                sourceReports()
                 whereItLives()
                 cookies()
                 logs()
@@ -172,6 +173,20 @@ private fun FlowContent.uploads() = legalSection("Uploads and reporting a file",
         +"A report keeps the reason you chose and, if you give one, a way to reach you, and, if you are signed in, your account. "
         +"Only Seam's operator sees them. The way to reach you is deleted as soon as the report is dealt with, "
         +"and is never written to the logs. Your IP address is not stored with the report."
+    }
+}
+
+// MCO-249: V2_113_0__source_report.sql, SourceReports.kt (note optional, 1000 characters, never
+// logged, cleared on resolve; deleted with the account; no address stored).
+private fun FlowContent.sourceReports() = legalSection("Reporting a wrong source", anchor = "source-reports") {
+    p {
+        +"When the plan picks a bad way to get an item, \"Report a wrong source\" sends Seam's operator that step of the plan: "
+        +"the item, the source it chose and the others it could have, your world's Minecraft version and the choices made in the project. "
+        +"The report also keeps your account, the project, what you said was wrong and, if you write one, your note."
+    }
+    p {
+        +"Only Seam's operator sees a report. Your note is deleted once the report is dealt with, and is never written to the logs. "
+        +"Deleting your account deletes your reports. Your IP address is not stored with them."
     }
 }
 

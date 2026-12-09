@@ -17,6 +17,9 @@ import app.mcorg.pipeline.DatabaseSteps
 import app.mcorg.pipeline.Result
 import app.mcorg.pipeline.SafeSQL
 import app.mcorg.pipeline.minecraft.GetItemSourceGraphForVersionStep
+import app.mcorg.pipeline.resources.costBreakdownLines
+import app.mcorg.pipeline.resources.costMethod
+import app.mcorg.pipeline.resources.formatCostMinutes
 import kotlinx.coroutines.runBlocking
 import kotlin.system.exitProcess
 
@@ -273,60 +276,9 @@ private suspend fun run(args: List<String>): Int {
         println("What each price is made of - $resolvedVersion, table '$tableName'")
         println("Every line is minutes of player time. Argue with the ones that look wrong.")
 
-        fun explain(item: MinecraftId, depth: Int, seen: MutableSet<String>) {
-            val pad = "  ".repeat(depth + 1)
-            val total = model.cost[item.id] ?: UnitCostModel.UNREACHABLE
-            if (total >= UnitCostModel.UNREACHABLE) {
-                println("$pad${item.id.substringAfter(':')}  no finite route")
-                return
-            }
-            val source = model.best(item)
-            if (source == null) {
-                println("$pad${item.id.substringAfter(':')}  ${fmt(total)}  (supplied or terminal)")
-                return
-            }
-
-            val perAttempt = model.effortTable.of(source)
-            val bareAction = model.effortTable.of(source.sourceType)
-            val factor = if (bareAction > 0) perAttempt / bareAction else 1.0
-            val out = graph.getItemNode(item)?.let { node ->
-                graph.getExpectedYield(source, node)?.takeIf { it > 0.0 }
-                    ?: graph.getProducedQuantity(source, node).coerceAtLeast(1).toDouble()
-            } ?: 1.0
-
-            println("$pad${item.id.substringAfter(':')}  ${fmt(total)}  via ${method(source)}  ${source.filename}")
-            val trip = model.effortTable.tripOf(source)
-            val factorNote = when {
-                // A mob reached by a trip: the two halves rather than the one multiplier they fold
-                // into, because each half is a separate claim to argue with (MCO-564).
-                trip != null -> "  x %.4g (the fight)  +  a %.3g min trip shared by %.4g kills".format(
-                    trip.fight, trip.tripMinutes, trip.perTrip,
-                )
-                kotlin.math.abs(factor - 1.0) < 0.001 -> ""
-                else -> "  x %.4g (how hard this one is to reach)".format(factor)
-            }
-            val yieldNote = if (kotlin.math.abs(out - 1.0) < 0.001) "" else "  / %.4g per attempt".format(out)
-            println("$pad  the action: %.4g min$factorNote$yieldNote  =  %s".format(bareAction, fmt(perAttempt / out)))
-
-            val requirements = graph.getRequiredItems(source)
-            for (requirement in requirements) {
-                val each = model.cost[requirement.itemId] ?: UnitCostModel.UNREACHABLE
-                val needed = graph.getRequiredQuantity(source, requirement).coerceAtLeast(1)
-                val share = if (each >= UnitCostModel.UNREACHABLE) Double.NaN else (needed / out) * each
-                println(
-                    "$pad  needs %d %s at %s each  =  %s".format(
-                        needed, requirement.itemId.substringAfter(':'), fmt(each), fmt(share)
-                    )
-                )
-                // Expand each ingredient once. Deeper than that and the chain stops being
-                // readable, which defeats the point of printing it at all.
-                if (depth < 1 && seen.add(requirement.itemId)) explain(requirement.item, depth + 2, seen)
-            }
-        }
-
         for (item in roots.sortedBy { it.id }) {
             println()
-            explain(item, 0, HashSet())
+            costBreakdownLines(graph, model, item).forEach(::println)
         }
         println()
         println(
@@ -438,13 +390,7 @@ private suspend fun run(args: List<String>): Int {
     return 0
 }
 
-private fun fmt(v: Double): String = when {
-    v.isNaN() -> "?"
-    v >= UnitCostModel.UNREACHABLE -> "unreachable"
-    v >= 100 -> "%.0f min".format(v)
-    v >= 1 -> "%.1f min".format(v)
-    else -> "%.2f min".format(v)
-}
+private fun fmt(v: Double): String = formatCostMinutes(v)
 
 private fun Int.pct(total: Int): String =
     if (total == 0) "$this" else "$this (%.1f%%)".format(100.0 * this / total)
@@ -525,7 +471,7 @@ internal fun brokenKnownGood(picks: Map<String, SourceNode>, knownGood: List<Kno
     knownGood.filter { good -> good.items.any { id -> picks[id]?.let { it.sourceType !in good.types } == true } }
 
 /** How the CLI prints a source's method: its type id without the namespace ("crafting_shaped", "block"). */
-private fun method(source: SourceNode): String = source.sourceType.id.substringAfter(':')
+private fun method(source: SourceNode): String = costMethod(source)
 
 private data class SweepGroup(val label: String, val types: List<SourceType>, val values: List<Double>)
 
