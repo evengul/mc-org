@@ -37,7 +37,6 @@ import io.ktor.server.testing.testApplication
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.BeforeAll
-import org.junit.jupiter.api.Disabled
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
@@ -329,7 +328,6 @@ class FarmRuntimesIT : WithUser() {
     }
 
     @Test
-    @Disabled("MCO-629")
     fun `what is logged against a target line is subtracted once`() = testApplication {
         setupRoutes()
         seedProgress(storage, "minecraft:honeycomb", 100)
@@ -340,6 +338,46 @@ class FarmRuntimesIT : WithUser() {
             assertEquals("240", left, "340 needed, 100 logged")
         } finally {
             resetProgress(storage, "minecraft:honeycomb")
+        }
+    }
+
+    @Test
+    fun `a target logged halfway is half left on its row, its farm's heading and the header`() = testApplication {
+        setupRoutes()
+        // One past half: the plan used to ask for the 14,095 still to log, and the row clamped
+        // what was logged to that, so the line read done.
+        seedProgress(storage, "minecraft:spruce_log", 14_096)
+        try {
+            val body = page(storage)
+            val treeBlock = block(body, tree)
+
+            val left = Regex("work-row__left\"><span class=\"quantity__n\">([\\d,]+)<").find(treeBlock)?.groupValues?.get(1)
+            assertEquals("14,095", left, "28,191 needed, 14,096 logged")
+            val heading = treeBlock.substringBefore("id=\"farm-run-$tree-mode-")
+            assertContains(heading, "~23 min left", message = "14,095 at 37,600 / hour, rounded up")
+            assertContains(heading, "of ~45 min", message = "28,191 at 37,600 / hour")
+            assertContains(body, "Gathered 14,096 of 341,624", message = "the header counts the whole target")
+        } finally {
+            resetProgress(storage, "minecraft:spruce_log")
+        }
+    }
+
+    @Test
+    fun `a farm's page counts what a plan logged against its target once`() = testApplication {
+        setupRoutes()
+        seedProgress(library, "minecraft:spruce_log", 500)
+        try {
+            // The plan's demand is cached when its page derives it, with the 500 already logged.
+            page(storage)
+            page(library)
+
+            val body = page(tree)
+
+            assertContains(body, "Copper Library</a> 5,555", message = "6,055 needed, 500 logged")
+        } finally {
+            resetProgress(library, "minecraft:spruce_log")
+            // The other tests read Copper Library's demand as 6,055.
+            page(library)
         }
     }
 

@@ -50,7 +50,7 @@ class FarmAsksTest {
 
     @Test
     fun `a mode's ask is summed over the plans, and its time comes from the sum`() {
-        val asks = FarmAsks.of(tree, "Tree Farm", edges, emptyMap(), rates)
+        val asks = FarmAsks.of(tree, "Tree Farm", edges, emptyMap(), rates, emptyMap())
 
         val spruce = asks.asked.single { it.modeName == "Spruce Mode" }
         val logs = spruce.items.single()
@@ -62,7 +62,7 @@ class FarmAsksTest {
 
     @Test
     fun `an item goes to the faster of two modes, and the slower is not asked for`() {
-        val asks = FarmAsks.of(tree, "Tree Farm", edges, emptyMap(), rates)
+        val asks = FarmAsks.of(tree, "Tree Farm", edges, emptyMap(), rates, emptyMap())
 
         val oak = asks.asked.single { it.modeName == "Oak Mode" }
         assertEquals(111, oak.items.single().left)
@@ -77,6 +77,7 @@ class FarmAsksTest {
             tree, "Tree Farm", edges,
             progress = mapOf(yams to mapOf("minecraft:spruce_log" to 28_191)),
             rates = rates,
+            loggedAgainstTargets = emptyMap(),
         )
 
         val spruce = asks.asked.single { it.modeName == "Spruce Mode" }
@@ -85,16 +86,32 @@ class FarmAsksTest {
     }
 
     @Test
+    fun `what a plan logged against its target is subtracted once (MCO-629)`() {
+        // The cached demand is the planner's, net of the target's logged part: 6,055 − 500.
+        val net = edges.map { if (it.consumerId == copper) it.copy(quantity = 5_555L) else it }
+
+        val asks = FarmAsks.of(
+            tree, "Tree Farm", net,
+            progress = mapOf(copper to mapOf("minecraft:spruce_log" to 500)),
+            rates = rates,
+            loggedAgainstTargets = mapOf(copper to mapOf("minecraft:spruce_log" to 500L)),
+        )
+
+        val spruce = asks.asked.single { it.modeName == "Spruce Mode" }
+        assertEquals(5_555L, spruce.items.single().asks.single { it.projectName == "Copper Library" }.left)
+    }
+
+    @Test
     fun `a finished plan asks nothing, whatever its cached demand says`() {
         val done = edges.map { if (it.consumerId == yams) it.copy(consumerState = ProjectState.DONE) else it }
 
-        val asks = FarmAsks.of(tree, "Tree Farm", done, emptyMap(), rates)
+        val asks = FarmAsks.of(tree, "Tree Farm", done, emptyMap(), rates, emptyMap())
 
         assertEquals(setOf(copper), asks.asked.flatMap { it.planIds }.toSet())
     }
 
     @Test
     fun `no plan asking leaves nothing to say`() {
-        assertTrue(FarmAsks.of(tree, "Tree Farm", emptyList(), emptyMap(), rates).isEmpty)
+        assertTrue(FarmAsks.of(tree, "Tree Farm", emptyList(), emptyMap(), rates, emptyMap()).isEmpty)
     }
 }

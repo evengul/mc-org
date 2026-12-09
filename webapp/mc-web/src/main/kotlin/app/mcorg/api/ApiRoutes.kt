@@ -395,7 +395,8 @@ suspend fun ApplicationCall.handleGetProjectPlan() {
     }
     val worldId = resolveProjectForUser(projectId) ?: return
 
-    when (val r = GenerateGatheringPlanStep.process(GatheringPlanInput(projectId, worldId))) {
+    // The planner's own quantities, net of what is logged, as the HUD has always read them.
+    when (val r = GenerateGatheringPlanStep.processDemand(GatheringPlanInput(projectId, worldId))) {
         is Result.Success -> respondJson(
             HttpStatusCode.OK,
             r.value.activityList.map {

@@ -91,7 +91,8 @@ object ScenarioDemand {
         // one per step, and on production's one CPU it would crowd out the call threads every
         // other request is served on (MCO-602).
         val generated = withContext(PlannerDispatcher) {
-            GenerateGatheringPlanStep.process(GatheringPlanInput(projectId, worldId, assumed))
+            // Net of what is logged, as the real demand it is set beside.
+            GenerateGatheringPlanStep.processDemand(GatheringPlanInput(projectId, worldId, assumed))
         }
         val plan = when (val r = generated) {
             is Result.Success -> r.value
