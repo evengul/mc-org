@@ -183,6 +183,13 @@ if ! docker info >/dev/null 2>&1; then
     if [[ -n "$pid" ]] && [[ "$(cat /proc/"$pid"/comm 2>/dev/null)" != "dockerd" ]]; then
         rm -f /var/run/docker.pid
     fi
+    # The same for the containerd dockerd manages: dockerd checks only that this pid is alive, so a
+    # reused one ("containerd is still running" pid=351, which was sbx-telemetry-collector) makes it
+    # wait 15s for a socket nothing will create, then exit "timeout waiting for containerd to start".
+    pid=$(cat /run/docker/containerd/containerd.pid 2>/dev/null || true)
+    if [[ -n "$pid" ]] && [[ "$(cat /proc/"$pid"/comm 2>/dev/null)" != "containerd" ]]; then
+        rm -f /run/docker/containerd/containerd.pid
+    fi
     # Not `service docker start`: its init script cannot raise ulimit in the sandbox and leaves
     # no daemon behind. The platform starts dockerd on a fresh container; this covers a resume.
     # 9>&-: dockerd outlives this script, and must not keep its lock.
