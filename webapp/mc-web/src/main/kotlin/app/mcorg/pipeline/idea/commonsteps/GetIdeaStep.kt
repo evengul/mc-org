@@ -8,7 +8,7 @@ import app.mcorg.pipeline.idea.extractors.toIdea
 val GetIdeaStep = DatabaseSteps.query<Int, Idea>(
     sql = SafeSQL.select("""
                 SELECT 
-                    i.id, i.name, i.description, i.category, i.author, i.sub_authors, i.labels,
+                    i.id, i.name, i.description, i.category, i.author, array_to_json(i.sub_authors)::text AS credits, i.labels,
                     i.favourites_count, i.rating_average, i.rating_count, i.difficulty,
                     i.minecraft_version_range, i.category_data, i.created_by, i.created_at, i.visibility, i.dupes_tnt, i.dupes_blocks,
                     COALESCE(

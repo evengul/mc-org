@@ -7,6 +7,7 @@ import app.mcorg.domain.model.idea.schema.CategoryValue
 import app.mcorg.domain.idea.DesignVersionsJson
 import app.mcorg.pipeline.DatabaseSteps
 import app.mcorg.pipeline.SafeSQL
+import app.mcorg.pipeline.idea.DesignCreditsJson
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
@@ -33,6 +34,7 @@ val GetDesignFormDataStep = DatabaseSteps.query<Int, DesignFormData?>(
             i.minecraft_version_range::text AS minecraft_version_range,
             i.category_data::text AS category_data,
             i.dupes_tnt, i.dupes_blocks,
+            array_to_json(i.sub_authors)::text AS credits,
             COALESCE(
                 -- Base list only; build-time modes carry theirs alongside the mode
                 -- (MCO-463, V2_61_0), and json_object_agg over both would collapse four
@@ -85,6 +87,7 @@ val GetDesignFormDataStep = DatabaseSteps.query<Int, DesignFormData?>(
             versions = rs.getString("minecraft_version_range")?.let { DesignVersionsJson.decode(it) },
             dupesTnt = rs.getBoolean("dupes_tnt"),
             dupesBlocks = rs.getBoolean("dupes_blocks"),
+            credits = DesignCreditsJson.decode(rs.getString("credits")).takeIf { it.isNotEmpty() },
             categoryData = rowJson.decodeFromString(
                 MapSerializer(String.serializer(), CategoryValue.serializer()),
                 rs.getString("category_data") ?: "{}",

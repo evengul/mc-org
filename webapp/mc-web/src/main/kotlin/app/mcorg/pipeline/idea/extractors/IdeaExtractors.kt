@@ -8,6 +8,7 @@ import app.mcorg.domain.model.idea.IdeaVisibility
 import app.mcorg.domain.model.idea.RatingSummary
 import app.mcorg.domain.model.idea.schema.CategoryValue
 import app.mcorg.domain.idea.DesignVersionsJson
+import app.mcorg.pipeline.idea.DesignCreditsJson
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
@@ -21,7 +22,7 @@ fun ResultSet.toIdea(): Idea {
         description = getString("description"),
         category = IdeaCategory.valueOf(getString("category")),
         author = getString("author")?.let { Json.decodeFromString(Author.serializer(), it) },
-        subAuthors = emptyList(),
+        credits = DesignCreditsJson.decode(getString("credits")),
         labels = emptyList(),
         favouritesCount = getInt("favourites_count"),
         rating = RatingSummary(

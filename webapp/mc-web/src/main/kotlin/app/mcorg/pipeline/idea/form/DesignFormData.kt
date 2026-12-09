@@ -5,6 +5,7 @@ import app.mcorg.domain.idea.forItemLookup
 import app.mcorg.domain.idea.isUnnamedWayName
 import app.mcorg.domain.idea.unnamedWayName
 import app.mcorg.domain.model.idea.Author
+import app.mcorg.domain.model.idea.DesignCredit
 import app.mcorg.domain.model.idea.DesignVersions
 import app.mcorg.domain.model.idea.IdeaCategory
 import app.mcorg.domain.model.idea.IdeaDifficulty
@@ -89,6 +90,8 @@ data class DesignFormData(
     val difficulty: IdeaDifficulty? = null,
     val category: IdeaCategory? = null,
     val author: Author? = null,
+    /** Who did which part, beside [author] (MCO-837). Null when there are none. */
+    val credits: List<DesignCredit>? = null,
     val versions: DesignVersions? = null,
     val itemRequirements: Map<String, Int>? = null,
     /** What the design produces, by mode (MCO-412). Absent for anything that produces nothing. */
@@ -154,7 +157,8 @@ data class DesignFormData(
         difficulty = difficulty,
         labels = emptyList(),
         author = author,
-        subAuthors = emptyList(),
+        // A row with no role is refused before a save; it is in the form only to be drawn again.
+        credits = credits.orEmpty().filter { it.role.isNotBlank() },
         versions = versions,
         testData = null,
         itemRequirements = itemRequirements.orEmpty(),

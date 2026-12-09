@@ -2,6 +2,7 @@ package app.mcorg.presentation.templated.idea.createwizard
 
 import app.mcorg.pipeline.failure.ValidationFailure
 import app.mcorg.pipeline.failure.userMessage
+import app.mcorg.pipeline.idea.form.DESIGN_CREDIT_PARAM
 import app.mcorg.pipeline.idea.schematics.DESIGN_FILE_PARAM
 import app.mcorg.pipeline.idea.schematics.SOURCE_PARAM
 import java.util.Locale
@@ -44,6 +45,8 @@ internal fun ValidationFailure.designFormMessage(): DesignFormMessage {
         }
         field.startsWith("versionRange[") && this is ValidationFailure.CustomValidation ->
             DesignFormMessage(message, "Works in: ${message.replaceFirstChar { it.lowercase() }}")
+        field.startsWith("$DESIGN_CREDIT_PARAM[") && this is ValidationFailure.CustomValidation ->
+            DesignFormMessage(message, "Credits: ${message.replaceFirstChar { it.lowercase() }}")
         this is ValidationFailure.InvalidValue -> DesignFormMessage("Pick one of the options.", "${fieldName(field)} isn't one of the options.")
         else -> userMessage().let { DesignFormMessage(it, it) }
     }
@@ -58,7 +61,11 @@ internal fun designFormAnchor(field: String): String = when (field) {
     SOURCE_PARAM -> DESIGN_SOURCE_INPUT_ID
     DESIGN_FILE_PARAM -> DESIGN_FILES_ID
     "worksIn" -> "draft-works-in"
-    else -> if (field.startsWith("versionRange[")) "draft-works-in" else DESIGN_FORM_ID
+    else -> when {
+        field.startsWith("versionRange[") -> "draft-works-in"
+        field.startsWith("$DESIGN_CREDIT_PARAM[") -> DESIGN_CREDITS_ID
+        else -> DESIGN_FORM_ID
+    }
 }
 
 /** "categoryData.storageType" as "Storage type". */

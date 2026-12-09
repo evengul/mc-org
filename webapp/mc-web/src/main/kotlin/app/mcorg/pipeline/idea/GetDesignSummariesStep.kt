@@ -54,6 +54,8 @@ data class DesignSummary(
     val dupesBlocks: Boolean = false,
     /** Private again because a reviewer sent it back, and not submitted since (MCO-311, R4). */
     val sentBack: Boolean = false,
+    /** Everyone its credits name (MCO-837), for search only: a card shows the designer alone. */
+    val creditNames: List<String> = emptyList(),
 )
 
 /** One item one mode makes. [name] is the catalog's, suffix and all; [ratePerHour] is null when unmeasured. */
@@ -91,6 +93,7 @@ object GetDesignSummariesStep : Step<DesignLibraryInput, AppFailure.DatabaseErro
             SELECT i.id, i.name, i.category, i.author, i.minecraft_version_range, i.visibility,
                    i.dupes_tnt, i.dupes_blocks,
                    i.created_by, i.created_at, i.source_url,
+                   array_to_json(i.sub_authors)::text AS credits,
                    ARRAY(
                        SELECT w.name
                        FROM idea_shares s
@@ -158,6 +161,7 @@ object GetDesignSummariesStep : Step<DesignLibraryInput, AppFailure.DatabaseErro
                             materialCount = rs.getInt("material_count"),
                             itemCount = rs.getLong("item_count"),
                             sourceUrl = rs.getString("source_url"),
+                            creditNames = DesignCreditsJson.decode(rs.getString("credits")).flatMap { it.names },
                             dupesTnt = rs.getBoolean("dupes_tnt"),
                             dupesBlocks = rs.getBoolean("dupes_blocks"),
                             sentBack = rs.getBoolean("sent_back"),

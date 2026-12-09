@@ -1,6 +1,7 @@
 package app.mcorg.presentation.templated.idea
 
 import app.mcorg.domain.model.idea.Comment
+import app.mcorg.domain.model.idea.DesignCredit
 import app.mcorg.domain.model.idea.Idea
 import app.mcorg.domain.model.idea.IdeaVisibility
 import app.mcorg.domain.model.idea.schema.CategoryValue
@@ -152,6 +153,11 @@ private fun FlowContent.designFacts(idea: Idea, canManage: Boolean, sharedWith: 
                     if (schematics.worldDownloadOffered) designWorldDownloadNote()
                 }
             }
+            // Who did which part (MCO-837). Only when there are any: a design without stays as it was.
+            if (idea.credits.isNotEmpty()) {
+                dt { +"Credits" }
+                dd { designCredits(idea.credits) }
+            }
             if (canManage) {
                 dt { +"Visibility" }
                 dd { visibilityValue(idea, sharedWith) }
@@ -172,6 +178,17 @@ private fun FlowContent.worksIn(versions: DesignVersions?) {
         span(if (line.withChanges) "design-facts__range design-facts__range--changes" else "design-facts__range") { +line.text }
     }
     versions?.noteOrNull()?.let { note -> p("design-facts__version-note") { +note } }
+}
+
+/** "Shulker box crafter: AcaciaMeow, Mangelious", one line per role, in the post's order. */
+private fun FlowOrPhrasingContent.designCredits(credits: List<DesignCredit>) {
+    credits.forEach { credit ->
+        span("design-facts__credit") {
+            +"${credit.role}: "
+            if (credit.namesUnknown) span("design-facts__credit-unknown") { +"unknown" }
+            else +credit.names.joinToString(", ")
+        }
+    }
 }
 
 private const val VISIBILITY_ID = "design-visibility"

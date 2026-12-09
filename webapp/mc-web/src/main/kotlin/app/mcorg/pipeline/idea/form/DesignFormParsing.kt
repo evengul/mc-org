@@ -1,6 +1,7 @@
 package app.mcorg.pipeline.idea.form
 
 import app.mcorg.domain.model.idea.Author
+import app.mcorg.domain.model.idea.DesignCredit
 import app.mcorg.domain.idea.forItemLookup
 import app.mcorg.domain.idea.toParams
 import app.mcorg.domain.model.idea.DesignVersions
@@ -14,6 +15,7 @@ import app.mcorg.domain.model.minecraft.MinecraftVersion
 import app.mcorg.domain.model.minecraft.MinecraftVersionRange
 import app.mcorg.pipeline.idea.validators.parseCredit
 import io.ktor.http.Parameters
+import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
@@ -54,7 +56,7 @@ fun parseDesignForm(
 
 private val formJson = Json { ignoreUnknownKeys = true; isLenient = true }
 
-private enum class FormGroup { BASIC_INFO, CREDIT, VERSIONS, MATERIALS, PRODUCTIONS, CATEGORY;
+private enum class FormGroup { BASIC_INFO, CREDIT, CREDITS, VERSIONS, MATERIALS, PRODUCTIONS, CATEGORY;
     fun build(params: Parameters, selfName: String, keepEmptyWays: Boolean): JsonObject = buildGroup(this, params, selfName, keepEmptyWays)
 }
 
@@ -76,6 +78,11 @@ private fun buildGroup(group: FormGroup, params: Parameters, selfName: String, k
         FormGroup.CREDIT -> buildJsonObject {
             parseCredit(params, selfName)?.let { put("author", Json.encodeToJsonElement(Author.serializer(), it)) }
         }
+
+        // Who did which part (MCO-837). No rows leaves the key out, so a design without credits reads as before.
+        FormGroup.CREDITS -> parseDesignCredits(params).takeIf { it.isNotEmpty() }
+            ?.let { buildJsonObject { put("credits", Json.encodeToJsonElement(ListSerializer(DesignCredit.serializer()), it)) } }
+            ?: JsonObject(emptyMap())
 
         // Works in (MCO-454, board VA): "all", or "some" with one row per range. Neither pressed is
         // no answer, and it stays null rather than becoming "All versions": a range the author

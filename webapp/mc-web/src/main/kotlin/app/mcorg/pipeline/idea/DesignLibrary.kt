@@ -1,5 +1,6 @@
 package app.mcorg.pipeline.idea
 
+import app.mcorg.domain.model.idea.Author
 import app.mcorg.domain.model.idea.IdeaCategory
 import app.mcorg.domain.model.idea.IdeaVisibility
 import app.mcorg.presentation.templated.dsl.itemKind
@@ -158,7 +159,7 @@ object DesignLibrary {
     }
 
     /**
-     * Name, output and source link all match, case-insensitively, anywhere in the text. Designs that make a
+     * Name, output, source link and the people it credits all match, case-insensitively, anywhere in the text. Designs that make a
      * matching item come first, fastest first, so "Gravel" puts the farm that makes the most of it
      * on top; designs that only match by name follow in library order.
      */
@@ -182,6 +183,8 @@ object DesignLibrary {
                 design.name.lowercase().contains(needle) -> named += DesignMatch(design, null)
                 // A pasted link finds the design taken from that post (MCO-455).
                 design.sourceUrl?.lowercase()?.contains(needle) == true -> named += DesignMatch(design, null)
+                // A person finds what they made or had a hand in (MCO-837).
+                design.peopleNamed().any { it.lowercase().contains(needle) } -> named += DesignMatch(design, null)
             }
         }
         makers.sortWith(compareBy(byRateThenName) { it.madeItem!! })
@@ -195,6 +198,14 @@ object DesignLibrary {
             itemName = itemNames.singleOrNull(),
         )
     }
+
+    /** The designer's names, then everyone the credits name. */
+    private fun DesignSummary.peopleNamed(): List<String> = when (val a = author) {
+        is Author.SingleAuthor -> listOf(a.name)
+        is Author.Team -> a.members.map { it.name }
+        is Author.TeamAuthor -> listOf(a.name)
+        Author.Unknown, null -> emptyList()
+    } + creditNames
 
     private val byRateThenName: Comparator<DesignOutput> =
         compareByDescending<DesignOutput> { it.ratePerHour ?: -1 }.thenBy { it.name }
