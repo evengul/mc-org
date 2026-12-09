@@ -55,6 +55,9 @@ object LitematicaReader {
         const val COMPONENTS = "components"
         const val CONTAINER_COMPONENT = "minecraft:container"
         const val CONTAINER_SLOT_ITEM = "item"
+
+        // A bundle's contents, from 1.20.5: a list of plain stacks.
+        const val BUNDLE_CONTENTS_COMPONENT = "minecraft:bundle_contents"
     }
 
     /**
@@ -79,7 +82,8 @@ object LitematicaReader {
 
     // Air is empty space, not a material — it pads every schematic's palette and
     // must never surface as a required block in the extracted material list.
-    private val AIR_BLOCKS = setOf("minecraft:air", "minecraft:cave_air", "minecraft:void_air")
+    private const val AIR = "minecraft:air"
+    private val AIR_BLOCKS = setOf(AIR, "minecraft:cave_air", "minecraft:void_air")
 
     /**
      * Reads at most [NbtLimits.MAX_DECOMPRESSED_BYTES] from [stream]; a longer stream is refused
@@ -348,8 +352,8 @@ object LitematicaReader {
             }
             items.addSaturating(id, count.toLong())
 
-            // A stocked shulker box carries its contents. One level only: a shulker box cannot
-            // hold another one, so a deeper level is never the game's own.
+            // A stocked shulker box or bundle carries its contents. One level only: neither can
+            // hold a shulker box, and a bundle in a bundle is rare enough to read as one item.
             if (!nested) {
                 stack.nestedContainerStacks().forEach { add(it, nested = true) }
             }
@@ -392,13 +396,17 @@ object LitematicaReader {
         else -> null
     }
 
-    /** The stacks inside an item that carries a container, in either format. */
+    /** The stacks inside an item that carries others (a shulker box, a bundle), in either format. */
     private fun CompoundTag.nestedContainerStacks(): List<CompoundTag> {
-        val modern = ((this.value[Keys.COMPONENTS] as? CompoundTag)
-            ?.value?.get(Keys.CONTAINER_COMPONENT) as? ListTag<*>)
+        val components = (this.value[Keys.COMPONENTS] as? CompoundTag)?.value
+        val modern = (components?.get(Keys.CONTAINER_COMPONENT) as? ListTag<*>)
             ?.value
             ?.mapNotNull { slot -> (slot as? CompoundTag)?.value?.get(Keys.CONTAINER_SLOT_ITEM) as? CompoundTag }
         if (modern != null) return modern
+        val bundle = (components?.get(Keys.BUNDLE_CONTENTS_COMPONENT) as? ListTag<*>)
+            ?.value
+            ?.filterIsInstance<CompoundTag>()
+        if (bundle != null) return bundle
 
         val legacy = (((this.value[Keys.LEGACY_ITEM_TAG] as? CompoundTag)
             ?.value?.get(Keys.LEGACY_BLOCK_ENTITY_TAG) as? CompoundTag)
@@ -412,17 +420,20 @@ object LitematicaReader {
         val entries = mutableListOf<PaletteEntry>()
         val paletteTag = this.value[Keys.BLOCK_STATE_PALETTE]
         if (paletteTag is ListTag<*>) {
+            // The packed states address the palette by position, so an entry that cannot be read
+            // keeps its place as air (never counted). Skipping it moved every later entry up one,
+            // and counted their cells as the wrong block.
             paletteTag.value.forEach { entry ->
-                if (entry is CompoundTag) {
-                    val nameTag = entry.value[Keys.NAME]
-                    if (nameTag is StringTag) {
-                        val properties = (entry.value[Keys.PROPERTIES] as? CompoundTag)?.value
-                            ?.mapNotNull { (key, value) -> (value as? StringTag)?.let { key to it.value } }
-                            ?.toMap()
-                            ?: emptyMap()
-                        entries.add(PaletteEntry(nameTag.value, properties))
-                    }
+                val nameTag = (entry as? CompoundTag)?.value?.get(Keys.NAME) as? StringTag
+                if (nameTag == null) {
+                    entries.add(PaletteEntry(AIR, emptyMap()))
+                    return@forEach
                 }
+                val properties = (entry.value[Keys.PROPERTIES] as? CompoundTag)?.value
+                    ?.mapNotNull { (key, value) -> (value as? StringTag)?.let { key to it.value } }
+                    ?.toMap()
+                    ?: emptyMap()
+                entries.add(PaletteEntry(nameTag.value, properties))
             }
         }
         return entries

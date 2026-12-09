@@ -17,6 +17,9 @@ package app.mcorg.nbt.util
  *
  * Litematica's own material list does the same, and is the reference to check against.
  *
+ * Known limit: the rule is per cell, so a region that holds only a door's upper half (its edge
+ * runs through the doorway) lists no door. Splitting a door across two regions still counts one.
+ *
  * Anything not named here costs one item per cell. Mapping a placed *form* to a different item
  * (a wall sign to a sign, water to a bucket) is not this file's job: that is `PlacedBlocks.kt`
  * in mc-web, which runs on the names this produces.

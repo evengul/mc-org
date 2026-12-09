@@ -47,15 +47,16 @@ suspend fun ApplicationCall.handleAddResourcesFromSchematic() {
 
     handlePipeline(
         onSuccess = {
-            hxTarget("#project-content")
-            hxSwap("outerHTML")
             // The upload is only offered in the checklist's edit mode (MCO-740), which stays open.
             val fragment = if (isFromChecklist()) {
                 checklistFragmentFor(worldId, projectId, editing = true)
             } else {
                 listRerenderFragment(worldId, projectId)
-            }
-            respondHtml(fragment ?: return@handlePipeline)
+            } ?: return@handlePipeline
+            // Only on success: a null fragment has already answered with its own error.
+            hxTarget("#project-content")
+            hxSwap("outerHTML")
+            respondHtml(fragment)
         }
     ) {
         val upload = ReceiveSchematicStep.run(multipart)

@@ -1,6 +1,9 @@
 package app.mcorg.nbt.util
 
 import app.mcorg.domain.model.minecraft.Litematica
+import ch.qos.logback.classic.Logger
+import ch.qos.logback.classic.spi.ILoggingEvent
+import ch.qos.logback.core.read.ListAppender
 import app.mcorg.nbt.tag.ByteTag
 import app.mcorg.nbt.tag.CompoundTag
 import app.mcorg.nbt.tag.IntTag
@@ -10,7 +13,10 @@ import app.mcorg.nbt.tag.StringTag
 import app.mcorg.nbt.tag.Tag
 import app.mcorg.pipeline.TestUtils
 import org.junit.jupiter.api.Test
+import org.slf4j.LoggerFactory
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 /**
  * Block state (MCO-708) and the two item stack formats (MCO-745), on schematics built as tag
@@ -135,14 +141,67 @@ class LitematicaStateAndStackTest {
     }
 
     @Test
-    fun `an unreadable stack is skipped and the rest still count`() {
+    fun `an unreadable stack is skipped, logged by its known tag names, and the rest still count`() {
         val chest = container(
             compound("Slot" to ByteTag(0), "id" to StringTag("minecraft:stone"), "count" to StringTag("lots")),
-            compound("Slot" to ByteTag(1), "count" to IntTag(5)),
+            compound("Slot" to ByteTag(1), "count" to IntTag(5), "a name the uploader typed" to IntTag(1)),
             modernStack("minecraft:dirt", 3),
         )
 
-        assertEquals(mapOf("minecraft:dirt" to 3), read(region(listOf(block("minecraft:chest")), chest)).containerItems)
+        val logger = LoggerFactory.getLogger(LitematicaReader::class.java) as Logger
+        val appender = ListAppender<ILoggingEvent>().also { it.start() }
+        logger.addAppender(appender)
+        val items = try {
+            read(region(listOf(block("minecraft:chest")), chest)).containerItems
+        } finally {
+            logger.detachAppender(appender)
+        }
+
+        assertEquals(mapOf("minecraft:dirt" to 3), items)
+        val line = appender.list.single().formattedMessage
+        assertTrue("Skipped 2 unreadable item stacks" in line, line)
+        assertTrue("[Slot,count,id]=1" in line, line)
+        assertTrue("[<other>,Slot,count]=1" in line, line)
+        assertFalse("uploader" in line, line)
+    }
+
+    @Test
+    fun `a stocked bundle adds its contents`() {
+        val bundle = compound(
+            "Slot" to ByteTag(0),
+            "id" to StringTag("minecraft:bundle"),
+            "count" to IntTag(1),
+            "components" to compound(
+                "minecraft:bundle_contents" to list(
+                    compound("id" to StringTag("minecraft:gunpowder"), "count" to IntTag(32)),
+                    compound("id" to StringTag("minecraft:string"), "count" to IntTag(4)),
+                ),
+            ),
+        )
+
+        assertEquals(
+            mapOf("minecraft:bundle" to 1, "minecraft:gunpowder" to 32, "minecraft:string" to 4),
+            read(region(listOf(block("minecraft:chest")), container(bundle))).containerItems,
+        )
+    }
+
+    @Test
+    fun `an unreadable palette entry keeps its place, so later entries count as themselves`() {
+        val region = region(
+            listOf(
+                block("minecraft:stone"),
+                block("minecraft:oak_planks"),
+                block("minecraft:oak_planks"),
+                block("minecraft:glass"),
+            ),
+        )
+        // The palette is [air, stone, oak_planks, glass]; break stone's name, as a hand-edited
+        // file might. Skipping it counted the planks as glass and dropped the glass.
+        @Suppress("UNCHECKED_CAST")
+        val palette = (region.value["BlockStatePalette"] as ListTag<Tag<*>>).value
+        palette[1] = compound("Name" to IntTag(5))
+
+        assertEquals(mapOf("minecraft:oak_planks" to 2, "minecraft:glass" to 1), read(region).items)
     }
 
     @Test
