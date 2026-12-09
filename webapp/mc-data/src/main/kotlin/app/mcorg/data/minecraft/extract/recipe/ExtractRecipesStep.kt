@@ -123,9 +123,9 @@ data object ExtractRecipesStep : Step<ExtractionContext, ExtractionFailure, List
                 // Extracting that as written would add 279 self-loops and make any potion look
                 // reachable from any other. Nothing regresses by skipping it: brewing was
                 // hardcoded and absent from the data before 26.3, so no potion has ever been
-                // obtainable in a plan. Making them obtainable needs component-aware node
-                // identity in the graph, which is a graph-shape change, not a parser one —
-                // MCO-567, follow-up MCO-568.
+                // obtainable in a plan. The variants now have ids of their own (ItemVariant,
+                // MCO-444), keyed on the same potion ids these recipes name; brewing them, and
+                // what a brewing stand costs, is MCO-568.
                 "minecraft:brewing",
                 "minecraft:smithing_trim",
                 "minecraft:crafting_decorated_pot",

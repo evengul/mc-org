@@ -27,6 +27,8 @@ extract/
   ItemFactsLoader.kt          — Item registry + stack sizes from the reports, or the fixed table
   ExtractResourceSources.kt   — Combines recipes + loot + trades into ResourceSources
   ExtractVillagerTradesStep.kt — Parses villager trade JSON (26.1+)
+  ItemVariants.kt             — Which potion/enchanted-book variants a version has, and their names
+  VariantModifiers.kt         — Which variant a stack becomes after its loot/trade modifiers
   BlockTransformers.kt        — Axe/hoe/shovel block transformers as in-world transforms (26.3+);
                                 replaces SyntheticSources' strip/path/farmland from 26.3 (MCO-711)
   JsonResultUtils.kt          — JSON parsing helpers
@@ -69,7 +71,17 @@ failure/
   Unknown recipe types that contain `_special_` are deliberately IGNORED instead, as are the
   types whose result is a *component* written onto an item whose id does not change — they
   flatten to `x -> x` (`smithing_trim`, `crafting_decorated_pot`, `crafting_dye`, and from
-  26.3 `brewing`, where every potion shares one item id; MCO-568 tracks modelling it properly).
+  26.3 `brewing`, which turns one potion variant into another; MCO-568 tracks modelling it).
+- **Item variants (MCO-444).** Potions, splash and lingering potions, tipped arrows and enchanted
+  books are one registry item each in the game, told apart by a data component. Here every variant
+  is an item of its own, `minecraft:<base>/<potion>` or `minecraft:enchanted_book/<id>/<level>`
+  (`ItemVariant` in mc-domain is the only thing that parses them). `ItemVariantRegistry` decides
+  which a version has, from its lang file and two fixed tables (`long_`/`strong_` forms, maximum
+  levels); an unknown lang name fails the version, and ingestion checks the potions against the
+  data generator's registry. `VariantModifiers` reads `set_potion`, `set_random_potion`,
+  `enchant_randomly` and `set_enchantments` in loot and trades; a random roll spreads the yield
+  over every variant. 26.3 renamed the trade key `given_item_modifiers` to `given_item_modifier`
+  — the reader takes both.
 - **Fail-fast only covers what the parsers read.** A key that *moves* is loud; a key that is
   merely no longer read is silent, and the suite stays green while the numbers go wrong. 26.3
   renamed the loot `functions` holder to `modifier` and its discriminator to `type`, which
