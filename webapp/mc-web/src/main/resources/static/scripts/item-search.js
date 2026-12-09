@@ -37,6 +37,23 @@ document.addEventListener('click', function (e) {
 });
 
 /**
+ * The combo's × (DraftItemSearchCombo.kt): empties text, pick and results, and hands focus back to
+ * the input so the next search can be typed straight away (on a phone the keyboard stays up).
+ * Not via an `input` event: htmx would search for the empty string.
+ */
+document.addEventListener('click', function (e) {
+    var clear = e.target instanceof Element && e.target.closest('.item-search-clear');
+    if (!clear) return;
+    var combo = clear.closest('.item-search-combo');
+    if (!combo) return;
+    window.clearSelectedItem(combo);
+    var results = combo.querySelector('.item-search-results');
+    if (results) results.innerHTML = '';
+    var input = combo.querySelector('.item-search-input');
+    if (input) input.focus();
+});
+
+/**
  * The combo's readers, for the design form's two scripts (design-form.js, design-ways.js), which
  * both read a combo once its pick has filled it.
  */

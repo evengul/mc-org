@@ -2,7 +2,9 @@ package app.mcorg.presentation.templated.idea.createwizard
 
 import app.mcorg.domain.idea.toParams
 import app.mcorg.domain.model.minecraft.MinecraftVersionRange
+import kotlinx.html.ButtonType
 import kotlinx.html.FlowContent
+import kotlinx.html.button
 import kotlinx.html.InputType
 import kotlinx.html.div
 import kotlinx.html.hiddenInput
@@ -32,6 +34,8 @@ fun FlowContent.draftItemSearchCombo(
     extraClasses: String = "",
     /** Rendered as the combo's first child, where `.item-search-combo`'s column gap applies to it. */
     labelText: String? = null,
+    /** The input's accessible name where a visible label would only repeat the heading above it. */
+    ariaLabel: String? = null,
 ) {
     div(("item-search-combo $extraClasses").trim()) {
         if (labelText != null) {
@@ -49,12 +53,19 @@ fun FlowContent.draftItemSearchCombo(
                 // reads its fields by prefix, so `q` is ignored there.
                 name = "q"
                 this.placeholder = placeholder
+                ariaLabel?.let { attributes["aria-label"] = it }
                 autoComplete = "off"
                 attributes["hx-get"] = "/items/search"
                 attributes["hx-trigger"] = "input changed delay:300ms"
                 attributes["hx-target"] = "#item-search-results-$scope"
                 attributes["hx-swap"] = "innerHTML"
                 attributes["hx-vals"] = versionRange.toSearchVals()
+            }
+            // Shown only while the input holds text (`:placeholder-shown`, item-search.css), so it needs
+            // no script to appear. item-search.js empties the combo — text, pick and results.
+            button(type = ButtonType.button, classes = "item-search-clear") {
+                attributes["aria-label"] = "Clear search"
+                +"×"
             }
             div("item-search-results") {
                 id = "item-search-results-$scope"

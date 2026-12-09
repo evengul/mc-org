@@ -26,6 +26,54 @@
     margin-top: var(--space-1);
 }
 
+/* An empty list is no list. Without this its border drew a 2px rule under every idle combo, and
+   being absolutely positioned at z-index 10, a later combo's rule cut through an earlier combo's
+   open list. `:not(:has(*))` as well as `:empty`, since a swap can leave whitespace behind. */
+.item-search-results:empty,
+.item-search-results:not(:has(*)) {
+    display: none;
+}
+
+/* Room for the clear button, so a long name runs under it rather than behind it. */
+.item-search-field:has(.item-search-clear) .item-search-input {
+    padding-right: 2.75rem;
+}
+
+/* Clears the search in one tap (item-search.js). Full input height and 44px wide: a touch target. */
+.item-search-clear {
+    position: absolute;
+    top: 0;
+    right: 0;
+    height: 100%;
+    width: 2.75rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 0;
+    background: none;
+    border-radius: 0 var(--radius) var(--radius) 0;
+    font-family: var(--font-body);
+    font-size: var(--text-lg);
+    line-height: 1;
+    color: var(--text-muted);
+    cursor: pointer;
+}
+
+.item-search-clear:hover {
+    color: var(--text-primary);
+}
+
+.item-search-clear:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -4px;
+}
+
+/* Nothing typed, nothing to clear. The default placeholder is never blank, so this always holds. */
+.item-search-input:placeholder-shown + .item-search-clear {
+    display: none;
+}
+
 .item-search-option {
     display: flex;
     align-items: center;
