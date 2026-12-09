@@ -34,7 +34,10 @@ extract/
   loot/
     ExtractLootTables.kt       — Loot table orchestration (type whitelist, hardcoded loot)
     LootTableParser.kt         — Parses tables, pools, and entries (mutually recursive, one class)
-    LootYield.kt               — LootEntry/LootDrop models + number-provider averaging
+    LootConditions.kt          — Condition chances for the baseline player, and for one who made
+                                 the drop's choices (tool, kind of mob); block-state rules
+    LootTableReferences.kt     — Which referenced tables a parent dilutes (weight, rolls, chance)
+    LootYield.kt               — LootEntry/LootDrop models, number providers, modifiers
   recipe/
     ExtractRecipesStep.kt      — Recipe extraction orchestration (type dispatch)
     ShapedRecipeParser.kt      — 3x3 crafting grid recipes

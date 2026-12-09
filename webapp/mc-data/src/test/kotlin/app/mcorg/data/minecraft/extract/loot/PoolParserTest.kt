@@ -172,7 +172,7 @@ class PoolParserTest {
                     {
                         "type": "minecraft:item",
                         "name": "minecraft:diamond",
-                        "functions": [{"function": "minecraft:set_count", "count": {"type": "minecraft:binomial", "n": 2, "p": 0.5}}]
+                        "functions": [{"function": "minecraft:set_count", "count": {"type": "minecraft:score", "target": "this", "score": "x"}}]
                     }
                 ]
             }
@@ -191,7 +191,11 @@ class PoolParserTest {
                     {
                         "type": "minecraft:alternatives",
                         "children": [
-                            {"type": "minecraft:item", "name": "minecraft:cobblestone"},
+                            {
+                                "type": "minecraft:item",
+                                "name": "minecraft:cobblestone",
+                                "conditions": [{"condition": "minecraft:match_tool", "predicate": {"items": ["minecraft:shears"]}}]
+                            },
                             {"type": "minecraft:item", "name": "minecraft:stone"}
                         ]
                     }
@@ -233,5 +237,89 @@ class PoolParserTest {
         """
         val yields = assertResultSuccess(parsePools(json))
         assertEquals(0.25, yields["minecraft:saddle"])
+    }
+
+    @Test
+    fun `an entry whose conditions fail is left out of the draw, not just its yield`() {
+        val json = """
+        [
+            {
+                "entries": [
+                    {"type": "minecraft:item", "name": "minecraft:cod", "weight": 3},
+                    {
+                        "type": "minecraft:item",
+                        "name": "minecraft:nautilus_shell",
+                        "weight": 1,
+                        "conditions": [{"condition": "minecraft:location_check", "predicate": {"biome": "minecraft:ocean"}}]
+                    }
+                ]
+            }
+        ]
+        """
+        val yields = assertResultSuccess(parsePools(json))
+        assertEquals(1.0, yields["minecraft:cod"])
+        assertTrue("minecraft:nautilus_shell" in yields)
+        assertNull(yields["minecraft:nautilus_shell"])
+    }
+
+    @Test
+    fun `an entry in the draw by chance shares the draw by its odds`() {
+        val json = """
+        [
+            {
+                "entries": [
+                    {"type": "minecraft:item", "name": "minecraft:cod"},
+                    {
+                        "type": "minecraft:item",
+                        "name": "minecraft:salmon",
+                        "conditions": [{"condition": "minecraft:random_chance", "chance": 0.5}]
+                    }
+                ]
+            }
+        ]
+        """
+        val yields = assertResultSuccess(parsePools(json))
+        // Half the time salmon is in and each takes half the draw; half the time cod has it alone.
+        assertEquals(0.75, yields["minecraft:cod"])
+        assertEquals(0.25, yields["minecraft:salmon"])
+    }
+
+    @Test
+    fun `a pool's conditions scale everything it drops`() {
+        val json = """
+        [
+            {
+                "conditions": [{"condition": "minecraft:killed_by_player"}, {"condition": "minecraft:random_chance", "chance": 0.25}],
+                "entries": [{"type": "minecraft:item", "name": "minecraft:diamond"}]
+            }
+        ]
+        """
+        val yields = assertResultSuccess(parsePools(json))
+        assertEquals(0.25, yields["minecraft:diamond"])
+    }
+
+    @Test
+    fun `a pool's own set_count runs after the entry's`() {
+        val json = """
+        [
+            {
+                "entries": [{"type": "minecraft:item", "name": "minecraft:sweet_berries"}],
+                "functions": [{"function": "minecraft:set_count", "count": {"type": "minecraft:uniform", "min": 2, "max": 3}}]
+            }
+        ]
+        """
+        val yields = assertResultSuccess(parsePools(json))
+        assertEquals(2.5, yields["minecraft:sweet_berries"])
+    }
+
+    @Test
+    fun `a pool with many entries in the draw by chance is approximated, not walked 2^k times`() {
+        val entries = (1..40).joinToString(",") {
+            """{"type": "minecraft:item", "name": "minecraft:item_$it", "conditions": [{"condition": "minecraft:random_chance", "chance": 0.5}]}"""
+        }
+        val yields = assertResultSuccess(parsePools("""[{"entries": [$entries]}]"""))
+        assertEquals(40, yields.size)
+        val total = yields.values.sumOf { it!! }
+        assertTrue(total in 0.9..1.0, "one draw a roll, almost always with someone in it: $total")
     }
 }

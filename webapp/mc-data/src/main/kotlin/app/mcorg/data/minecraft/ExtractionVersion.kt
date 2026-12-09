@@ -94,7 +94,21 @@ package app.mcorg.data.minecraft
  *       catalyst. Versions without the item drop the entry, so only 26.4's output changes, but every
  *       version re-ingests once, as with any bump — MCO-712
  *       (2026-12).
+ *  - 13: loot conditions are read (MCO-647). Every chance-gated drop was stored as certain: a
+ *       wither skeleton skull per kill instead of one in forty, an apple from every leaf instead
+ *       of one in two hundred. Conditions are now evaluated for a baseline player (right tool, no
+ *       Silk Touch or shears, Fortune and Looting 0), and rolls multiply the yield. A drop the
+ *       baseline player misses for want of a choice — Silk Touch, shears, farming the right
+ *       variant or size of mob — is stored at what that choice yields; one that needs a
+ *       circumstance (a skeleton's kill, lightning, a biome) is stored as an unknown yield,
+ *       flagged `yield_unknown` so it no longer reads as a count of one (MCO-651).
+ *       `alternatives` takes the first child that passes instead of always the last; `apply_bonus`
+ *       and `binomial` are read; a count range below zero is clamped as the game draws it (a
+ *       spider's eye is 1/3, not unknown); a conditional `set_count` applies by per-property
+ *       block-state rules (a mature crop, a single slab); and pool- and table-level modifiers are
+ *       applied, which they never were (sweet berries 2.5 per bush, not 1)
+ *       (2026-12).
  */
 object ExtractionVersion {
-    const val CURRENT = 12
+    const val CURRENT = 13
 }

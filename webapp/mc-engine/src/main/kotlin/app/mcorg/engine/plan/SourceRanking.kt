@@ -49,7 +49,9 @@ data class RankedSource(
 object SourceRanking {
 
     /**
-     * [item]'s candidate sources, best (cheapest) first.
+     * [item]'s candidate sources, best first: cheapest first among the ones the planner would use,
+     * then any source of unknown yield that a known one outranks (at its own price, which can be
+     * lower — the planner still will not choose it), then the ones with no price.
      *
      * **Every** candidate is returned, including ones with no finite cost, which sort last and
      * report [RankedSource.unpriceable]. The picker has to offer what it cannot price: a user is

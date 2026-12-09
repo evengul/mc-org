@@ -38,9 +38,11 @@ data class DemandFingerprint(val value: String) {
          * History: 2 when the world's wood species joined the inputs (MCO-409); 3 when the
          * version's ingestion epoch did, and the revision started being stored (MCO-578); 4 when
          * mobs started paying their trip once rather than per kill, and potted plants stopped
-         * counting as a way to get the plant (MCO-564).
+         * counting as a way to get the plant (MCO-564); 5 when loot yields started reading their
+         * conditions, so a wither skeleton skull drops on one kill in forty rather than every kill
+         * (MCO-647), and a drop of unknown rate became a last resort (MCO-651).
          */
-        const val REVISION: Int = 4
+        const val REVISION: Int = 5
 
         /**
          * Hashes every input [GenerateGatheringPlanStep] reads.

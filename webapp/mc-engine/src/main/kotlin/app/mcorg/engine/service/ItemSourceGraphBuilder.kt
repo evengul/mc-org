@@ -90,7 +90,7 @@ object ItemSourceGraphBuilder {
             val itemNode = builder.addItemNode(item)
             val count = (quantity as? ResourceQuantity.ItemQuantity)?.itemQuantity
             val expectedYield = (quantity as? ResourceQuantity.ExpectedYield)?.expected
-            builder.addSourceToItemEdge(sourceNode, itemNode, count, expectedYield)
+            builder.addSourceToItemEdge(sourceNode, itemNode, count, expectedYield, quantity == ResourceQuantity.Unknown)
         }
     }
 

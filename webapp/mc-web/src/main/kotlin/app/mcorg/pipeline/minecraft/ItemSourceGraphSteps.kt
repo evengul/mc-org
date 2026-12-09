@@ -128,7 +128,8 @@ object LoadResourceSourcesForVersionStep : Step<String, AppFailure.DatabaseError
         val ref: String,
         val count: Int,
         val name: String?,
-        val expectedYield: Double?
+        val expectedYield: Double?,
+        val yieldUnknown: Boolean,
     )
 
     private val tagsQuery = DatabaseSteps.query<String, Map<String, MinecraftTag>>(
@@ -181,18 +182,18 @@ object LoadResourceSourcesForVersionStep : Step<String, AppFailure.DatabaseError
     private val edgesQuery = DatabaseSteps.query<String, List<EdgeRow>>(
         sql = SafeSQL.select(
             """
-            SELECT e.resource_source_id, e.kind, e.ref, e.count, e.expected_yield, mi.item_name
+            SELECT e.resource_source_id, e.kind, e.ref, e.count, e.expected_yield, e.yield_unknown, mi.item_name
             FROM (
-                SELECT resource_source_id, 'produced_item' AS kind, item AS ref, count, expected_yield, version
+                SELECT resource_source_id, 'produced_item' AS kind, item AS ref, count, expected_yield, yield_unknown, version
                 FROM resource_source_produced_item WHERE version = ?
                 UNION ALL
-                SELECT resource_source_id, 'consumed_item', item, count, NULL, version
+                SELECT resource_source_id, 'consumed_item', item, count, NULL, false, version
                 FROM resource_source_consumed_item WHERE version = ?
                 UNION ALL
-                SELECT resource_source_id, 'produced_tag', tag, count, expected_yield, version
+                SELECT resource_source_id, 'produced_tag', tag, count, expected_yield, yield_unknown, version
                 FROM resource_source_produced_tag WHERE version = ?
                 UNION ALL
-                SELECT resource_source_id, 'consumed_tag', tag, count, NULL, version
+                SELECT resource_source_id, 'consumed_tag', tag, count, NULL, false, version
                 FROM resource_source_consumed_tag WHERE version = ?
             ) e
             LEFT JOIN minecraft_items mi ON mi.version = e.version AND mi.item_id = e.ref
@@ -215,7 +216,8 @@ object LoadResourceSourcesForVersionStep : Step<String, AppFailure.DatabaseError
                         ref = rs.getString("ref"),
                         count = rs.getInt("count"),
                         name = rs.getString("item_name"),
-                        expectedYield = rs.getDouble("expected_yield").takeIf { !rs.wasNull() }
+                        expectedYield = rs.getDouble("expected_yield").takeIf { !rs.wasNull() },
+                        yieldUnknown = rs.getBoolean("yield_unknown"),
                     )
                 )
             }
@@ -262,9 +264,11 @@ object LoadResourceSourcesForVersionStep : Step<String, AppFailure.DatabaseError
         } else {
             Item(ref, name ?: ref.substringAfterLast(':'))
         }
-        val quantity = expectedYield?.takeIf { it > 0 }
-            ?.let { ResourceQuantity.ExpectedYield(it) }
-            ?: ResourceQuantity.ItemQuantity(count)
+        val quantity = when {
+            yieldUnknown -> ResourceQuantity.Unknown
+            expectedYield != null && expectedYield > 0 -> ResourceQuantity.ExpectedYield(expectedYield)
+            else -> ResourceQuantity.ItemQuantity(count)
+        }
         return minecraftId to quantity
     }
 }
