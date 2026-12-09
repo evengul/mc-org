@@ -1319,9 +1319,14 @@
     align-items: end;
 }
 
+/* Block, so the label ends at the input and no line gap sits under it. */
+.design-credit .form-control {
+    display: block;
+    margin-top: var(--space-1);
+}
+
 /* Level with the inputs, which sit above their label's bottom margin. */
 .design-credit__remove {
-    min-height: 44px;
     margin-bottom: var(--space-1);
 }
 
@@ -1337,7 +1342,7 @@
     align-self: flex-start;
 }
 
-@media (max-width: 640px) {
+@media (max-width: 767px) {
     .design-credit {
         grid-template-columns: 1fr;
         padding-bottom: var(--space-2);
@@ -1346,6 +1351,7 @@
 
     .design-credit__remove {
         justify-self: start;
+        min-height: 44px;
     }
 }
 
