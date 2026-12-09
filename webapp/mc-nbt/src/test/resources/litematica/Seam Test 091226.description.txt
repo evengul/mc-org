@@ -1,0 +1,19 @@
+Contents of the Seam Test 09112.litematica file:
+
+ - A chest with 64 stone, 37 cobblestone, 5 ender pearls and 1 diamond sword
+ - A chest with a shulker box containing 3 stacks (3 x 64) of redstone dust, and 11 glowstone dust
+ - A barrel with a Fortune III Pickaxe with a rename
+ - A hopper with 2 iron ingots
+ - An empty shulker box, placed as a block
+
+ - 3 oak doors
+ - 2 red beds
+ - 1 sunflower and 1 lilac
+ - 4 stone slabs, 2 singles and 1 double (inside the same block)
+ - 3 candles in the same block
+ - 4 sea pickles in the same block
+ - 2 pink petals in the same block (or 1 at level 2)
+ - 3 snow layers in the same block (or 1 at level 3)
+
+Saved in Minecraft 1.21.11
+Created with Litematica Fabric 1.21.11-0.26.16

@@ -24,7 +24,6 @@ import kotlinx.html.div
 import kotlinx.html.id
 import kotlinx.html.input
 import kotlinx.html.span
-import kotlinx.html.stream.createHTML
 import app.mcorg.pipeline.resources.MeasuredStock
 import app.mcorg.pipeline.resources.ProjectMeasurements
 import app.mcorg.pipeline.resources.FollowedChests
@@ -158,10 +157,6 @@ fun TR.ignoredResourceRow(worldId: Int, projectId: Int, item: ResourceGatheringI
 }
 
 /**
- * The resource table. Rendered both inline and as the HTMX swap target for
- * the schematic-upload flow (`outerHTML` swap of `#plan-resource-table`).
- */
-/**
  * The resource table, grouped by how you get each item and with its single-item tail folded
  * away (MCO-478). See [ResourceListLayout] for the arithmetic and why the thresholds are what
  * they are.
@@ -176,23 +171,6 @@ fun FlowContent.planResourceTable(
     plan: GatheringPlan? = null,
     measurements: ProjectMeasurements = ProjectMeasurements.NONE,
 ) {
-    val layout = ResourceListLayout.of(resources, plan)
-    table("data-table plan-resource-table") {
-        id = "plan-resource-table"
-        if (layout.visibleCount > 0) planResourceTableHead()
-        planResourceGroups(worldId, projectId, layout, measurements)
-    }
-    planFoldedTail(worldId, projectId, layout, measurements)
-}
-
-/** Renders the full resource table as a standalone HTML fragment (HTMX swap response). */
-fun planResourceTableFragment(
-    worldId: Int,
-    projectId: Int,
-    resources: List<ResourceGatheringItem>,
-    plan: GatheringPlan? = null,
-    measurements: ProjectMeasurements = ProjectMeasurements.NONE,
-): String = createHTML().div {
     val layout = ResourceListLayout.of(resources, plan)
     table("data-table plan-resource-table") {
         id = "plan-resource-table"

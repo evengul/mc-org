@@ -8,7 +8,7 @@ Parses Minecraft's NBT binary format — the serialization format used by Minecr
 
 ## Tech
 
-- Depends on: `mc-domain`, `mc-pipeline` (uses Step/Result)
+- Depends on: `mc-domain`, `mc-pipeline` (uses Step/Result); `slf4j-api` for the one WARN on unreadable container stacks (MCO-745)
 - Consumes pipeline test JAR for test utilities
 - Pure binary I/O — no external parsing libraries
 - Maven build, JVM 21 target
@@ -32,6 +32,7 @@ tag/
   NamedTag.kt                 — Named wrapper around Tags
 util/
   LitematicaReader.kt         — High-level reader: .litematic file -> Litematica domain model
+  BlockStateCount.kt          — Items per placed cell from its block state: half a door is free, a double slab is two (MCO-708)
 ```
 
 ## Key Concepts

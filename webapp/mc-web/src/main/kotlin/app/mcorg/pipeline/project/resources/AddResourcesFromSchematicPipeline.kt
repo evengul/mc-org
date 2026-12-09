@@ -15,11 +15,8 @@ import app.mcorg.pipeline.project.checklistFragmentFor
 import app.mcorg.pipeline.project.isFromChecklist
 import app.mcorg.pipeline.resources.commonsteps.GetAllResourceGatheringItemsStep
 import app.mcorg.pipeline.resources.FollowMeasurementStep
-import app.mcorg.pipeline.resources.GetProjectMeasurementsStep
-import app.mcorg.pipeline.resources.ProjectMeasurements
+import app.mcorg.pipeline.resources.listRerenderFragment
 import app.mcorg.presentation.handler.handlePipeline
-import app.mcorg.presentation.hxOutOfBands
-import app.mcorg.presentation.templated.dsl.pages.planResourceTableFragment
 import app.mcorg.presentation.utils.getProjectId
 import app.mcorg.presentation.utils.hxSwap
 import app.mcorg.presentation.utils.hxTarget
@@ -27,8 +24,6 @@ import app.mcorg.presentation.utils.getWorldId
 import app.mcorg.presentation.utils.respondHtml
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.request.receiveMultipart
-import kotlinx.html.div
-import kotlinx.html.stream.createHTML
 
 /**
  * Replaces a project's resource list with the exact material counts from an uploaded
@@ -37,6 +32,10 @@ import kotlinx.html.stream.createHTML
  * A schematic is the complete material list for a build, so an upload **replaces** the
  * project's resources rather than merging. The receive/parse/map steps are shared with
  * [app.mcorg.pipeline.project.handleCreateProjectFromSchematic].
+ *
+ * The answer is the plan region re-derived from the new list, like every other change to a
+ * project's resources (MCO-585). It used to be the bare resource table: no plan to group it by,
+ * no Chests column, and the breakdown and header still showing the old list's plan (MCO-598).
  */
 suspend fun ApplicationCall.handleAddResourcesFromSchematic() {
     val worldId = this.getWorldId()
@@ -47,22 +46,17 @@ suspend fun ApplicationCall.handleAddResourcesFromSchematic() {
     val previousIds = GetAllResourceGatheringItemsStep.process(projectId).getOrNull()?.map { it.id } ?: emptyList()
 
     handlePipeline(
-        onSuccess = { (resources, measurements) ->
-            // From the checklist's edit mode the whole checklist is redrawn, and the form's own
-            // target (the project page's table) is not on that page (MCO-740).
-            if (isFromChecklist()) {
-                hxTarget("#project-content")
-                hxSwap("outerHTML")
-                respondHtml(checklistFragmentFor(worldId, projectId, editing = true) ?: return@handlePipeline)
-                return@handlePipeline
-            }
-            respondHtml(
-                planResourceTableFragment(worldId, projectId, resources, measurements = measurements) +
-                    createHTML().div { hxOutOfBands("delete:#plan-empty-state") } +
-                    // A schematic replace deletes every resource_gathering row (MCO-247: including
-                    // any previously ignored ones), so drop a stale ignored section from the DOM.
-                    createHTML().div { hxOutOfBands("delete:#plan-ignored-section") }
-            )
+        onSuccess = {
+            // The upload is only offered in the checklist's edit mode (MCO-740), which stays open.
+            val fragment = if (isFromChecklist()) {
+                checklistFragmentFor(worldId, projectId, editing = true)
+            } else {
+                listRerenderFragment(worldId, projectId)
+            } ?: return@handlePipeline
+            // Only on success: a null fragment has already answered with its own error.
+            hxTarget("#project-content")
+            hxSwap("outerHTML")
+            respondHtml(fragment)
         }
     ) {
         val upload = ReceiveSchematicStep.run(multipart)
@@ -78,8 +72,6 @@ suspend fun ApplicationCall.handleAddResourcesFromSchematic() {
         FollowMeasurementStep.afterTargetsChanged(projectId)
         val resources = GetAllResourceGatheringItemsStep.run(projectId)
         resources.forEach { CacheManager.onResourceGatheringCreated(projectId, it.id) }
-        // The table is redrawn whole, so it needs its Chests column like the page's first render.
-        resources to (GetProjectMeasurementsStep.process(projectId).getOrNull() ?: ProjectMeasurements.NONE)
     }
 }
 
