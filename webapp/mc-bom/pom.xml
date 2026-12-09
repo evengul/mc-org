@@ -52,6 +52,8 @@
         <mockk.version>1.14.12</mockk.version>
         <!-- Design images (MCO-645): the JDK's ImageIO has no WebP reader. -->
         <twelvemonkeys.version>3.15.3</twelvemonkeys.version>
+        <!-- Design descriptions (MCO-839): parsed as CommonMark, rendered by our own walk over the tree. -->
+        <commonmark.version>0.33.0</commonmark.version>
         <!-- mockk's transitive ByteBuddy historically lagged (1.13.13 pinned 1.10.9,
              which cannot instrument classes on JVM 21 — mockk then mocked Ktor calls as
              null). Force a current ByteBuddy. 1.18.10 covers Java 8-25, so the eventual
@@ -134,6 +136,16 @@
                 <groupId>org.jetbrains.kotlinx</groupId>
                 <artifactId>kotlinx-io-core-jvm</artifactId>
                 <version>${kotlinx_io_version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.commonmark</groupId>
+                <artifactId>commonmark</artifactId>
+                <version>${commonmark.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.commonmark</groupId>
+                <artifactId>commonmark-ext-autolink</artifactId>
+                <version>${commonmark.version}</version>
             </dependency>
 
             <dependency>

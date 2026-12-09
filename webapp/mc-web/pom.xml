@@ -375,6 +375,14 @@
             <groupId>org.jetbrains.kotlinx</groupId>
             <artifactId>kotlinx-io-core-jvm</artifactId>
         </dependency>
+        <dependency>
+            <groupId>org.commonmark</groupId>
+            <artifactId>commonmark</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.commonmark</groupId>
+            <artifactId>commonmark-ext-autolink</artifactId>
+        </dependency>
 
         <!-- ===== Logging ===== -->
         <dependency>

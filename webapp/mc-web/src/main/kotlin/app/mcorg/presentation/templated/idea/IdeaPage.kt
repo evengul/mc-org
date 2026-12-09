@@ -165,7 +165,7 @@ private fun FlowContent.designFacts(idea: Idea, canManage: Boolean, sharedWith: 
             }
         }
         if (idea.description.isNotBlank()) {
-            p("design-facts__description") { +idea.description }
+            designDescription(idea.description)
         }
     }
 }
