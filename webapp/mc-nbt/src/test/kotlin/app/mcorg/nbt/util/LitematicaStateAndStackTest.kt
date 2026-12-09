@@ -81,10 +81,11 @@ class LitematicaStateAndStackTest {
     }
 
     @Test
-    fun `a 1_20_5 stack with no count is one item`() {
-        val chest = container(compound("slot" to ByteTag(0), "id" to StringTag("minecraft:totem_of_undying")))
+    fun `a 1_20_5 stack with no count is unreadable, not one item`() {
+        // The game writes `count: 1` rather than leaving it out (the 1.21.11 fixture's sword).
+        val chest = container(compound("Slot" to ByteTag(0), "id" to StringTag("minecraft:totem_of_undying")))
 
-        assertEquals(1, read(region(listOf(block("minecraft:chest")), chest)).containerItems["minecraft:totem_of_undying"])
+        assertEquals(emptyMap(), read(region(listOf(block("minecraft:chest")), chest)).containerItems)
     }
 
     @Test
@@ -97,7 +98,7 @@ class LitematicaStateAndStackTest {
     @Test
     fun `a stocked shulker box adds its contents, in the 1_20_5 format`() {
         val shulker = compound(
-            "slot" to ByteTag(0),
+            "Slot" to ByteTag(0),
             "id" to StringTag("minecraft:shulker_box"),
             "count" to IntTag(1),
             "components" to compound(
@@ -134,8 +135,8 @@ class LitematicaStateAndStackTest {
     @Test
     fun `an unreadable stack is skipped and the rest still count`() {
         val chest = container(
-            compound("slot" to ByteTag(0), "id" to StringTag("minecraft:stone"), "count" to StringTag("lots")),
-            compound("slot" to ByteTag(1), "count" to IntTag(5)),
+            compound("Slot" to ByteTag(0), "id" to StringTag("minecraft:stone"), "count" to StringTag("lots")),
+            compound("Slot" to ByteTag(1), "count" to IntTag(5)),
             modernStack("minecraft:dirt", 3),
         )
 
@@ -215,7 +216,8 @@ class LitematicaStateAndStackTest {
     private fun container(vararg stacks: CompoundTag) = compound("id" to StringTag("minecraft:chest"), "Items" to list(*stacks))
 
     private fun modernStack(id: String, count: Int) =
-        compound("slot" to ByteTag(0), "id" to StringTag(id), "count" to IntTag(count))
+        // As the game writes it in a container's Items (1.21.11 fixture): `Slot` keeps its capital S.
+        compound("Slot" to ByteTag(0), "id" to StringTag(id), "count" to IntTag(count))
 
     private fun legacyStack(id: String, count: Int) =
         compound("Slot" to ByteTag(0), "id" to StringTag(id), "Count" to ByteTag(count.toByte()))

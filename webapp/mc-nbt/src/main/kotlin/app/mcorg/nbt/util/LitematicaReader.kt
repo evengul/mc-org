@@ -373,14 +373,16 @@ object LitematicaReader {
     }
 
     /**
-     * The stack's count in either format, or null when it cannot be read. A modern stack may
-     * leave `count` out, and the game reads that as one; a legacy stack (`Slot` with a capital S)
-     * always carries `Count`, so one without it is malformed.
+     * The stack's count in either format, or null when it cannot be read.
+     *
+     * Both formats always write a count: a 1.21.11 save writes `count: 1` for a lone sword
+     * (`Seam Test 091226.litematic`). A stack without one is malformed in either format, so it is
+     * logged rather than guessed at. The slot key does not tell the formats apart: a modern stack
+     * in a container's `Items` still carries `Slot` with a capital S.
      */
     private fun CompoundTag.stackCount(): Int? {
         this.value[Keys.COUNT_LEGACY]?.let { return it.asInt() }
-        this.value[Keys.COUNT]?.let { return it.asInt() }
-        return if ("Slot" in this.value) null else 1
+        return this.value[Keys.COUNT]?.asInt()
     }
 
     private fun Tag<*>.asInt(): Int? = when (this) {

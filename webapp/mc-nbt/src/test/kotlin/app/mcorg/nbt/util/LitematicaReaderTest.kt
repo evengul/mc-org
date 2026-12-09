@@ -452,6 +452,55 @@ class LitematicaReaderTest {
         }
     }
 
+    /**
+     * A rig built for MCO-708 and MCO-745 in Minecraft 1.21.11 (data version 4671) and saved with
+     * Litematica 1.21.11-0.26.16. What was placed is written down in
+     * `Seam Test 091226.description.txt` next to it; these numbers come from that list, not from
+     * the reader. It is the only fixture saved after 1.20.5 changed how an item stack is stored.
+     */
+    @Test
+    fun `a real 1_21_11 schematic counts its containers and its block states`() {
+        val lit = TestUtils.assertResultSuccess(
+            LitematicaReader.readLitematica(getFileAsStream("litematica/Seam Test 091226.litematic"))
+        )
+
+        val stocked = mapOf(
+            "minecraft:stone" to 64,
+            "minecraft:cobblestone" to 37,
+            "minecraft:ender_pearl" to 5,
+            "minecraft:diamond_sword" to 1,
+            // A shulker box carried in a chest, and what it holds (1.20.5's `minecraft:container`).
+            "minecraft:shulker_box" to 1,
+            "minecraft:redstone" to 3 * 64,
+            "minecraft:glowstone_dust" to 11,
+            // Renamed and enchanted: a stack with components still counts.
+            "minecraft:netherite_pickaxe" to 1,
+            "minecraft:iron_ingot" to 2,
+        )
+        assertEquals(stocked, lit.containerItems)
+
+        val placed = mapOf(
+            "minecraft:oak_door" to 3,
+            "minecraft:red_bed" to 2,
+            "minecraft:sunflower" to 1,
+            "minecraft:lilac" to 1,
+            // Two single slabs and one double.
+            "minecraft:stone_slab" to 4,
+            "minecraft:white_candle" to 3,
+            "minecraft:sea_pickle" to 4,
+            "minecraft:pink_petals" to 2,
+            // Three layers in one cell. One per cell until the owner decides what a layer costs.
+            "minecraft:snow" to 1,
+            "minecraft:chest" to 2,
+            "minecraft:barrel" to 1,
+            "minecraft:hopper" to 1,
+            // A placed, empty shulker box, besides the one carried in a chest.
+            "minecraft:shulker_box" to 1,
+        )
+        val total = (placed.keys + stocked.keys).associateWith { (placed[it] ?: 0) + (stocked[it] ?: 0) }
+        assertEquals(total, lit.items)
+    }
+
     @Test
     fun `a real schematic with nothing stored reports no container contents`() {
         val lit = TestUtils.assertResultSuccess(
