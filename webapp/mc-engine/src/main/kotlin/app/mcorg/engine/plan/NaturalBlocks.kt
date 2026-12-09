@@ -26,6 +26,12 @@ package app.mcorg.engine.plan
  * generates only inside a structure should keep reading as re-collection when it has a recipe,
  * because the honest answer for it is "find the structure", not "go mining".
  *
+ * **Rare natural blocks.** The file's `[rare]` section lists blocks the world does place, but
+ * rarely — raw iron blocks in ore veins, a fossil's bone blocks, a creaking heart. It is not
+ * read here. A natural block costs one swing, with no rarity, so counting a raw iron block
+ * priced raw iron at 0.011 min and moved a hundred iron items (MCO-600). The section keeps the
+ * fact beside the snapshot, because rarity is a separate question (MCO-525).
+ *
  * **The banded badlands colours.** `minecraft:bandlands` is a surface-rule type whose terracotta
  * palette lives in code rather than in the JSON, so `red_`, `yellow_`, `brown_` and
  * `light_gray_terracotta` are absent while plain, white and orange are present. This costs

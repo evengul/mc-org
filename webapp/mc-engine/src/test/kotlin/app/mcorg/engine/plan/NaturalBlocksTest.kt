@@ -66,6 +66,57 @@ class NaturalBlocksTest {
         assertTrue(NaturalBlocks.isNatural("minecraft:nether_wart_block"))
     }
 
+    @Test
+    fun `every vanilla tree's log is natural`() {
+        // MCO-600: the snapshot followed one hop from a biome and stopped, and trees sit behind a
+        // `random_selector` that names further features by id. Only oak and cherry got through.
+        val woods = listOf(
+            "oak", "spruce", "birch", "jungle", "acacia", "dark_oak", "mangrove", "cherry", "pale_oak",
+        )
+        val missing = woods.map { "minecraft:${it}_log" }.filterNot(NaturalBlocks::isNatural)
+        assertTrue(missing.isEmpty(), "world generation grows these trees: $missing")
+    }
+
+    @Test
+    fun `flowers, coral, vines and sculk are natural`() {
+        // Flowers come from weighted and noise providers; coral, vine and sculk from feature
+        // types whose code places blocks the JSON never names — the snapshot's curated half.
+        for (block in listOf(
+            "allium", "azure_bluet", "blue_orchid", "oxeye_daisy", "lily_of_the_valley",
+            "tube_coral_block", "brain_coral_fan", "vine", "sculk", "sculk_sensor",
+        )) {
+            assertTrue(NaturalBlocks.isNatural("minecraft:$block"), "$block generates in the wild")
+        }
+    }
+
+    @Test
+    fun `a block a feature only tests for is not natural`() {
+        // A placed tree carries a `would_survive` filter naming its sapling: "could a birch grow
+        // here", not "a birch sapling lies here". Read as a placement, every sapling was natural
+        // and breaking one you planted became mining.
+        for (block in listOf("oak_sapling", "birch_sapling", "cherry_sapling", "attached_melon_stem")) {
+            assertFalse(NaturalBlocks.isNatural("minecraft:$block"), "$block is only tested for")
+        }
+    }
+
+    @Test
+    fun `generated loot-room furniture is not natural`() {
+        // A dungeon places a chest and an End spike an iron-bar cage, but both are crafted, and
+        // reading them as natural would price every chest at one dungeon's worth of swinging.
+        for (block in listOf("chest", "iron_bars", "cobweb", "crying_obsidian")) {
+            assertFalse(NaturalBlocks.isNatural("minecraft:$block"), "$block is structure furniture")
+        }
+    }
+
+    @Test
+    fun `rare natural blocks are held back until rarity can be priced`() {
+        // The world places these, but a natural block costs one swing. Counting raw iron blocks
+        // from ore veins priced raw iron at 0.011 min; a creaking heart at 0.05 made resin free.
+        for (block in listOf("raw_iron_block", "raw_copper_block", "bone_block", "glowstone", "creaking_heart")) {
+            assertFalse(NaturalBlocks.isNatural("minecraft:$block"), "$block is rare, and held back")
+        }
+    }
+
     // ── the gate ────────────────────────────────────────────────────────────
 
     @Test
