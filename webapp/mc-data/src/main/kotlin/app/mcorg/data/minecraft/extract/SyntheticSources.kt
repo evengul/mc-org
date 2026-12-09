@@ -336,7 +336,7 @@ object SyntheticSources {
         // Catch a mob in a water bucket (MCO-853). On 26.4 `cod_bucket` came only from a
         // fisherman, `pufferfish_bucket` and `tropical_fish_bucket` only from the wandering
         // trader, and `salmon_bucket`, `axolotl_bucket` and `tadpole_bucket` from nothing at all
-        // — none of the six has a source in any 1.x version.
+        // — and in 1.x, which ingests no trades, none of the six had a source at all.
         //
         // **The water bucket is spent**, unlike milking's: it leaves holding the mob and does not
         // come back empty. Charging it costs nothing in iron either way, because

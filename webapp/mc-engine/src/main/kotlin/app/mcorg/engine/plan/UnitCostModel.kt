@@ -1219,8 +1219,9 @@ class EffortTable(
 
             // ── MCO-853: what a water bucket catches ───────────────────────────
             //
-            // Written for `synthetic/bucket_<mob>.json`, which [tripOf] maps here; the kill side
-            // of the four fish pays the same trip. A bucket holds one fish and stacks to one, so
+            // Written for `synthetic/bucket_<mob>.json`, which [tripOf] maps here. The kill side
+            // of the four fish pays the same trip, which reprices raw fish (a pufferfish 0.5 ->
+            // 2.4 min) without moving a selection on 1.21.11, 26.2 or 26.4. A bucket holds one fish and stacks to one, so
             // a trip is however many water buckets you brought.
             //
             // Cod and salmon are in every ocean and most rivers; tropical fish and pufferfish
@@ -1265,12 +1266,6 @@ class EffortTable(
         )
 
         /**
-         * `GIFT` is the clearest case in the table for this split: it covers a villager's
-         * post-raid present *and* a chicken laying an egg. Calibrated to ten minutes, which is
-         * about right for the raid and absurd for the chicken — and the chicken is the one a
-         * plan actually depends on. Priced back down to what standing near a chicken costs.
-         */
-        /**
          * The mob an `ENTITY_INTERACT` source is done to, from its synthetic filename (MCO-853):
          * `bucket_<mob>` for the buckets, and the three named entries from MCO-497. Null for an
          * interaction this does not know, which leaves it at the bare action.
@@ -1288,6 +1283,12 @@ class EffortTable(
             "mooshroom_suspicious_stew" to "mooshroom",
         )
 
+        /**
+         * `GIFT` is the clearest case in the table for this split: it covers a villager's
+         * post-raid present *and* a chicken laying an egg. Calibrated to ten minutes, which is
+         * about right for the raid and absurd for the chicken — and the chicken is the one a
+         * plan actually depends on. Priced back down to what standing near a chicken costs.
+         */
         private val GIFT_FINDING: Map<String, Double> = mapOf(
             "chicken_lay" to 0.02,
         )
