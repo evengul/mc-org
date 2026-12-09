@@ -144,7 +144,7 @@ class IdeaVisibilityIT : WithUser() {
 
     @Test
     fun `the owner with the role can publish to the hub`() = testApplication {
-        val publisher = createExtraUser("idea_creator")
+        val publisher = createExtraUser("idea_reviewer")
         val ideaId = createIdea(IdeaVisibility.PRIVATE, publisher)
         installIdeaRoutes()
 
@@ -157,7 +157,7 @@ class IdeaVisibilityIT : WithUser() {
     @Test
     fun `the role does not let you publish someone else's design`() = testApplication {
         val owner = createExtraUser()
-        val publisher = createExtraUser("idea_creator")
+        val publisher = createExtraUser("idea_reviewer")
         val ideaId = createIdea(IdeaVisibility.PRIVATE, owner)
         installIdeaRoutes()
 
@@ -173,7 +173,7 @@ class IdeaVisibilityIT : WithUser() {
         // Same check, but on an idea the publisher is allowed to *see* — isolating the ownership
         // rule from the visibility rule.
         val owner = createExtraUser()
-        val publisher = createExtraUser("idea_creator")
+        val publisher = createExtraUser("idea_reviewer")
         val ideaId = createIdea(IdeaVisibility.PUBLIC, owner)
         installIdeaRoutes()
 
@@ -184,7 +184,7 @@ class IdeaVisibilityIT : WithUser() {
 
     @Test
     fun `a design that uses more of an item than it makes cannot be shared, and says why (MCO-452)`() = testApplication {
-        val publisher = createExtraUser("idea_creator")
+        val publisher = createExtraUser("idea_reviewer")
         val ideaId = createIdea(IdeaVisibility.PRIVATE, publisher)
         runBlocking {
             val modeId = (DatabaseSteps.update<Int>(

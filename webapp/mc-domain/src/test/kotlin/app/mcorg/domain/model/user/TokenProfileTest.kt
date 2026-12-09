@@ -31,7 +31,7 @@ class TokenProfileTest {
     @Test
     fun `should create TokenProfile with all properties`() {
         // Arrange
-        val roles = listOf("member", "idea_creator")
+        val roles = listOf("member", "idea_reviewer")
 
         // Act
         val tokenProfile = TokenProfile(
@@ -65,7 +65,7 @@ class TokenProfileTest {
         assertEquals(emptyList<String>(), tokenProfile.roles)
         assertFalse(tokenProfile.isSuperAdmin)
         assertFalse(tokenProfile.isModerator)
-        assertFalse(tokenProfile.isIdeaCreator)
+        assertFalse(tokenProfile.isIdeaReviewer)
         assertFalse(tokenProfile.isBanned)
     }
 
@@ -126,7 +126,7 @@ class TokenProfileTest {
             uuid = TEST_UUID,
             minecraftUsername = TEST_MINECRAFT_USERNAME,
             displayName = TEST_DISPLAY_NAME,
-            roles = listOf("member", "idea_creator")
+            roles = listOf("member", "idea_reviewer")
         )
 
         // Assert
@@ -134,22 +134,22 @@ class TokenProfileTest {
     }
 
     @Test
-    fun `isIdeaCreator should return true when idea_creator role present`() {
+    fun `isIdeaReviewer should return true when idea_reviewer role present`() {
         // Arrange
         val tokenProfile = TokenProfile(
             id = TEST_USER_ID,
             uuid = TEST_UUID,
             minecraftUsername = TEST_MINECRAFT_USERNAME,
             displayName = TEST_DISPLAY_NAME,
-            roles = listOf("idea_creator", "member")
+            roles = listOf("idea_reviewer", "member")
         )
 
         // Assert
-        assertTrue(tokenProfile.isIdeaCreator)
+        assertTrue(tokenProfile.isIdeaReviewer)
     }
 
     @Test
-    fun `isIdeaCreator should return false when idea_creator role not present`() {
+    fun `isIdeaReviewer should return false when idea_reviewer role not present`() {
         // Arrange
         val tokenProfile = TokenProfile(
             id = TEST_USER_ID,
@@ -160,7 +160,7 @@ class TokenProfileTest {
         )
 
         // Assert
-        assertFalse(tokenProfile.isIdeaCreator)
+        assertFalse(tokenProfile.isIdeaReviewer)
     }
 
     @Test
@@ -205,13 +205,13 @@ class TokenProfileTest {
             uuid = TEST_UUID,
             minecraftUsername = TEST_MINECRAFT_USERNAME,
             displayName = TEST_DISPLAY_NAME,
-            roles = listOf("superadmin", "moderator", "idea_creator")
+            roles = listOf("superadmin", "moderator", "idea_reviewer")
         )
 
         // Assert
         assertTrue(tokenProfile.isSuperAdmin)
         assertTrue(tokenProfile.isModerator)
-        assertTrue(tokenProfile.isIdeaCreator)
+        assertTrue(tokenProfile.isIdeaReviewer)
         assertFalse(tokenProfile.isBanned)
     }
 
@@ -230,7 +230,7 @@ class TokenProfileTest {
         assertTrue(tokenProfile.isBanned)
         assertFalse(tokenProfile.isSuperAdmin)
         assertFalse(tokenProfile.isModerator)
-        assertFalse(tokenProfile.isIdeaCreator)
+        assertFalse(tokenProfile.isIdeaReviewer)
     }
 
     // ===============================
@@ -251,7 +251,7 @@ class TokenProfileTest {
         // Assert - Should be case-sensitive, so these should be false
         assertFalse(tokenProfile.isSuperAdmin)
         assertFalse(tokenProfile.isModerator)
-        assertFalse(tokenProfile.isIdeaCreator)
+        assertFalse(tokenProfile.isIdeaReviewer)
     }
 
     @Test
@@ -284,7 +284,7 @@ class TokenProfileTest {
         // Assert
         assertFalse(tokenProfile.isSuperAdmin)
         assertFalse(tokenProfile.isModerator)
-        assertFalse(tokenProfile.isIdeaCreator)
+        assertFalse(tokenProfile.isIdeaReviewer)
         assertFalse(tokenProfile.isBanned)
     }
 

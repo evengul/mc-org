@@ -79,7 +79,7 @@ class DesignItemNamesIT : WithUser() {
 
     @Test
     fun `editing a saved design shows item names in every list`() = testApplication {
-        val user = createExtraUser("idea_creator")
+        val user = createExtraUser("idea_reviewer")
         val ideaId = seedDesign(user.id)
 
         routing {
@@ -109,7 +109,7 @@ class DesignItemNamesIT : WithUser() {
 
     @Test
     fun `a failed submit re-renders the rows with names too`() = testApplication {
-        val user = createExtraUser("idea_creator")
+        val user = createExtraUser("idea_reviewer")
 
         routing {
             install(AuthPlugin)
@@ -141,7 +141,7 @@ class DesignItemNamesIT : WithUser() {
 
     @Test
     fun `what a mode uses is a named row under Uses, and using more than it makes still saves (MCO-452, U1)`() = testApplication {
-        val user = createExtraUser("idea_creator")
+        val user = createExtraUser("idea_reviewer")
 
         routing {
             install(AuthPlugin)

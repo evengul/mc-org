@@ -66,3 +66,10 @@
     }
 }
 
+
+/* --- Reviewer column (MCO-311): a superadmin is always one, said in muted text --- */
+
+.admin-reviewer__always {
+    color: var(--text-muted);
+    font-size: var(--text-xs);
+}

@@ -333,7 +333,7 @@ private fun SECTION.communitySharing(idea: Idea, user: TokenProfile, needs: List
         }
     }
     when {
-        !user.isIdeaCreator ->
+        !user.isIdeaReviewer ->
             p("design-sharing__note") { +"Sharing with the community is limited to reviewers while Seam is small." }
 
         needs.isNotEmpty() -> {
