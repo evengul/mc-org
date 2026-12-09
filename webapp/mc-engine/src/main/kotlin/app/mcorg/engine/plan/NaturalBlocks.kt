@@ -30,7 +30,7 @@ package app.mcorg.engine.plan
  * rarely — raw iron blocks in ore veins, a fossil's bone blocks, a creaking heart. It is not
  * read here. A natural block costs one swing, with no rarity, so counting a raw iron block
  * priced raw iron at 0.011 min and moved a hundred iron items (MCO-600). The section keeps the
- * fact for when the model can price rarity.
+ * fact beside the snapshot, because rarity is a separate question (MCO-525).
  *
  * **The banded badlands colours.** `minecraft:bandlands` is a surface-rule type whose terracotta
  * palette lives in code rather than in the JSON, so `red_`, `yellow_`, `brown_` and

@@ -298,19 +298,6 @@ NOT_PLACED_KEYS = {
 # called `minecraft:cactus` places the cactus feature; the string is not the block.
 REFERENCE_KEYS = {"feature", "features", "default"}
 
-# Feature and tree-decorator *types* whose code places blocks the JSON never names. This is
-# the curated half, and it is small on purpose: a type only counts when a feature some biome
-# reaches has it, so the jar still decides whether the block is natural.
-#
-# Each entry was checked against the Minecraft Wiki's feature and block pages (MCO-600), not
-# recalled. Blocks without block loot are left out (bedrock, fire, the spawner): the gate only
-# ever asks about a loot table's block.
-#
-# Two blocks these types place are left out ON PURPOSE, and they are the same argument as
-# `pile_hay`. A dungeon's `chest` and an End spike's `iron_bars` cage are generated, but both
-# have recipes, and listing them would make "break a chest" mining rather than picking up
-# something crafted -- one dungeon would price every chest in the game. They are loot-room
-# furniture, which is what structure membership is for, not something the ground is made of.
 # Natural, and held back on purpose (MCO-600). The cost model prices a natural block as one
 # ordinary swing, with no rarity, so listing a block the world places *rarely* makes it as
 # cheap as dirt. Raw iron blocks are real -- ore veins place them -- but reading them as
@@ -325,7 +312,7 @@ REFERENCE_KEYS = {"feature", "features", "default"}
 #   cobblestone                       dungeon floors   same price, but read "break cobblestone"
 #
 # They are written to the snapshot's [rare] section, which the gate does not read, so the
-# fact is kept for when the model can price rarity (MCO-525/526) and this list can go.
+# fact is kept: rarity is a separate question (MCO-525/526), and this list is its stand-in.
 RARE_NATURAL = {
     "minecraft:" + b for b in (
         "raw_iron_block", "raw_copper_block", "bone_block", "glowstone", "creaking_heart",
@@ -333,6 +320,19 @@ RARE_NATURAL = {
     )
 }
 
+# Feature and tree-decorator *types* whose code places blocks the JSON never names. This is
+# the curated half, and it is small on purpose: a type only counts when a feature some biome
+# reaches has it, so the jar still decides whether the block is natural.
+#
+# Each entry was checked against the Minecraft Wiki's feature and block pages (MCO-600), not
+# recalled. Blocks without block loot are left out (bedrock, fire, the spawner): the gate only
+# ever asks about a loot table's block.
+#
+# Two blocks these types place are left out ON PURPOSE, and they are the same argument as
+# `pile_hay`. A dungeon's `chest` and an End spike's `iron_bars` cage are generated, but both
+# have recipes, and listing them would make "break a chest" mining rather than picking up
+# something crafted -- one dungeon would price every chest in the game. They are loot-room
+# furniture, which is what structure membership is for, not something the ground is made of.
 CODE_PLACED = {
     "minecraft:" + kind: tuple("minecraft:" + b for b in placed)
     for kind, placed in {
@@ -364,6 +364,9 @@ CODE_PLACED = {
             kind: ("dripstone_block", "pointed_dripstone")    # wiki: Dripstone Block, Pointed Dripstone
             for kind in ("large_dripstone", "dripstone_cluster", "pointed_dripstone")
         },
+        # Likewise the nether vines, which 26.3 turned into named block columns.
+        "twisting_vines": ("twisting_vines", "twisting_vines_plant"),  # wiki: Twisting Vines
+        "weeping_vines": ("weeping_vines", "weeping_vines_plant"),     # wiki: Weeping Vines
         # Tree decorators.
         "trunk_vine": ("vine",),                              # wiki: Vines, on jungle trunks
         "leave_vine": ("vine",),                              # wiki: Vines, on canopy edges
@@ -388,18 +391,18 @@ def _doc_index(worldgen):
 def _walk(roots, index, blocks):
     """Every block reached from `roots`, plus every feature or decorator type met on the way.
 
-    A string is taken as a reference when it names a document in a reference folder, and
-    followed; as a block when the jar has block loot for it and it is in no key above. Both
-    can be true at once -- `"state": "minecraft:blue_ice"` is a block, and `blue_ice` is also
-    a feature -- so both are acted on. Following an extra document only ever adds what that
-    document places, and the alternative is guessing which of the two Mojang meant.
+    A string under a reference key (`feature`, `default`) is a reference and is followed.
+    Anywhere else it is a block when the jar has block loot for it, and a reference only
+    otherwise. The order matters: `blue_ice` and `cactus` are features as well as blocks, and
+    following a block id as a feature could reach one no biome asks for.
 
     Block states are `{"Name": ...}` before 26.3 and `{"id": ...}` or a bare string after;
     the bare string is why the walk asks the loot registry rather than the shape.
     """
     found, types = set(), set()
     seen = set()
-    stack = [(root, "") for root in roots]
+    # A root is a biome's placed-feature id or a whole document, never a block.
+    stack = [(root, "feature") for root in roots]
     while stack:
         node, key = stack.pop()
         if isinstance(node, dict):
@@ -415,13 +418,13 @@ def _walk(roots, index, blocks):
             stack.extend((v, key) for v in node)
         elif isinstance(node, str):
             ref = node if ":" in node else "minecraft:" + node
+            if key not in REFERENCE_KEYS and ref in blocks:
+                found.add(ref)
+                continue
             for doc in index.get(ref, ()):
                 if id(doc) not in seen:
                     seen.add(id(doc))
                     stack.append((doc, ""))
-            if key in ("Name", "id") or (key not in REFERENCE_KEYS and ref in blocks):
-                if ref in blocks:
-                    found.add(ref)
     return found, types
 
 
