@@ -104,8 +104,16 @@ fun FlowContent.drillChainContent(
         renderTargetTree(target, candidateCounts, nodeIngredients, highlightItemId, depth = 0, worldId = worldId, projectId = projectId, encodedTargetId = encodedTargetId, stackSizes = stackSizes)
     }
 
+    // MCO-249: the plan got a step wrong. Opens on the step the drill was opened for.
+    div("drill-report") {
+        sourceReportTrigger(worldId, projectId, encodedTargetId, DRILL_REPORT_SLOT, highlightItemId?.let(::encodeId))
+        sourceReportSlot(DRILL_REPORT_SLOT)
+    }
+
     activeChoicesPanel(worldId, projectId, encodedTargetId, overrides, graph, assumptions)
 }
+
+private const val DRILL_REPORT_SLOT = "source-report-drill"
 
 /** Renders a [TargetTree] node and recurses into children. */
 private fun DIV.renderTargetTree(

@@ -325,6 +325,33 @@ class RedactionTest {
     }
 
     @Test
+    fun `a source report hides the note the player typed (MCO-249)`() {
+        val snapshot = app.mcorg.pipeline.resources.SourceReportSnapshot(
+            minecraftVersion = "1.21", targetItemId = "minecraft:lantern", itemId = "minecraft:lantern",
+            itemName = "Lantern", nodeStatus = "RAW_GATHER", chosenSource = null,
+            chosenBy = app.mcorg.pipeline.resources.SourceChosenBy.PLANNER,
+            alternatives = "", overrides = "None", costBreakdown = null,
+        )
+        val input = app.mcorg.pipeline.resources.SaveSourceReportInput(
+            1, 2, 3, app.mcorg.pipeline.resources.SourceReportKind.OTHER, secret, snapshot,
+        ).toString()
+        assertRedacted(input)
+        assertTrue(input.contains("minecraft:lantern"), input)
+
+        val entry = app.mcorg.pipeline.resources.SourceReportEntry(
+            id = 1, kind = app.mcorg.pipeline.resources.SourceReportKind.OTHER, note = secret,
+            chosenBy = app.mcorg.pipeline.resources.SourceChosenBy.PLANNER, reporterUsername = null,
+            worldId = 1, projectId = 2, projectName = null, reportedAt = java.time.Instant.EPOCH,
+        )
+        assertRedacted(entry.toString())
+        assertRedacted(
+            app.mcorg.pipeline.resources.SourceReportGroup(
+                "1.21", "minecraft:lantern", "Lantern", "RAW_GATHER", null, "", "None", null, listOf(entry),
+            ).toString()
+        )
+    }
+
+    @Test
     fun `a design's file names and source link are hidden (MCO-455)`() {
         val id = java.util.UUID.randomUUID()
         val file = app.mcorg.pipeline.idea.schematics.DesignFormFile(id, secret, variant = "$secret-variant")

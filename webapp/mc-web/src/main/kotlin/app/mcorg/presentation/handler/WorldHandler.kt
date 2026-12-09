@@ -38,6 +38,10 @@ import app.mcorg.pipeline.project.handleGetChecklist
 import app.mcorg.pipeline.project.handleTickChecklistLine
 import app.mcorg.pipeline.resources.handleAdoptMeasurement
 import app.mcorg.pipeline.resources.handleClearOverride
+import app.mcorg.pipeline.resources.handleGetSourceReportForm
+import app.mcorg.pipeline.resources.handleSubmitSourceReport
+import app.mcorg.presentation.plugins.SeamRateLimit
+import app.mcorg.presentation.plugins.rateLimited
 import app.mcorg.pipeline.resources.handleGetDrillChain
 import app.mcorg.pipeline.resources.handleGetNodePicker
 import app.mcorg.pipeline.resources.handlePinSource
@@ -437,6 +441,14 @@ class WorldHandler {
                                 post("/pin") { call.handlePinSource() }
                                 post("/tag") { call.handleResolveTagMember() }
                                 delete("/override") { call.handleClearOverride() }
+                                // MCO-249: "Report a wrong source". The form reads the plan; the
+                                // POST writes a report, so it is limited per player.
+                                get("/report") { call.handleGetSourceReportForm() }
+                                rateLimited(SeamRateLimit.SOURCE_REPORT_BURST) {
+                                    rateLimited(SeamRateLimit.SOURCE_REPORT_SUSTAINED) {
+                                        post("/report") { call.handleSubmitSourceReport() }
+                                    }
+                                }
                             }
                             // MCO-507: the folded tail of small questions, answered in one
                             // action. Ordinary tag-member overrides — the same writes /chain's

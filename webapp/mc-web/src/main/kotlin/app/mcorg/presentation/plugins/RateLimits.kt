@@ -42,6 +42,12 @@ enum class SeamRateLimit(
      * limited (rate-limiting.md).
      */
     val signedOutOnly: Boolean = false,
+    /**
+     * Counts per player rather than per address when the call has one. For a signed-in write:
+     * a household behind one address shares nothing, and a player who moves address keeps their
+     * count (rate-limiting.md, "when it comes, the key is the user id").
+     */
+    val perPlayer: Boolean = false,
 ) {
     /**
      * Unauthenticated, and every call inserts a `device_code` row. A player links once; a
@@ -86,7 +92,22 @@ enum class SeamRateLimit(
      */
     FILE_REPORT_BURST(limit = 5, period = 1.minutes),
     FILE_REPORT_SUSTAINED(limit = 20, period = 1.hours),
+
+    /**
+     * Reporting a wrong source (MCO-249): signed in, and every report re-derives the plan and
+     * writes a row. A player reports the odd step, so a few a minute is plenty; the hourly cap
+     * bounds one player (or a stolen session) filling the queue. Per player, not per address.
+     */
+    SOURCE_REPORT_BURST(limit = 5, period = 1.minutes, perPlayer = true),
+    SOURCE_REPORT_SUSTAINED(limit = 30, period = 1.hours, perPlayer = true),
 }
+
+/**
+ * Whose allowance a call spends: the player's for a [SeamRateLimit.perPlayer] limit when there is
+ * one, the address's otherwise. The two never collide: an address has no `player:` prefix.
+ */
+internal fun rateLimitKey(limit: SeamRateLimit, userId: Int?, address: String): String =
+    if (limit.perPlayer && userId != null) "player:$userId" else address
 
 /**
  * Applies [limit] to every route [build] declares.
@@ -125,7 +146,8 @@ private val rateLimitPlugins: Map<SeamRateLimit, RouteScopedPlugin<Unit>> =
             val windows = application.attributes.computeIfAbsent(WindowsKey) { FixedWindows() }
             onUnansweredCall { call ->
                 if (limit.signedOutOnly && call.getUserOrNull() != null) return@onUnansweredCall
-                val waitSeconds = windows.tryAcquire(limit, call.clientAddress()) ?: return@onUnansweredCall
+                val key = rateLimitKey(limit, call.getUserOrNull()?.id, call.clientAddress())
+                val waitSeconds = windows.tryAcquire(limit, key) ?: return@onUnansweredCall
                 call.response.header(HttpHeaders.RetryAfter, waitSeconds)
                 call.respondTooManyRequests(waitSeconds)
             }

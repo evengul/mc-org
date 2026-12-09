@@ -425,6 +425,15 @@ private fun DIV.stripBody(worldId: Int, projectId: Int, state: WorkRowState) {
                     +feeds.text
                 }
             }
+
+            // MCO-249: report the line's source as wrong, without leaving the strip.
+            div("work-strip__report") {
+                val slotId = "source-report-" + state.activity.item.id.replace(Regex("[^a-zA-Z0-9]"), "-")
+                // The line's own item as the step: a line that is not a target is drawn inside the
+                // chain of the first target that uses it, whose root would be a different item.
+                sourceReportTrigger(worldId, projectId, state.encodedItemId, slotId, encodedNodeId = state.encodedItemId)
+                sourceReportSlot(slotId)
+            }
         }
     }
 }

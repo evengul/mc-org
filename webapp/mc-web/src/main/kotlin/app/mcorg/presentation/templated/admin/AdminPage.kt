@@ -7,6 +7,7 @@ import app.mcorg.domain.model.admin.ManagedWorld
 import app.mcorg.domain.model.user.Role
 import app.mcorg.domain.model.user.TokenProfile
 import app.mcorg.storage.OpenFileReport
+import app.mcorg.pipeline.resources.SourceReportGroup
 import app.mcorg.presentation.hxDeleteWithConfirm
 import app.mcorg.presentation.hxGet
 import app.mcorg.presentation.hxInclude
@@ -66,6 +67,7 @@ fun adminPage(
     totalUserCount: Int,
     totalWorldCount: Int,
     fileReports: List<OpenFileReport> = emptyList(),
+    sourceReports: List<SourceReportGroup> = emptyList(),
 ): String = pageShell(
     pageTitle = "Admin",
     user = currentUser,
@@ -83,6 +85,7 @@ fun adminPage(
             pageHeading(title = "Admin", titleInHeader = true)
             div("admin-page__sections") {
                 fileReportsSection(fileReports)
+                sourceReportsSection(sourceReports)
                 userManagementSection(users, totalUserCount, currentPage = 1)
                 worldManagementSection(worlds, totalWorldCount, currentPage = 1)
             }
