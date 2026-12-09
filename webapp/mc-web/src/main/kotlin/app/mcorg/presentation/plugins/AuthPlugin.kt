@@ -6,6 +6,7 @@ import app.mcorg.pipeline.auth.commonsteps.VerifiedSession
 import app.mcorg.pipeline.auth.commonsteps.VerifySessionStep
 import app.mcorg.pipeline.auth.commonsteps.GetTokenStep
 import app.mcorg.pipeline.failure.AppFailure
+import app.mcorg.pipeline.failure.SignOutReason
 import app.mcorg.presentation.consts.AUTH_COOKIE
 import app.mcorg.presentation.consts.ISSUER
 import app.mcorg.presentation.security.refreshSessionIfDue
@@ -105,6 +106,38 @@ private fun ApplicationCall.isReadableSignedOut(): Boolean =
         (this as? RoutingPipelineCall)?.route?.attributes?.contains(ReadableSignedOut) == true
 
 /**
+ * What [AuthPlugin] made of the session cookie, for the `inbound` log line's `auth=` (MCO-828).
+ * A verdict, never the cookie or anything read from it (logging.md rule 9).
+ *
+ * It judges the token alone. The ban and role checks after it answer with their own status (403,
+ * the banned page), not with a sign-in redirect, so they are read from `status=`. Only `none` is
+ * sent to `/auth/sign-in`; `expired` and `refused` clear the cookie and go to `/auth/sign-out`.
+ */
+internal enum class AuthVerdict(val logValue: String) {
+    /** No session cookie on the request. */
+    NONE("none"),
+    VALID("valid"),
+    /** A token of ours whose `exp` has passed. */
+    EXPIRED("expired"),
+    /** A cookie that is there but does not verify: empty, not a JWT, bad signature, wrong claims. */
+    REFUSED("refused");
+
+    companion object {
+        fun of(result: Result<AppFailure, VerifiedSession>): AuthVerdict = when (result) {
+            is Result.Success -> VALID
+            is Result.Failure -> when (val error = result.error) {
+                AppFailure.AuthError.MissingToken -> NONE
+                is AppFailure.AuthError.ConvertTokenError ->
+                    if (error.errorCode == SignOutReason.EXPIRED_TOKEN.code) EXPIRED else REFUSED
+                else -> REFUSED
+            }
+        }
+    }
+}
+
+internal val AUTH_VERDICT = AttributeKey<AuthVerdict>("SeamAuthVerdict")
+
+/**
  * Both redirects go through [redirectClientOrBrowser] (MCO-590). A plain 302 to an HTMX request is
  * followed inside the fetch, and htmx swaps the whole sign-in or sign-out page into whatever
  * `hx-target` the button named — so a session that expires on an open page turned the next click
@@ -120,6 +153,7 @@ val AuthPlugin = createRouteScopedPlugin("AuthPlugin") {
             val token = GetTokenStep(AUTH_COOKIE).run(it.request.cookies)
             VerifySessionStep(ISSUER).run(token)
         }
+        it.attributes.put(AUTH_VERDICT, AuthVerdict.of(result))
         if (result is Result.Success) {
             // The roles claim is not authority (MCO-638): the database's answer replaces it before
             // any plugin or handler reads the user, then the session is refreshed if it is due.

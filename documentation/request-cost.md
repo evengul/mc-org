@@ -10,7 +10,7 @@ roughly statements × round trip, wherever the app and the database happen to be
 **The log line, on every route.** The `inbound` line (`Monitoring.kt`) ends with four fields:
 
 ```
-inbound method=PATCH path=/worlds/3/projects/44/plan/progress route=/worlds/{worldId}/projects/{projectId}/plan/progress status=200 ms=531 call=… sql=21 db_ms=522 plans=1 derive_ms=2
+inbound method=PATCH path=/worlds/3/projects/44/plan/progress route=/worlds/{worldId}/projects/{projectId}/plan/progress status=200 ms=531 call=… auth=valid sql=21 db_ms=522 plans=1 derive_ms=2
 ```
 
 | Field | Meaning |

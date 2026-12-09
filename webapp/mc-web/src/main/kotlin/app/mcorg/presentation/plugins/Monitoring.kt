@@ -81,7 +81,7 @@ internal fun isPrefetch(request: ApplicationRequest): Boolean =
  * The one line every inbound request leaves (MCO-637), in `key=value` form so APL's `parse-kv`
  * splits it in Axiom without a JSON encoder:
  *
- * `inbound method=GET path=/worlds/7 route=/worlds/{worldId} status=200 ms=41 call=<id> sql=3 db_ms=12 plans=0 derive_ms=0`
+ * `inbound method=GET path=/worlds/7 route=/worlds/{worldId} status=200 ms=41 call=<id> auth=valid sql=3 db_ms=12 plans=0 derive_ms=0`
  *
  * `path()`, never `uri`: the query string stays out (logging.md rule 2). No header, no body and no
  * response header either — Ktor's default format appends `-> <Location>` to a redirect, which put
@@ -94,6 +94,9 @@ internal fun inboundLogLine(call: ApplicationCall): String = buildString {
     append(" status=").append(call.response.status()?.value ?: "-")
     append(" ms=").append(call.processingTimeMillis())
     append(" call=").append(call.callId ?: "-")
+    // Why AuthPlugin let the call through or sent it to sign-in (MCO-828). `-` when it did not
+    // judge the call: an exempt path, or one no route matched.
+    append(" auth=").append(call.attributes.getOrNull(AUTH_VERDICT)?.logValue ?: "-")
     // What the request cost (MCO-635). Counts and durations only, so nothing here can carry user
     // data. `derive_ms` is engine time alone; the derivation's own reads are in `db_ms`.
     call.attributes.getOrNull(REQUEST_COST)?.let { cost ->
