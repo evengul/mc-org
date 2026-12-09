@@ -15,6 +15,7 @@ import app.mcorg.pipeline.world.ValidateWorldMemberRole
 import app.mcorg.presentation.consts.AUTH_COOKIE
 import app.mcorg.presentation.consts.ISSUER
 import app.mcorg.presentation.handler.UNEXPECTED_ERROR_TITLE
+import app.mcorg.presentation.handler.defaultHandleError
 import app.mcorg.presentation.handler.unexpectedErrorMessage
 import app.mcorg.presentation.handler.respondRefusal
 import app.mcorg.presentation.templated.error.BANNED_MESSAGE
@@ -37,6 +38,19 @@ import org.slf4j.LoggerFactory
 internal suspend fun ApplicationCall.forbid(reason: String) =
     respondRefusal(HttpStatusCode.Forbidden, "Not authorized", reason, alertId = "not-authorized-error")
 
+/**
+ * The world role plugins' answer to [ValidateWorldMemberRole]. Fails closed on **any** failure,
+ * not only on `NotAuthorized`: a lookup that cannot answer refuses the request too, with the error
+ * page (500) rather than the 403, because the failure is ours and not the user's (MCO-781).
+ */
+private suspend fun ApplicationCall.refuseUnlessPermitted(result: Result<AppFailure, Unit>, reason: String) {
+    if (result !is Result.Failure) return
+    when (result.error) {
+        is AppFailure.AuthError.NotAuthorized -> forbid(reason)
+        else -> defaultHandleError(result.error)
+    }
+}
+
 val AdminPlugin = createRouteScopedPlugin("AdminPlugin") {
     onUnansweredCall {
         if (!it.getUser().isSuperAdmin) {
@@ -51,9 +65,7 @@ val WorldAdminPlugin = createRouteScopedPlugin("WorldAdminPlugin") {
         val worldId = it.getWorldId()
 
         val result = ValidateWorldMemberRole<Unit>(user, Role.ADMIN, worldId).process(Unit)
-        if (result is Result.Failure && result.error is AppFailure.AuthError.NotAuthorized) {
-            it.forbid("You don't have permission to access this world.")
-        }
+        it.refuseUnlessPermitted(result, "You don't have permission to access this world.")
     }
 }
 
@@ -71,9 +83,7 @@ val WorldParticipantPlugin = createRouteScopedPlugin("WorldParticipantPlugin") {
         val worldId = it.getWorldId()
 
         val result = ValidateWorldMemberRole<Unit>(user, Role.MEMBER, worldId).process(Unit)
-        if (result is Result.Failure && result.error is AppFailure.AuthError.NotAuthorized) {
-            it.forbid("You don't have permission to access this world.")
-        }
+        it.refuseUnlessPermitted(result, "You don't have permission to access this world.")
     }
 }
 
@@ -83,9 +93,7 @@ val WorldOwnerPlugin = createRouteScopedPlugin("WorldOwnerPlugin") {
         val worldId = it.getWorldId()
 
         val result = ValidateWorldMemberRole<Unit>(user, Role.OWNER, worldId).process(Unit)
-        if (result is Result.Failure && result.error is AppFailure.AuthError.NotAuthorized) {
-            it.forbid("Only the world owner can perform this action.")
-        }
+        it.refuseUnlessPermitted(result, "Only the world owner can perform this action.")
     }
 }
 

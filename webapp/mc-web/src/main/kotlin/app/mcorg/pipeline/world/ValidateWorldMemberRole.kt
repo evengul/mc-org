@@ -49,7 +49,9 @@ data class ValidateWorldMemberRole<T>(val user: TokenProfile, val role: Role, va
 
         return when (result) {
             is Result.Success -> if (result.value) Result.success(input) else Result.failure(AppFailure.AuthError.NotAuthorized)
-            is Result.Failure -> Result.failure(AppFailure.AuthError.NotAuthorized)
+            // A lookup that cannot answer is our failure, not the user's refusal: it stays a
+            // DatabaseError so the world role plugins answer it with the error page (MCO-781).
+            is Result.Failure -> result
         }
     }
 }
