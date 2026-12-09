@@ -2,6 +2,8 @@ package app.mcorg.pipeline.idea.single
 
 import app.mcorg.domain.model.idea.Idea
 import app.mcorg.pipeline.DatabaseSteps
+import app.mcorg.pipeline.idea.review.DesignReview
+import app.mcorg.pipeline.idea.review.GetDesignReviewStep
 import app.mcorg.pipeline.SafeSQL
 import app.mcorg.pipeline.PipelineScope
 import app.mcorg.pipeline.failure.AppFailure
@@ -34,6 +36,8 @@ data class SharingState(
     val idea: Idea,
     val needs: List<SharingNeed>,
     val worlds: List<WorldShare>,
+    /** Where it stands in review (MCO-311): waiting, or sent back with a reason. */
+    val review: DesignReview = DesignReview.NONE,
 )
 
 /**
@@ -80,6 +84,7 @@ suspend fun PipelineScope<AppFailure>.loadSharingState(ideaId: Int): SharingStat
         idea = idea,
         needs = GetIdeaSharingNeedsStep.run(ideaId),
         worlds = GetWorldSharesStep.run(ideaId to idea.createdBy),
+        review = GetDesignReviewStep.run(ideaId),
     )
 }
 

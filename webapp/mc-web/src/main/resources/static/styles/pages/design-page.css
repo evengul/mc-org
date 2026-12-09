@@ -443,6 +443,29 @@
     align-self: flex-start;
 }
 
+/* Two answers side by side (MCO-311): Edit and Submit again, Approve and Send back. */
+.design-sharing__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
+/* A send-back's reason (MCO-311, R3) is the reviewer's own words: kept as they wrote them. */
+.design-sharing__sent-back p {
+    white-space: pre-line;
+}
+
+.design-review__form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.design-review__reason {
+    min-height: 104px;
+    resize: vertical;
+}
+
 /* World shares (MCO-774): the creator's worlds, a ruled list with one action per row. */
 .design-sharing__worlds {
     display: flex;

@@ -35,6 +35,8 @@ fun ideasPage(
     filters: DesignFilters,
     /** Where a visitor signs in and comes back here (MCO-691). */
     signInHref: String,
+    /** Designs waiting for this reviewer (MCO-311, RV1); 0 for everyone else, and then nothing shows. */
+    waitingForReview: Int = 0,
 ): String = pageShell(
     pageTitle = "Designs",
     user = user,
@@ -62,6 +64,8 @@ fun ideasPage(
                 }
             }
 
+            if (waitingForReview > 0) reviewCue(waitingForReview)
+
             div("designs") {
                 // One design or none is nothing to search; frames 1 and 2 draw no toolbar. A URL
                 // that already filters keeps it, so the way back out is on the page.
@@ -73,6 +77,16 @@ fun ideasPage(
                     designsResults(view, filters, signedIn = user != null)
                 }
             }
+        }
+    }
+}
+
+/** RV1: one plain line, only while something waits, and only a reviewer ever gets a count. */
+private fun FlowContent.reviewCue(waiting: Int) {
+    div("designs-review-cue") {
+        span { +"${designCount(waiting)} ${if (waiting == 1) "is" else "are"} waiting for review." }
+        a(href = REVIEW_QUEUE_PATH, classes = "designs-review-cue__link") {
+            +if (waiting == 1) "Review it" else "Review them"
         }
     }
 }

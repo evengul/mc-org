@@ -52,6 +52,8 @@ data class DesignSummary(
     /** What it copies (MCO-484): the Designs page's Duping filter, and "dupes blocks" on the card. */
     val dupesTnt: Boolean = false,
     val dupesBlocks: Boolean = false,
+    /** Private again because a reviewer sent it back, and not submitted since (MCO-311, R4). */
+    val sentBack: Boolean = false,
 )
 
 /** One item one mode makes. [name] is the catalog's, suffix and all; [ratePerHour] is null when unmeasured. */
@@ -101,7 +103,12 @@ object GetDesignSummariesStep : Step<DesignLibraryInput, AppFailure.DatabaseErro
                        ORDER BY w.name
                    ) AS shared_with,
                    (SELECT COUNT(*) FROM idea_production_modes m WHERE m.idea_id = i.id) AS mode_count,
-                   req.material_count, req.item_count
+                   req.material_count, req.item_count,
+                   i.visibility = 'PRIVATE' AND (
+                       SELECT d.decision FROM idea_reviews d
+                       WHERE d.idea_id = i.id AND d.decided_at IS NOT NULL
+                       ORDER BY d.decided_at DESC, d.id DESC LIMIT 1
+                   ) IS NOT DISTINCT FROM 'SENT_BACK' AS sent_back
             FROM ideas i
             -- The base list only: build-time variants own whole lists of their own (V2_61_0), and
             -- summing them would describe none of the variants.
@@ -153,6 +160,7 @@ object GetDesignSummariesStep : Step<DesignLibraryInput, AppFailure.DatabaseErro
                             sourceUrl = rs.getString("source_url"),
                             dupesTnt = rs.getBoolean("dupes_tnt"),
                             dupesBlocks = rs.getBoolean("dupes_blocks"),
+                            sentBack = rs.getBoolean("sent_back"),
                         )
                     )
                 }

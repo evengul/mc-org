@@ -265,6 +265,21 @@ class DesignSaveIT : WithUser() {
     }
 
     @Test
+    fun `a design waiting for review can't be saved without what sharing needs (MCO-311)`() = testApplication {
+        val owner = createExtraUser()
+        val ideaId = design(owner, complete = true, visibility = IdeaVisibility.PENDING_REVIEW)
+
+        val response = app().submitForm(
+            url = "/designs/$ideaId/edit",
+            formParameters = form("name" to "Gutted farm", "category" to "FARM", "credit" to "unknown"),
+        ) { addAuthCookie(this, owner); htmx() }
+
+        assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
+        assertContains(response.bodyAsText(), "withdraw it from review first")
+        assertEquals("Complete farm", idea(ideaId).name, "nothing was saved")
+    }
+
+    @Test
     fun `made private again, it saves without them`() = testApplication {
         val owner = createExtraUser("idea_reviewer")
         val ideaId = design(owner, complete = true, visibility = IdeaVisibility.PUBLIC)
@@ -527,10 +542,10 @@ class DesignSaveIT : WithUser() {
                 parameterSetter = { stmt, id -> stmt.setString(1, source); stmt.setInt(2, id) },
             ).process(ideaId)
         }
-        if (visibility == IdeaVisibility.PUBLIC) {
+        if (visibility != IdeaVisibility.PRIVATE) {
             DatabaseSteps.update<Int>(
-                sql = SafeSQL.update("UPDATE ideas SET visibility = 'PUBLIC' WHERE id = ?"),
-                parameterSetter = { stmt, id -> stmt.setInt(1, id) },
+                sql = SafeSQL.update("UPDATE ideas SET visibility = ? WHERE id = ?"),
+                parameterSetter = { stmt, id -> stmt.setString(1, visibility.name); stmt.setInt(2, id) },
             ).process(ideaId)
         }
         CacheManager.onIdeaCreated(ideaId)

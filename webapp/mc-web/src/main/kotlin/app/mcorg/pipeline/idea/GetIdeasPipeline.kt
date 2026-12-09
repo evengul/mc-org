@@ -1,5 +1,6 @@
 package app.mcorg.pipeline.idea
 
+import app.mcorg.pipeline.idea.review.CountReviewQueueStep
 import app.mcorg.presentation.handler.handlePipeline
 import app.mcorg.presentation.templated.idea.ideasPage
 import app.mcorg.presentation.utils.currentUserOrNull
@@ -20,11 +21,14 @@ suspend fun ApplicationCall.handleGetIdeas() {
     val filters = DesignFilters.parse(request.queryParameters)
 
     handlePipeline(
-        onSuccess = { library ->
+        onSuccess = { (library, waiting) ->
             val view = DesignLibrary.view(library, filters, viewerId = user?.id)
-            respondHtml(ideasPage(user = user, view = view, filters = filters, signInHref = signInRedirectUrl(pageUri())))
+            respondHtml(ideasPage(user = user, view = view, filters = filters, signInHref = signInRedirectUrl(pageUri()), waitingForReview = waiting))
         }
     ) {
-        GetDesignSummariesStep.run(DesignLibraryInput(viewerId = user?.id, unknownAuthorOnly = filters.unknownAuthorOnly, sourceMissingOnly = filters.sourceMissingOnly))
+        val library = GetDesignSummariesStep.run(DesignLibraryInput(viewerId = user?.id, unknownAuthorOnly = filters.unknownAuthorOnly, sourceMissingOnly = filters.sourceMissingOnly))
+        // Only a reviewer is told what waits (MCO-311, RV1): one count, no query for anyone else.
+        val waiting = if (user != null && user.isIdeaReviewer) CountReviewQueueStep.run(user.id) else 0
+        library to waiting
     }
 }

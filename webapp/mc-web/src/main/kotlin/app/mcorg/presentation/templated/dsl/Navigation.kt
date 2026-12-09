@@ -271,6 +271,9 @@ private fun FlowContent.navDrawer(
                 div("nav-drawer__group") {
                     drawerLink("/worlds", "Worlds", count = worldCount)
                     drawerLink("/designs", "Designs")
+                    // The review queue (MCO-311), for whoever decides on it. No count here: it
+                    // would be a query on every page, and Designs carries the number.
+                    if (user.isIdeaReviewer) drawerLink("/designs/review", "Review designs")
                     drawerLink("/profile", "Profile")
                     if (user.isSuperAdmin) drawerLink("/admin", "Admin")
                 }

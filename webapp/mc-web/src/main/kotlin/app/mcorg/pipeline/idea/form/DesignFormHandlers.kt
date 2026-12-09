@@ -137,6 +137,14 @@ private suspend fun ApplicationCall.saveDesign(ideaId: Int?) {
                     "${needs.needsSentence()}. To save it without them, make it private first.",
             )
         }
+        // A reviewer decides on what is saved now (MCO-311), so it must still be shareable.
+        if (visibility == IdeaVisibility.PENDING_REVIEW && needs.isNotEmpty()) {
+            errors += ValidationFailure.CustomValidation(
+                SHARING_PARAM,
+                "This design is waiting for review, so it can't be saved without everything sharing needs. " +
+                    "${needs.needsSentence()}. To save it without them, withdraw it from review first.",
+            )
+        }
     }
 
     if (errors.isNotEmpty()) {
