@@ -87,6 +87,10 @@ class InboundCallLoggingTest {
                     withContext(Dispatchers.IO) { outbound.get("https://login.live.com/oauth20_token.srf") }
                     call.respondText("ok")
                 }
+                get("/judged/{verdict}") {
+                    call.attributes.put(AUTH_VERDICT, AuthVerdict.valueOf(call.parameters["verdict"]!!))
+                    call.respondText("ok")
+                }
                 get("/redirect") {
                     call.respondRedirect("https://login.example/authorize?state=$secret&client_id=x")
                 }
@@ -105,6 +109,8 @@ class InboundCallLoggingTest {
         assertTrue(" status=200 " in line, line)
         assertTrue(Regex(" ms=\\d+ ").containsMatchIn(line), line)
         assertTrue(" call=trace-abc " in line, line)
+        // AuthPlugin is not installed here, so nothing judged the session (MCO-828).
+        assertTrue(" auth=- " in line, line)
         // What the request cost (MCO-635), last so the fields before it keep their places.
         assertTrue(Regex(" sql=\\d+ db_ms=\\d+ plans=\\d+ derive_ms=\\d+$").containsMatchIn(line), line)
     }
@@ -168,5 +174,13 @@ class InboundCallLoggingTest {
         assertTrue(purpose.endsWith(" prefetch=1"), purpose)
         assertFalse("prefetch" in plain, plain)
         assertFalse(secret in allText(), allText())
+    }
+
+    @Test
+    fun `each auth verdict is logged by its name`() = withApp {
+        AuthVerdict.entries.forEach { client.get("/judged/${it.name}") }
+
+        val logged = inboundLines().map { Regex(" auth=(\\S+) ").find(it)!!.groupValues[1] }
+        assertEquals(listOf("none", "valid", "expired", "refused"), logged)
     }
 }

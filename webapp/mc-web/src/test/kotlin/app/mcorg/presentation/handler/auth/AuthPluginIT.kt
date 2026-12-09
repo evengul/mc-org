@@ -1,7 +1,10 @@
 package app.mcorg.presentation.handler.auth
 
 import app.mcorg.presentation.consts.AUTH_COOKIE
+import app.mcorg.pipeline.auth.commonsteps.CreateTokenStep
 import app.mcorg.presentation.plugins.AuthPlugin
+import app.mcorg.presentation.plugins.configureMonitoring
+import app.mcorg.presentation.security.SessionPolicy
 import app.mcorg.test.WithUser
 import app.mcorg.test.postgres.DatabaseTestExtension
 import ch.qos.logback.classic.Level
@@ -30,6 +33,8 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.extension.ExtendWith
 import org.slf4j.LoggerFactory
+import java.time.Duration
+import java.time.Instant
 import java.util.Base64
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -234,6 +239,54 @@ class AuthPluginIT : WithUser() {
             )
         } finally {
             root.detachAppender(appender)
+        }
+    }
+
+    @Test
+    fun `the inbound line says why the session was let through or sent away`() = testApplication {
+        // MCO-828. Production saw a second GET of a page, a few ms after the first, answered with
+        // a 302 to /auth/sign-in and sql=0. These pin which verdict leads where: only a request
+        // with no cookie at all goes to /auth/sign-in; a cookie that is there but expired or
+        // refused goes to /auth/sign-out with its reason.
+        val root = LoggerFactory.getLogger(org.slf4j.Logger.ROOT_LOGGER_NAME) as Logger
+        val appender = ListAppender<ILoggingEvent>().also { it.start() }
+        val rootLevel = root.level
+        root.level = Level.INFO
+        root.addAppender(appender)
+        try {
+            application { configureMonitoring() }
+            val client = setup()
+            val expiredAt = Instant.now().minus(SessionPolicy.IDLE_TIMEOUT).minus(Duration.ofMinutes(1))
+            val expired = CreateTokenStep.mint(user, expiredAt, expiredAt).getOrNull()!!.token
+
+            val locations = listOf(
+                client.get("/some-protected-path"),
+                client.get("/some-protected-path") { cookie(AUTH_COOKIE, expired) },
+                client.get("/some-protected-path") { cookie(AUTH_COOKIE, "not-a-jwt") },
+                client.get("/some-protected-path") { addAuthCookie(this) },
+                client.get("/static/file.txt"),
+            ).map { it.headers["Location"] }
+
+            assertEquals(
+                listOf(
+                    "/auth/sign-in?redirect_to=%2Fsome-protected-path",
+                    "/auth/sign-out?error=expired_token",
+                    "/auth/sign-out?error=invalid_token",
+                    null,
+                    null,
+                ),
+                locations,
+            )
+            val inbound = appender.list.map { it.formattedMessage }.filter { it.startsWith("inbound ") }
+            assertEquals(
+                listOf("none", "expired", "refused", "valid", "-"),
+                inbound.map { Regex(" auth=(\\S+) ").find(it)?.groupValues?.get(1) },
+                inbound.joinToString("\n"),
+            )
+            assertFalse(inbound.any { expired in it }, "the token reached the log")
+        } finally {
+            root.detachAppender(appender)
+            root.level = rootLevel
         }
     }
 
