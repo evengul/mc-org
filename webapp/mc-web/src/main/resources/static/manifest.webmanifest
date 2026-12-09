@@ -1,0 +1,15 @@
+{
+  "name": "Seam",
+  "short_name": "Seam",
+  "description": "Plan your Minecraft builds, farms and the resources they need.",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#EBE1C8",
+  "background_color": "#EBE1C8",
+  "icons": [
+    { "src": "/static/seam-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/static/seam-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}
