@@ -1,6 +1,17 @@
 package app.mcorg.presentation.handler.auth
 
 import app.mcorg.config.CacheManager
+import app.mcorg.domain.model.minecraft.MinecraftVersion
+import app.mcorg.domain.model.user.TokenProfile
+import app.mcorg.pipeline.Result
+import app.mcorg.pipeline.world.CreateWorldInput
+import app.mcorg.pipeline.world.CreateWorldStep
+import app.mcorg.presentation.plugins.WorldAdminPlugin
+import app.mcorg.presentation.plugins.WorldOwnerPlugin
+import app.mcorg.presentation.plugins.WorldParamPlugin
+import app.mcorg.presentation.plugins.WorldParticipantPlugin
+import app.mcorg.test.postgres.withUnreadableTable
+import kotlinx.coroutines.runBlocking
 import app.mcorg.presentation.plugins.AdminPlugin
 import app.mcorg.presentation.plugins.AuthPlugin
 import app.mcorg.presentation.plugins.BannedPlugin
@@ -145,7 +156,76 @@ class RolePluginsIT : WithUser() {
         assertEquals("Admin content", response.bodyAsText())
     }
 
-    // TODO: WorldAdmin role tests. Do when world routes tests are implemented.
+    // --- World role plugins (MCO-781) ----------------------------------------------------------
+    //
+    // A membership lookup that cannot answer is our failure, not the user's refusal: the request is
+    // refused with the error page (500), never let through and never told "no permission".
+
+    @Test
+    fun `a world role lookup that fails refuses with 500 and the route never runs`() = testApplication {
+        val (client, ran) = worldRoutes()
+        val worldId = createWorldOwnedBy(user)
+
+        for (path in WORLD_ROLE_PATHS) {
+            CacheManager.worldMemberRole.invalidateAll()
+            val response = withUnreadableTable("world_members") {
+                client.get("/worlds/$worldId/$path") { addAuthCookie(this, user) }
+            }
+            val body = response.bodyAsText()
+
+            assertEquals(HttpStatusCode.InternalServerError, response.status, "$path: $body")
+            assertFalse(body.contains("permission") || body.contains("Only the world owner"), "$path: a lookup error is not a refusal; was: $body")
+        }
+        assertTrue(ran.isEmpty(), "no route may run while the role lookup cannot answer; ran: $ran")
+    }
+
+    @Test
+    fun `a world role lookup that fails under HTMX answers with the generic alert`() = testApplication {
+        val (client, ran) = worldRoutes()
+        val worldId = createWorldOwnedBy(user)
+        CacheManager.worldMemberRole.invalidateAll()
+
+        val response = withUnreadableTable("world_members") {
+            client.get("/worlds/$worldId/participant") {
+                addAuthCookie(this, user)
+                header("HX-Request", "true")
+            }
+        }
+        val body = response.bodyAsText()
+
+        assertEquals(HttpStatusCode.InternalServerError, response.status, body)
+        assertTrue(body.contains("generic-error"), body)
+        assertTrue(ran.isEmpty(), "ran: $ran")
+    }
+
+    @Test
+    fun `a non-member is still refused with 403 by every world role plugin`() = testApplication {
+        val (client, ran) = worldRoutes()
+        val worldId = createWorldOwnedBy(user)
+        val outsider = createExtraUser()
+        CacheManager.worldMemberRole.invalidateAll()
+
+        for (path in WORLD_ROLE_PATHS) {
+            val response = client.get("/worlds/$worldId/$path") { addAuthCookie(this, outsider) }
+
+            assertEquals(HttpStatusCode.Forbidden, response.status, path)
+        }
+        assertTrue(ran.isEmpty(), "ran: $ran")
+    }
+
+    @Test
+    fun `the world owner passes every world role plugin`() = testApplication {
+        val (client, ran) = worldRoutes()
+        val worldId = createWorldOwnedBy(user)
+        CacheManager.worldMemberRole.invalidateAll()
+
+        for (path in WORLD_ROLE_PATHS) {
+            val response = client.get("/worlds/$worldId/$path") { addAuthCookie(this, user) }
+
+            assertEquals(HttpStatusCode.OK, response.status, path)
+        }
+        assertEquals(WORLD_ROLE_PATHS, ran)
+    }
 
     /**
      * MCO-356 — the control, not the status code.
@@ -180,6 +260,42 @@ class RolePluginsIT : WithUser() {
 
         assertEquals(HttpStatusCode.NotFound, response.status)
         assertFalse(handlerRan, "AdminPlugin returned 404 but the route handler still executed")
+    }
+
+    /** One route per world role plugin, each recording that its handler ran. */
+    private fun ApplicationTestBuilder.worldRoutes(): Pair<HttpClient, MutableList<String>> {
+        val ran = mutableListOf<String>()
+        routing {
+            install(AuthPlugin)
+            route("/worlds/{worldId}") {
+                install(WorldParamPlugin)
+                for ((path, plugin) in listOf("participant" to WorldParticipantPlugin, "admin" to WorldAdminPlugin, "owner" to WorldOwnerPlugin)) {
+                    route(path) {
+                        install(plugin)
+                        get {
+                            ran += path
+                            call.respondText("World content")
+                        }
+                    }
+                }
+            }
+        }
+        return createClient { followRedirects = false } to ran
+    }
+
+    private fun createWorldOwnedBy(owner: TokenProfile): Int = runBlocking {
+        val result = CreateWorldStep(owner).process(
+            CreateWorldInput(
+                name = "RolePluginsIT ${System.nanoTime()}",
+                description = "world role plugins",
+                version = MinecraftVersion.fromString("1.21.4"),
+            )
+        )
+        (result as Result.Success).value
+    }
+
+    private companion object {
+        val WORLD_ROLE_PATHS = listOf("participant", "admin", "owner")
     }
 
     private fun ApplicationTestBuilder.setup(): HttpClient {
