@@ -68,6 +68,8 @@ data class DesignForm(
     val sourceUrl: String? = null,
     /** The maker offers the file at [sourceUrl], so the design keeps no file. */
     val filesAtSource: Boolean = false,
+    /** The post at [sourceUrl] also offers a world download (MCO-838). */
+    val worldDownloadAtSource: Boolean = false,
     /** Each way to build it's Materials summary, by its index, once Materials is by way (MCO-804). */
     val wayMaterials: Map<Int, MaterialsSummary> = emptyMap(),
 ) {
@@ -184,7 +186,7 @@ private fun FlowContent.designFormContent(
             draftVersionFields(data, supportedVersions, messages)
             hr("idea-form__rule")
             draftAuthorFields(data, defaultAuthorName)
-            designSourceField(form.sourceUrl)
+            designSourceField(form.sourceUrl, form.worldDownloadAtSource)
         }
 
         div("idea-form__actions") {

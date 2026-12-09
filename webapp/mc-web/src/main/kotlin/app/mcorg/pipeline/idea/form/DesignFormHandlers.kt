@@ -12,6 +12,7 @@ import app.mcorg.pipeline.idea.schematics.designFilesFailures
 import app.mcorg.pipeline.idea.schematics.parseDesignFormFilesOfPostedWays
 import app.mcorg.pipeline.idea.schematics.SOURCE_PARAM
 import app.mcorg.pipeline.idea.schematics.parseFilesAtSource
+import app.mcorg.pipeline.idea.schematics.parseWorldDownloadAtSource
 import app.mcorg.pipeline.idea.schematics.parseSourceUrl
 import app.mcorg.pipeline.idea.validators.CreditAnswer
 import app.mcorg.config.CacheManager
@@ -112,6 +113,7 @@ private suspend fun ApplicationCall.saveDesign(ideaId: Int?) {
     val files = parseDesignFormFilesOfPostedWays(params)
     val sourceUrl = parseSourceUrl(params)
     val filesAtSource = parseFilesAtSource(params)
+    val worldDownloadAtSource = parseWorldDownloadAtSource(params)
 
     val errors = ValidateDesignFormStep.process(ValidateDesignFormInput(params, user.minecraftUsername)).getOrNull().orEmpty().toMutableList()
     errors += designFilesFailures(params)
@@ -151,7 +153,11 @@ private suspend fun ApplicationCall.saveDesign(ideaId: Int?) {
         respondInPlace(
             designFormFragment(
                 // The ways are drawn at their places in the list, so a file follows its way there.
-                form = editForm(ideaId, data, files.renumberedFor(data)).copy(sourceUrl = sourceUrl ?: params[SOURCE_PARAM]?.trim(), filesAtSource = filesAtSource),
+                form = editForm(ideaId, data, files.renumberedFor(data)).copy(
+                    sourceUrl = sourceUrl ?: params[SOURCE_PARAM]?.trim(),
+                    filesAtSource = filesAtSource,
+                    worldDownloadAtSource = worldDownloadAtSource,
+                ),
                 supportedVersions = GetSupportedVersionsStep.getSupportedVersions(),
                 itemNames = formItemNames(data),
                 errors = errors,
@@ -188,7 +194,7 @@ private suspend fun ApplicationCall.saveDesign(ideaId: Int?) {
             lists.oneList -> wayFiles.map { it.copy(variant = null) }
             else -> wayFiles
         }
-        SaveDesignSchematicsStep().run(SaveDesignSchematicsInput(savedId, user.id, savedFiles, sourceUrl, filesAtSource))
+        SaveDesignSchematicsStep().run(SaveDesignSchematicsInput(savedId, user.id, savedFiles, sourceUrl, filesAtSource, worldDownloadAtSource))
         savedId
     }
 }
@@ -212,6 +218,7 @@ private suspend fun editForm(ideaId: Int?, data: DesignFormData, postedFiles: Li
         files = files,
         sourceUrl = schematics.sourceUrl,
         filesAtSource = schematics.filesAtSource,
+        worldDownloadAtSource = schematics.worldDownloadAtSource,
         wayMaterials = wayMaterialsOf(shown),
     )
 }

@@ -120,6 +120,19 @@
     color: var(--text-muted);
 }
 
+/* World download at the source (MCO-838): a line of its own under the Source link, the risk muted. */
+.design-facts__world-download {
+    display: block;
+    margin-top: var(--space-1);
+}
+
+.design-facts__world-download-risk {
+    margin: 0;
+    font-family: var(--font-body);
+    font-size: var(--text-sm);
+    color: var(--text-muted);
+}
+
 .design-facts__version-note {
     margin: var(--space-1) 0 0;
     font-family: var(--font-body);
