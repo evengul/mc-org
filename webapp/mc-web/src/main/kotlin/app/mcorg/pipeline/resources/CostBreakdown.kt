@@ -1,6 +1,7 @@
 package app.mcorg.pipeline.resources
 
 import app.mcorg.domain.model.minecraft.MinecraftId
+import app.mcorg.domain.model.resources.ResourceSource
 import app.mcorg.engine.model.ItemSourceGraph
 import app.mcorg.engine.model.SourceNode
 import app.mcorg.engine.plan.UnitCostModel
@@ -55,6 +56,11 @@ private fun MutableList<String>.explain(
     val factorNote = when {
         // A mob reached by a trip: the two halves rather than the one multiplier they fold
         // into, because each half is a separate claim to argue with (MCO-564).
+        // A right-click on a mob pays the same trip and no fight (MCO-853).
+        trip != null && source.sourceType == ResourceSource.SourceType.LootTypes.ENTITY_INTERACT ->
+            "  +  a %.3g min trip shared by %.4g %s".format(Locale.ROOT, 
+                trip.tripMinutes, trip.perTrip, if ("/bucket_" in source.filename) "catches" else "visits",
+            )
         trip != null -> "  x %.4g (the fight)  +  a %.3g min trip shared by %.4g kills".format(Locale.ROOT, 
             trip.fight, trip.tripMinutes, trip.perTrip,
         )

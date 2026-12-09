@@ -1179,6 +1179,66 @@ class CuratedSelectionTest {
         assertEquals(12, activities.getValue("minecraft:potion/healing").quantity)
     }
 
+    /**
+     * MCO-853. Every competitor is the real 26.4 source: three emeralds to a level-1 fisherman for
+     * a cod bucket, three to the wandering trader for a pufferfish one, and the emeralds sold for
+     * clay to a level-1 mason, which is what an emerald costs on 26.4. The catch has to beat the
+     * trades on price — warm ocean trip and all — not by being the only route in the fixture.
+     */
+    private val fishBucketChain = listOf(
+        recipe(
+            "fisherman/1/emerald_cod_bucket.json",
+            inputs = listOf(item("minecraft:emerald") to 3),
+            output = "minecraft:cod_bucket" to 1,
+            type = ResourceSource.SourceType.TradeTypes.FISHERMAN
+        ),
+        recipe(
+            "wandering_trader/emerald_pufferfish_bucket.json",
+            inputs = listOf(item("minecraft:emerald") to 3),
+            output = "minecraft:pufferfish_bucket" to 1,
+            type = ResourceSource.SourceType.TradeTypes.WANDERING_TRADER
+        ),
+        recipe(
+            "mason/1/clay_ball_emerald.json",
+            inputs = listOf(item("minecraft:clay_ball") to 10),
+            output = "minecraft:emerald" to 1,
+            type = ResourceSource.SourceType.TradeTypes.MASON
+        ),
+        blockLoot("clay", "minecraft:clay_ball", quantity = 4),
+        ResourceSource(
+            type = ResourceSource.SourceType.MechanicTypes.COLLECT,
+            filename = "synthetic/water_bucket.json",
+            producedItems = listOf(item("minecraft:water_bucket") to ResourceQuantity.ItemQuantity(1))
+        ),
+        recipe(
+            "synthetic/bucket_cod.json",
+            inputs = listOf(item("minecraft:water_bucket") to 1),
+            output = "minecraft:cod_bucket" to 1,
+            type = ResourceSource.SourceType.LootTypes.ENTITY_INTERACT
+        ),
+        recipe(
+            "synthetic/bucket_pufferfish.json",
+            inputs = listOf(item("minecraft:water_bucket") to 1),
+            output = "minecraft:pufferfish_bucket" to 1,
+            type = ResourceSource.SourceType.LootTypes.ENTITY_INTERACT
+        ),
+    )
+
+    @Test
+    fun `a fish bucket is caught with a water bucket, not bought from a trader`() {
+        listOf("cod", "pufferfish").forEach { fish ->
+            val result = plan(fishBucketChain, "minecraft:${fish}_bucket", amount = 4)
+
+            assertEquals(
+                "minecraft:entity_interact:synthetic/bucket_$fish.json",
+                result.sourceKeyOf("minecraft:${fish}_bucket"),
+                fish
+            )
+            assertEquals("mcorg:collect:synthetic/water_bucket.json", result.sourceKeyOf("minecraft:water_bucket"))
+            assertTrue(result.complete, fish)
+        }
+    }
+
     @Test
     fun `honey bottle prefers bottling a beehive over chest loot`() {
         val sources = listOf(

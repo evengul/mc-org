@@ -778,14 +778,23 @@ class EffortTable(
     /**
      * The trip a mob is reached by, or null for anything that is not a mob reached by one.
      *
+     * A kill and a right-click pay the same trip (MCO-853): catching a pufferfish in a bucket is
+     * the same journey to a warm ocean as killing one. Only the kill pays the fight — an
+     * interaction's [findFactor] is 1.0 — because putting a bucket over a fish is not a fight.
+     *
      * Public so a diagnostic can print a mob's price as its parts — "a fight of 2 plus a
      * nine-minute trip shared by 32 kills" says three things a player can check, where one
      * blended multiplier says none.
      */
     fun tripOf(source: SourceNode): Trip? {
-        if (!perSource || source.sourceType != SourceType.LootTypes.ENTITY) return null
+        if (!perSource) return null
         val stem = source.filename.substringAfterLast('/').substringBeforeLast('.')
-        return ENTITY_FINDING[stem] as? Trip
+        val mob = when (source.sourceType) {
+            SourceType.LootTypes.ENTITY -> stem
+            SourceType.LootTypes.ENTITY_INTERACT -> interactedMob(stem)
+            else -> null
+        } ?: return null
+        return ENTITY_FINDING[mob] as? Trip
     }
 
     /** A copy that knows which blocks can be made — see [craftableBlocks]. */
@@ -1207,7 +1216,29 @@ class EffortTable(
             put("polar_bear", inBiome(NEARBY_BIOME, perTrip = 4.0, fight = COMMON_HOSTILE))
             put("llama", inBiome(NEARBY_BIOME, perTrip = 4.0, fight = PASSIVE))
             put("phantom", Encounter(WAIT_OR_BUILD))
+
+            // ── MCO-853: what a water bucket catches ───────────────────────────
+            //
+            // Written for `synthetic/bucket_<mob>.json`, which [tripOf] maps here. The kill side
+            // of the four fish pays the same trip, which reprices raw fish (a pufferfish 0.5 ->
+            // 2.4 min) without moving a selection on 1.21.11, 26.2 or 26.4. A bucket holds one fish and stacks to one, so
+            // a trip is however many water buckets you brought.
+            //
+            // Cod and salmon are in every ocean and most rivers; tropical fish and pufferfish
+            // only in warm and lukewarm oceans, which you set out for like a jungle.
+            for (fish in listOf("cod", "salmon")) put(fish, inBiome(NEARBY_BIOME, perTrip = 16.0, fight = PASSIVE))
+            for (fish in listOf("tropical_fish", "pufferfish")) put(fish, inBiome(DISTANT_BIOME, perTrip = 8.0, fight = PASSIVE))
+            // Lush caves are underground and only under azalea trees, and axolotls spawn there in
+            // the dark on clay — a biome to set out for and then to dig down to, a few at a time.
+            put("axolotl", inBiome(DISTANT_BIOME, perTrip = 4.0, fight = PASSIVE))
+            // Not caught wild but bred: frogs in a swamp, two slimeballs, then frogspawn that
+            // hatches in 3.5–10 minutes into a clutch of two to six. The slimeballs are not
+            // charged, the same as any breeding food.
+            put("tadpole", Trip(NEARBY_BIOME * VILLAGE_TRIP_MINUTES + FROGSPAWN_HATCH_MINUTES, perTrip = 4.0, fight = PASSIVE))
         }
+
+        /** Frogspawn's hatch time, the midpoint of the game's 3.5–10 minutes. */
+        private const val FROGSPAWN_HATCH_MINUTES = 7.0
 
         /**
          * A chest is priced by the journey, and the journey is the **structure** — so this keys
@@ -1232,6 +1263,24 @@ class EffortTable(
             "shipwreck" to 1.5,
             // A village is the one structure you are probably already standing in.
             "village" to 0.5,
+        )
+
+        /**
+         * The mob an `ENTITY_INTERACT` source is done to, from its synthetic filename (MCO-853):
+         * `bucket_<mob>` for the buckets, and the three named entries from MCO-497. Null for an
+         * interaction this does not know, which leaves it at the bare action.
+         */
+        internal fun interactedMob(stem: String): String? = when {
+            stem.startsWith(BUCKET_PREFIX) -> stem.removePrefix(BUCKET_PREFIX)
+            else -> INTERACTED_MOB[stem]
+        }
+
+        private const val BUCKET_PREFIX = "bucket_"
+
+        private val INTERACTED_MOB: Map<String, String> = mapOf(
+            "milk_cow" to "cow",
+            "mooshroom_stew" to "mooshroom",
+            "mooshroom_suspicious_stew" to "mooshroom",
         )
 
         /**

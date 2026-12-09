@@ -49,9 +49,11 @@ data class DemandFingerprint(val value: String) {
          * heavy core from a vault, and a charged creeper's head started paying for the
          * thunderstorm (MCO-841, MCO-842); 9 when a wandering trader's trade started costing the
          * traders it takes per unit bought, so a world that farms emeralds stops buying nautilus
-         * shells from one (MCO-850).
+         * shells from one (MCO-850); 10 when a right-click on a mob started paying the trip
+         * to where it lives, fish buckets started being caught rather than bought, and a fish kill
+         * started paying the same trip (MCO-853).
          */
-        const val REVISION: Int = 9
+        const val REVISION: Int = 10
 
         /**
          * Hashes every input [GenerateGatheringPlanStep] reads.

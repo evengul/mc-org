@@ -41,6 +41,9 @@ object SyntheticSources {
             filename == "synthetic/dirt_path.json" ||
             filename == "synthetic/farmland.json"
 
+    /** Mobs a water bucket picks up, each into `<mob>_bucket` (MCO-853). */
+    private val BUCKETABLE_MOBS = listOf("cod", "salmon", "pufferfish", "tropical_fish", "axolotl", "tadpole")
+
     /** The 16 dye colours, each with a `<color>_concrete_powder` -> `<color>_concrete` mechanic. */
     private val DYE_COLORS = listOf(
         "white", "orange", "magenta", "light_blue", "yellow", "lime", "pink", "gray",
@@ -329,6 +332,28 @@ object SyntheticSources {
                 requires = listOf(require("minecraft:bowl")),
             )
         )
+
+        // Catch a mob in a water bucket (MCO-853). On 26.4 `cod_bucket` came only from a
+        // fisherman, `pufferfish_bucket` and `tropical_fish_bucket` only from the wandering
+        // trader, and `salmon_bucket`, `axolotl_bucket` and `tadpole_bucket` from nothing at all
+        // — and in 1.x, which ingests no trades, none of the six had a source at all.
+        //
+        // **The water bucket is spent**, unlike milking's: it leaves holding the mob and does not
+        // come back empty. Charging it costs nothing in iron either way, because
+        // `synthetic/water_bucket.json` is a free Collect — the bucket itself is not charged,
+        // as above.
+        //
+        // The filename is `bucket_<mob>`, and the mob is how the cost model finds the trip to
+        // where it lives (`EffortTable.tripOf`). Filtered by [all] from versions without the mob.
+        BUCKETABLE_MOBS.forEach { mob ->
+            add(
+                source(
+                    "synthetic/bucket_$mob.json", SourceType.LootTypes.ENTITY_INTERACT,
+                    produces = produce("minecraft:${mob}_bucket"),
+                    requires = listOf(require("minecraft:water_bucket")),
+                )
+            )
+        }
 
         // Concrete: place the matching powder next to water to harden it.
         DYE_COLORS.forEach { color ->

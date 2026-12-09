@@ -350,6 +350,33 @@ class SyntheticSourcesTest {
         }
     }
 
+    /**
+     * Catching a mob in a water bucket (MCO-853). On 26.4 `cod_bucket` came only from a
+     * fisherman, `pufferfish_bucket` and `tropical_fish_bucket` only from the wandering trader,
+     * and the other three had no source at all.
+     */
+    @Test
+    fun `every bucketable mob is caught with a water bucket, which is spent`() {
+        listOf("cod", "salmon", "pufferfish", "tropical_fish", "axolotl", "tadpole").forEach { mob ->
+            val caught = producing("minecraft:${mob}_bucket").single()
+            assertEquals(SourceType.LootTypes.ENTITY_INTERACT, caught.type, mob)
+            assertEquals("synthetic/bucket_$mob.json", caught.filename, mob)
+            assertEquals(
+                listOf("minecraft:water_bucket" to 1),
+                caught.requiredItems.map { (item, qty) -> item.id to (qty as ResourceQuantity.ItemQuantity).itemQuantity },
+                "unlike milking, the bucket does not come back empty: $mob",
+            )
+        }
+    }
+
+    @Test
+    fun `a version without tadpoles gains no tadpole bucket`() {
+        val sources = SyntheticSources.all(allIds - "minecraft:tadpole_bucket", v26_2)
+
+        assertTrue(sources.none { it.filename == "synthetic/bucket_tadpole.json" })
+        assertNotNull(sources.firstOrNull { it.filename == "synthetic/bucket_cod.json" })
+    }
+
     @Test
     fun `entries naming an item the version lacks are dropped`() {
         val withoutCherry = allIds - "minecraft:stripped_cherry_log"
