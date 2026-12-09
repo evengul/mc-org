@@ -47,9 +47,11 @@ data class DemandFingerprint(val value: String) {
          * 1-minute default (MCO-568); 8 when breaking a block you placed started losing to any
          * other way to get the item, not only to a recipe, so a sapling comes from leaves and a
          * heavy core from a vault, and a charged creeper's head started paying for the
-         * thunderstorm (MCO-841, MCO-842).
+         * thunderstorm (MCO-841, MCO-842); 9 when a wandering trader's trade started costing the
+         * traders it takes per unit bought, so a world that farms emeralds stops buying nautilus
+         * shells from one (MCO-850).
          */
-        const val REVISION: Int = 8
+        const val REVISION: Int = 9
 
         /**
          * Hashes every input [GenerateGatheringPlanStep] reads.
