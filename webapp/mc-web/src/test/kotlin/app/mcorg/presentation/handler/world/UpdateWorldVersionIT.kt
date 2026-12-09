@@ -130,6 +130,11 @@ class UpdateWorldVersionIT : WithUser() {
         assertContains(notice, """hx-swap-oob="true"""")
         assertContains(notice, "hidden")
         assertFalse(body.contains("Items missing."))
+        assertEquals(
+            Regex("<div[ >]").findAll(body).count(),
+            Regex("</div>").findAll(body).count(),
+            "every div in the response must close exactly once: $body",
+        )
     }
 
     @Test

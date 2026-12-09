@@ -19,6 +19,7 @@ import app.mcorg.presentation.templated.utils.formatAsExpiry
 import app.mcorg.presentation.templated.utils.formatAsRelative
 import app.mcorg.presentation.templated.utils.toPrettyEnumName
 import kotlinx.html.*
+import app.mcorg.presentation.templated.dsl.flowFragment
 import kotlinx.html.stream.createHTML
 
 val validInitialRoles = listOf(
@@ -227,8 +228,7 @@ fun FlowContent.invitationHistoryControl(worldId: Int, pastCount: Int, oob: Bool
 
 /** The out-of-band redraw of the history control, as the response to a cancelled invitation. */
 fun invitationHistoryControlOob(worldId: Int, pastCount: Int): String =
-    createHTML(prettyPrint = false).div { invitationHistoryControl(worldId, pastCount, oob = true) }
-        .removePrefix("<div>").removeSuffix("</div>")
+    flowFragment { invitationHistoryControl(worldId, pastCount, oob = true) }
 
 /** The history: invitations that are no longer pending, newest first, with how each ended. */
 fun UL.worldInvitations(invitations: List<Invite>) {

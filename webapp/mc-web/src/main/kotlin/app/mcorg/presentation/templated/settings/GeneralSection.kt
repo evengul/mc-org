@@ -13,6 +13,7 @@ import app.mcorg.presentation.templated.dsl.AlertType
 import app.mcorg.presentation.templated.dsl.createAlert
 import app.mcorg.presentation.templated.dsl.settingsSection
 import kotlinx.html.*
+import app.mcorg.presentation.templated.dsl.flowFragment
 import kotlinx.html.stream.createHTML
 import app.mcorg.engine.plan.MemberPrior
 
@@ -164,8 +165,7 @@ fun FlowContent.worldGeneralForm(world: World, saved: Boolean = false) {
 }
 
 /** The response to Save: the form again, with "Saved" beside the button. */
-fun worldGeneralFormFragment(world: World): String = createHTML().div { worldGeneralForm(world, saved = true) }
-    .removePrefix("<div>").removeSuffix("</div>")
+fun worldGeneralFormFragment(world: World): String = flowFragment { worldGeneralForm(world, saved = true) }
 
 const val VERSION_IMPACT_ID = "world-version-impact"
 
@@ -325,8 +325,7 @@ fun versionSwitchedFragment(version: MinecraftVersion, currentImpact: WorldVersi
     } + createHTML().div {
         id = VERSION_IMPACT_ID
         hxOutOfBands("true")
-    } + createHTML().div { currentVersionGapNotice(currentImpact, outOfBand = true) }
-        .removePrefix("<div>").removeSuffix("</div>")
+    } + flowFragment { currentVersionGapNotice(currentImpact, outOfBand = true) }
 
 fun DIV.generalSection(data: SettingsPageData) {
     settingsSection(
