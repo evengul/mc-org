@@ -33,6 +33,7 @@ class LitematicaStateAndStackTest {
             block("minecraft:candle", "candles" to "3"),
             block("minecraft:sea_pickle", "pickles" to "4"),
             block("minecraft:pink_petals", "flower_amount" to "2"),
+            block("minecraft:snow", "layers" to "3"),
             // Stairs and trapdoors say `half` too, as top|bottom: one item per cell.
             block("minecraft:oak_stairs", "half" to "top"),
             block("minecraft:oak_trapdoor", "half" to "top"),
@@ -51,6 +52,7 @@ class LitematicaStateAndStackTest {
                 "minecraft:candle" to 3,
                 "minecraft:sea_pickle" to 4,
                 "minecraft:pink_petals" to 2,
+                "minecraft:snow" to 3,
                 "minecraft:oak_stairs" to 1,
                 "minecraft:oak_trapdoor" to 1,
                 "minecraft:stone" to 1,

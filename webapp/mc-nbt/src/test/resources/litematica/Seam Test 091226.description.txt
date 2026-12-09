@@ -4,6 +4,7 @@ Contents of the Seam Test 09112.litematica file:
  - A chest with a shulker box containing 3 stacks (3 x 64) of redstone dust, and 11 glowstone dust
  - A barrel with a Fortune III Pickaxe with a rename
  - A hopper with 2 iron ingots
+ - An empty shulker box, placed as a block
 
  - 3 oak doors
  - 2 red beds

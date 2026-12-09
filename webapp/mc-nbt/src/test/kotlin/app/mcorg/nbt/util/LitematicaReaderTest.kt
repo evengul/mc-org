@@ -489,8 +489,8 @@ class LitematicaReaderTest {
             "minecraft:white_candle" to 3,
             "minecraft:sea_pickle" to 4,
             "minecraft:pink_petals" to 2,
-            // Three layers in one cell. One per cell until the owner decides what a layer costs.
-            "minecraft:snow" to 1,
+            // Three layers in one cell: one snow item places one layer.
+            "minecraft:snow" to 3,
             "minecraft:chest" to 2,
             "minecraft:barrel" to 1,
             "minecraft:hopper" to 1,

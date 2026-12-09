@@ -11,11 +11,11 @@ package app.mcorg.nbt.util
  *   carries the cost: `half=lower` for `half=upper|lower`, `part=foot` for a bed. Stairs and
  *   trapdoors also have `half`, but as `top|bottom`, which the rule never matches.
  * * **Multi-item cells counted once.** A double slab is two slabs, and a cell of candles, sea
- *   pickles, turtle eggs, pink petals, wildflowers or leaf litter holds 1–4 of its item.
+ *   pickles, turtle eggs, pink petals, wildflowers or leaf litter holds 1–4 of its item. A snow
+ *   cell of `layers=1–8` is that many snow items: one item places one layer, so three layers are
+ *   three, not a snow block.
  *
  * Litematica's own material list does the same, and is the reference to check against.
- * Snow `layers` is deliberately left at one per cell until the owner decides whether a layer
- * cell costs a snow item per layer or reads as snow blocks.
  *
  * Anything not named here costs one item per cell. Mapping a placed *form* to a different item
  * (a wall sign to a sign, water to a bucket) is not this file's job: that is `PlacedBlocks.kt`
@@ -30,6 +30,7 @@ internal object BlockStateCount {
         "eggs",
         "flower_amount",
         "segment_amount",
+        "layers",
     )
 
     fun itemsPerCell(name: String, properties: Map<String, String>): Int {
