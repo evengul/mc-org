@@ -246,11 +246,6 @@ class SyntheticSourcesTest {
         )
     }
 
-    /**
-     * MCO-712 — brittle ice's only route in the data is its own block loot, Silk Touch only.
-     * Water next to blue ice turns into it, so the water is the input and the blue ice, which
-     * stays, is not.
-     */
     @Test
     fun `a water bottle is filled from water and spends the glass bottle`() {
         val bottle = producing("minecraft:potion/water").single()
@@ -266,6 +261,11 @@ class SyntheticSourcesTest {
         assertTrue(sources.none { it.filename == "synthetic/water_bottle.json" })
     }
 
+    /**
+     * MCO-712 — brittle ice's only route in the data is its own block loot, Silk Touch only.
+     * Water next to blue ice turns into it, so the water is the input and the blue ice, which
+     * stays, is not.
+     */
     @Test
     fun `brittle ice forms from water poured next to blue ice`() {
         val brittle = producing("minecraft:brittle_ice").single()

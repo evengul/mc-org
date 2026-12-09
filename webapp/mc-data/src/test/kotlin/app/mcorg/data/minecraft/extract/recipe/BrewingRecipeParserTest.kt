@@ -121,6 +121,12 @@ class BrewingRecipeParserTest {
     }
 
     @Test
+    fun `an output key the parser does not read fails rather than vanishing`() {
+        val json = recipe().replace(""""id": "minecraft:potion"""", """"id": "minecraft:potion", "count": 2""")
+        assertIs<ExtractionFailure.JsonFailure.UnsupportedType>(assertResultFailure(parse(json)))
+    }
+
+    @Test
     fun `a base that holds no potion fails`() {
         val failure = assertResultFailure(parse(recipe(inputItem = "minecraft:tipped_arrow")))
         assertIs<ExtractionFailure.JsonFailure.UnknownValue>(failure)

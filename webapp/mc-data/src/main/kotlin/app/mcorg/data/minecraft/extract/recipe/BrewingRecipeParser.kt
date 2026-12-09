@@ -72,6 +72,13 @@ object BrewingRecipeParser {
             .mapNotNull { (it as? Result.Failure)?.error }
         if (failures.isNotEmpty()) return Result.failure(ExtractionFailure.Multiple(failures))
 
+        // A key this parser does not read would otherwise vanish without failing anything, and a
+        // `count` would leave every such brew stored at three bottles.
+        val unread = output.getOrThrow().keys - setOf("id", "components")
+        if (unread.isNotEmpty()) {
+            return Result.failure(ExtractionFailure.JsonFailure.UnsupportedType(unread.sorted().joinToString(), "output", json, filename))
+        }
+
         val fromBase = inputBase.getOrThrow().content
         val toBase = outputBase.getOrThrow().content
         for ((key, base) in listOf("input.item" to fromBase, "output.id" to toBase)) {
