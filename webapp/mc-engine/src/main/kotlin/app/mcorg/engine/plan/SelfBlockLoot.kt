@@ -26,10 +26,10 @@ import app.mcorg.engine.model.SourceNode
  * scoring model was always the wrong address: [PlanSelector.acquirable] and [UnitCostModel]
  * both ask this question, and neither is scoring anything when it does.
  *
- * Note this is only half the rule. The other half is the caller's: a self-block-loot source is
- * disqualified **only when a constructive sibling exists** — a recipe, or a game mechanic like
- * concrete-by-water. Without that condition an acacia log has no source at all. This function
- * answers "is it re-collection"; the caller answers "is there another way".
+ * Note this is only half the rule. The other half is [hasAnotherWay]: a self-block-loot source is
+ * disqualified **only when the item can be had some other way**. Without that condition an acacia
+ * log has no source at all. This function answers "is it re-collection"; [hasAnotherWay] answers
+ * "is there another way", and [isRecollection] puts the two together.
  */
 internal fun isSelfBlockLoot(item: MinecraftId, source: SourceNode): Boolean {
     if (source.sourceType != ResourceSource.SourceType.LootTypes.BLOCK) return false
@@ -95,14 +95,32 @@ internal fun isSelfBlockLoot(item: MinecraftId, source: SourceNode): Boolean {
  * they cannot drift into disagreeing about what is possible.
  *
  * [isSelfBlockLoot] says the block is the item put down. That disqualifies the source only when
- * the item has a constructive sibling (a recipe, concrete-by-water), because without one breaking
- * the block may be the only way to get it — an acacia log. A pot is the exception that needs no
- * sibling: every potted plant's plant has its own loot table beside it, so ruling the pot out
- * loses no route, and leaving it to the sibling rule let it win a wither rose, which has no
- * recipe, at the price of one block break (MCO-564).
+ * the item [hasAnotherWay], because without one breaking the block may be the only way to get it
+ * — an acacia log. A pot is the exception that needs no sibling: every potted plant's plant has
+ * its own loot table beside it, so ruling the pot out loses no route, and leaving it to the
+ * sibling rule let it win a wither rose at the price of one block break (MCO-564).
  */
-internal fun isRecollection(item: MinecraftId, source: SourceNode, hasConstructiveSibling: Boolean): Boolean =
-    isSelfBlockLoot(item, source) && (hasConstructiveSibling || isPottedPlant(source))
+internal fun isRecollection(item: MinecraftId, source: SourceNode, hasAnotherWay: Boolean): Boolean =
+    isSelfBlockLoot(item, source) && (hasAnotherWay || isPottedPlant(source))
+
+/**
+ * Can [item] be had through any of its [sources] that is not re-collecting its own placed block?
+ *
+ * Any other source counts — a recipe, an in-world transform, a different block's loot, a mob, a
+ * chest, a trade. This asked only about recipes and transforms ("is there a constructive
+ * sibling") until MCO-841/842, and the narrower question let breaking a placed block win every
+ * time the real route was a drop: a sapling has no recipe, so "break the sapling you planted"
+ * at one swing beat breaking leaves at one sapling in twenty, and a wither skeleton skull at one
+ * swing beat forty kills in a fortress. Whether the other way is *cheaper* is not this question:
+ * re-collection is priced as the item plus the swing ([UnitCostModel]), so it can never beat
+ * whatever the item costs, and an item whose only other way is unreachable stays unreachable
+ * rather than being handed out for free.
+ *
+ * Natural blocks never get here ([NaturalBlocks] answers inside [isSelfBlockLoot] first), which is
+ * why widening this does not repeat the acacia-log failure.
+ */
+internal fun hasAnotherWay(item: MinecraftId, sources: Collection<SourceNode>): Boolean =
+    sources.any { !isSelfBlockLoot(item, it) }
 
 /** A potted plant's loot table: `blocks/potted_*.json`. */
 internal fun isPottedPlant(source: SourceNode): Boolean =

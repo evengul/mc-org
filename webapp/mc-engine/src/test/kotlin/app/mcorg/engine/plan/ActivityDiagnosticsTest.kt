@@ -169,7 +169,7 @@ class ActivityDiagnosticsTest {
     fun `exit cost is the extra minutes the cheapest other kind of work would take`() {
         val gem = item("gem")
         val sources = listOf(
-            source(block, "blocks/gem.json", gem to 1),
+            source(block, "blocks/gem_ore.json", gem to 1),
             // One kill yields one gem; ENTITY effort is dearer than BLOCK, so leaving costs.
             source(entity, "entities/gem.json", gem to 1),
         )
@@ -246,7 +246,7 @@ class ActivityDiagnosticsTest {
     fun `total minutes sums the cheapest route per item`() {
         val gem = item("gem")
         val sources = listOf(
-            source(block, "blocks/gem.json", gem to 1),
+            source(block, "blocks/gem_ore.json", gem to 1),
             source(entity, "entities/gem.json", gem to 1),
         )
 

@@ -41,7 +41,10 @@ private fun MutableList<String>.explain(
 
     val perAttempt = model.effortTable.of(source)
     val bareAction = model.effortTable.of(source.sourceType)
-    val factor = if (bareAction > 0) perAttempt / bareAction else 1.0
+    // A charged creeper's storm, rod and blast are minutes added on top, not a multiple of the
+    // kill, so they are kept out of the factor and printed as their own term.
+    val charged = model.effortTable.chargedCreeperMinutes(source)
+    val factor = if (bareAction > 0) (perAttempt - charged) / bareAction else 1.0
     val out = graph.getItemNode(item)?.let { node ->
         graph.getExpectedYield(source, node)?.takeIf { it > 0.0 }
             ?: graph.getProducedQuantity(source, node).coerceAtLeast(1).toDouble()
@@ -58,8 +61,9 @@ private fun MutableList<String>.explain(
         kotlin.math.abs(factor - 1.0) < 0.001 -> ""
         else -> "  x %.4g (how hard this one is to reach)".format(Locale.ROOT, factor)
     }
+    val chargedNote = if (charged > 0.0) "  +  %.4g min for a charged creeper (storm, rod, blast)".format(Locale.ROOT, charged) else ""
     val yieldNote = if (kotlin.math.abs(out - 1.0) < 0.001) "" else "  / %.4g per attempt".format(Locale.ROOT, out)
-    add("$pad  the action: %.4g min$factorNote$yieldNote  =  %s".format(Locale.ROOT, bareAction, formatCostMinutes(perAttempt / out)))
+    add("$pad  the action: %.4g min$factorNote$chargedNote$yieldNote  =  %s".format(Locale.ROOT, bareAction, formatCostMinutes(perAttempt / out)))
 
     for (requirement in graph.getRequiredItems(source)) {
         val each = model.cost[requirement.itemId] ?: UnitCostModel.UNREACHABLE

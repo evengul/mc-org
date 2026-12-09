@@ -225,14 +225,13 @@ object PlanSelector {
             // Provisional false cuts graph cycles below this item on the current walk.
             memo[id] = false
             val sources = graph.getSourcesForItem(item)
-            val hasConstructiveSibling = sources.any { it.sourceType.isConstructive() }
+            val anotherWay = hasAnotherWay(item, sources)
             val usable = sources.any { source ->
-                // Breaking the item's own placed block cannot ground a chain when a
-                // constructive alternative exists (a recipe, or a game mechanic like
-                // concrete-by-water) — the placed block had to be obtained first. Without
-                // this, "unpack iron block <- break a placed iron block" would count
+                // Breaking the item's own placed block cannot ground a chain when the item
+                // can be had some other way — the placed block had to be obtained first.
+                // Without this, "unpack iron block <- break a placed iron block" would count
                 // as a complete acquisition path.
-                if (isRecollection(item, source, hasConstructiveSibling)) return@any false
+                if (isRecollection(item, source, anotherWay)) return@any false
                 graph.getRequiredItems(source).all { requirement ->
                     val effective = redirectTag(requirement.item)
                     acquirable(effective, effective.id, resolvingId, memo)
