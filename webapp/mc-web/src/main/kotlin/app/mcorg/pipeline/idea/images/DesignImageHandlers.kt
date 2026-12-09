@@ -13,6 +13,7 @@ import io.ktor.http.content.MultiPartData
 import io.ktor.http.content.PartData
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.request.receiveMultipart
+import io.ktor.server.request.receiveParameters
 import io.ktor.utils.io.readRemaining
 import kotlinx.io.readByteArray
 import kotlin.math.roundToInt
@@ -39,6 +40,8 @@ suspend fun ApplicationCall.handleAddDesignImage() {
         }
         val added = AddDesignImageStep(ideaId, ownerId, replacing = replacing != null).run(bytes)
         if (replacing != null && replacedIndex != null) {
+            // The caption and the way say what the slot shows, so the new picture keeps them (MCO-843).
+            CarryDesignImageDetailsStep.run(CarryDesignImageDetailsStep.Carry(ideaId, from = replacing, to = added))
             PlaceDesignImageStep.run(PlaceDesignImageStep.Placement(ideaId, added, replacedIndex))
             RemoveDesignImageStep().run(RemoveDesignImageStep.Removal(ideaId, replacing))
         }
@@ -88,11 +91,34 @@ suspend fun ApplicationCall.handleFocusDesignImage() {
     }
 }
 
+/**
+ * Saves an image's caption and way (MCO-843), posted by either field when it changes. The fields sit
+ * inside the design's form under per-image names ([imageCaptionField], [imageWayField]), and only
+ * this image's two are sent. A missing field keeps what is stored, so the one that changed is all
+ * that has to arrive.
+ */
+suspend fun ApplicationCall.handleDesignImageDetails() {
+    val ideaId = getIdeaId()
+    val imageId = parameters["imageId"]?.toIntOrNull()
+    val params = receiveParameters()
+
+    handlePipeline(onSuccess = { images -> respondImages(ideaId, images) }) {
+        if (imageId == null) notFound().bind()
+        val stored = GetDesignImagesStep.run(ideaId).firstOrNull { it.id == imageId } ?: notFound().bind()
+        val caption = params[imageCaptionField(imageId)] ?: stored.caption
+        val way = params[imageWayField(imageId)] ?: stored.wayName
+        SetDesignImageDetailsStep(ideaId).run(SetDesignImageDetailsStep.Details(imageId, caption, way))
+        GetDesignImagesStep.run(ideaId)
+    }
+}
+
 /** A malformed image id or index finds nothing, like an id from another design. */
 private fun notFound() = Result.failure<AppFailure>(AppFailure.DatabaseError.NotFound)
 
 private suspend fun ApplicationCall.respondImages(ideaId: Int, images: List<DesignImage>) {
-    respondHtml(designImageFieldsHtml(ideaId, images))
+    // The ways an image can be tied to, read fresh: the stored ones, which is what the form offers.
+    val ways = GetDesignWayNamesStep.process(ideaId).getOrNull().orEmpty()
+    respondHtml(designImageFieldsHtml(ideaId, images, ways))
 }
 
 /**

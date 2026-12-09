@@ -99,7 +99,8 @@ fun ideaPage(
                         designMakes(page.productionModes, page.items)
                         designUses(page.productionModes, page.items)
                         designMaterials(page.materials, page.productionModes, page.items)
-                        designGallery(page.images)
+                        designWayImages(page.images, page.productionModes, page.items)
+                        designGallery(page.images, page.productionModes)
                         designComments(user, idea, page.comments, signInHref)
                         // Only the creator may delete (IdeaOwnerPlugin); a superadmin may Edit.
                         if (user != null && user.id == idea.createdBy) designDelete(page)

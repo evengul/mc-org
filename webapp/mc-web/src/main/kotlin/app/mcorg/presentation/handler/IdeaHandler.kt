@@ -3,6 +3,7 @@ package app.mcorg.presentation.handler
 import app.mcorg.pipeline.idea.form.handleGetMaterialsSummary
 import app.mcorg.pipeline.idea.form.handleAddWayToBuildIt
 import app.mcorg.pipeline.idea.images.handleAddDesignImage
+import app.mcorg.pipeline.idea.images.handleDesignImageDetails
 import app.mcorg.pipeline.idea.images.handleFocusDesignImage
 import app.mcorg.pipeline.idea.images.handlePlaceDesignImage
 import app.mcorg.pipeline.idea.images.handleRemoveDesignImage
@@ -164,6 +165,9 @@ class IdeaHandler {
                             }
                             post("/focus") {
                                 call.handleFocusDesignImage()
+                            }
+                            post("/details") {
+                                call.handleDesignImageDetails()
                             }
                         }
                     }

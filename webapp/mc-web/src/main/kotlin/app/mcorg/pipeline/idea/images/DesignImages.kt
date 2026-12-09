@@ -6,6 +6,7 @@ import app.mcorg.pipeline.SafeSQL
 import app.mcorg.pipeline.Step
 import app.mcorg.pipeline.TransactionConnection
 import app.mcorg.pipeline.failure.AppFailure
+import app.mcorg.logging.redacted
 import app.mcorg.storage.DeleteStoredFileStep
 import app.mcorg.storage.FileKind
 import app.mcorg.storage.FileStatus
@@ -47,7 +48,19 @@ data class DesignImage(
     val card: StoredFile,
     /** Where the image stays in view when it is cut to fit, 0–100 down it; null keeps the middle (MCO-782). */
     val focalY: Int? = null,
+    /** What the image shows, under it and as its alt text (MCO-843); null is no caption. */
+    val caption: String? = null,
+    /**
+     * The name of the way this image shows, or null for "All ways" (MCO-843). A name because a
+     * way's id does not survive a save; see V2_116_0.
+     */
+    val wayName: String? = null,
 ) {
+    // The caption and the way's name are text the author typed (mc-web CLAUDE.md, secret-bearing types).
+    override fun toString(): String =
+        "DesignImage(id=$id, position=$position, page=$page, pageWidth=$pageWidth, pageHeight=$pageHeight, " +
+            "card=$card, focalY=$focalY, caption=${redacted(caption)}, wayName=${redacted(wayName)})"
+
     val pageFileId: UUID get() = page.id
     val cardFileId: UUID get() = card.id
 
@@ -69,12 +82,17 @@ object GetDesignImagesStep : Step<Int, AppFailure.DatabaseError, List<DesignImag
 
 /** The images of each design in [input], headpiece first; a design with none is absent. */
 object GetDesignsImagesStep : Step<List<Int>, AppFailure.DatabaseError, Map<Int, List<DesignImage>>> {
-    private data class Row(val ideaId: Int, val id: Int, val position: Int, val page: UUID, val width: Int, val height: Int, val card: UUID, val focalY: Int?)
+    private data class Row(
+        val ideaId: Int, val id: Int, val position: Int, val page: UUID, val width: Int, val height: Int, val card: UUID,
+        val focalY: Int?, val caption: String?, val wayName: String?,
+    ) {
+        override fun toString(): String = "Row(ideaId=$ideaId, id=$id, caption=${redacted(caption)}, wayName=${redacted(wayName)})"
+    }
 
     private val rows = DatabaseSteps.query<List<Int>, List<Row>>(
         SafeSQL.select(
             """
-            SELECT idea_id, id, position, page_file_id, page_width, page_height, card_file_id, focal_y
+            SELECT idea_id, id, position, page_file_id, page_width, page_height, card_file_id, focal_y, caption, way_name
             FROM idea_image WHERE idea_id = ANY(?) ORDER BY idea_id, position
             """
         ),
@@ -91,6 +109,8 @@ object GetDesignsImagesStep : Step<List<Int>, AppFailure.DatabaseError, Map<Int,
                         height = rs.getInt("page_height"),
                         card = rs.getObject("card_file_id", UUID::class.java),
                         focalY = rs.getInt("focal_y").takeUnless { rs.wasNull() },
+                        caption = rs.getString("caption"),
+                        wayName = rs.getString("way_name"),
                     )
                 )
             }
@@ -122,7 +142,7 @@ object GetDesignsImagesStep : Step<List<Int>, AppFailure.DatabaseError, Map<Int,
             found.mapNotNull { row ->
                 val page = byId[row.page] ?: return@mapNotNull null
                 val card = byId[row.card] ?: return@mapNotNull null
-                row.ideaId to DesignImage(row.id, row.position, page, row.width, row.height, card, row.focalY)
+                row.ideaId to DesignImage(row.id, row.position, page, row.width, row.height, card, row.focalY, row.caption, row.wayName)
             }.groupBy({ it.first }, { it.second })
         }
     }
@@ -426,4 +446,128 @@ private suspend fun deleteFilesQuietly(
     if (deleteFiles(files, store) is Result.Failure) {
         logger.error("Could not remove {}", what)
     }
+}
+
+/** How long a caption can be: a line under a picture, not a description (MCO-843). */
+const val MAX_IMAGE_CAPTION_LENGTH = 60
+
+/** The form field an image's caption is typed in, and its refusals are reported against. */
+fun imageCaptionField(imageId: Int) = "image-caption-$imageId"
+
+/** The form field an image's way is chosen in. */
+fun imageWayField(imageId: Int) = "image-way-$imageId"
+
+/**
+ * Sets what image [Details.imageId] of design [ideaId] shows and which way it belongs to
+ * (MCO-843). A blank caption is none; a null way is "All ways".
+ *
+ * A way is accepted only when it is one of the design's stored ways and the design has more than
+ * one, the only case the form offers the choice in. Anything else finds nothing, like an image id
+ * from another design.
+ */
+class SetDesignImageDetailsStep(private val ideaId: Int) : Step<SetDesignImageDetailsStep.Details, AppFailure, Unit> {
+    data class Details(val imageId: Int, val caption: String?, val wayName: String?) {
+        override fun toString(): String = "Details(imageId=$imageId, caption=${redacted(caption)}, wayName=${redacted(wayName)})"
+    }
+
+    override suspend fun process(input: Details): Result<AppFailure, Unit> {
+        val caption = input.caption?.trim()?.ifEmpty { null }
+        if (caption != null && caption.length > MAX_IMAGE_CAPTION_LENGTH) {
+            return Result.failure(
+                AppFailure.customValidationError(imageCaptionField(input.imageId), "Keep it to $MAX_IMAGE_CAPTION_LENGTH characters.")
+            )
+        }
+        val details = input.copy(caption = caption, wayName = input.wayName?.ifBlank { null })
+        return when (val updated = update.process(ideaId to details)) {
+            is Result.Failure -> updated
+            is Result.Success -> if (updated.value == 0) Result.failure(AppFailure.DatabaseError.NotFound) else Result.success(Unit)
+        }
+    }
+
+    private companion object {
+        val update = DatabaseSteps.update<Pair<Int, Details>>(
+            SafeSQL.update(
+                """
+                UPDATE idea_image SET caption = ?, way_name = ?
+                WHERE id = ? AND idea_id = ?
+                  AND (CAST(? AS TEXT) IS NULL OR (
+                      ? IN (SELECT name FROM idea_production_modes WHERE idea_id = ?)
+                      AND (SELECT COUNT(*) FROM idea_production_modes WHERE idea_id = ?) > 1
+                  ))
+                """
+            ),
+            parameterSetter = { statement, (ideaId, details) ->
+                statement.setString(1, details.caption)
+                statement.setString(2, details.wayName)
+                statement.setInt(3, details.imageId)
+                statement.setInt(4, ideaId)
+                statement.setString(5, details.wayName)
+                statement.setString(6, details.wayName)
+                statement.setInt(7, ideaId)
+                statement.setInt(8, ideaId)
+            },
+        )
+    }
+}
+
+/**
+ * Gives image [Carry.to] the caption and way of image [Carry.from], both design [Carry.ideaId]'s:
+ * a replaced image's caption says what the slot shows, so the picture that takes its place keeps it
+ * (MCO-843).
+ */
+object CarryDesignImageDetailsStep : Step<CarryDesignImageDetailsStep.Carry, AppFailure.DatabaseError, Unit> {
+    data class Carry(val ideaId: Int, val from: Int, val to: Int)
+
+    override suspend fun process(input: Carry): Result<AppFailure.DatabaseError, Unit> =
+        update.process(input).map { }
+
+    private val update = DatabaseSteps.update<Carry>(
+        SafeSQL.update(
+            """
+            UPDATE idea_image AS target SET caption = source.caption, way_name = source.way_name
+            FROM idea_image AS source
+            WHERE target.id = ? AND target.idea_id = ? AND source.id = ? AND source.idea_id = ?
+            """
+        ),
+        parameterSetter = { statement, carry ->
+            statement.setInt(1, carry.to)
+            statement.setInt(2, carry.ideaId)
+            statement.setInt(3, carry.from)
+            statement.setInt(4, carry.ideaId)
+        },
+    )
+}
+
+/**
+ * Puts design [ideaId]'s images back on "All ways" where their way is gone: removed, renamed, or the
+ * design is down to one way, where there is nothing to tell apart (MCO-843). Run in the save's
+ * transaction, right after the ways are written.
+ */
+suspend fun releaseImagesOfRemovedWays(ideaId: Int, connection: TransactionConnection): Result<AppFailure.DatabaseError, Unit> =
+    DatabaseSteps.update<Int>(
+        SafeSQL.update(
+            """
+            UPDATE idea_image SET way_name = NULL
+            WHERE idea_id = ? AND way_name IS NOT NULL
+              AND (way_name NOT IN (SELECT name FROM idea_production_modes WHERE idea_id = ?)
+                   OR (SELECT COUNT(*) FROM idea_production_modes WHERE idea_id = ?) < 2)
+            """
+        ),
+        parameterSetter = { statement, id ->
+            statement.setInt(1, id)
+            statement.setInt(2, id)
+            statement.setInt(3, id)
+        },
+        transactionConnection = connection,
+    ).process(ideaId).map { }
+
+/** The names of design [input]'s ways, in their order: what an image can be tied to (MCO-843). */
+object GetDesignWayNamesStep : Step<Int, AppFailure.DatabaseError, List<String>> {
+    override suspend fun process(input: Int): Result<AppFailure.DatabaseError, List<String>> = query.process(input)
+
+    private val query = DatabaseSteps.query<Int, List<String>>(
+        SafeSQL.select("SELECT name FROM idea_production_modes WHERE idea_id = ? ORDER BY position"),
+        parameterSetter = { statement, ideaId -> statement.setInt(1, ideaId) },
+        resultMapper = { rs -> buildList { while (rs.next()) add(rs.getString(1)) } },
+    )
 }

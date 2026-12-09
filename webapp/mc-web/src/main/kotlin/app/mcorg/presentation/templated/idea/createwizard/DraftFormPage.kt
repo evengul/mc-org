@@ -59,6 +59,8 @@ data class DesignForm(
     val data: DesignFormData,
     /** The design's images, headpiece first (MCO-645). Always empty for a new design. */
     val images: List<DesignImage> = emptyList(),
+    /** The design's stored ways, which an image can be tied to (MCO-843). */
+    val imageWays: List<String> = emptyList(),
     /** The Materials summary for [data]'s list as it stands. */
     val materials: MaterialsSummary = MaterialsSummary.EMPTY,
     /** Opens "About it" on arrival: the form was reached through "Save and add images". */
@@ -249,7 +251,7 @@ private fun FlowContent.whatItMakesSection(data: DesignFormData, itemNames: Map<
  */
 private fun FlowContent.aboutItSection(form: DesignForm, messages: FieldMessages, open: Boolean) {
     optionalSection("About it", aboutItSummary(form), also = aboutItAlso(form), open = open) {
-        designImageFields(form.ideaId, form.images)
+        designImageFields(form.ideaId, form.images, form.imageWays)
         draftDescriptionField(form.data, messages)
         draftDupingFields(form.data)
         draftDifficultyField(form.data, messages)

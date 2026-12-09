@@ -352,6 +352,20 @@ class RedactionTest {
     }
 
     @Test
+    fun `a design image's caption and way are hidden (MCO-843)`() {
+        val stored = app.mcorg.storage.StoredFile(
+            java.util.UUID.randomUUID(), 2, app.mcorg.storage.FileKind.IMAGE, "image/jpeg", 3, "0".repeat(64),
+            java.time.Instant.EPOCH, app.mcorg.storage.FileStatus.OFFERED,
+        )
+        val image = app.mcorg.pipeline.idea.images.DesignImage(1, 0, stored, 10, 10, stored, caption = secret, wayName = "$secret-way")
+        assertRedacted(image.toString(), "$secret-way")
+        assertRedacted(
+            app.mcorg.pipeline.idea.images.SetDesignImageDetailsStep.Details(1, secret, "$secret-way").toString(),
+            "$secret-way",
+        )
+    }
+
+    @Test
     fun `a design's file names and source link are hidden (MCO-455)`() {
         val id = java.util.UUID.randomUUID()
         val file = app.mcorg.pipeline.idea.schematics.DesignFormFile(id, secret, variant = "$secret-variant")

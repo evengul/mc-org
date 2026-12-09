@@ -508,6 +508,32 @@
     gap: var(--space-3);
 }
 
+/* Beside a gallery thumbnail: its caption and way (MCO-843), then its actions. */
+.design-images__body {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.design-images__details {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-3);
+}
+
+.design-images__detail {
+    flex: 1 1 12rem;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+}
+
+.design-images__details .form-error {
+    flex-basis: 100%;
+}
+
 .design-images__thumb {
     flex: 0 0 88px;
     width: 88px;
