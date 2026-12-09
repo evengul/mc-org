@@ -30,7 +30,8 @@
 # only tests for (a sapling in `would_survive`) do not count. Feature types whose code
 # places blocks the JSON never names (vines, coral, sculk, fossils, bee nests, ...) come
 # from a short curated map in the script, and count only when a biome reaches that
-# type. Only blocks with block loot are listed: that is all the gate ever asks about.
+# type. A block a natural one turns into in place (an eyeblossom opening at night) is
+# listed with it. Only blocks with block loot are listed: that is all the gate asks about.
 version=26.4
 
 [terrain]
@@ -180,6 +181,7 @@ minecraft:nether_sprouts
 minecraft:oak_leaves
 minecraft:oak_log
 minecraft:obsidian
+minecraft:open_eyeblossom
 minecraft:orange_poplar_leaves
 minecraft:orange_tulip
 minecraft:oxeye_daisy
@@ -211,6 +213,7 @@ minecraft:sculk_shrieker
 minecraft:sculk_vein
 minecraft:sea_pickle
 minecraft:seagrass
+minecraft:shelf_mushroom
 minecraft:short_dry_grass
 minecraft:short_grass
 minecraft:shroomlight

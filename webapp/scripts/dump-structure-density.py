@@ -374,7 +374,21 @@ CODE_PLACED = {
         "beehive": ("bee_nest",),                             # wiki: Bee Nest, Generation
         "creaking_heart": ("creaking_heart",),                # wiki: Creaking Heart
         "pale_moss": ("pale_hanging_moss",),                  # wiki: Pale Hanging Moss
+        # 26.x poplars and fallen poplar logs carry `{"type": "minecraft:shelf_mushroom",
+        # "probability": ...}` and nothing else: the decorator's code picks the block (MCO-849).
+        "shelf_mushroom": ("shelf_mushroom",),
     }.items()
+}
+
+# Blocks a natural block turns into *in place*, through a block-state change the jar drives from
+# code or a timeline rather than from worldgen. Worldgen places the left-hand block and never
+# names the right-hand one, so the walk cannot reach it; listing it here says "if the world
+# places this, it also has that". Only applied when the left-hand block is itself natural.
+#
+#   closed_eyeblossom -> open_eyeblossom   the pale garden's flowers open every night, as the
+#                                          `eyeblossom_open` track in `timeline/day` (MCO-849)
+BECOMES_IN_PLACE = {
+    "minecraft:closed_eyeblossom": ("minecraft:open_eyeblossom",),
 }
 
 
@@ -479,6 +493,10 @@ def natural_blocks(worldgen, blocks):
     features, types = _walk(wild, index, blocks)
     for kind in types:
         features.update(b for b in CODE_PLACED.get(kind, ()) if b in blocks)
+    for found in (terrain, features):
+        for source, became in BECOMES_IN_PLACE.items():
+            if source in found:
+                found.update(b for b in became if b in blocks)
 
     # Air is a block state in the format and a block in no useful sense.
     return (
@@ -627,7 +645,8 @@ def write_natural(version, terrain, features):
             "# only tests for (a sapling in `would_survive`) do not count. Feature types whose code\n"
             "# places blocks the JSON never names (vines, coral, sculk, fossils, bee nests, ...) come\n"
             "# from a short curated map in the script, and count only when a biome reaches that\n"
-            "# type. Only blocks with block loot are listed: that is all the gate ever asks about.\n"
+            "# type. A block a natural one turns into in place (an eyeblossom opening at night) is\n"
+            "# listed with it. Only blocks with block loot are listed: that is all the gate asks about.\n"
             f"version={version}\n"
         )
         f.write("\n[terrain]\n")

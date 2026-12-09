@@ -90,6 +90,22 @@ class NaturalBlocksTest {
     }
 
     @Test
+    fun `a block the world only reaches by changing state is natural`() {
+        // MCO-849: worldgen places `closed_eyeblossom` and nothing else; it opens at night as a
+        // block-state change no worldgen JSON names. Missing it priced the open flower from the
+        // wandering trader at 9.1 min against 0.05 for breaking one.
+        assertTrue(NaturalBlocks.isNatural("minecraft:closed_eyeblossom"))
+        assertTrue(NaturalBlocks.isNatural("minecraft:open_eyeblossom"), "the eyeblossom opens in place every night")
+    }
+
+    @Test
+    fun `a block a tree decorator places is natural`() {
+        // MCO-849: the `shelf_mushroom` decorator on poplars names no block, so only the curated
+        // type map can say what it places. Missing it priced the mushroom from the trader at 3.0 min.
+        assertTrue(NaturalBlocks.isNatural("minecraft:shelf_mushroom"), "poplars grow shelf mushrooms")
+    }
+
+    @Test
     fun `a block a feature only tests for is not natural`() {
         // A placed tree carries a `would_survive` filter naming its sapling: "could a birch grow
         // here", not "a birch sapling lies here". Read as a placement, every sapling was natural
