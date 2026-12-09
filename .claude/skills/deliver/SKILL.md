@@ -203,6 +203,32 @@ the migration ran and the deploy didn't. Read the failure
 which step failed and a proposed fix. The fix is a new issue and a new PR,
 not a revert you make on your own.
 
+**When two prod runs overlap** (merges minutes apart), only the newer commit
+deploys, and the older run can end in one of two ways that are not failures
+(MCO-835):
+
+- **Deploy app skipped.** The `guard` job found a newer master commit that
+  touches the deploy paths. Its job summary names that commit. Follow that
+  commit's run instead.
+- **Deploy app cancelled** while it was pending. A newer run's deploy joined
+  `deploy-group` and replaced it, which can happen while a deploy waits out a
+  running ingest (up to an hour).
+
+Either way, the check is what production runs. The Fly connector's
+`list_machines` for `mcorg` gives the web machine's image, tagged
+`sha-<commit>`. Nothing newer on master may touch the deploy paths. After
+`git fetch origin master`, this prints nothing when production is current, and
+otherwise the newest commit it is missing:
+
+```bash
+bash webapp/scripts/newer-deploy-commit.sh <deployed commit> origin/master .github/workflows/prod.yml
+```
+
+Re-running an older run no longer rolls production back, because the guard
+skips it. To roll back, deploy the old image by hand from `webapp/`, where
+`fly.toml` is: `flyctl deploy --image ghcr.io/evengul/mc-org:sha-<old commit>`.
+That is the owner's call, and it leaves `ingest-scheduler` on the newer image.
+
 **Green is not proof that production is healthy.** Wait about five minutes after
 the run finishes, then check production through the Axiom connector, from the
 run's **`run_started_at`** onward (`startTime` = that timestamp). Not

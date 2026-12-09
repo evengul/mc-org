@@ -31,9 +31,48 @@ jobs:
     with:
       maven-cache-key: ${{ needs.resolve.outputs.key }}
 
+  # Skips a deploy that a newer master commit's own run supersedes (MCO-835). The deploy group
+  # is taken in the order compiles finish, not commit order, so without this an older commit
+  # whose compile ran slower deploys on top of a newer one.
+  #
+  # It runs after compile and outside deploy-group on purpose. By the time this run's compile
+  # is done, any newer commit that could take the group first is already on master, so it is
+  # seen here. Inside the group it would be too late: GitHub cancels a pending job when another
+  # joins the group, so an older run arriving there could cancel the newer one's pending deploy
+  # and then skip its own, leaving neither deployed.
+  guard:
+    name: Newest deploy commit
+    needs: compile
+    runs-on: ubuntu-latest
+    outputs:
+      deploy: ${{ steps.check.outputs.deploy }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - id: check
+        run: |
+          git fetch -q origin +refs/heads/master:refs/remotes/origin/master
+          newer=$(bash webapp/scripts/newer-deploy-commit.sh "$GITHUB_SHA" origin/master .github/workflows/prod.yml)
+          if [ -z "$newer" ]; then
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+            echo "\`${GITHUB_SHA::8}\` is the newest master commit that touches the deploy paths. Deploying it." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+            {
+              echo "### Deploy skipped: a newer commit supersedes this one"
+              echo
+              echo "[\`${newer::8}\`]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/commit/$newer) is newer on master and touches the deploy paths. Its own run deploys it, and it contains this commit."
+              echo
+              echo "This is not a failure. If that run fails, this commit's changes are not live either."
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
   deploy:
     name: Deploy app
-    needs: [resolve, compile]
+    needs: [resolve, compile, guard]
+    if: needs.guard.outputs.deploy == 'true'
     runs-on: ubuntu-latest
     concurrency: deploy-group
     defaults:
