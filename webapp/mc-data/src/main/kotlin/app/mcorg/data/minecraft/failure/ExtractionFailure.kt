@@ -50,4 +50,10 @@ sealed interface ExtractionFailure {
 
     /** Registry items with no stack size. Never defaulted to 64: an unknown stack size is a fault. */
     data class MissingStackSize(val version: MinecraftVersion, val itemIds: List<String>) : ExtractionFailure
+
+    /** Lang names a potion effect or enchantment that [app.mcorg.data.minecraft.extract.ItemVariantRegistry] does not know (MCO-444). */
+    data class UnknownItemVariants(val version: MinecraftVersion, val names: List<String>) : ExtractionFailure
+
+    /** The lang-derived potion list disagrees with the data generator's potion registry (MCO-444). */
+    data class PotionRegistryMismatch(val version: MinecraftVersion, val missing: List<String>, val extra: List<String>) : ExtractionFailure
 }

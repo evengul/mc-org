@@ -7,6 +7,8 @@ import app.mcorg.domain.model.resources.ResourceQuantity
 import app.mcorg.domain.model.resources.ResourceSource
 import app.mcorg.pipeline.Result
 import app.mcorg.data.minecraft.ServerPathResolvers
+import app.mcorg.data.minecraft.extract.ExtractionContext
+import app.mcorg.data.minecraft.extract.VariantModifiers
 import app.mcorg.data.minecraft.extract.arrayResult
 import app.mcorg.data.minecraft.extract.getResult
 import app.mcorg.data.minecraft.extract.objectResult
@@ -32,6 +34,8 @@ import java.nio.file.Path
 class LootTableParser(
     private val path: Path,
     private val version: MinecraftVersion.Release,
+    /** Resolves item variants (MCO-444); without it every drop keeps the id its entry names. */
+    private val context: ExtractionContext? = null,
 ) {
     private val logger = LoggerFactory.getLogger(LootTableParser::class.java)
 
@@ -156,6 +160,10 @@ class LootTableParser(
             val rollsAverage = LootNumbers.average((pool as? JsonObject)?.get("rolls")) ?: 1.0
             val shares = drawShares(entries)
 
+            // A pool or a whole table can set the potion for every entry in it (buried treasure's
+            // water-breathing potions do).
+            val outerModifiers = VariantModifiers.modifiersOf(pool) + VariantModifiers.modifiersOf(table)
+
             for ((entry, share) in entries.zip(shares)) {
                 for (drop in entry.drops) {
                     var count = LootNumbers.applyModifiers(pool, drop.countPerSelection, conditions, filename)
@@ -164,7 +172,11 @@ class LootTableParser(
                     }
                     if (count is Result.Failure) return count
                     val perAttempt = listOf(poolChance.getOrThrow(), rollsAverage, share, count.getOrThrow())
-                    record(drop.itemId, if (perAttempt.any { it == null }) null else perAttempt.fold(1.0) { a, b -> a * b!! })
+                    val yield = if (perAttempt.any { it == null }) null else perAttempt.fold(1.0) { a, b -> a * b!! }
+                    when (val variants = variantsOf(drop.itemId, outerModifiers, filename)) {
+                        is Result.Failure -> return variants
+                        is Result.Success -> variants.value.forEach { (id, part) -> record(id, yield?.times(part)) }
+                    }
                 }
             }
         }
@@ -287,11 +299,13 @@ class LootTableParser(
             .getResult("name", filename)
             .flatMap { it.primitiveResult(filename) }
             .flatMap { primitive ->
-                LootNumbers.countAfterFunctions(item, filename, conditions).mapSuccess { count ->
-                    LootEntry(
-                        weight = LootNumbers.weightOf(item),
-                        drops = listOf(LootDrop(primitive.content, count))
-                    )
+                LootNumbers.countAfterFunctions(item, filename, conditions).flatMap { count ->
+                    variantsOf(primitive.content, VariantModifiers.modifiersOf(item), filename).mapSuccess { variants ->
+                        LootEntry(
+                            weight = LootNumbers.weightOf(item),
+                            drops = variants.map { (id, part) -> LootDrop(id, count?.times(part)) }
+                        )
+                    }
                 }
             }
 
@@ -300,6 +314,16 @@ class LootTableParser(
         }
 
         return name
+    }
+
+    /** The variants [itemId] becomes under [modifiers], each with its share; itself when none apply. */
+    private fun variantsOf(
+        itemId: String,
+        modifiers: List<JsonObject>,
+        filename: String,
+    ): Result<ExtractionFailure, List<Pair<String, Double>>> {
+        if (context == null || !VariantModifiers.mayChange(itemId, modifiers)) return Result.success(listOf(itemId to 1.0))
+        return VariantModifiers.resolve(itemId, modifiers, context, filename)
     }
 
     suspend fun parseDynamic(dynamic: JsonElement, filename: String): Result<ExtractionFailure, LootEntry> {

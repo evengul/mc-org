@@ -29,7 +29,12 @@ data class ItemFacts(
     val itemIds: Set<String>,
     val maxStackSize: Map<String, Int>,
 ) {
-    fun isItem(id: String): Boolean = id in itemIds
+    /**
+     * A variant ([ItemVariant]) is an item exactly when its base is, and stacks like it: the
+     * component that tells potions apart does not change the item. Without this every variant reads
+     * as "not an item", and every catalog read (`is_item IS NOT FALSE`) hides it (MCO-444).
+     */
+    fun isItem(id: String): Boolean = ItemVariant.baseOrSelf(id) in itemIds
 
-    fun maxStackSizeOf(id: String): Int? = if (isItem(id)) maxStackSize[id] else null
+    fun maxStackSizeOf(id: String): Int? = if (isItem(id)) maxStackSize[ItemVariant.baseOrSelf(id)] else null
 }

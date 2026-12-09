@@ -11,6 +11,9 @@ import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.MethodSource
 import kotlin.test.assertEquals
+import app.mcorg.domain.model.minecraft.ItemVariant
+import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
@@ -34,9 +37,16 @@ class ExtractVillagerTradesStepTest : ServerFileTest(
             "Expected at least 380 trades for $version, got ${trades.size}"
         )
 
-        // Every trade must have exactly one produced item and at least one required item.
+        // Every trade gives one item, or one roll among the variants of one item (MCO-444): a
+        // librarian's random book is every book it can be, sharing the trade's one book between them.
         trades.forEach { trade ->
-            assertEquals(1, trade.producedItems.size, "Trade ${trade.filename} should produce one item")
+            if (trade.producedItems.size > 1) {
+                val bases = trade.producedItems.map { (item, _) -> ItemVariant.baseOf(item.id) }.toSet()
+                assertEquals(1, bases.size, "Trade ${trade.filename} rolls among variants of one item: $bases")
+                assertNotNull(bases.single(), "Trade ${trade.filename} produces only variants")
+                val total = trade.producedItems.sumOf { (_, quantity) -> (quantity as ResourceQuantity.ExpectedYield).expected }
+                assertTrue(total in 0.999..5.001 && abs(total - total.roundToInt()) < 1e-6, "Trade ${trade.filename}'s shares add up to its count, got $total")
+            }
             assertTrue(
                 trade.requiredItems.isNotEmpty(),
                 "Trade ${trade.filename} should have at least one required item"
@@ -46,6 +56,12 @@ class ExtractVillagerTradesStepTest : ServerFileTest(
                 "Trade ${trade.filename} should have a TradeTypes source type, got ${trade.type}"
             )
         }
+
+        // The wandering trader's potions are the variants their modifiers name, both ways round.
+        val invisibility = trades.single { it.filename == "wandering_trader/emerald_long_invisibility_potion.json" }
+        assertEquals(listOf("minecraft:potion/long_invisibility"), invisibility.producedItems.map { it.first.id })
+        val waterBottle = trades.single { it.filename == "wandering_trader/water_bottle_emerald.json" }
+        assertEquals(listOf("minecraft:potion/water"), waterBottle.requiredItems.map { it.first.id })
 
         // Spot-check: farmer level 1 wheat → emerald trade.
         val wheatEmerald = trades.firstOrNull { it.filename == "farmer/1/wheat_emerald.json" }
@@ -81,8 +97,10 @@ class ExtractVillagerTradesStepTest : ServerFileTest(
             (item as? Item)?.id == "minecraft:book"
         }
         assertEquals(ResourceQuantity.ItemQuantity(1), bookEntry.second)
-        val (enchantedOutput, _) = enchantedBook.producedItems.single()
-        assertEquals("minecraft:enchanted_book", (enchantedOutput as Item).id)
+        // A random tradeable enchantment at a random level: every book it can be, one book between them.
+        assertTrue(enchantedBook.producedItems.size > 30, "one output per tradeable enchantment and level")
+        assertTrue(enchantedBook.producedItems.all { (item, _) -> item.id.startsWith("minecraft:enchanted_book/") })
+        assertTrue(enchantedBook.producedItems.none { (item, _) -> item.id.startsWith("minecraft:enchanted_book/soul_speed/") }, "soul speed is not tradeable")
 
         // Spot-check: wandering trader trades resolve to the WANDERING_TRADER source type.
         val wanderingTrade = trades.firstOrNull { it.filename.startsWith("wandering_trader/") }

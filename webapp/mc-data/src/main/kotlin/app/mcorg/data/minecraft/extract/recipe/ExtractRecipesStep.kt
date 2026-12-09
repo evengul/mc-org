@@ -9,6 +9,7 @@ import app.mcorg.data.minecraft.extract.objectResult
 import app.mcorg.data.minecraft.extract.primitiveResult
 import app.mcorg.data.minecraft.extract.parseJsonFilesRecursively
 import app.mcorg.data.minecraft.extract.withNames
+import app.mcorg.domain.model.minecraft.ItemVariant
 import app.mcorg.data.minecraft.failure.ExtractionFailure
 import app.mcorg.pipeline.Step
 import kotlinx.serialization.json.Json
@@ -26,9 +27,36 @@ data object ExtractRecipesStep : Step<ExtractionContext, ExtractionFailure, List
             parseFile(content, filename)
         }
             .map { sources ->
-                sources.map { canonicaliser.canonicalise(it).withNames(input) }
+                sources.flatMap { imbueVariants(it, input) }
+                    .map { canonicaliser.canonicalise(it).withNames(input) }
                     .filter { it.producedItems.isNotEmpty() }
             }
+    }
+
+    /**
+     * `crafting_imbue` carries the potion over: a Lingering Potion of Poison and eight arrows make
+     * eight Arrows of Poison. Written against the base ids it reads `lingering_potion -> tipped_arrow`,
+     * which says nothing about which arrow, so it becomes one recipe per potion both variants exist
+     * for (MCO-444). Each keeps the file's name with the potion appended, so every source node stays
+     * unique. Not brewing: no potion changes into another here.
+     */
+    internal fun imbueVariants(source: ResourceSource, context: ExtractionContext): List<ResourceSource> {
+        if (source.type != ResourceSource.SourceType.RecipeTypes.CRAFTING_IMBUE) return listOf(source)
+        val potionInput = source.requiredItems.singleOrNull { (item, _) -> item.id in ItemVariant.POTION_BASES } ?: return listOf(source)
+        val result = source.producedItems.singleOrNull()?.takeIf { (item, _) -> item.id in ItemVariant.POTION_BASES } ?: return listOf(source)
+        if (context.variants.potions.isEmpty()) return listOf(source)
+
+        return context.variants.potions.mapNotNull { potion ->
+            val input = context.variants.potionVariant(potionInput.first.id, potion) ?: return@mapNotNull null
+            val output = context.variants.potionVariant(result.first.id, potion) ?: return@mapNotNull null
+            source.copy(
+                filename = "${source.filename.removeSuffix(".json")}/$potion.json",
+                requiredItems = source.requiredItems.map { (item, quantity) ->
+                    (if (item.id == potionInput.first.id) MinecraftIdFactory.minecraftIdFromId(input) else item) to quantity
+                },
+                producedItems = listOf(MinecraftIdFactory.minecraftIdFromId(output) to result.second),
+            )
+        }
     }
 
     private suspend fun parseFile(

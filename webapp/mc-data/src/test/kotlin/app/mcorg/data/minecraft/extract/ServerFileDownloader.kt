@@ -89,6 +89,9 @@ object ServerFileDownloader {
         if (!dir.exists() || dir.listDirectoryEntries().isEmpty()) return false
         // MCO-711: `block_transformer/` was added to the extraction after 26.3 was first cached.
         if (version >= BlockTransformers.FIRST_VERSION && !dir.resolve("block_transformer").exists()) return false
+        // MCO-444: enchantment and potion tags, which the variant rolls read, came after that.
+        if (version >= ExtractionContextFactory.FIRST_ENCHANTMENT_TAGS && !dir.resolve("tags/enchantment").exists()) return false
+        if (version >= ExtractionContextFactory.FIRST_POTION_TAGS && !dir.resolve("tags/potion").exists()) return false
         return true
     }
 

@@ -7,6 +7,7 @@ import app.mcorg.pipeline.Step
 import app.mcorg.data.minecraft.extract.DataGeneratorReports
 import app.mcorg.data.minecraft.extract.ExtractItemsStep
 import app.mcorg.data.minecraft.extract.ItemFactsLoader
+import app.mcorg.data.minecraft.extract.ItemVariantRegistry
 import app.mcorg.data.minecraft.extract.ExtractResourceSources
 import app.mcorg.data.minecraft.extract.ExtractionContextFactory
 import app.mcorg.data.minecraft.failure.ExtractionFailure
@@ -28,6 +29,12 @@ data object ExtractMinecraftDataStep : Step<Pair<MinecraftVersion.Release, Path>
             val itemFacts = ItemFactsLoader.load(input.first, DataGeneratorReports.reportsDir(input.second))
             if (itemFacts is Result.Failure) {
                 return itemFacts
+            }
+
+            val potionRegistry = ItemFactsLoader.loadPotionRegistry(input.first, DataGeneratorReports.reportsDir(input.second))
+                .flatMap { ItemVariantRegistry.checkPotions(input.first, context.variants, it) }
+            if (potionRegistry is Result.Failure) {
+                return potionRegistry
             }
 
             val items = ExtractItemsStep.process(context)

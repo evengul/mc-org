@@ -1,5 +1,7 @@
 package app.mcorg.item
 
+import app.mcorg.domain.model.minecraft.ItemVariant
+
 /**
  * Maps a Minecraft item id onto one of the 74 Seam item glyphs.
  *
@@ -270,8 +272,12 @@ object ItemGlyph {
     /** Every glyph name in the set, in rule order. */
     val ALL: List<Glyph> = RULES.map { it.second }.distinctBy { it.name }
 
-    /** Strips the `minecraft:` namespace an ingested id carries. */
-    fun bare(itemId: String): String = itemId.substringAfter(':')
+    /**
+     * Strips the `minecraft:` namespace an ingested id carries. A variant draws as its base item
+     * (`minecraft:splash_potion/oozing` -> `splash_potion`): the rules are anchored on the item's
+     * own name, and every Potion of X is a potion (MCO-444).
+     */
+    fun bare(itemId: String): String = ItemVariant.baseOrSelf(itemId).substringAfter(':')
 
     /** True when the id is a real, obtainable item rather than a block-state or technical id. */
     fun isRenderable(itemId: String): Boolean = !NOT_AN_ITEM.matches(bare(itemId))
