@@ -124,7 +124,11 @@ package app.mcorg.data.minecraft
  *       glass bottle with water (`synthetic/water_bottle.json`), which every version with potion
  *       variants gains. Before 26.3 brewing is game code, so those versions get the water bottle
  *       and no brewing (2026-12).
+ *  - 16: catching a mob in a water bucket (MCO-853). `synthetic/bucket_<mob>.json` for cod, salmon,
+ *       pufferfish, tropical fish, axolotl and tadpole, each an entity interaction that spends a
+ *       water bucket. On 26.4 three of the six came only from trades and three from nothing; on
+ *       1.21.11 all six had no source (2026-12).
  */
 object ExtractionVersion {
-    const val CURRENT = 15
+    const val CURRENT = 16
 }
