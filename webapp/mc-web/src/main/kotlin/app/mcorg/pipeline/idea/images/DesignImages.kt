@@ -52,7 +52,7 @@ data class DesignImage(
     val caption: String? = null,
     /**
      * The name of the way this image shows, or null for "All ways" (MCO-843). A name because a
-     * way's id does not survive a save; see V2_116_0.
+     * way's id does not survive a save; see V2_117_0.
      */
     val wayName: String? = null,
 ) {
