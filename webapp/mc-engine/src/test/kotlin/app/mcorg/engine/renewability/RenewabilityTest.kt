@@ -236,6 +236,23 @@ class RenewabilityTest {
         assertTrue(Renewability.hasVillagerTrades(ItemSourceGraphBuilder.buildFromResourceSources(donor)))
     }
 
+    @Test
+    fun `a borrowed roll among variants keeps the ones this version has (MCO-444)`() {
+        val emeralds = mobDrop("vindicator", "emerald")
+        val arrows = mobDrop("skeleton", "arrow")
+        // 26.4's fletcher rolls among every tradeable potion, freezing included; 1.21.11 has no
+        // freezing arrow, and that must not cost it the poison arrow too.
+        val donor = listOf(
+            source(
+                SourceType.TradeTypes.FLETCHER, "fletcher/5/arrow_and_emerald_tipped_arrow.json",
+                listOf("tipped_arrow/poison", "tipped_arrow/freezing"), listOf("emerald", "arrow"),
+            ),
+        )
+        val r = renewability(listOf(emeralds, arrows), extraRegistry = listOf("tipped_arrow/poison"), donor = donor)
+        r.yes("tipped_arrow/poison")
+        assertFalse(r.isRenewable("minecraft:tipped_arrow/freezing"), "not in this version's registry, so not borrowed")
+    }
+
     // ── not a material ──────────────────────────────────────────────────────
 
     @Test

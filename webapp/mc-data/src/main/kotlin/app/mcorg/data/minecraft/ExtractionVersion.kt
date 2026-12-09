@@ -108,7 +108,16 @@ package app.mcorg.data.minecraft
  *       block-state rules (a mature crop, a single slab); and pool- and table-level modifiers are
  *       applied, which they never were (sweet berries 2.5 per bush, not 1)
  *       (2026-12).
+ *  - 14: item variants (MCO-444). Every potion, splash and lingering potion, tipped arrow and
+ *       enchanted book is its own item (`minecraft:splash_potion/oozing`,
+ *       `minecraft:enchanted_book/sharpness/5`), named from the lang file. Loot `set_potion`,
+ *       trades' `given_item_modifiers` (26.3: `given_item_modifier`) and `potion_contents` wants
+ *       name the variant; `enchant_randomly` and `set_random_potion` spread the yield over every
+ *       variant they can roll. A chest's enchanted `minecraft:book` is stored as the enchanted book
+ *       it is, not as a plain book, and the tipped-arrow imbue recipe is one recipe per potion.
+ *       Reads two new tag folders, `tags/enchantment` (1.21+) and `tags/potion` (26.1+)
+ *       (2026-12).
  */
 object ExtractionVersion {
-    const val CURRENT = 13
+    const val CURRENT = 14
 }

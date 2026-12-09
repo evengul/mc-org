@@ -76,8 +76,8 @@ class RenewabilitySnapshotTest {
     @Test
     fun `the counts Even reviewed`() {
         val counts = snapshots.associate { s -> s.version to (s.verdicts.size to s.verdicts.count { it.value }) }
-        assertEquals(1519 to 1165, counts["26.3.0"])
-        assertEquals(1366 to 1082, counts["1.21.11"])
+        assertEquals(1710 to 1328, counts["26.3.0"])
+        assertEquals(1551 to 1245, counts["1.21.11"])
     }
 
     @Test

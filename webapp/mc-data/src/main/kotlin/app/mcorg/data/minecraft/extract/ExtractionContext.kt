@@ -28,8 +28,14 @@ data class ExtractionContext(
     val root: Path,
     val names: Map<String, String>,
     val tags: Map<String, List<String>>,
-    /** The version's item registry, derived from the lang file's item/block keys. */
+    /** The version's item registry, derived from the lang file's item/block keys, plus [variants]. */
     val itemIds: Set<String>,
+    /** The version's potion and enchanted-book variants (MCO-444). Their names are in [names]. */
+    val variants: ItemVariantRegistry = ItemVariantRegistry.EMPTY,
+    /** Enchantment tags, `#minecraft:<path>` -> members; empty before 1.21. */
+    val enchantmentTags: Map<String, List<String>> = emptyMap(),
+    /** Potion tags, `#minecraft:<path>` -> members; empty before 26.1. */
+    val potionTags: Map<String, List<String>> = emptyMap(),
 ) {
     /**
      * Display name for an item id, falling back to the id itself. Carries the historical
@@ -148,15 +154,52 @@ object ExtractionContextFactory {
             return tags
         }
 
+        val variants = ItemVariantRegistry.from(version, rawNames.getOrThrow())
+        if (variants is Result.Failure) {
+            return variants
+        }
+
+        val enchantmentTags = loadOptionalTags(version, ServerPathResolvers.resolveEnchantmentTagsPath(root), FIRST_ENCHANTMENT_TAGS)
+        if (enchantmentTags is Result.Failure) {
+            return enchantmentTags
+        }
+        val potionTags = loadOptionalTags(version, ServerPathResolvers.resolvePotionTagsPath(root), FIRST_POTION_TAGS)
+        if (potionTags is Result.Failure) {
+            return potionTags
+        }
+
         return Result.success(
             ExtractionContext(
                 version = version,
                 root = root,
-                names = cleanNames(rawNames.getOrThrow()),
+                names = cleanNames(rawNames.getOrThrow()) + variants.getOrThrow().names,
                 tags = tags.getOrThrow(),
-                itemIds = registryIds(rawNames.getOrThrow()),
+                itemIds = registryIds(rawNames.getOrThrow()) + variants.getOrThrow().ids,
+                variants = variants.getOrThrow(),
+                enchantmentTags = enchantmentTags.getOrThrow(),
+                potionTags = potionTags.getOrThrow(),
             )
         )
+    }
+
+    /** Enchantments became data-driven, tags included, in 1.21. */
+    val FIRST_ENCHANTMENT_TAGS = MinecraftVersion.Release(1, 21, 0)
+
+    /** The fletcher's random tipped-arrow trade reads a potion tag; trades became data in 26.1. */
+    val FIRST_POTION_TAGS = MinecraftVersion.Release(26, 1, 0)
+
+    /**
+     * A tag directory that exists from [firstVersion] on. Missing there is a fault (a rename, or an
+     * extraction that predates MCO-444, which would leave every random enchanted book unresolved);
+     * missing before it is the version not having one.
+     */
+    private suspend fun loadOptionalTags(
+        version: MinecraftVersion.Release,
+        path: Path,
+        firstVersion: MinecraftVersion.Release,
+    ): Result<ExtractionFailure, Map<String, List<String>>> {
+        if (version < firstVersion && !path.toFile().isDirectory) return Result.success(emptyMap())
+        return loadTagDirectory(version, path)
     }
 
     /**

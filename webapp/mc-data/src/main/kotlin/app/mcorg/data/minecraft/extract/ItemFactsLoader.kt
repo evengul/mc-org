@@ -108,6 +108,30 @@ object ItemFactsLoader {
         return Result.success(ItemFacts(itemIds, stackSizes.filterKeys { it in itemIds }))
     }
 
+    /**
+     * The `minecraft:potion` registry without namespace, for checking the lang-derived variant list
+     * against (MCO-444). Read separately from [load] so item facts stay what they were.
+     */
+    suspend fun loadPotionRegistry(version: MinecraftVersion.Release, reportsDir: Path): Result<ExtractionFailure, Set<String>> =
+        withContext(Dispatchers.IO) {
+            try {
+                val registries = reportsDir.resolve("registries.json")
+                if (!registries.exists()) {
+                    return@withContext Result.failure(ExtractionFailure.MissingFile("registries.json", version))
+                }
+                Result.success(parsePotionRegistry(Json.parseToJsonElement(registries.readText())))
+            } catch (e: Exception) {
+                logger.error("Could not read the potion registry for {}", version, e)
+                Result.failure(ExtractionFailure.ItemExtractionFailed(version))
+            }
+        }
+
+    internal fun parsePotionRegistry(registries: JsonElement): Set<String> =
+        (registries.jsonObject["minecraft:potion"]?.jsonObject?.get("entries")?.jsonObject?.keys
+            ?: throw IllegalArgumentException("registries.json has no minecraft:potion entries"))
+            .map { it.removePrefix("minecraft:") }
+            .toSet()
+
     internal fun parseItemRegistry(registries: JsonElement): Set<String> =
         registries.jsonObject["minecraft:item"]?.jsonObject?.get("entries")?.jsonObject?.keys
             ?: throw IllegalArgumentException("registries.json has no minecraft:item entries")

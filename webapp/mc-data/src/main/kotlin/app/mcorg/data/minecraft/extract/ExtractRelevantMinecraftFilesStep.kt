@@ -94,6 +94,8 @@ data class ExtractRelevantMinecraftFilesStep(
                 entryName.startsWith("data/minecraft/tags/item/") ||
                 entryName.startsWith("data/minecraft/tags/items/") ||       // pre-1.21
                 entryName.startsWith("data/minecraft/tags/blocks/") ||      // pre-1.21
+                entryName.startsWith("data/minecraft/tags/enchantment/") || // 1.21+, MCO-444
+                entryName.startsWith("data/minecraft/tags/potion/") ||      // 26.1+, MCO-444
                 entryName.startsWith("data/minecraft/recipe/") ||
                 entryName.startsWith("data/minecraft/recipes/") ||          // pre-1.21
                 entryName.startsWith("data/minecraft/loot_table/") ||

@@ -32,6 +32,19 @@ class ItemGlyphTest {
     }
 
     @Test
+    fun `a variant draws as its base item`() {
+        for ((variant, base) in listOf(
+            "minecraft:splash_potion/oozing" to "minecraft:splash_potion",
+            "minecraft:potion/strong_healing" to "minecraft:potion",
+            "minecraft:tipped_arrow/long_poison" to "minecraft:tipped_arrow",
+            "minecraft:enchanted_book/mending/1" to "minecraft:enchanted_book",
+        )) {
+            assertEquals(ItemGlyph.resolve(base), ItemGlyph.resolve(variant), variant)
+            assertTrue(ItemGlyph.resolve(variant) != null, variant)
+        }
+    }
+
+    @Test
     fun `every real item id resolves to a glyph`() {
         val gaps = ItemGlyph.unmapped(itemIds)
         assertTrue(

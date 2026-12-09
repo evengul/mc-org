@@ -68,7 +68,7 @@ data object ExtractLootTables : Step<ExtractionContext, ExtractionFailure, List<
     private val logger = LoggerFactory.getLogger(this.javaClass)
 
     override suspend fun process(input: ExtractionContext): Result<ExtractionFailure, List<ResourceSource>> {
-        val lootTableParser = LootTableParser(input.root, input.version)
+        val lootTableParser = LootTableParser(input.root, input.version, input)
 
         return parseJsonFilesRecursively(input.version, ServerPathResolvers.resolveLootTablesPath(input.root, input.version)) { content, filename ->
             parseFile(lootTableParser, content, filename)

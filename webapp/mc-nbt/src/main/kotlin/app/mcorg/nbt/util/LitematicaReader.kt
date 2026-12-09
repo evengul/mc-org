@@ -1,5 +1,6 @@
 package app.mcorg.nbt.util
 
+import app.mcorg.domain.model.minecraft.ItemVariant
 import app.mcorg.domain.model.minecraft.Litematica
 import app.mcorg.domain.model.minecraft.LitematicaRegion
 import app.mcorg.nbt.failure.NBTFailure
@@ -58,6 +59,15 @@ object LitematicaReader {
 
         // A bundle's contents, from 1.20.5: a list of plain stacks.
         const val BUNDLE_CONTENTS_COMPONENT = "minecraft:bundle_contents"
+
+        // Which variant a potion or an enchanted book is (MCO-444), in both formats.
+        const val POTION_CONTENTS_COMPONENT = "minecraft:potion_contents"
+        const val POTION_CONTENTS_POTION = "potion"
+        const val LEGACY_POTION = "Potion"
+        const val STORED_ENCHANTMENTS_COMPONENT = "minecraft:stored_enchantments"
+        const val STORED_ENCHANTMENTS_LEVELS = "levels"
+        const val LEGACY_STORED_ENCHANTMENTS = "StoredEnchantments"
+        const val LEGACY_ENCHANTMENT_LEVEL = "lvl"
     }
 
     /**
@@ -350,7 +360,7 @@ object LitematicaReader {
                 unreadable[shape] = unreadable.getOrDefault(shape, 0) + 1
                 return
             }
-            items.addSaturating(id, count.toLong())
+            items.addSaturating(stack.variantOf(id), count.toLong())
 
             // A stocked shulker box or bundle carries its contents. One level only: neither can
             // hold a shulker box, and a bundle in a bundle is rare enough to read as one item.
@@ -394,6 +404,46 @@ object LitematicaReader {
         is ShortTag -> value.toInt()
         is IntTag -> value
         else -> null
+    }
+
+    /**
+     * The variant ([ItemVariant]) a stack of [id] is, from the component that tells variants apart,
+     * or [id] when it is not a variant base or names none we can (MCO-444):
+     *
+     * - a potion's `minecraft:potion_contents` (1.20.5+: a potion id, or `{potion: id, …}`), or
+     *   `tag.Potion` before it. Custom effects with no base potion stay the base item.
+     * - an enchanted book's `minecraft:stored_enchantments` (`{levels: {id: n}}` until 1.21.5,
+     *   `{id: n}` after), or `tag.StoredEnchantments` (`[{id, lvl}]`) before 1.20.5. Only a book
+     *   with exactly one enchantment is a variant; more than one stays a plain enchanted book.
+     *
+     * The id is not checked against the version here; an id the world's catalog does not have is
+     * caught where the schematic's items are matched to it, like any other id.
+     */
+    private fun CompoundTag.variantOf(id: String): String {
+        if (id !in ItemVariant.BASES) return id
+        val components = (this.value[Keys.COMPONENTS] as? CompoundTag)?.value
+        val legacy = (this.value[Keys.LEGACY_ITEM_TAG] as? CompoundTag)?.value
+
+        if (id == ItemVariant.ENCHANTED_BOOK) {
+            val modern = (components?.get(Keys.STORED_ENCHANTMENTS_COMPONENT) as? CompoundTag)?.value?.let { stored ->
+                ((stored[Keys.STORED_ENCHANTMENTS_LEVELS] as? CompoundTag)?.value ?: stored)
+                    .mapNotNull { (enchantment, level) -> level.asInt()?.let { enchantment to it } }
+            }
+            val old = (legacy?.get(Keys.LEGACY_STORED_ENCHANTMENTS) as? ListTag<*>)?.value?.mapNotNull { entry ->
+                val fields = (entry as? CompoundTag)?.value ?: return@mapNotNull null
+                val enchantment = (fields[Keys.ID] as? StringTag)?.value ?: return@mapNotNull null
+                fields[Keys.LEGACY_ENCHANTMENT_LEVEL]?.asInt()?.let { enchantment to it }
+            }
+            val (enchantment, level) = (modern ?: old)?.singleOrNull() ?: return id
+            return if (level >= 1) ItemVariant.enchantedBook(enchantment, level) else id
+        }
+
+        val potion = when (val contents = components?.get(Keys.POTION_CONTENTS_COMPONENT)) {
+            is StringTag -> contents.value
+            is CompoundTag -> (contents.value[Keys.POTION_CONTENTS_POTION] as? StringTag)?.value
+            else -> (legacy?.get(Keys.LEGACY_POTION) as? StringTag)?.value
+        }
+        return if (potion == null || potion == "minecraft:empty") id else ItemVariant.potion(id, potion)
     }
 
     /** The stacks inside an item that carries others (a shulker box, a bundle), in either format. */

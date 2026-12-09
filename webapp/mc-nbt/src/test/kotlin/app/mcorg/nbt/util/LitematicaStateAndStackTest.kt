@@ -9,6 +9,7 @@ import app.mcorg.nbt.tag.CompoundTag
 import app.mcorg.nbt.tag.IntTag
 import app.mcorg.nbt.tag.ListTag
 import app.mcorg.nbt.tag.LongListTag
+import app.mcorg.nbt.tag.ShortTag
 import app.mcorg.nbt.tag.StringTag
 import app.mcorg.nbt.tag.Tag
 import app.mcorg.pipeline.TestUtils
@@ -225,6 +226,71 @@ class LitematicaStateAndStackTest {
         val chest = container(compound("Slot" to ByteTag(0), "id" to StringTag("minecraft:gold_ingot")))
 
         assertEquals(emptyMap(), read(region(listOf(block("minecraft:chest")), chest)).containerItems)
+    }
+
+    @Test
+    fun `a potion in a chest is its variant, in the 1_20_5 format`() {
+        val splash = compound(
+            "Slot" to ByteTag(0), "id" to StringTag("minecraft:splash_potion"), "count" to IntTag(3),
+            "components" to compound("minecraft:potion_contents" to compound("potion" to StringTag("minecraft:oozing"))),
+        )
+        val short = compound(
+            "Slot" to ByteTag(1), "id" to StringTag("minecraft:potion"), "count" to IntTag(1),
+            "components" to compound("minecraft:potion_contents" to StringTag("minecraft:strong_healing")),
+        )
+        assertEquals(
+            mapOf("minecraft:splash_potion/oozing" to 3, "minecraft:potion/strong_healing" to 1),
+            read(region(listOf(block("minecraft:chest")), container(splash, short))).containerItems,
+        )
+    }
+
+    @Test
+    fun `a potion in a chest is its variant, in the pre-1_20_5 format`() {
+        val arrow = compound(
+            "Slot" to ByteTag(0), "id" to StringTag("minecraft:tipped_arrow"), "Count" to ByteTag(16),
+            "tag" to compound("Potion" to StringTag("minecraft:long_poison")),
+        )
+        assertEquals(
+            mapOf("minecraft:tipped_arrow/long_poison" to 16),
+            read(region(listOf(block("minecraft:chest")), container(arrow))).containerItems,
+        )
+    }
+
+    @Test
+    fun `an enchanted book with one enchantment is its variant, in every format`() {
+        val v1_21_4 = compound(
+            "Slot" to ByteTag(0), "id" to StringTag("minecraft:enchanted_book"), "count" to IntTag(1),
+            "components" to compound("minecraft:stored_enchantments" to compound("levels" to compound("minecraft:mending" to IntTag(1)))),
+        )
+        val v1_21_5 = compound(
+            "Slot" to ByteTag(1), "id" to StringTag("minecraft:enchanted_book"), "count" to IntTag(1),
+            "components" to compound("minecraft:stored_enchantments" to compound("minecraft:sharpness" to IntTag(5))),
+        )
+        val legacy = compound(
+            "Slot" to ByteTag(2), "id" to StringTag("minecraft:enchanted_book"), "Count" to ByteTag(1),
+            "tag" to compound("StoredEnchantments" to list(compound("id" to StringTag("minecraft:sharpness"), "lvl" to ShortTag(5)))),
+        )
+        assertEquals(
+            mapOf("minecraft:enchanted_book/mending/1" to 1, "minecraft:enchanted_book/sharpness/5" to 2),
+            read(region(listOf(block("minecraft:chest")), container(v1_21_4, v1_21_5, legacy))).containerItems,
+        )
+    }
+
+    @Test
+    fun `a stack that names no single variant stays its base item`() {
+        val twoEnchantments = compound(
+            "Slot" to ByteTag(0), "id" to StringTag("minecraft:enchanted_book"), "count" to IntTag(1),
+            "components" to compound("minecraft:stored_enchantments" to compound("minecraft:sharpness" to IntTag(5), "minecraft:unbreaking" to IntTag(3))),
+        )
+        val customOnly = compound(
+            "Slot" to ByteTag(1), "id" to StringTag("minecraft:potion"), "count" to IntTag(1),
+            "components" to compound("minecraft:potion_contents" to compound("custom_color" to IntTag(5))),
+        )
+        val plain = modernStack("minecraft:lingering_potion", 2)
+        assertEquals(
+            mapOf("minecraft:enchanted_book" to 1, "minecraft:potion" to 1, "minecraft:lingering_potion" to 2),
+            read(region(listOf(block("minecraft:chest")), container(twoEnchantments, customOnly, plain))).containerItems,
+        )
     }
 
     // --- builders ---

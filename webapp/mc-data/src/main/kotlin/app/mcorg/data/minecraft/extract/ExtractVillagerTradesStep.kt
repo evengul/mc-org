@@ -5,6 +5,7 @@ import app.mcorg.data.minecraft.ServerPathResolvers
 import app.mcorg.data.minecraft.extract.recipe.MinecraftIdFactory
 import app.mcorg.data.minecraft.failure.ExtractionFailure
 import app.mcorg.domain.model.minecraft.Item
+import app.mcorg.domain.model.minecraft.ItemVariant
 import app.mcorg.domain.model.minecraft.MinecraftId
 import app.mcorg.domain.model.minecraft.MinecraftTag
 import app.mcorg.domain.model.minecraft.MinecraftVersion
@@ -14,6 +15,7 @@ import app.mcorg.pipeline.Step
 import app.mcorg.pipeline.Result
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import org.slf4j.LoggerFactory
 import java.nio.file.Files
 import java.nio.file.Path
@@ -28,7 +30,13 @@ import java.nio.file.Path
  * Each trade JSON is mapped to a single `ResourceSource`:
  * - `wants` and optional `additional_wants` become `requiredItems`
  * - `gives` becomes the single `producedItems` entry
- * - `given_item_modifiers` are ignored (this tool tracks resource flow, not enchantments)
+ * - `given_item_modifiers` decide which variant `gives` is ([VariantModifiers]): a wandering
+ *   trader's long invisibility potion, a librarian's random enchanted book (MCO-444). Which potion
+ *   or book a trade gives is the whole point of trading for it, so the modifiers are read rather
+ *   than treated as decoration. A random roll spreads the trade's count over the variants as an
+ *   expected yield.
+ * - A `wants` stack's `minecraft:potion_contents` component names the variant it wants (the
+ *   wandering trader buys water bottles).
  * - A `count` of `0` signals runtime-calculated price and is stored as
  *   [ResourceQuantity.RuntimeCalculation]
  *
@@ -69,7 +77,7 @@ data object ExtractVillagerTradesStep : Step<ExtractionContext, ExtractionFailur
         }
 
         return parseJsonFilesRecursively(input.version, tradesPath) { content, filename ->
-            parseFile(content, filename)
+            parseFile(content, filename, input)
         }
             .map { sources ->
                 sources.map { it.withNames(input) }
@@ -79,7 +87,8 @@ data object ExtractVillagerTradesStep : Step<ExtractionContext, ExtractionFailur
 
     internal suspend fun parseFile(
         content: String,
-        filename: String
+        filename: String,
+        context: ExtractionContext? = null,
     ): Result<ExtractionFailure, ResourceSource> {
         if (content.isEmpty()) {
             logger.warn("Empty villager trade file: $filename")
@@ -107,7 +116,7 @@ data object ExtractVillagerTradesStep : Step<ExtractionContext, ExtractionFailur
             is Result.Failure -> return Result.failure(objResult.error)
         }
 
-        val wants = when (val w = parseItemStack(obj, "wants", filename)) {
+        val wants = when (val w = parseItemStack(obj, "wants", filename, context)) {
             is Result.Success -> w.value
             is Result.Failure -> return Result.failure(w.error)
         }
@@ -115,7 +124,7 @@ data object ExtractVillagerTradesStep : Step<ExtractionContext, ExtractionFailur
         // Absent is fine; present but unreadable fails the file. `.getOrNull()` used to treat the
         // two alike, storing a two-item trade as costing one item (MCO-648).
         val additionalWants = if (obj["additional_wants"] == null) null else {
-            when (val a = parseItemStack(obj, "additional_wants", filename)) {
+            when (val a = parseItemStack(obj, "additional_wants", filename, context)) {
                 is Result.Success -> a.value
                 is Result.Failure -> return Result.failure(a.error)
             }
@@ -124,6 +133,11 @@ data object ExtractVillagerTradesStep : Step<ExtractionContext, ExtractionFailur
         val gives = when (val g = parseItemStack(obj, "gives", filename)) {
             is Result.Success -> g.value
             is Result.Failure -> return Result.failure(g.error)
+        }
+
+        val produced = when (val p = givenVariants(gives, obj, filename, context)) {
+            is Result.Success -> p.value
+            is Result.Failure -> return Result.failure(p.error)
         }
 
         val requiredItems = buildList {
@@ -136,7 +150,7 @@ data object ExtractVillagerTradesStep : Step<ExtractionContext, ExtractionFailur
                 type = type,
                 filename = filename,
                 requiredItems = requiredItems,
-                producedItems = listOf(gives)
+                producedItems = produced
             )
         )
     }
@@ -149,10 +163,55 @@ data object ExtractVillagerTradesStep : Step<ExtractionContext, ExtractionFailur
      * - `count == 0` → [ResourceQuantity.RuntimeCalculation] (signals the real price is computed
      *   at runtime, e.g. librarian enchanted-book trades).
      */
+    /**
+     * What `gives` becomes after `given_item_modifiers`. One variant keeps the trade's count; a
+     * random roll gives each variant its expected share of it.
+     */
+    private fun givenVariants(
+        gives: Pair<MinecraftId, ResourceQuantity>,
+        obj: JsonObject,
+        filename: String,
+        context: ExtractionContext?,
+    ): Result<ExtractionFailure, List<Pair<MinecraftId, ResourceQuantity>>> {
+        val (item, quantity) = gives
+        // 26.3 renamed the list `given_item_modifiers` to `given_item_modifier` (a list, or one
+        // object inline), the same rename as loot's `functions` -> `modifier`. Reading only the old
+        // key would silently give every 26.3 potion trade the bare base item.
+        val modifiers = VariantModifiers.modifiersOf(obj, "given_item_modifiers") +
+            VariantModifiers.modifiersOf(obj, "given_item_modifier")
+        if (context == null || !VariantModifiers.mayChange(item.id, modifiers)) return Result.success(listOf(gives))
+        return VariantModifiers.resolve(item.id, modifiers, context, filename).mapSuccess { variants ->
+            variants.map { (id, share) ->
+                val variantQuantity = when {
+                    share == 1.0 -> quantity
+                    quantity is ResourceQuantity.ItemQuantity -> ResourceQuantity.ExpectedYield(quantity.itemQuantity * share)
+                    else -> quantity
+                }
+                MinecraftIdFactory.minecraftIdFromId(id) to variantQuantity
+            }
+        }
+    }
+
+    /**
+     * The variant a wanted stack names through `components`, or [id] itself. Only
+     * `minecraft:potion_contents` decides a variant a trade can ask for.
+     */
+    private fun wantedVariant(id: String, stack: JsonObject, context: ExtractionContext?): String {
+        if (context == null || id !in ItemVariant.POTION_BASES) return id
+        val contents = (stack["components"] as? JsonObject)?.get("minecraft:potion_contents") ?: return id
+        val potion = when (contents) {
+            is JsonPrimitive -> contents.content
+            is JsonObject -> (contents["potion"] as? JsonPrimitive)?.content
+            else -> null
+        } ?: return id
+        return context.variants.potionVariant(id, potion) ?: id
+    }
+
     private suspend fun parseItemStack(
         obj: JsonObject,
         key: String,
-        filename: String
+        filename: String,
+        context: ExtractionContext? = null,
     ): Result<ExtractionFailure, Pair<MinecraftId, ResourceQuantity>> {
         val element = obj[key] ?: return Result.failure(
             ExtractionFailure.JsonFailure.KeyNotFound(obj, key, filename)
@@ -174,7 +233,7 @@ data object ExtractVillagerTradesStep : Step<ExtractionContext, ExtractionFailur
             is Result.Failure -> return Result.failure(q.error)
         }
 
-        return Result.success(MinecraftIdFactory.minecraftIdFromId(id) to quantity)
+        return Result.success(MinecraftIdFactory.minecraftIdFromId(wantedVariant(id, stack, context)) to quantity)
     }
 
     /**

@@ -37,6 +37,8 @@ class PlacedBlocksTest {
         "minecraft:cauldron",
         "minecraft:budding_amethyst",
         "minecraft:potted_cactus",
+        "minecraft:enchanted_book",
+        "minecraft:enchanted_book/mending/1",
     ).map { Item(it, it.substringAfterLast(':')) }
 
     private val byId = catalog.associateBy { it.id }
@@ -53,6 +55,14 @@ class PlacedBlocksTest {
 
         assertEquals(mapOf("minecraft:redstone" to 592), result.ids())
         assertTrue(result.unknown.isEmpty())
+    }
+
+    @Test
+    fun `a stocked variant counts as itself, and one the version lacks as its base (MCO-444)`() {
+        val result = resolve("minecraft:enchanted_book/mending/1" to 2, "minecraft:enchanted_book/sharpness/9" to 1)
+
+        assertEquals(mapOf("minecraft:enchanted_book/mending/1" to 2, "minecraft:enchanted_book" to 1), result.ids())
+        assertEquals(emptyList(), result.unknown)
     }
 
     @Test
