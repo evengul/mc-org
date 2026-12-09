@@ -70,13 +70,17 @@ suspend fun ApplicationCall.handleMakeIdeaPrivate() {
     }
 }
 
+/**
+ * Never from PENDING_REVIEW (MCO-311): a waiting design leaves the queue only through a decision,
+ * which closes its review row. These two would leave the row open.
+ */
 internal val PublishIdeaToHubStep = DatabaseSteps.update<Int>(
-    sql = SafeSQL.update("UPDATE ideas SET visibility = 'PUBLIC', updated_at = NOW() WHERE id = ?"),
+    sql = SafeSQL.update("UPDATE ideas SET visibility = 'PUBLIC', updated_at = NOW() WHERE id = ? AND visibility <> 'PENDING_REVIEW'"),
     parameterSetter = { statement, ideaId -> statement.setInt(1, ideaId) }
 )
 
 internal val MakeIdeaPrivateStep = DatabaseSteps.update<Int>(
-    sql = SafeSQL.update("UPDATE ideas SET visibility = 'PRIVATE', updated_at = NOW() WHERE id = ?"),
+    sql = SafeSQL.update("UPDATE ideas SET visibility = 'PRIVATE', updated_at = NOW() WHERE id = ? AND visibility <> 'PENDING_REVIEW'"),
     parameterSetter = { statement, ideaId -> statement.setInt(1, ideaId) }
 )
 

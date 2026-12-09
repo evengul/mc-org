@@ -15,6 +15,9 @@ import app.mcorg.pipeline.idea.commonsteps.ItemFacts
 import app.mcorg.pipeline.Step
 import app.mcorg.pipeline.idea.commonsteps.GetIdeaProductionModesStep
 import app.mcorg.pipeline.Result
+import app.mcorg.pipeline.idea.review.DesignReview
+import app.mcorg.pipeline.idea.review.GetDesignReviewStep
+import app.mcorg.domain.model.user.TokenProfile
 import app.mcorg.pipeline.DatabaseSteps
 import app.mcorg.pipeline.SafeSQL
 import app.mcorg.pipeline.failure.AppFailure
@@ -87,12 +90,15 @@ suspend fun ApplicationCall.handleGetIdea(
         val importedProjects = if (isCreator) CountImportedProjectsStep.run(ideaId) else 0
         val canManage = user != null && (isCreator || user.isSuperAdmin)
         val worldShares = if (canManage) GetWorldSharesStep.run(ideaId to idea.createdBy) else emptyList()
+        val reviewing = user != null && !isCreator && user.isIdeaReviewer && idea.visibility == IdeaVisibility.PENDING_REVIEW
+        val review = if (canManage || reviewing) GetDesignReviewStep.run(ideaId) else DesignReview.NONE
 
         DesignPageData(
             idea, comments, materials, productionModes, items, importWorlds, runWorlds.isNotEmpty(), importedProjects, worldShares,
             importLimitedToShares = sharedWorldIds != null,
             images = images,
             schematics = schematics,
+            review = review,
         )
     }
 }
@@ -117,7 +123,13 @@ data class DesignPageData(
     val images: List<DesignImage> = emptyList(),
     /** The .litematic files it keeps, and where they came from (MCO-455). */
     val schematics: DesignSchematics = DesignSchematics.NONE,
-)
+    /** Where it stands in review (MCO-311), read for whoever sees Sharing or Review. */
+    val review: DesignReview = DesignReview.NONE,
+) {
+    /** Whether [user] decides on it here: a reviewer, someone else's design, waiting (RV3). */
+    fun reviewing(user: TokenProfile): Boolean =
+        user.id != idea.createdBy && user.isIdeaReviewer && idea.visibility == IdeaVisibility.PENDING_REVIEW
+}
 
 /** One line of an idea's material list. [name] is null when the item is not in the ingested catalog. */
 data class IdeaMaterial(

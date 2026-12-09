@@ -23,12 +23,16 @@ fun ideaVisibilityOf(stored: String): IdeaVisibility =
  * on who a share reaches. It has no default: a caller that forgets it would otherwise fail open or
  * closed by accident.
  *
+ * [IdeaVisibility.PENDING_REVIEW] reaches what [IdeaVisibility.PRIVATE] does, and every reviewer.
+ *
  * No [viewer] is someone not signed in (MCO-691): shared with everyone only, never more. A world
  * share reaches members, and a signed-out visitor is a member of nothing, whatever the flag says.
  */
 fun IdeaVisibility.isVisibleTo(viewer: TokenProfile?, createdBy: Int, sharedWithViewer: Boolean): Boolean =
     this == IdeaVisibility.PUBLIC ||
-        (viewer != null && (createdBy == viewer.id || viewer.isSuperAdmin || sharedWithViewer))
+        (viewer != null && (createdBy == viewer.id || viewer.isSuperAdmin || sharedWithViewer)) ||
+        // A design waiting for review is opened by whoever decides on it (MCO-311).
+        (this == IdeaVisibility.PENDING_REVIEW && viewer != null && viewer.isIdeaReviewer)
 
 /**
  * Whether the idea route would open this idea for [viewer]: both checks, so a link drawn on it is

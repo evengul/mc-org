@@ -20,3 +20,16 @@ val IdeaPublisherPlugin = createRouteScopedPlugin("IdeaPublisherPlugin") {
         }
     }
 }
+
+
+/**
+ * Gates the review queue and a reviewer's two answers (MCO-311). The same role as
+ * [IdeaPublisherPlugin], under the name of what it lets you do here.
+ */
+val IdeaReviewerPlugin = createRouteScopedPlugin("IdeaReviewerPlugin") {
+    onUnansweredCall {
+        if (!it.getUser().isIdeaReviewer) {
+            it.forbid("Only reviewers decide on designs waiting for review.")
+        }
+    }
+}

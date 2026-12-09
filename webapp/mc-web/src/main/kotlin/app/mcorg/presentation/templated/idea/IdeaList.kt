@@ -148,14 +148,17 @@ private fun FlowOrPhrasingContent.designRowText(design: DesignSummary, madeItem:
         span("design-row__name") { +design.name }
         // Only the owner is ever shown an unshared private design (MCO-291), so this says which
         // of theirs nobody else can see. Muted text, not a badge (MCO-659 rule 2).
-        if (design.visibility == IdeaVisibility.PRIVATE && design.sharedWith.isEmpty()) {
-            span("design-row__vis") { +"Private" }
+        // Review (MCO-311, R4) is said the same way: In review, Sent back.
+        when {
+            design.visibility == IdeaVisibility.PENDING_REVIEW -> span("design-row__vis") { +"In review" }
+            design.sentBack -> span("design-row__vis") { +"Sent back" }
+            design.visibility == IdeaVisibility.PRIVATE && design.sharedWith.isEmpty() -> span("design-row__vis") { +"Private" }
         }
     }
     // The worlds it is shared with (MCO-774): all of them for its owner, the reader's own for
     // anyone else. A line of its own, since world names have no length limit and beside the
     // name they squeeze it to a sliver on a phone.
-    if (design.visibility == IdeaVisibility.PRIVATE && design.sharedWith.isNotEmpty()) {
+    if (design.visibility != IdeaVisibility.PUBLIC && design.sharedWith.isNotEmpty()) {
         span("design-row__vis design-row__vis--worlds") { +"Shared with ${design.sharedWith.joinToString(", ")}" }
     }
     span("design-row__meta") {

@@ -25,6 +25,13 @@ enum class IdeaVisibility {
      */
     PRIVATE,
 
+    /**
+     * Submitted for review by an author without the reviewer role (MCO-311). Reaches everyone
+     * [PRIVATE] reaches, and every reviewer. Not on the hub. A reviewer approves it to [PUBLIC] or
+     * sends it back to [PRIVATE] with a reason; its author can withdraw it to [PRIVATE].
+     */
+    PENDING_REVIEW,
+
     /** On the community hub, visible to everyone. Reaching this state is the privileged step. */
     PUBLIC,
 }

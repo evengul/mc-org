@@ -8,6 +8,7 @@ import app.mcorg.domain.model.user.TokenProfile
 import app.mcorg.pipeline.idea.single.DesignPageData
 import app.mcorg.pipeline.idea.single.ImportWorld
 import app.mcorg.pipeline.idea.single.SharingState
+import app.mcorg.pipeline.idea.review.DesignReview
 import app.mcorg.pipeline.idea.single.WorldShare
 import app.mcorg.presentation.hxDelete
 import app.mcorg.presentation.hxPut
@@ -83,7 +84,13 @@ fun ideaPage(
                         if (user == null) visitorImport(signInHref) else designImport(idea, page.importWorlds, page.runsAnyWorld, page.importLimitedToShares)
                         designSchematic(idea, page.schematics)
                         designReferences(idea)
-                        if (canManage) designSharing(SharingState(idea, page.sharingNeeds(), page.worldShares), user)
+                        // A reviewer opening someone else's waiting design decides on it here (MCO-311,
+                        // RV3), in the place its owner's Sharing would be.
+                        if (user != null && page.reviewing(user)) {
+                            designReview(ReviewSectionState(idea, page.review, ReviewSectionMode.Deciding))
+                        } else if (canManage) {
+                            designSharing(SharingState(idea, page.sharingNeeds(), page.worldShares, page.review), user)
+                        }
                     }
                     div("design-page__main") {
                         designHeadpiece(page.images)
@@ -296,6 +303,7 @@ private fun SharingState.sharedWorldNames(): List<String> = worlds.filter { it.s
 /** The facts row's one word or phrase: everyone, the worlds it is shared with, or nobody. */
 internal fun visibilityText(idea: Idea, sharedWith: List<String>): String = when {
     idea.visibility == IdeaVisibility.PUBLIC -> "Shared with the community"
+    idea.visibility == IdeaVisibility.PENDING_REVIEW -> "Waiting for review"
     sharedWith.isNotEmpty() -> "Shared with ${sharedWith.joinToString(", ")}"
     else -> "Private"
 }
@@ -303,11 +311,17 @@ internal fun visibilityText(idea: Idea, sharedWith: List<String>): String = when
 private fun SECTION.sharingContent(state: SharingState, user: TokenProfile) {
     val idea = state.idea
     sectionHeading("Sharing", classes = "design-page__heading")
-    communitySharing(idea, user, state.needs, state.sharedWorldNames())
+    communitySharing(idea, user, state.needs, state.sharedWorldNames(), state.review)
     if (idea.createdBy == user.id) worldSharing(idea, state.worlds)
 }
 
-private fun SECTION.communitySharing(idea: Idea, user: TokenProfile, needs: List<SharingNeed>, sharedWith: List<String>) {
+private fun SECTION.communitySharing(
+    idea: Idea,
+    user: TokenProfile,
+    needs: List<SharingNeed>,
+    sharedWith: List<String>,
+    review: DesignReview,
+) {
     if (idea.visibility == IdeaVisibility.PUBLIC) {
         p("design-sharing__state") {
             b { +"Shared with the community." }
@@ -322,7 +336,28 @@ private fun SECTION.communitySharing(idea: Idea, user: TokenProfile, needs: List
         }
         return
     }
-    val owner = if (idea.createdBy == user.id) "you" else "its owner"
+    val isCreator = idea.createdBy == user.id
+    val owner = if (isCreator) "you" else "its owner"
+    val whoCanSee = if (sharedWith.isEmpty()) "only $owner can see it and import it"
+        else "only $owner and the members of ${sharedWith.joinToString(", ")} can see it and import it"
+    // Board R2 (MCO-311): waiting, and the one way back out. Editing stays open.
+    if (idea.visibility == IdeaVisibility.PENDING_REVIEW) {
+        p("design-sharing__state") {
+            b { +"Waiting for review." }
+            val submitted = review.open?.submittedAt?.let { " on ${it.format(DATE)}" }.orEmpty()
+            +" ${if (isCreator) "You" else "Its owner"} submitted it$submitted. Until a reviewer approves it, $whoCanSee."
+        }
+        if (isCreator) {
+            ghostButton(small = true, classes = "design-sharing__action") {
+                type = ButtonType.button
+                hxPatch(Link.Ideas.single(idea.id) + "/review/withdraw")
+                hxTarget("#$DESIGN_SHARING_ID")
+                hxSwap("outerHTML")
+                +"Withdraw"
+            }
+        }
+        return
+    }
     p("design-sharing__state") {
         if (sharedWith.isEmpty()) {
             b { +"Private." }
@@ -332,10 +367,17 @@ private fun SECTION.communitySharing(idea: Idea, user: TokenProfile, needs: List
             +" Only ${owner} and the members of ${if (sharedWith.size == 1) "that world" else "those worlds"} can see it and import it."
         }
     }
+    // Board R3: the reviewer's reason stays until the author submits again. Only the author reads it.
+    val sentBack = review.sentBack?.takeIf { isCreator }
+    if (sentBack != null) {
+        div("callout callout--info design-sharing__sent-back") {
+            div("callout__body") {
+                p("callout__lead") { +"A reviewer sent it back on ${sentBack.decidedAt.format(DATE)}" }
+                p { +sentBack.reason }
+            }
+        }
+    }
     when {
-        !user.isIdeaReviewer ->
-            p("design-sharing__note") { +"Sharing with the community is limited to reviewers while Seam is small." }
-
         needs.isNotEmpty() -> {
             p("design-sharing__state") { +sharingNeedsSentence(needs) }
             linkButton(ButtonVariant.SECONDARY, href = Link.Ideas.single(idea.id) + "/edit", classes = "design-sharing__action") {
@@ -343,7 +385,7 @@ private fun SECTION.communitySharing(idea: Idea, user: TokenProfile, needs: List
             }
         }
 
-        else -> {
+        user.isIdeaReviewer -> {
             p("design-sharing__note") { +"It has everything sharing needs." }
             secondaryButton(classes = "design-sharing__action") {
                 type = ButtonType.button
@@ -353,7 +395,33 @@ private fun SECTION.communitySharing(idea: Idea, user: TokenProfile, needs: List
                 +"Share with the community"
             }
         }
+
+        // Board R1 (MCO-311): an author without the role asks a reviewer instead of meeting a
+        // dead end. Submitting is the author's call alone (IdeaOwnerPlugin).
+        !isCreator -> p("design-sharing__note") { +"Its owner can submit it for review." }
+
+        sentBack != null -> div("design-sharing__actions") {
+            linkButton(ButtonVariant.SECONDARY, href = Link.Ideas.single(idea.id) + "/edit") { +"Edit design" }
+            submitForReviewButton(idea.id, "Submit again", ghost = true)
+        }
+
+        else -> {
+            p("design-sharing__note") { +"It has everything sharing needs. A reviewer looks at it before it goes on the hub." }
+            submitForReviewButton(idea.id, "Submit for review", ghost = false)
+        }
     }
+}
+
+private fun FlowContent.submitForReviewButton(ideaId: Int, label: String, ghost: Boolean) {
+    val configure: BUTTON.() -> Unit = {
+        type = ButtonType.button
+        hxPatch(Link.Ideas.single(ideaId) + "/review")
+        hxTarget("#$DESIGN_SHARING_ID")
+        hxSwap("outerHTML")
+        +label
+    }
+    if (ghost) ghostButton(classes = "design-sharing__action", block = configure)
+    else secondaryButton(classes = "design-sharing__action", block = configure)
 }
 
 /**

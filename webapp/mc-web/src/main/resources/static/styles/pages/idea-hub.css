@@ -371,3 +371,35 @@
     justify-content: flex-end;
     margin-top: var(--space-2);
 }
+
+/* --- Review (MCO-311) --- */
+
+/* RV1: one plain line under the heading, for a reviewer, while something waits. */
+.designs-review-cue {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-3);
+    margin-block: var(--space-3) var(--space-4);
+    font-size: var(--text-sm);
+}
+
+.designs-review-cue__link {
+    font-family: var(--font-ui);
+    color: var(--accent);
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+}
+
+/* RV2: the queue is the shelf's rows; its empty state is one line. */
+.review-queue {
+    margin-top: var(--space-4);
+}
+
+.review-queue__empty {
+    margin: var(--space-4) 0 0;
+    color: var(--text-muted);
+    font-size: var(--text-sm);
+}

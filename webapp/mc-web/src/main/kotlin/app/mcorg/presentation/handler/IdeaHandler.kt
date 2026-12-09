@@ -17,6 +17,14 @@ import app.mcorg.pipeline.idea.form.handleGetEditDesignForm
 import app.mcorg.pipeline.idea.form.handleGetNewDesignForm
 import app.mcorg.pipeline.idea.form.handleUpdateDesign
 import app.mcorg.pipeline.idea.handleGetIdeas
+import app.mcorg.pipeline.idea.review.handleApproveDesign
+import app.mcorg.pipeline.idea.review.handleGetReviewQueue
+import app.mcorg.pipeline.idea.review.handleGetReviewSection
+import app.mcorg.pipeline.idea.review.handleGetSendBackForm
+import app.mcorg.pipeline.idea.review.handleSendBackDesign
+import app.mcorg.pipeline.idea.review.handleSubmitDesignForReview
+import app.mcorg.pipeline.idea.review.handleWithdrawDesignFromReview
+import app.mcorg.presentation.plugins.IdeaReviewerPlugin
 import app.mcorg.pipeline.idea.single.handleCreateIdeaComment
 import app.mcorg.pipeline.idea.single.handleDeleteIdea
 import app.mcorg.pipeline.idea.single.handleDeleteIdeaComment
@@ -103,6 +111,14 @@ class IdeaHandler {
                     }
                 }
 
+                // The review queue (MCO-311, RV2). A literal segment, so it wins over /{ideaId}.
+                route("/review") {
+                    install(IdeaReviewerPlugin)
+                    get {
+                        call.handleGetReviewQueue()
+                    }
+                }
+
                 route("/{ideaId}") {
                     install(IdeaParamPlugin)
                     // Must come after IdeaParamPlugin — it reads the id that plugin resolves.
@@ -156,6 +172,44 @@ class IdeaHandler {
                         install(IdeaPublisherPlugin)
                         patch {
                             call.handlePublishIdeaToHub()
+                        }
+                    }
+                    // Review (MCO-311). Submitting and withdrawing are the author's call alone; a
+                    // decision is a reviewer's. IdeaVisibilityPlugin above already lets a reviewer
+                    // reach a waiting design and nobody else's private one.
+                    route("/review") {
+                        method(HttpMethod.Patch) {
+                            install(IdeaOwnerPlugin)
+                            handle {
+                                call.handleSubmitDesignForReview()
+                            }
+                        }
+                        route("/withdraw") {
+                            install(IdeaOwnerPlugin)
+                            patch {
+                                call.handleWithdrawDesignFromReview()
+                            }
+                        }
+                        method(HttpMethod.Get) {
+                            install(IdeaReviewerPlugin)
+                            handle {
+                                call.handleGetReviewSection()
+                            }
+                        }
+                        route("/approve") {
+                            install(IdeaReviewerPlugin)
+                            patch {
+                                call.handleApproveDesign()
+                            }
+                        }
+                        route("/send-back") {
+                            install(IdeaReviewerPlugin)
+                            get {
+                                call.handleGetSendBackForm()
+                            }
+                            post {
+                                call.handleSendBackDesign()
+                            }
                         }
                     }
                     // Back to private. No publishing role needed: taking your own design off the hub
