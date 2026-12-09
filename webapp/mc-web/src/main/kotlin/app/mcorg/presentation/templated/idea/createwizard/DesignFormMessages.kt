@@ -45,6 +45,8 @@ internal fun ValidationFailure.designFormMessage(): DesignFormMessage {
         }
         field.startsWith("versionRange[") && this is ValidationFailure.CustomValidation ->
             DesignFormMessage(message, "Works in: ${message.replaceFirstChar { it.lowercase() }}")
+        field.startsWith("$DESIGN_CREDIT_PARAM[") && this is ValidationFailure.CustomValidation ->
+            DesignFormMessage(message, "Credits: ${message.replaceFirstChar { it.lowercase() }}")
         this is ValidationFailure.InvalidValue -> DesignFormMessage("Pick one of the options.", "${fieldName(field)} isn't one of the options.")
         else -> userMessage().let { DesignFormMessage(it, it) }
     }

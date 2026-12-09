@@ -39,16 +39,25 @@ private val UNKNOWN_NAMES = setOf("unknown", "unknown-user", "unknown user")
 internal fun parseCreditNames(text: String): List<String> =
     text.split(",").map { it.trim() }.filter { it.isNotEmpty() && it.lowercase() !in UNKNOWN_NAMES }
 
+/** What a role and a row's names may hold, as the inputs' `maxlength` says. */
+internal const val CREDIT_ROLE_MAX = 100
+internal const val CREDIT_NAMES_MAX = 500
+
+/** The rows that say anything, in the order they stand. A row's position here is its index on the re-rendered form. */
+private fun filledCredits(params: Parameters): List<PostedCredit> =
+    postedCredits(params).filter { it.role.isNotEmpty() || it.names.isNotEmpty() }
+
 /**
- * The credit rows as [DesignCredit]s, in the order they stand. A blank row is dropped; a row with
- * names and no role is kept out here and refused by [ValidateDesignFormStep], so no name is lost
- * silently.
+ * The credit rows as [DesignCredit]s, in the order they stand. A blank row is dropped. A row with
+ * names and no role is kept, so a refused save draws it again with the names typed; it is refused
+ * by [ValidateDesignFormStep] and never saved ([DesignFormData.toCreateInput]).
  */
 internal fun parseDesignCredits(params: Parameters): List<DesignCredit> =
-    postedCredits(params)
-        .filter { it.role.isNotEmpty() }
-        .map { DesignCredit(it.role, parseCreditNames(it.names)) }
+    filledCredits(params).map { DesignCredit(it.role.take(CREDIT_ROLE_MAX), parseCreditNames(it.names.take(CREDIT_NAMES_MAX))) }
 
-/** Rows that name people but not what they did. */
-internal fun creditsWithoutRole(params: Parameters): List<PostedCredit> =
-    postedCredits(params).filter { it.role.isEmpty() && it.names.isNotEmpty() }
+/**
+ * The field each row that names people but not what they did is refused at, by its position, which
+ * is the index the re-rendered form gives it.
+ */
+internal fun creditRowsWithoutRole(params: Parameters): List<String> =
+    filledCredits(params).withIndex().filter { it.value.role.isEmpty() }.map { "$DESIGN_CREDIT_PARAM[${it.index}][role]" }

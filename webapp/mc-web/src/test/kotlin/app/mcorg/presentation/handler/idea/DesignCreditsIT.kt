@@ -128,6 +128,32 @@ class DesignCreditsIT : WithUser() {
     }
 
     @Test
+    fun `names with no role are refused, and the row comes back with them and the reason`() = testApplication {
+        val author = createExtraUser()
+        val response = app().submitForm(
+            url = "/designs/create",
+            formParameters = form(
+                listOf(
+                    "name" to "Half-credited farm",
+                    "category" to "FARM",
+                    "designCredit[0][role]" to "Inspiration",
+                    "designCredit[0][names]" to "Ilmango",
+                    "designCredit[4][role]" to "",
+                    "designCredit[4][names]" to "MethodZz",
+                )
+            ),
+        ) { addAuthCookie(this, author); header("HX-Request", "true") }
+
+        assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
+        val body = response.bodyAsText()
+        assertContains(body, """name="designCredit[1][names]" value="MethodZz"""")
+        assertContains(body, """<a href="#design-credits">Credits: say what they did""")
+        // At the row it is about.
+        val row = body.substringAfter("""name="designCredit[1][names]"""").substringBefore("""class="design-credit"""")
+        assertContains(row, "Say what they did")
+    }
+
+    @Test
     fun `searching a name finds a design that credits them`() = testApplication {
         val author = createExtraUser()
         val client = app()

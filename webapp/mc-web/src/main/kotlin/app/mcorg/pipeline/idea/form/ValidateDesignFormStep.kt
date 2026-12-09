@@ -79,6 +79,4 @@ internal fun worksInFailures(params: Parameters): List<ValidationFailure> {
 
 /** A credit row that names people but not what they did (MCO-837): kept, rather than dropping the names. */
 internal fun creditFailures(params: Parameters): List<ValidationFailure> =
-    creditsWithoutRole(params).map {
-        ValidationFailure.CustomValidation("$DESIGN_CREDIT_PARAM[${it.index}][role]", "Say what they did, such as \"Inspiration\".")
-    }
+    creditRowsWithoutRole(params).map { ValidationFailure.CustomValidation(it, "Say what they did, such as \"Inspiration\".") }

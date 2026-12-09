@@ -88,7 +88,34 @@ class DesignCreditsTest {
                 )
             ) as Result.Success).value
         }
-        assertEquals(listOf("designCredit[3][role]"), errors.map { it.parameterName })
+        // The only filled row, so the first on the re-rendered form.
+        assertEquals(listOf("designCredit[0][role]"), errors.map { it.parameterName })
+    }
+
+    @Test
+    fun `a refused row is drawn again with its names, and never saved`() {
+        val data = parseDesignForm(
+            params(
+                "designCredit[0][role]" to "Inspiration",
+                "designCredit[0][names]" to "Ilmango",
+                "designCredit[1][role]" to "",
+                "designCredit[1][names]" to "",
+                "designCredit[2][role]" to "",
+                "designCredit[2][names]" to "MethodZz",
+            )
+        )
+        assertEquals(listOf(DesignCredit("Inspiration", listOf("Ilmango")), DesignCredit("", listOf("MethodZz"))), data.credits)
+        assertEquals(listOf("designCredit[1][role]"), creditRowsWithoutRole(params("designCredit[0][role]" to "Inspiration", "designCredit[2][names]" to "MethodZz")))
+        assertEquals(
+            listOf(DesignCredit("Inspiration", listOf("Ilmango"))),
+            data.copy(name = "Farm", category = app.mcorg.domain.model.idea.IdeaCategory.FARM).toCreateInput().credits,
+        )
+    }
+
+    @Test
+    fun `a role longer than the field allows is cut to it`() {
+        val credits = parseDesignForm(params("designCredit[0][role]" to "x".repeat(5000))).credits
+        assertEquals(CREDIT_ROLE_MAX, credits?.single()?.role?.length)
     }
 
     @Test

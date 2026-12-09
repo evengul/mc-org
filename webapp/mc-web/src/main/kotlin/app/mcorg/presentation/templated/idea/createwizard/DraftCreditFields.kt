@@ -1,6 +1,8 @@
 package app.mcorg.presentation.templated.idea.createwizard
 
 import app.mcorg.domain.model.idea.DesignCredit
+import app.mcorg.pipeline.idea.form.CREDIT_NAMES_MAX
+import app.mcorg.pipeline.idea.form.CREDIT_ROLE_MAX
 import app.mcorg.pipeline.idea.form.DESIGN_CREDIT_PARAM
 import app.mcorg.presentation.templated.dsl.fieldError
 import app.mcorg.presentation.templated.dsl.ghostButton
@@ -62,7 +64,7 @@ private fun FlowContent.creditRow(index: String, credit: DesignCredit, messages:
             input(type = InputType.text, classes = "form-control") {
                 name = "$field[role]"
                 value = credit.role
-                maxLength = "100"
+                maxLength = CREDIT_ROLE_MAX.toString()
                 placeholder = "Shulker box crafter"
             }
         }
@@ -71,7 +73,7 @@ private fun FlowContent.creditRow(index: String, credit: DesignCredit, messages:
             input(type = InputType.text, classes = "form-control") {
                 name = "$field[names]"
                 value = credit.names.joinToString(", ")
-                maxLength = "500"
+                maxLength = CREDIT_NAMES_MAX.toString()
                 placeholder = "Unknown"
             }
         }

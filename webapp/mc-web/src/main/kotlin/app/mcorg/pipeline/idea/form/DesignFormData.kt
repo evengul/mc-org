@@ -157,7 +157,8 @@ data class DesignFormData(
         difficulty = difficulty,
         labels = emptyList(),
         author = author,
-        credits = credits.orEmpty(),
+        // A row with no role is refused before a save; it is in the form only to be drawn again.
+        credits = credits.orEmpty().filter { it.role.isNotBlank() },
         versions = versions,
         testData = null,
         itemRequirements = itemRequirements.orEmpty(),
