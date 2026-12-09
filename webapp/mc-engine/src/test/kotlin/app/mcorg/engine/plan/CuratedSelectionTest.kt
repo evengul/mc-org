@@ -42,10 +42,18 @@ class CuratedSelectionTest {
         producedItems = listOf(item(output.first) to ResourceQuantity.ItemQuantity(output.second))
     )
 
-    private fun blockLoot(blockName: String, produces: String, quantity: Int = 1) = ResourceSource(
+    private fun blockLoot(
+        blockName: String,
+        produces: String,
+        quantity: Int = 1,
+        expectedYield: Double? = null
+    ) = ResourceSource(
         type = ResourceSource.SourceType.LootTypes.BLOCK,
         filename = "blocks/$blockName.json",
-        producedItems = listOf(item(produces) to ResourceQuantity.ItemQuantity(quantity))
+        producedItems = listOf(
+            item(produces) to (expectedYield?.let { ResourceQuantity.ExpectedYield(it) }
+                ?: ResourceQuantity.ItemQuantity(quantity))
+        )
     )
 
     private fun entityLoot(
@@ -826,6 +834,116 @@ class CuratedSelectionTest {
         val ironSources = result.nodes.values.mapNotNull { it.source?.getKey() }
         assertTrue("minecraft:crafting_shaped:iron_ingot_from_iron_block.json" !in ironSources)
         assertTrue("minecraft:block:blocks/iron_block.json" !in ironSources)
+    }
+
+    /**
+     * MCO-841. A sapling has no recipe, so the self-block-loot gate (which asked only for a
+     * recipe or a transform) never closed on it, and once MCO-647 put the leaves at their real
+     * one-in-twenty, breaking the sapling you planted won at one swing.
+     *
+     * The fixture is oak_sapling's real source set on 1.21.11–26.4 bar the wandering trader
+     * (which needs an emerald chain to price): the leaves at 0.05, the placed sapling, the potted
+     * one, and the two village chests at their real yields.
+     */
+    @Test
+    fun `oak_sapling - breaking leaves beats breaking the sapling you planted`() {
+        val sources = listOf(
+            blockLoot("oak_leaves", "minecraft:oak_sapling", expectedYield = 0.05),
+            blockLoot("oak_sapling", "minecraft:oak_sapling"),
+            blockLoot("potted_oak_sapling", "minecraft:oak_sapling"),
+            chestLoot("village/village_plains_house", "minecraft:oak_sapling", expectedYield = 0.9593023255813954),
+            chestLoot("village/village_weaponsmith", "minecraft:oak_sapling", expectedYield = 1.2850467289719625),
+        )
+
+        val result = plan(sources, "minecraft:oak_sapling")
+        val price = UnitCostModel(graphOf(sources)).cost.getValue("minecraft:oak_sapling")
+
+        assertEquals("minecraft:block:blocks/oak_leaves.json", result.sourceKeyOf("minecraft:oak_sapling"))
+        assertEquals(
+            EffortTable.DEFAULT.of(ResourceSource.SourceType.LootTypes.BLOCK) / 0.05,
+            price,
+            1e-9,
+            "twenty leaf blocks a sapling",
+        )
+    }
+
+    /**
+     * MCO-599's first criterion: breaking your own placed block loses to *any* other way to get
+     * the item, a chest included. A heavy core has no recipe and no mob, so the gate that asked
+     * only for a recipe or a mob drop left "break the heavy core you already have" in at one
+     * swing. The fixture is 26.4's real source set.
+     */
+    @Test
+    fun `heavy_core - an ominous vault beats breaking the core you already have`() {
+        val sources = listOf(
+            blockLoot("heavy_core", "minecraft:heavy_core"),
+            chestLoot("trial_chambers/reward_ominous", "minecraft:heavy_core", expectedYield = 0.075),
+        )
+
+        val result = plan(sources, "minecraft:heavy_core", amount = 1)
+
+        assertEquals(
+            "minecraft:chest:chests/trial_chambers/reward_ominous.json",
+            result.sourceKeyOf("minecraft:heavy_core"),
+        )
+    }
+
+    /**
+     * MCO-842. The wither skeleton has dropped its skull at the real 2.5% since MCO-647, and it
+     * could not reach the plan: breaking a skull you already placed was priced at one swing,
+     * because a mob drop did not count as "another way" to the gate.
+     *
+     * The fixture is the skull's real source set: the placed block, the mob at 0.025, and the two
+     * charged-creeper tables that also hand one out.
+     */
+    @Test
+    fun `wither_skeleton_skull - killing wither skeletons beats breaking the skull you placed`() {
+        fun chargedCreeper(stem: String) = ResourceSource(
+            type = ResourceSource.SourceType.LootTypes.ENTITY,
+            filename = "charged_creeper/$stem.json",
+            producedItems = listOf(item("minecraft:wither_skeleton_skull") to ResourceQuantity.ItemQuantity(1))
+        )
+        val sources = listOf(
+            blockLoot("wither_skeleton_skull", "minecraft:wither_skeleton_skull"),
+            entityLoot("wither_skeleton", "minecraft:wither_skeleton_skull", expectedYield = 0.025),
+            chargedCreeper("root"),
+            chargedCreeper("wither_skeleton"),
+        )
+
+        val result = plan(sources, "minecraft:wither_skeleton_skull", amount = 3)
+        val price = UnitCostModel(graphOf(sources)).cost.getValue("minecraft:wither_skeleton_skull")
+
+        assertEquals(
+            "minecraft:entity:entities/wither_skeleton.json",
+            result.sourceKeyOf("minecraft:wither_skeleton_skull"),
+        )
+        assertTrue(price in 90.0..150.0, "a skull is a fortress trip and about forty kills, was $price min")
+    }
+
+    /**
+     * MCO-842's other half. With the placed head ruled out, a mob head comes from a charged
+     * creeper's blast, which was priced as one ordinary kill: `charged_creeper/root.json` at
+     * half a minute. The blast needs a thunderstorm, about nine hours of play apart, a lightning
+     * rod and a creeper you would rather not stand next to.
+     */
+    @Test
+    fun `zombie_head - a charged creeper costs a thunderstorm, not one kill`() {
+        fun chargedCreeper(stem: String) = ResourceSource(
+            type = ResourceSource.SourceType.LootTypes.ENTITY,
+            filename = "charged_creeper/$stem.json",
+            producedItems = listOf(item("minecraft:zombie_head") to ResourceQuantity.ItemQuantity(1))
+        )
+        val sources = listOf(
+            blockLoot("zombie_head", "minecraft:zombie_head"),
+            chargedCreeper("root"),
+            chargedCreeper("zombie"),
+        )
+
+        val result = plan(sources, "minecraft:zombie_head", amount = 1)
+        val price = UnitCostModel(graphOf(sources)).cost.getValue("minecraft:zombie_head")
+
+        assertEquals("minecraft:entity:charged_creeper/zombie.json", result.sourceKeyOf("minecraft:zombie_head"))
+        assertTrue(price > 540.0, "a head waits for a thunderstorm, was $price min")
     }
 
     // ── supplied ingredients flip the decision ──────────────────────────────

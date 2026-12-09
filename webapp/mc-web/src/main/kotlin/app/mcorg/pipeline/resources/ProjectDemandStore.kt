@@ -44,9 +44,12 @@ data class DemandFingerprint(val value: String) {
          * natural-block snapshot started following every feature a biome reaches, so breaking a
          * spruce log, a coral block or a snow layer counts as finding one (MCO-600); 7 when a
          * brew at a brewing stand got its own effort, 0.33 minutes rather than the table's
-         * 1-minute default (MCO-568).
+         * 1-minute default (MCO-568); 8 when breaking a block you placed started losing to any
+         * other way to get the item, not only to a recipe, so a sapling comes from leaves and a
+         * heavy core from a vault, and a charged creeper's head started paying for the
+         * thunderstorm (MCO-841, MCO-842).
          */
-        const val REVISION: Int = 7
+        const val REVISION: Int = 8
 
         /**
          * Hashes every input [GenerateGatheringPlanStep] reads.

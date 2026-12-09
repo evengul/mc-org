@@ -487,14 +487,13 @@ class UnitCostModel(
         // it" makes it strictly worse than however you got the item, so it can never win.
         // The old model needed a 200-point penalty to say the same thing.
         //
-        // But only when there is another way to make the item. Breaking an acacia log *is* how
-        // you get an acacia log; a naturally-occurring block has no constructive sibling, and
-        // treating its own loot as circular prices the honest raw gather at infinity. The
-        // shipped scorer gates on exactly this (`hasConstructiveSibling`), and the first run of
-        // this model without the gate proved why: acacia_log came out at 25.7 minutes and lost
-        // to a chest. The gate is not scaffolding around a weak score — it is a fact about the
-        // graph, and it survives the change of model. A pot needs no sibling ([isRecollection]).
-        if (isRecollection(item, source, hasConstructiveSibling(item))) {
+        // But only when there is another way to get the item ([hasAnotherWay]). Breaking an
+        // acacia log *is* how you get an acacia log, and treating its own loot as circular
+        // prices the honest raw gather at infinity — the first run of this model without the
+        // gate proved it: acacia_log came out at 25.7 minutes and lost to a chest. The gate is
+        // not scaffolding around a weak score — it is a fact about the graph, and it survives
+        // the change of model. A pot needs no sibling ([isRecollection]).
+        if (isRecollection(item, source, hasAnotherWay(item))) {
             val own = c[item.id] ?: UNREACHABLE
             return if (own >= UNREACHABLE) UNREACHABLE else own + boundEffort.of(source)
         }
@@ -512,12 +511,16 @@ class UnitCostModel(
     }
 
     /**
-     * Is there a deliberate way to *make* this item — a recipe, or an in-world transform?
-     * Mirrors the shipped selector's own test, so the two models answer the circularity
-     * question the same way and their disagreements are about cost rather than about that.
+     * [app.mcorg.engine.plan.hasAnotherWay] over the graph, cached — it is asked inside the
+     * relaxation, once per self-block source per pass. [PlanSelector.acquirable] asks the same
+     * function, so the two answer the circularity question the same way and their
+     * disagreements are about cost rather than about that.
      */
-    private fun hasConstructiveSibling(item: MinecraftId): Boolean =
-        graph.getSourcesForItem(item).any { it.sourceType.isConstructive() }
+    private fun hasAnotherWay(item: MinecraftId): Boolean = anotherWayMemo.getOrPut(item.id) {
+        hasAnotherWay(item, graph.getSourcesForItem(item))
+    }
+
+    private val anotherWayMemo = HashMap<String, Boolean>()
 
     /**
      * Breaking a block that had to be **built**, to get an ingredient back out of it —
@@ -716,7 +719,32 @@ class EffortTable(
         // kill does not resize the journey — and an action of zero leaves the trip standing
         // rather than dividing by it.
         val trip = tripOf(source)?.let { it.tripMinutes / it.perTrip } ?: 0.0
-        return of(source.sourceType) * findFactor(source) + trip
+        return of(source.sourceType) * findFactor(source) + trip + chargedCreeperMinutes(source)
+    }
+
+    /**
+     * What a head from a charged creeper's blast costs on top of the mob it blew up — zero for
+     * every other source.
+     *
+     * `charged_creeper/<mob>.json` is keyed on its stem like any entity table, so it already
+     * pays for reaching and fighting `<mob>`. What it did not pay for was the creeper: it was
+     * priced as one ordinary kill that always drops a head, so a wither skeleton skull cost one
+     * fortress kill that way, against forty the honest way (MCO-842).
+     *
+     * `charged_creeper/root.json` is the table that dispatches to the per-mob ones, so it lists
+     * every head with nothing to say which mob it came from. It is not priced at all: the
+     * per-mob tables carry the same heads with the mob attached.
+     *
+     * Public, like [tripOf], so a diagnostic can print it as its own line rather than folded
+     * into a multiplier nobody can argue with.
+     */
+    fun chargedCreeperMinutes(source: SourceNode): Double {
+        if (source.sourceType != SourceType.LootTypes.ENTITY) return 0.0
+        if (!source.filename.startsWith(CHARGED_CREEPER_PREFIX)) return 0.0
+        val stem = source.filename.substringAfterLast('/').substringBeforeLast('.')
+        if (stem == "root") return UnitCostModel.UNREACHABLE
+        val transport = if (stem in NETHER_MOBS) NETHER_MOB_TO_OVERWORLD else 0.0
+        return THUNDERSTORM_WAIT + LIGHTNING_ROD_SETUP + of(SourceType.LootTypes.ENTITY) * DANGEROUS + transport
     }
 
     /** The action alone, with nothing said about reaching it. Kept for sweeps and tests. */
@@ -1065,6 +1093,34 @@ class EffortTable(
          * halves are structures, so both come from the jar.
          */
         private val RAID_TRIPS: Double get() = structureTrips("pillager_outposts") + structureTrips("villages")
+
+        // ── A charged creeper's blast: the only way to most mob heads ────────────
+
+        private const val CHARGED_CREEPER_PREFIX = "charged_creeper/"
+
+        /**
+         * Minutes of play before the next thunderstorm, which is the only weather that charges a
+         * creeper. A storm needs the rain and thunder timers on at once, each off for 10 min to
+         * 2.5 h uniformly, which the wiki works out as 1.44% of the time and about nine hours of
+         * play between storms (minecraft.wiki/w/Thunderstorm, read 2026-12-09). Paid per head:
+         * one storm lasts 3–13 minutes, and lining a second creeper up in it is not the usual
+         * case.
+         */
+        private const val THUNDERSTORM_WAIT = 540.0
+
+        /** Building a lightning rod and penning a creeper beside it. Its three copper are noise. */
+        private const val LIGHTNING_ROD_SETUP = 10.0
+
+        /**
+         * There is no weather in the Nether, so a Nether mob has to be brought to the Overworld
+         * to be blown up: a minecart and a portal, about an hour to set up and a quarter of an
+         * hour a mob after that. Priced per head as three heads' worth, a Wither's: (60 + 15 +
+         * 15) / 3.
+         */
+        private const val NETHER_MOB_TO_OVERWORLD = 30.0
+
+        /** The mobs with a charged-creeper head that never see weather where they live. */
+        private val NETHER_MOBS = setOf("wither_skeleton", "piglin")
 
         private val ENTITY_FINDING: Map<String, Hunt> = buildMap {
             // Common hostiles: they come to you, but you fight them.
