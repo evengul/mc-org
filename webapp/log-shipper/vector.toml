@@ -29,12 +29,54 @@
   ._time = .timestamp
   '''
 
+# The web machine's CPU quota, so throttling is visible in Axiom (MCO-654). A shared vCPU may run
+# 5 ms of every 80 ms; unused time accrues as a burst balance, and once that is spent the machine
+# is held to the 6.25% baseline. Fly has no alerting on its own metrics, and its Prometheus keeps
+# about 15 days, so these three series are copied into the `mcorg` dataset each minute and the
+# Axiom monitor in documentation/logging.md reads them there.
+#
+# `http_client` rather than `prometheus_scrape`: Fly's Prometheus accepts the org token only as
+# `Authorization: FlyV1 ...`, and in Vector 0.29 `prometheus_scrape` can only send `Bearer`.
+[sources.fly_cpu_quota]
+  type = "http_client"
+  endpoint = "https://api.fly.io/prometheus/${ORG}/federate"
+  query."match[]" = ['{__name__=~"fly_instance_cpu_(balance|baseline|throttle)",app="mcorg"}']
+  scrape_interval_secs = 60
+  headers.Authorization = ["${ACCESS_TOKEN}"]
+  decoding.codec = "bytes"
+
+# One response is the federate text format, one series per line:
+#   fly_instance_cpu_balance{instance="48e4…",host="a46e",app="mcorg",region="fra"} 4471.5 1796736151150
+# Each line becomes one event: `metric`, `value`, the labels, and the sample's own time as `_time`.
+# `source` marks them, so a query over log lines can leave them out with `isnotempty(message)`.
+[transforms.fly_cpu_quota_events]
+  type = "remap"
+  inputs = ["fly_cpu_quota"]
+  source = '''
+  lines = split(string!(.message), "\n")
+  events = []
+  for_each(lines) -> |_index, line| {
+    parsed, err = parse_regex(line, r'^(?P<metric>[a-z_]+)\{(?P<labels>[^}]*)\} (?P<value>\S+) (?P<ts>\d+)$')
+    if err == null {
+      labels = parse_key_value(parsed.labels, key_value_delimiter: "=", field_delimiter: ",") ?? {}
+      events = push(events, {
+        "_time": to_timestamp!(to_int!(parsed.ts), unit: "milliseconds"),
+        "source": "fly-metrics",
+        "metric": parsed.metric,
+        "value": to_float(parsed.value) ?? null,
+        "fly": { "app": { "name": labels.app, "instance": labels.instance }, "region": labels.region }
+      })
+    }
+  }
+  . = events
+  '''
+
 # A plain HTTP sink against Axiom's ingest API rather than Vector's `axiom` sink. The org lives
 # in Axiom's EU edge, and the `axiom` sink only learned to address an edge (`region`) in Vector
 # releases whose NATS client Fly's log stream refuses (see the Dockerfile).
 [sinks.axiom]
   type = "http"
-  inputs = ["fly_envelope"]
+  inputs = ["fly_envelope", "fly_cpu_quota_events"]
   uri = "https://eu-central-1.aws.edge.axiom.co/v1/ingest/mcorg"
   method = "post"
   compression = "gzip"

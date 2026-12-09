@@ -161,6 +161,41 @@ reads the last lines from Fly directly. It stays a CLI on purpose: the Fly conne
 tool, and the fallback must not depend on Axiom. [connectors.md](connectors.md) covers querying
 the dataset through the Axiom connector, including which field holds the app's own log level.
 
+### The CPU quota series
+
+The shipper also copies three of Fly's metrics into the same dataset, once a minute, from Fly's
+Prometheus `federate` endpoint (MCO-654): `fly_instance_cpu_balance`, `fly_instance_cpu_baseline`
+and `fly_instance_cpu_throttle` for every machine in the `mcorg` app. Fly has no alerting on its
+own metrics and keeps them for about 15 days, so this is what makes throttling alertable and its
+history outlive that. Each sample is one event with `source` = `fly-metrics`, `metric`, `value`,
+`fly.app.name`, `fly.app.instance` and `fly.region`, and no `message`. Queries over log lines
+filter on `message`, so they never see them.
+
+```
+['mcorg']
+| where source == "fly-metrics" and metric == "fly_instance_cpu_balance"
+| summarize min(value) by bin(_time, 5m), ['fly.app.instance']
+```
+
+What the numbers mean, measured on 2026-12-08 against the arn and fra machines:
+
+- **`balance` is in units of 10 ms.** An idle `shared-cpu-1x` gains about 6 per second (its
+  6.25% baseline, less the 0.2–0.4% it uses) and tops out at 50,000, which is Fly's documented
+  500 s. A deploy restarts the machine at about 5,000 (50 s, not the 5 s Fly's docs say), and the
+  JVM's boot spends about 10 s of that. It takes about two hours to refill.
+- **`baseline` is the fraction of a core**: 0.0625 for a shared vCPU, 1.0 for `performance`
+  (the `ingest-scheduler` machine). A `performance` machine reports a balance of about 80,000
+  that means nothing, since it is never throttled.
+- **`throttle` is a counter of time spent throttled.** It resets when the machine restarts. In the
+  11 days Fly still held on 2026-12-08 it never left 0.
+- **A `balance` sample sometimes reads exactly 0 for a single scrape**, between ordinary readings
+  and with no throttling: 2026-12-07 at 23:05:30 and 23:30:00 on a balance near 20,000, and
+  2026-12-03 at 11:00 during a restart. Leave exact zeros out of any balance alert. Real
+  depletion shows up in `throttle`.
+- **`federate` returns each series' latest sample, however old.** A stopped machine keeps
+  reporting the sample it last had, with that sample's time, so the same event can arrive more
+  than once. Group by `_time` and instance when counting.
+
 ## Alerts
 
 Axiom monitors on the `mcorg` dataset are the only alerting Seam has. Fly's health check on
@@ -176,6 +211,8 @@ email notifier, **Seam alerts**, at `alerts@seam.gg`, which a Cloudflare Email R
 | Ingest: version has items with no Seam glyph | Match event, low priority | an `unmappedItemCount=N` summary line has N > 0 (MCO-713) |
 | Webhooks: delivery poller cannot reach the outbox | Threshold, every 5 min over 30 min, at or above 4 | the webhook poll loop failed to claim, or threw, 4 or more times (MCO-793) |
 | Webhooks: subscription auto-deactivated | Match event | a subscription switched itself off after 10 failed deliveries in a row (MCO-793) |
+| CPU: web machine throttled | Threshold, every 5 min over 10 min, above 0, per instance | `fly_instance_cpu_throttle` rose: the machine was held to its baseline because its burst balance ran out (MCO-654) |
+| CPU: burst balance under 10 s | Threshold, every 5 min over 5 min, below 1,000, per instance | the lowest non-zero `fly_instance_cpu_balance` sample is under 10 s. A deploy restarts at about 50 s and boot spends about 10 s of that, so this stays quiet through deploys. `performance` machines report about 80,000 and never cross it (MCO-654) |
 
 The first ingest monitor is the one that matters. It catches every way the nightly ingest can go wrong,
 including the ones nothing logs: a run that never fired, a process that hung past the watchdog, or a
@@ -190,6 +227,11 @@ new, and it still logs the success line, so a quiet night does not fire it.
 
 The two webhook monitors, their thresholds and what to do when they fire are in
 `documentation/webhook-contract.md`, "Operating the outbox".
+
+The two CPU monitors read the series described under "The CPU quota series". When either fires,
+the machine is spending more CPU than a shared vCPU's 6.25% baseline allows. That is either sustained
+traffic or a hot loop. `fly_instance_cpu{mode="user"}` in Fly's Prometheus shows which one, and
+MCO-654 has the sizes and prices to scale to.
 
 Three facts about these lines, measured on 2026-12-07:
 
