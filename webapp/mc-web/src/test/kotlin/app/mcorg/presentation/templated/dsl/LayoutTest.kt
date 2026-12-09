@@ -1,6 +1,9 @@
 package app.mcorg.presentation.templated.dsl
 
 import kotlinx.html.div
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.html.stream.createHTML
 import org.junit.jupiter.api.Test
 import kotlin.test.assertTrue
@@ -38,8 +41,20 @@ class LayoutTest {
     @Test
     fun `pageShell links the web app manifest`() {
         val html = pageShell { div { } }
-        assertTrue(html.contains("rel=\"manifest\" href=\"/static/manifest.webmanifest\""), html)
-        assertTrue(LayoutTest::class.java.getResource("/static/manifest.webmanifest") != null, "manifest not on the classpath")
+        val link = Regex("<link[^>]*rel=\"manifest\"[^>]*>").find(html)?.value
+        assertTrue(link != null, "no manifest link: $html")
+        assertTrue(link.contains("href=\"/static/manifest.webmanifest\""), link)
+        assertTrue(link.contains("crossorigin=\"use-credentials\""), "the preview's Basic auth would refuse it: $link")
+    }
+
+    @Test
+    fun `the web app manifest parses and every icon it names exists`() {
+        val text = LayoutTest::class.java.getResource("/static/manifest.webmanifest")?.readText()
+        assertTrue(text != null, "manifest not on the classpath")
+        val manifest = kotlinx.serialization.json.Json.parseToJsonElement(text).jsonObject
+        val icons = manifest.getValue("icons").jsonArray.map { it.jsonObject.getValue("src").jsonPrimitive.content }
+        assertTrue(icons.isNotEmpty())
+        icons.forEach { src -> assertTrue(LayoutTest::class.java.getResource(src) != null, "missing icon $src") }
     }
 
     @Test

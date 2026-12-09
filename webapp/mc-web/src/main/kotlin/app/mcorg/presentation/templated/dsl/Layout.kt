@@ -63,6 +63,9 @@ fun pageShell(
             link {
                 rel = "manifest"
                 href = "/static/manifest.webmanifest"
+                // A manifest is fetched without credentials unless asked to, and the preview
+                // deploy's PreviewGate answers an unauthenticated /static request with 401.
+                attributes["crossorigin"] = "use-credentials"
             }
             meta {
                 name = "apple-mobile-web-app-title"
