@@ -59,6 +59,12 @@ class ItemSourceGraphStepsTest {
                 filename = "entities/witch.json",
                 producedItems = listOf(stick to ResourceQuantity.ExpectedYield(0.33))
             ),
+            // MCO-651: a drop whose rate the data does not give — on an item and on a tag.
+            ResourceSource(
+                type = ResourceSource.SourceType.LootTypes.ENTITY,
+                filename = "entities/creeper.json",
+                producedItems = listOf(stick to ResourceQuantity.Unknown, planksTag to ResourceQuantity.Unknown)
+            ),
             ResourceSource(
                 type = ResourceSource.SourceType.RecipeTypes.CRAFTING_SHAPELESS,
                 filename = "oak_planks.json",
@@ -98,10 +104,20 @@ class ItemSourceGraphStepsTest {
 
         assertIs<Result.Success<List<ResourceSource>>>(result)
         val sources = result.value
-        assertEquals(4, sources.size)
+        assertEquals(5, sources.size)
 
         val witchLoot = sources.single { it.filename == "entities/witch.json" }
         assertEquals(ResourceQuantity.ExpectedYield(0.33), witchLoot.producedItems.single().second)
+
+        // An unknown rate comes back unknown, not as the count of one it is stored beside.
+        val creeperLoot = sources.single { it.filename == "entities/creeper.json" }
+        assertEquals(
+            mapOf("minecraft:stick" to ResourceQuantity.Unknown, "#minecraft:planks" to ResourceQuantity.Unknown),
+            creeperLoot.producedItems.associate { it.first.id to it.second },
+        )
+        // ...while a count of one stays a count.
+        val logLoot = sources.single { it.filename == "blocks/oak_log.json" }
+        assertEquals(ResourceQuantity.ItemQuantity(1), logLoot.producedItems.single().second)
 
         val chestRecipe = sources.single { it.filename == "chest.json" }
         assertEquals(ResourceSource.SourceType.RecipeTypes.CRAFTING_SHAPED, chestRecipe.type)

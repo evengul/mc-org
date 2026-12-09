@@ -103,11 +103,24 @@ class EntryParserTest {
         {
             "type": "minecraft:item",
             "name": "minecraft:emerald",
-            "functions": [{"function": "minecraft:set_count", "count": {"type": "minecraft:binomial", "n": 3, "p": 0.5}}]
+            "functions": [{"function": "minecraft:set_count", "count": {"type": "minecraft:score", "target": "this", "score": "x"}}]
         }
         """
         val entry = assertResultSuccess(parseEntry(json))
         assertNull(entry.drops.single().countPerSelection)
+    }
+
+    @Test
+    fun `a binomial count averages n times p`() {
+        val json = """
+        {
+            "type": "minecraft:item",
+            "name": "minecraft:melon_seeds",
+            "functions": [{"function": "minecraft:set_count", "count": {"type": "minecraft:binomial", "n": 3, "p": 0.5}}]
+        }
+        """
+        val entry = assertResultSuccess(parseEntry(json))
+        assertEquals(1.5, entry.drops.single().countPerSelection)
     }
 
     @Test
@@ -290,12 +303,16 @@ class EntryParserTest {
     }
 
     @Test
-    fun `alternatives keep all items but only the fallback child carries yield`() {
+    fun `alternatives keep a Silk Touch child's item, without a yield, and the next child carries it`() {
         val json = """
         {
             "type": "minecraft:alternatives",
             "children": [
-                {"type": "minecraft:item", "name": "minecraft:diamond_ore"},
+                {
+                    "type": "minecraft:item",
+                    "name": "minecraft:diamond_ore",
+                    "conditions": [{"condition": "minecraft:match_tool", "predicate": {"predicates": {"minecraft:enchantments": [{"enchantments": "minecraft:silk_touch", "levels": {"min": 1}}]}}}]
+                },
                 {"type": "minecraft:item", "name": "minecraft:diamond"}
             ]
         }
@@ -304,6 +321,22 @@ class EntryParserTest {
         assertEquals(setOf("minecraft:diamond_ore", "minecraft:diamond"), entry.itemIds())
         assertNull(entry.drops.first { it.itemId == "minecraft:diamond_ore" }.countPerSelection)
         assertEquals(1.0, entry.drops.first { it.itemId == "minecraft:diamond" }.countPerSelection)
+    }
+
+    @Test
+    fun `an unconditional child shadows the children after it`() {
+        val json = """
+        {
+            "type": "minecraft:alternatives",
+            "children": [
+                {"type": "minecraft:item", "name": "minecraft:cobblestone"},
+                {"type": "minecraft:item", "name": "minecraft:stone"}
+            ]
+        }
+        """
+        val entry = assertResultSuccess(parseEntry(json))
+        assertEquals(1.0, entry.drops.first { it.itemId == "minecraft:cobblestone" }.countPerSelection)
+        assertNull(entry.drops.first { it.itemId == "minecraft:stone" }.countPerSelection)
     }
 
     @Test

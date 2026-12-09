@@ -141,4 +141,24 @@ class LootTableParserTest {
         val source = assertResultSuccess(parse(json))
         assertEquals(ResourceSource.SourceType.UNKNOWN, source.type)
     }
+
+    @Test
+    fun `each kind of mob in an alternatives list is its own source, not a fallback for the one before`() {
+        val json = """
+        {
+            "type": "minecraft:gift",
+            "pools": [{"rolls": 1, "entries": [{"type": "minecraft:alternatives", "children": [
+                {"type": "minecraft:item", "name": "minecraft:egg",
+                 "condition": {"type": "minecraft:entity_properties", "entity": "this", "predicate": {"minecraft:components": {"minecraft:chicken/variant": "minecraft:temperate"}}}},
+                {"type": "minecraft:item", "name": "minecraft:blue_egg",
+                 "condition": {"type": "minecraft:entity_properties", "entity": "this", "predicate": {"minecraft:components": {"minecraft:chicken/variant": "minecraft:cold"}}}}
+            ]}]}]
+        }
+        """
+        val source = assertResultSuccess(parse(json))
+        assertEquals(
+            mapOf("minecraft:egg" to ResourceQuantity.ExpectedYield(1.0), "minecraft:blue_egg" to ResourceQuantity.ExpectedYield(1.0)),
+            source.producedItems.associate { it.first.id to it.second },
+        )
+    }
 }

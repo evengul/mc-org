@@ -64,7 +64,13 @@ class LootTableParser(
         val result = json.objectResult(filename)
             .flatMap { it.getResult("pools", filename) }
             .flatMap { it.arrayResult(filename) }
-            .flatMap { parsePools(it, filename, ancestry) }
+            .flatMap { pools ->
+                val baseline = LootConditions.of(json)
+                parsePools(pools, filename, ancestry, baseline, table = json).flatMap { yields ->
+                    parsePools(pools, filename, ancestry, baseline.withChoices(), table = json)
+                        .mapSuccess { withChoices -> preferBaseline(yields, withChoices) }
+                }
+            }
 
         if (result is Result.Failure) {
             logger.warn("Error parsing entries from loot file: $filename")
@@ -96,45 +102,110 @@ class LootTableParser(
     }
 
     /**
-     * Aggregates a table's pools into expected yield per item id:
-     * each roll selects one entry weighted by entry weight, so an item's yield is
-     * `E[rolls] * (entryWeight / totalWeight) * E[countPerSelection]`, summed
-     * across pools. Null yield = obtainable, amount unknown (unrecognized number
-     * provider, conditional alternative, nested unknown).
+     * Aggregates a table's pools into expected yield per item id for the baseline player
+     * ([LootConditions]). Each roll selects one entry, weighted by entry weight among the entries
+     * whose conditions pass, so an item's yield is
+     * `P(pool) * E[rolls] * E[entry's share of the draw] * E[countPerSelection]`, summed across
+     * pools. The count has the pool's and then the [table]'s own modifiers applied on top of the
+     * entry's: a sweet berry bush writes its 2..3 on the pool, and was a flat 1 until MCO-647.
+     *
+     * Null yield = obtainable, amount unknown: an unrecognized number provider, a nested unknown,
+     * or a drop this player only gets under a circumstance ([LootConditions] gives it a chance of
+     * 0). [parse] reads a table once for the baseline player and once [LootConditions.withChoices].
      */
-    suspend fun parsePools(pools: JsonArray, filename: String, ancestry: List<String> = emptyList()): Result<ExtractionFailure, Map<String, Double?>> {
+    suspend fun parsePools(
+        pools: JsonArray,
+        filename: String,
+        ancestry: List<String> = emptyList(),
+        conditions: LootConditions = LootConditions.of(pools),
+        table: JsonElement? = null,
+    ): Result<ExtractionFailure, Map<String, Double?>> {
         val yields = mutableMapOf<String, Double?>()
+        fun record(itemId: String, contribution: Double?) {
+            val known = contribution?.takeIf { it > 0 }
+            yields[itemId] = if (itemId in yields) LootNumbers.combine(yields.getValue(itemId), known) else known
+        }
         pools.forEach { pool ->
             val entriesResult = pool.objectResult(filename)
                 .flatMap { it.getResult("entries", filename) }
                 .flatMap { it.arrayResult(filename) }
-                .flatMap { parseEntries(it, filename, ancestry) }
+                .flatMap { parseEntries(it, filename, ancestry, conditions) }
             if (entriesResult is Result.Failure) {
                 logger.warn("Error parsing pool entries from loot file: $filename")
                 return entriesResult
             }
+            val poolChance = conditions.chance(pool, filename)
+            if (poolChance is Result.Failure) return poolChance
 
             val entries = entriesResult.getOrThrow()
             val rollsAverage = LootNumbers.average((pool as? JsonObject)?.get("rolls")) ?: 1.0
-            val totalWeight = entries.sumOf { it.weight }.takeIf { it > 0 } ?: 1.0
+            val shares = drawShares(entries)
 
-            for (entry in entries) {
-                val share = entry.weight / totalWeight
+            for ((entry, share) in entries.zip(shares)) {
                 for (drop in entry.drops) {
-                    val contribution = drop.countPerSelection?.let { count -> rollsAverage * share * count }
-                    yields[drop.itemId] = if (drop.itemId in yields) {
-                        LootNumbers.combine(yields.getValue(drop.itemId), contribution)
-                    } else {
-                        contribution
+                    var count = LootNumbers.applyModifiers(pool, drop.countPerSelection, conditions, filename)
+                    if (count is Result.Success && table != null) {
+                        count = LootNumbers.applyModifiers(table, count.value, conditions, filename)
                     }
+                    if (count is Result.Failure) return count
+                    val perAttempt = listOf(poolChance.getOrThrow(), rollsAverage, share, count.getOrThrow())
+                    record(drop.itemId, if (perAttempt.any { it == null }) null else perAttempt.fold(1.0) { a, b -> a * b!! })
                 }
             }
         }
         return Result.success(yields)
     }
 
-    suspend fun parseEntries(entries: JsonArray, filename: String, ancestry: List<String> = emptyList()): Result<ExtractionFailure, List<LootEntry>> {
-        val mappedEntries = entries.map { entry -> parseEntry(entry, filename, ancestry) }
+    /**
+     * The baseline player's yield where they get the item at all; otherwise what a player who made
+     * the drop's choices gets — the tool, the kind of mob ([LootConditions.withChoices], MCO-651).
+     * Only a drop neither of them gets — one that needs a lightning strike, a skeleton's arrow, a
+     * frog — stays unknown, so "unknown" means one thing to the engine: a rate that depends on a
+     * circumstance, not on a choice.
+     */
+    private fun preferBaseline(baseline: Map<String, Double?>, withChoices: Map<String, Double?>): Map<String, Double?> =
+        (baseline.keys + withChoices.keys).associateWith { id ->
+            baseline[id]?.takeIf { it > 0 } ?: withChoices[id]?.takeIf { it > 0 }
+        }
+
+    /**
+     * Each entry's expected share of one draw. The game leaves an entry whose conditions fail out
+     * of the draw before weighing, so its weight does not dilute the others: a fishing cast in
+     * open water draws treasure, and one elsewhere draws only fish and junk. Every chance in
+     * 1.18–26.4's multi-entry pools is 0 or 1 for the baseline player, but a fractional one is
+     * averaged over which of the uncertain entries are in. An entry of unknown chance stays in
+     * the draw with an unknown share.
+     */
+    private fun drawShares(entries: List<LootEntry>): List<Double?> {
+        val certainWeight = entries.filter { it.chance == 1.0 }.sumOf { it.weight }
+        val uncertain = entries.indices.filter { entries[it].chance.let { c -> c != null && c > 0.0 && c < 1.0 } }
+        val unknownWeight = entries.filter { it.chance == null }.sumOf { it.weight }
+        val expected = DoubleArray(entries.size)
+        // Enumerate which uncertain entries are in the draw; 2^k with k the uncertain ones, at most a handful.
+        for (mask in 0 until (1 shl uncertain.size)) {
+            var probability = 1.0
+            var weight = certainWeight + unknownWeight
+            uncertain.forEachIndexed { bit, i ->
+                val p = entries[i].chance!!
+                if (mask and (1 shl bit) != 0) { probability *= p; weight += entries[i].weight } else probability *= 1 - p
+            }
+            if (weight <= 0.0) continue
+            for (i in entries.indices) {
+                val inDraw = entries[i].chance == 1.0 || entries[i].chance == null ||
+                    (i in uncertain && mask and (1 shl uncertain.indexOf(i)) != 0)
+                if (inDraw) expected[i] += probability * entries[i].weight / weight
+            }
+        }
+        return entries.indices.map { i -> if (entries[i].chance == null) null else expected[i] }
+    }
+
+    suspend fun parseEntries(
+        entries: JsonArray,
+        filename: String,
+        ancestry: List<String> = emptyList(),
+        conditions: LootConditions = LootConditions.of(entries),
+    ): Result<ExtractionFailure, List<LootEntry>> {
+        val mappedEntries = entries.map { entry -> parseEntry(entry, filename, ancestry, conditions) }
         return if (mappedEntries.any { it is Result.Failure }) {
             Result.failure(ExtractionFailure.Multiple(mappedEntries.filter { it is Result.Failure }.mapNotNull { it.errorOrNull() }))
         } else {
@@ -142,7 +213,12 @@ class LootTableParser(
         }
     }
 
-    suspend fun parseEntry(entry: JsonElement, filename: String, ancestry: List<String> = emptyList()): Result<ExtractionFailure, LootEntry> {
+    suspend fun parseEntry(
+        entry: JsonElement,
+        filename: String,
+        ancestry: List<String> = emptyList(),
+        conditions: LootConditions = LootConditions.of(entry),
+    ): Result<ExtractionFailure, LootEntry> {
         val type = entry.objectResult(filename)
             .flatMap { it.getResult("type", filename) }
             .flatMap { it.primitiveResult(filename) }
@@ -153,17 +229,20 @@ class LootTableParser(
             return type
         }
 
-        return when (val typeValue = type.getOrThrow()) {
+        val parsed = when (val typeValue = type.getOrThrow()) {
             "minecraft:empty" -> parseEmpty(entry)
-            "minecraft:item" -> parseItem(entry, filename)
+            "minecraft:item" -> parseItem(entry, filename, conditions)
             "minecraft:dynamic" -> parseDynamic(entry, filename)
-            "minecraft:tag" -> parseTag(entry, filename)
-            "minecraft:alternatives" -> parseAlternatives(entry, filename, ancestry)
-            "minecraft:loot_table" -> parseLootTable(entry, filename, ancestry)
+            "minecraft:tag" -> parseTag(entry, filename, conditions)
+            "minecraft:alternatives" -> parseAlternatives(entry, filename, ancestry, conditions)
+            "minecraft:loot_table" -> parseLootTable(entry, filename, ancestry, conditions)
             else -> {
                 logger.warn("Unknown loot table type: $typeValue in file: $filename")
                 Result.failure(ExtractionFailure.JsonFailure.UnknownValue(typeValue, "loot table type", entry, filename))
             }
+        }
+        return parsed.flatMap { parsedEntry ->
+            conditions.chance(entry, filename).mapSuccess { chance -> parsedEntry.copy(chance = chance) }
         }
     }
 
@@ -171,12 +250,16 @@ class LootTableParser(
         return Result.success(LootEntry(weight = LootNumbers.weightOf(entry), drops = emptyList()))
     }
 
-    suspend fun parseItem(item: JsonElement, filename: String): Result<ExtractionFailure, LootEntry> {
+    suspend fun parseItem(
+        item: JsonElement,
+        filename: String,
+        conditions: LootConditions = LootConditions.of(item),
+    ): Result<ExtractionFailure, LootEntry> {
         val name = item.jsonObject
             .getResult("name", filename)
             .flatMap { it.primitiveResult(filename) }
             .flatMap { primitive ->
-                LootNumbers.countAfterFunctions(item, filename).mapSuccess { count ->
+                LootNumbers.countAfterFunctions(item, filename, conditions).mapSuccess { count ->
                     LootEntry(
                         weight = LootNumbers.weightOf(item),
                         drops = listOf(LootDrop(primitive.content, count))
@@ -232,7 +315,11 @@ class LootTableParser(
      * Both halves matter: reading the new key but keeping the unconditional `#` would
      * yield `##minecraft:…`, an id that matches no tag and fails no parse — MCO-567.
      */
-    suspend fun parseTag(tag: JsonElement, filename: String): Result<ExtractionFailure, LootEntry> {
+    suspend fun parseTag(
+        tag: JsonElement,
+        filename: String,
+        conditions: LootConditions = LootConditions.of(tag),
+    ): Result<ExtractionFailure, LootEntry> {
         val name = tag.jsonObject
             .getResult("items", filename)
             .recover { tag.jsonObject.getResult("tag", filename) }
@@ -240,7 +327,7 @@ class LootTableParser(
             .flatMap { it.primitiveResult(filename) }
             .flatMap { primitive ->
                 val tagId = primitive.content.let { if (it.startsWith("#")) it else "#$it" }
-                LootNumbers.countAfterFunctions(tag, filename).mapSuccess { count ->
+                LootNumbers.countAfterFunctions(tag, filename, conditions).mapSuccess { count ->
                     LootEntry(
                         weight = LootNumbers.weightOf(tag),
                         drops = listOf(LootDrop(tagId, count))
@@ -256,36 +343,61 @@ class LootTableParser(
     }
 
     /**
-     * Alternatives select the first child whose conditions match. The last child
-     * is the unconditional fallback and carries the entry's yield; earlier
-     * (conditional) children's items are still recorded as obtainable, but with
-     * unknown yield — their trigger probability isn't in the data.
+     * Alternatives select the first child whose conditions pass. For the baseline player a child
+     * is reached only when every child before it failed, so child `i` drops with chance
+     * `p_i * product(1 - p_j)` over the children before it: on gravel, flint at 0.1 and gravel at
+     * the remaining 0.9. With every chance 0 or 1 that is simply the first child that passes —
+     * the mature wheat, not the seed fallback. Until MCO-647 it was always the last child.
+     *
+     * A child that is never reached (a Silk Touch child, a child after one that always passes)
+     * keeps its items as obtainable with unknown yield, as do the children after one whose
+     * chance is unknown. A child for one kind of mob does not stand in front of the next kind
+     * ([LootConditions.forShadowing]): the sheep's colours are sixteen sheep, not a fallback chain.
      */
-    private suspend fun parseAlternatives(alternatives: JsonElement, filename: String, ancestry: List<String>): Result<ExtractionFailure, LootEntry> {
-        val children = alternatives.jsonObject.getResult("children", filename)
+    private suspend fun parseAlternatives(
+        alternatives: JsonElement,
+        filename: String,
+        ancestry: List<String>,
+        conditions: LootConditions,
+    ): Result<ExtractionFailure, LootEntry> {
+        val childJson = alternatives.jsonObject.getResult("children", filename)
             .flatMap { it.arrayResult(filename) }
-            .flatMap { parseEntries(it, filename, ancestry) }
-
+        if (childJson is Result.Failure) {
+            logger.warn("Error parsing alternatives children in loot table for file: $filename")
+            return childJson
+        }
+        val children = parseEntries(childJson.getOrThrow(), filename, ancestry, conditions)
         if (children is Result.Failure) {
             logger.warn("Error parsing alternatives children in loot table for file: $filename")
             return children
         }
+        val shadowing = conditions.forShadowing()
 
-        val parsed = children.getOrThrow()
-        val fallback = parsed.lastOrNull()?.drops.orEmpty()
-        val conditional = parsed.dropLast(1)
-            .flatMap { it.drops }
-            .map { it.copy(countPerSelection = null) }
+        var unreached: Double? = 1.0
+        val drops = children.getOrThrow().zip(childJson.getOrThrow()).flatMap { (child, json) ->
+            val reach = child.chance?.let { p -> unreached?.times(p) }
+            val shadow = shadowing.chance(json, filename)
+            if (shadow is Result.Failure) return shadow
+            unreached = shadow.getOrThrow()?.let { p -> unreached?.times(1 - p) }
+            child.drops.map { drop ->
+                drop.copy(countPerSelection = reach?.takeIf { it > 0 }?.let { r -> drop.countPerSelection?.times(r) })
+            }
+        }
 
         return Result.success(
             LootEntry(
                 weight = LootNumbers.weightOf(alternatives),
-                drops = conditional + fallback
+                drops = drops,
             )
         )
     }
 
-    private suspend fun parseLootTable(lootTable: JsonElement, filename: String, ancestry: List<String>): Result<ExtractionFailure, LootEntry> {
+    private suspend fun parseLootTable(
+        lootTable: JsonElement,
+        filename: String,
+        ancestry: List<String>,
+        conditions: LootConditions,
+    ): Result<ExtractionFailure, LootEntry> {
         val weight = LootNumbers.weightOf(lootTable)
         val value = lootTable.jsonObject.getResult("value", filename)
             .recover { lootTable.jsonObject.getResult("name", filename) }
@@ -301,14 +413,14 @@ class LootTableParser(
                 if (reference.contains("/")) {
                     parseReferencedTable(reference, weight, filename, ancestry)
                 } else {
-                    LootNumbers.countAfterFunctions(lootTable, filename).mapSuccess { count ->
+                    LootNumbers.countAfterFunctions(lootTable, filename, conditions).mapSuccess { count ->
                         LootEntry(weight, listOf(LootDrop(reference, count)))
                     }
                 }
             }
             is JsonObject -> element.jsonObject.getResult("pools", filename)
                 .flatMap { it.arrayResult(filename) }
-                .flatMap { parsePools(it, filename, ancestry) }
+                .flatMap { parsePools(it, filename, ancestry, conditions.forTable(element), table = element) }
                 .mapSuccess { yields ->
                     LootEntry(weight, yields.map { (id, expected) -> LootDrop(id, expected) })
                 }

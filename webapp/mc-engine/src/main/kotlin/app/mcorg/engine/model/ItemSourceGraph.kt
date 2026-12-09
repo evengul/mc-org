@@ -108,7 +108,8 @@ class ItemSourceGraph private constructor(
     private val sourceToRequiredItems: Map<SourceNode, Set<ItemNode>>,
     private val sourceInputQuantities: Map<SourceNode, Map<ItemNode, Int>> = emptyMap(),
     private val sourceOutputQuantities: Map<SourceNode, Map<ItemNode, Int>> = emptyMap(),
-    private val sourceOutputExpectedYields: Map<SourceNode, Map<ItemNode, Double>> = emptyMap()
+    private val sourceOutputExpectedYields: Map<SourceNode, Map<ItemNode, Double>> = emptyMap(),
+    private val sourceOutputsOfUnknownYield: Map<SourceNode, Set<ItemNode>> = emptyMap(),
 ) {
 
     /**
@@ -237,6 +238,15 @@ class ItemSourceGraph private constructor(
     }
 
     /**
+     * True when the data says this source drops the item but not how often: a loot drop that
+     * needs a circumstance — a husk riding a camel husk, a skeleton's arrow, lightning (MCO-651).
+     * [getProducedQuantity] still answers 1 for it, which is why the cost model has to ask.
+     * A recipe or a trade that simply makes one is not this.
+     */
+    fun isYieldUnknown(source: SourceNode, item: ItemNode): Boolean =
+        sourceOutputsOfUnknownYield[source]?.contains(item) == true && getExpectedYield(source, item) == null
+
+    /**
      * Get all required quantities for a source as a map of itemId -> count.
      */
     fun getRequiredQuantities(source: SourceNode): Map<String, Int> {
@@ -324,6 +334,7 @@ class ItemSourceGraph private constructor(
         private val sourceInputQuantities = mutableMapOf<SourceNode, MutableMap<ItemNode, Int>>()
         private val sourceOutputQuantities = mutableMapOf<SourceNode, MutableMap<ItemNode, Int>>()
         private val sourceOutputExpectedYields = mutableMapOf<SourceNode, MutableMap<ItemNode, Double>>()
+        private val sourceOutputsOfUnknownYield = mutableMapOf<SourceNode, MutableSet<ItemNode>>()
 
         /**
          * Add or get an item node.
@@ -375,9 +386,17 @@ class ItemSourceGraph private constructor(
          * @param item The item node
          * @param quantity The quantity produced (null means unknown, defaults to 1)
          * @param expectedYield Average amount per attempt from loot-table data (null when unknown)
+         * @param yieldUnknown The data says the source drops the item at a rate it does not give
          */
-        fun addSourceToItemEdge(source: SourceNode, item: ItemNode, quantity: Int? = null, expectedYield: Double? = null) {
+        fun addSourceToItemEdge(
+            source: SourceNode,
+            item: ItemNode,
+            quantity: Int? = null,
+            expectedYield: Double? = null,
+            yieldUnknown: Boolean = false,
+        ) {
             sourceToItemEdges.getOrPut(source) { mutableSetOf() }.add(item)
+            if (yieldUnknown) sourceOutputsOfUnknownYield.getOrPut(source) { mutableSetOf() }.add(item)
             if (quantity != null && quantity > 0) {
                 sourceOutputQuantities.getOrPut(source) { mutableMapOf() }
                     .merge(item, quantity) { existing, new -> existing + new }
@@ -411,7 +430,8 @@ class ItemSourceGraph private constructor(
                 immutableSourceToRequiredItems,
                 immutableSourceInputQuantities,
                 immutableSourceOutputQuantities,
-                immutableSourceOutputExpectedYields
+                immutableSourceOutputExpectedYields,
+                sourceOutputsOfUnknownYield.mapValues { it.value.toSet() },
             )
         }
     }

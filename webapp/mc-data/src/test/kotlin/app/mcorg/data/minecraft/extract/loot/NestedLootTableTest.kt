@@ -396,6 +396,32 @@ class NestedLootTableTest {
     }
 
     @Test
+    fun `a reference behind a chance is diluted, one behind a variant the player picks is not`() {
+        val vault = Json.parseToJsonElement(
+            """
+            {
+              "type": "minecraft:chest",
+              "pools": [
+                {
+                  "conditions": [{"condition": "minecraft:random_chance", "chance": 0.25}],
+                  "entries": [{"type": "minecraft:loot_table", "value": "minecraft:chests/trial_chambers/reward_unique"}]
+                },
+                {
+                  "entries": [{
+                    "type": "minecraft:loot_table",
+                    "value": "minecraft:entities/sheep/white",
+                    "conditions": [{"condition": "minecraft:entity_properties", "entity": "this", "predicate": {"type_specific": {"type": "sheep", "sheared": false}}}]
+                  }]
+                }
+              ]
+            }
+            """.trimIndent()
+        )
+
+        assertEquals(setOf("chests/trial_chambers/reward_unique.json"), LootTableReferences.dilutedIn(vault))
+    }
+
+    @Test
     fun `dilution is inherited by references nested inside a weighted entry`() {
         val nested = Json.parseToJsonElement(
             """

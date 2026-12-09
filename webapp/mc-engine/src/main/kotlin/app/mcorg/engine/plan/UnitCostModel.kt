@@ -304,10 +304,21 @@ class UnitCostModel(
      */
     fun ranked(item: MinecraftId): List<Pair<SourceNode, Double>> {
         val feasible = feasibleSources(item)
+        val preferred = preferredSources(item)
         return graph.getSourcesForItem(item)
             .map { source -> source to if (source in feasible) costOf(source, item) else UNREACHABLE }
             .sortedWith(
-                compareBy<Pair<SourceNode, Double>> { it.second }
+                // A source of unknown yield that a known one outranks ([preferredSources]) keeps its
+                // own price — the picker shows a real number for the husk — but sorts after every
+                // known source the planner can use, and before anything with no price at all.
+                compareBy<Pair<SourceNode, Double>> {
+                    when {
+                        it.second >= UNREACHABLE -> 2
+                        it.first in preferred -> 0
+                        else -> 1
+                    }
+                }
+                    .thenBy { it.second }
                     .thenByDescending { it.first.sourceType.isRecipe() }
                     .thenBy { it.first.getKey() }
             )
@@ -324,7 +335,7 @@ class UnitCostModel(
      * Read-only, and it changes no ranking: [best] is defined as this list's head.
      */
     fun tiedBest(item: MinecraftId): List<SourceNode> {
-        val candidates = feasibleSources(item)
+        val candidates = preferredSources(item)
             .map { it to costOf(it, item) }
             .filter { it.second < UNREACHABLE }
         val cheapest = candidates.minOfOrNull { it.second } ?: return emptyList()
@@ -389,6 +400,30 @@ class UnitCostModel(
         }
 
     private val feasibilityMemo = HashMap<String, Set<SourceNode>>()
+
+    /**
+     * The [feasibleSources] the planner may actually choose between: all of them, unless some
+     * have a known yield and some do not, in which case only the known ones (MCO-651).
+     *
+     * A source of unknown yield is a drop Mojang's data gives no rate for, because it needs a
+     * circumstance — a husk riding a camel husk drops rabbit feet, a creeper killed by a skeleton
+     * drops a disc. [yieldOf] can only read that as one per attempt, the most optimistic number
+     * there is, so as an alternative it wins on a fiction: the husk out-planned the rabbit's
+     * honest 0.1. As the *only* way to get an item it is still a way, and stays.
+     *
+     * A filter rather than a price, for the same reason the feasibility guard is one: there is no
+     * honest number to put on "sometimes". Structural like that guard too, so it cannot change as
+     * the relaxation settles.
+     */
+    private fun preferredSources(item: MinecraftId): Set<SourceNode> =
+        preferenceMemo.getOrPut(item.id) {
+            val feasible = feasibleSources(item)
+            val node = graph.getItemNode(item)
+            val known = feasible.filterTo(LinkedHashSet()) { node == null || !graph.isYieldUnknown(it, node) }
+            known.ifEmpty { feasible }
+        }
+
+    private val preferenceMemo = HashMap<String, Set<SourceNode>>()
 
     /**
      * Is there any chain that produces [candidate] without passing through [avoidId]?
@@ -554,7 +589,7 @@ class UnitCostModel(
                     // user would pick costs, which is the cheapest one.
                     item.content.minOfOrNull { c[it.id] ?: UNREACHABLE } ?: UNREACHABLE
                 } else {
-                    feasibleSources(item)
+                    preferredSources(item)
                         .minOfOrNull { costOf(it, item, c) } ?: UNREACHABLE
                 }
 
