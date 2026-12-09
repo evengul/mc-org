@@ -1,5 +1,6 @@
 package app.mcorg.pipeline.project
 
+import app.mcorg.item.Experience
 import app.mcorg.config.CacheManager
 import app.mcorg.domain.model.idea.schema.CategoryValue
 import app.mcorg.domain.model.minecraft.Item
@@ -643,14 +644,22 @@ internal fun ratesForImport(modes: List<IdeaProductionMode>, chosenModeName: Str
 
 private fun modeForImport(modes: List<IdeaProductionMode>, chosenModeName: String? = null): IdeaProductionMode? =
     chosenModeName?.let { name -> modes.firstOrNull { it.name == name } }
-        ?: modes.maxByOrNull { mode -> mode.rates.values.sumOf { (it ?: 0).toLong() } }
+        // Items only: experience is counted in points, and 100,000 of them would outweigh any
+        // mode's items without being something the project records (MCO-834).
+        ?: modes.maxByOrNull { mode ->
+            mode.rates.filterKeys { !Experience.isExperience(it) }.values.sumOf { (it ?: 0).toLong() }
+        }
 
 /**
  * An unmeasured rate becomes 0, which is what project_productions means by it — ProductionPanel
  * prints "rate unknown" for exactly this. Ideas say NULL instead (V2_57_0); this is the one place
  * that maps between the two.
  */
-private fun IdeaProductionMode.projectRates(): Map<String, Int> = rates.mapValues { (_, rate) -> rate ?: 0 }
+private fun IdeaProductionMode.projectRates(): Map<String, Int> =
+    rates.filterKeys { !Experience.isExperience(it) }.mapValues { (_, rate) -> rate ?: 0 }
+
+private fun IdeaProductionMode.makesOnlyExperience(): Boolean =
+    rates.isNotEmpty() && rates.keys.all(Experience::isExperience) && uses.isEmpty()
 
 /** One of the idea's runtime modes, as the project will hold it (MCO-413). */
 data class RuntimeModeForImport(
@@ -672,7 +681,9 @@ data class RuntimeModeForImport(
  */
 internal fun runtimeModesForImport(modes: List<IdeaProductionMode>): List<RuntimeModeForImport> {
     if (modes.any { it.isBuildTime }) return emptyList()
-    val runtime = modes.runtimeModes()
+    // A way that makes only experience has nothing a project records (MCO-834), so it is not one
+    // of the project's ways: carried, it would be a way with an empty list.
+    val runtime = modes.runtimeModes().filterNot { it.makesOnlyExperience() }
     if (runtime.size < 2) return emptyList()
     return runtime.map { mode -> RuntimeModeForImport(mode.name, mode.position, rates = mode.projectRates(), uses = mode.uses) }
 }
@@ -719,7 +730,12 @@ internal data class ValidateItemIdsStep(val availableIds: List<Item>) :
         // is agreeing to do: the honest handling is to record what this version knows about, say
         // what was left out, and let the import through.
         val catalog = availableIds.associateBy { it.id }
+        // Experience stays with the design (MCO-834). Nothing in a world demands it yet, so a
+        // project has no use for the rate, and the planner and roadmap never see an id the graph
+        // does not know. It is not "unrecordable" either: the review would tell the player this
+        // version lacks it, which is not true of any version.
         for ((itemId, amount) in ideaInfo.productionRate) {
+            if (Experience.isExperience(itemId)) continue
             val item = catalog[itemId]
 
             if (item == null) {
@@ -731,7 +747,7 @@ internal data class ValidateItemIdsStep(val availableIds: List<Item>) :
         // The same rule for every runtime mode: what this version knows is recorded, the rest is
         // reported alongside the rates above.
         val runtimeModes = ideaInfo.runtimeModes.map { mode ->
-            mode.rates.keys.filterNot { it in catalog }.forEach(unrecordable::add)
+            mode.rates.keys.filterNot { it in catalog || Experience.isExperience(it) }.forEach(unrecordable::add)
             ImportedRuntimeMode(
                 name = mode.name,
                 position = mode.position,

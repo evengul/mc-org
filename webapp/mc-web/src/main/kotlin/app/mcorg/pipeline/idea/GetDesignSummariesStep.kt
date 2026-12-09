@@ -1,5 +1,6 @@
 package app.mcorg.pipeline.idea
 
+import app.mcorg.item.Experience
 import app.mcorg.domain.model.idea.Author
 import app.mcorg.domain.model.idea.IdeaCategory
 import app.mcorg.domain.model.idea.IdeaVisibility
@@ -219,4 +220,5 @@ object GetDesignSummariesStep : Step<DesignLibraryInput, AppFailure.DatabaseErro
 
 /** "minecraft:slime_ball" as "Slime ball", for an id no ingested version names. */
 internal fun tidyItemId(itemId: String): String =
-    itemId.substringAfter(':').replace('_', ' ').replaceFirstChar { it.uppercase() }
+    if (Experience.isExperience(itemId)) Experience.NAME
+    else itemId.substringAfter(':').replace('_', ' ').replaceFirstChar { it.uppercase() }

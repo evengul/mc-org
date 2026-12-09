@@ -1,5 +1,6 @@
 package app.mcorg.pipeline.idea.validators
 
+import app.mcorg.item.Experience
 import app.mcorg.pipeline.Result
 import app.mcorg.pipeline.failure.ValidationFailure
 import io.ktor.http.Parameters
@@ -158,5 +159,30 @@ class ValidateIdeaProductionsStepTest {
         val errors = validate("productionMode[0][name]" to "")
 
         assertTrue(errors.isEmpty(), "most builds produce nothing; that is the normal case")
+    }
+
+    // --- Experience (MCO-834) ---
+
+    @Test
+    fun `a way can make experience, though the catalog has no such item`() {
+        val errors = validate(
+            "productionMode[0][name]" to "",
+            "productionRate[0][minecraft:ice]" to "71000",
+            "productionRate[0][${Experience.ID}]" to "100000",
+        )
+
+        assertEquals(emptyList(), errors)
+    }
+
+    @Test
+    fun `nothing uses experience, so it is refused as a use`() {
+        val errors = validate(
+            "productionMode[0][name]" to "",
+            "productionRate[0][${Experience.ID}]" to "100000",
+            "productionUse[0][${Experience.ID}]" to "10",
+        )
+
+        val error = errors.single() as ValidationFailure.CustomValidation
+        assertEquals("productionUse[0][${Experience.ID}]", error.parameterName)
     }
 }

@@ -1,5 +1,7 @@
 package app.mcorg.pipeline.items
 
+import app.mcorg.domain.model.minecraft.Item
+import app.mcorg.item.Experience
 import app.mcorg.presentation.templated.dsl.itemName
 import app.mcorg.domain.model.minecraft.MinecraftVersionRange
 import app.mcorg.pipeline.idea.commonsteps.GetItemsInVersionRangeStep
@@ -8,6 +10,9 @@ import app.mcorg.presentation.utils.respondHtml
 import io.ktor.server.application.ApplicationCall
 import kotlinx.html.div
 import kotlinx.html.stream.createHTML
+
+/** The `hx-vals` key a search sets to offer [Experience] among its results (MCO-834). */
+const val OFFER_EXPERIENCE_PARAM = "offerExperience"
 
 suspend fun ApplicationCall.handleSearchItems() {
     val q = parameters["q"]?.trim()?.lowercase() ?: ""
@@ -20,7 +25,14 @@ suspend fun ApplicationCall.handleSearchItems() {
         ?: MinecraftVersionRange.Unbounded
 
     val catalog = GetItemsInVersionRangeStep.process(versionRange).getOrNull().orEmpty()
-    val items = rankItemSearch(catalog, q)
+    // Experience is not in the catalog (see [Experience]). Only a design's Makes asks for it, so
+    // only that search offers it, and first: a player typing "xp" means it.
+    val experience = if (parameters[OFFER_EXPERIENCE_PARAM] == "true" && Experience.matchesSearch(q)) {
+        listOf(Item(Experience.ID, Experience.NAME))
+    } else {
+        emptyList()
+    }
+    val items = experience + rankItemSearch(catalog, q)
 
     respondHtml(createHTML().div {
         if (items.isEmpty()) {

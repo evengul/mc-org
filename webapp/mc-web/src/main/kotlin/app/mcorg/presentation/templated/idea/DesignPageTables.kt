@@ -10,6 +10,7 @@ import app.mcorg.presentation.templated.dsl.buttonClasses
 import app.mcorg.presentation.templated.dsl.formatPlainCount
 import app.mcorg.presentation.templated.dsl.itemKind
 import app.mcorg.presentation.templated.dsl.pages.ModeUse
+import app.mcorg.item.Experience
 import app.mcorg.presentation.templated.dsl.pages.ratePerHourText
 import app.mcorg.presentation.templated.dsl.pages.useRateText
 import app.mcorg.presentation.templated.dsl.pages.useRows
@@ -80,10 +81,14 @@ internal fun FlowContent.designMakes(modes: List<IdeaProductionMode>, items: Map
                 th(classes = "design-table__num") { +"Rate" }
             },
         ) { row ->
-            td { itemName(row.itemId, items[row.itemId]?.name ?: row.itemId.prettifyId()) }
+            td { itemName(row.itemId, items[row.itemId]?.name ?: itemDisplayName(row.itemId, null)) }
             if (named) td("design-table__mode") { +(row.mode ?: "") }
             td("design-table__num") {
-                if (row.rate != null && row.rate > 0) {
+                if (row.rate != null && row.rate > 0 && Experience.isExperience(row.itemId)) {
+                    // Points, with the level a player recognises under it (MCO-834).
+                    +Experience.rateText(row.rate)
+                    Experience.levelEquivalent(row.rate)?.let { span("design-table__sub") { +it } }
+                } else if (row.rate != null && row.rate > 0) {
                     +ratePerHourText(row.rate)
                 } else {
                     span("design-table__muted") { +"rate unknown" }
@@ -131,7 +136,7 @@ internal fun FlowContent.designUses(modes: List<IdeaProductionMode>, items: Map<
                 th(classes = "design-table__num") { +"Rate" }
             },
         ) { row ->
-            td { itemName(row.itemId, items[row.itemId]?.name ?: row.itemId.prettifyId()) }
+            td { itemName(row.itemId, items[row.itemId]?.name ?: itemDisplayName(row.itemId, null)) }
             if (named) td("design-table__mode") { +(row.modes ?: "") }
             td("design-table__num") {
                 val rate = useRateText(row.ratePerHour)
@@ -282,5 +287,7 @@ internal fun String.isLinkable(): Boolean = startsWith("http://") || startsWith(
  * [catalogName] with its suffix dropped, or the tidied [itemId] when the catalog has no name for it.
  * Shared by every idea surface that shows an item to the person writing or reading a design.
  */
-internal fun itemDisplayName(itemId: String, catalogName: String?): String =
-    catalogName?.removeSuffix(" (Block)")?.removeSuffix(" (Item)") ?: itemId.prettifyId()
+internal fun itemDisplayName(itemId: String, catalogName: String?): String = when {
+    Experience.isExperience(itemId) -> Experience.NAME
+    else -> catalogName?.removeSuffix(" (Block)")?.removeSuffix(" (Item)") ?: itemId.prettifyId()
+}

@@ -406,4 +406,24 @@ class DraftProductionFieldsTest {
         assertEquals(2, Regex("production-mode__gone-line").findAll(html).count())
         assertFalse(html.contains("onclick=\"removeProductionMode"), "no inline script on Remove")
     }
+
+    // --- Experience (MCO-834) ---
+
+    @Test
+    fun `an experience row asks for points, and the summary says points`() {
+        val html = markup("""{"productionModes":[{"name":"","rates":{"minecraft:cod":2000,"seam:experience":100000}}]}""")
+
+        assertContains(html, "Experience")
+        assertContains(html, "Points per hour")
+        assertContains(html, "Experience 100,000 points / hour")
+    }
+
+    @Test
+    fun `only the Makes search offers experience, never Uses`() {
+        val html = markup("""{"productionModes":[{"name":"","rates":{}}]}""")
+
+        assertEquals(1, Regex("offerExperience").findAll(html).count(), "one way, one Makes search")
+        assertContains(html.substringAfter("production-uses__add"), "versionRangeType")
+        assertFalse(html.substringAfter("production-uses__add").substringBefore("production-uses__another").contains("offerExperience"))
+    }
 }

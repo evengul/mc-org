@@ -1,5 +1,6 @@
 package app.mcorg.pipeline.idea
 
+import app.mcorg.item.Experience
 import app.mcorg.domain.model.idea.DesignVersions
 import app.mcorg.domain.model.idea.Author
 import app.mcorg.domain.model.idea.IdeaCategory
@@ -278,5 +279,23 @@ class DesignLibraryTest {
         assertEquals(DupingFilter.NO_DUPING, DesignFilters.parse(parametersOf("duping" to listOf("none"))).duping)
         assertEquals(DupingFilter.ANY, DesignFilters.parse(parametersOf("duping" to listOf(""))).duping)
         assertEquals(DupingFilter.ANY, DesignFilters.parse(parametersOf("duping" to listOf("nope"))).duping)
+    }
+
+    // --- Experience (MCO-834) ---
+
+    @Test
+    fun `browsing by experience, or by xp, finds the farms that make it`() {
+        // "xp" needs no alias: it is inside the word.
+        val guardian = design(1, "100k Guardian XP Farm", outputs = listOf(
+            out("cod", "Cod (Item)", 2_000),
+            DesignOutput(modeId = 1, itemId = Experience.ID, name = Experience.NAME, ratePerHour = 100_000),
+        ))
+        val library = listOf(guardian, design(2, "Experience Bottle Storage", category = IdeaCategory.STORAGE))
+
+        listOf("experience", "xp").forEach { query ->
+            val view = assertIs<DesignLibraryView.Search>(DesignLibrary.view(library, DesignFilters(query = query), me))
+            assertEquals("100k Guardian XP Farm", view.matches.first().design.name, query)
+            assertEquals(Experience.ID, view.matches.first().madeItem?.itemId, query)
+        }
     }
 }

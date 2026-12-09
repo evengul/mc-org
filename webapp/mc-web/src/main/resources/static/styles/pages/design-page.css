@@ -212,6 +212,13 @@
     color: var(--text-muted);
 }
 
+/* A second line under a figure: experience's level equivalent (MCO-834). */
+.design-table__sub {
+    display: block;
+    color: var(--text-muted);
+    font-size: var(--text-xs);
+}
+
 .design-makes {
     display: flex;
     flex-direction: column;

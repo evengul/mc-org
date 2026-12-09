@@ -1,5 +1,6 @@
 package app.mcorg.presentation.handler
 
+import app.mcorg.item.Experience
 import app.mcorg.pipeline.DatabaseSteps
 import app.mcorg.pipeline.Result
 import app.mcorg.pipeline.SafeSQL
@@ -203,5 +204,19 @@ class ItemSearchGlyphIT {
             }
         ).process(Unit)
         if (result is Result.Failure) fail("could not seed $itemId: ${result.error}")
+    }
+
+    // --- Experience (MCO-834) ---
+
+    @Test
+    fun `a Makes search offers experience first, and no other search does`() = testApplication {
+        setupRoutes()
+
+        val makes = client.get("/items/search?q=xp&versionRangeType=unbounded&offerExperience=true").bodyAsText()
+        val other = client.get("/items/search?q=xp&versionRangeType=unbounded").bodyAsText()
+
+        val ids = Regex("data-item-id=\"([^\"]+)\"").findAll(makes).map { it.groupValues[1] }.toList()
+        assertEquals(Experience.ID, ids.first())
+        assertFalse(other.contains(Experience.ID))
     }
 }
