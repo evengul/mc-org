@@ -5,8 +5,8 @@
 # commit's own run will supersede (MCO-835).
 #
 # Why: prod.yml's deploy job holds `concurrency: deploy-group`, and runs take the group in the
-# order their compiles finish, not in commit order. On 2026-12-09 PR 679 (older) deployed on
-# top of PR 680 (newer) because its compile finished 17 s later. Matching on the paths filter,
+# order their compiles finish, not in commit order, so an older commit whose compile ran slower
+# deploys on top of a newer one. Matching on the paths filter,
 # not on "am I master's HEAD", matters: a later docs-only commit starts no run, so a HEAD check
 # would skip the only deploy.
 #

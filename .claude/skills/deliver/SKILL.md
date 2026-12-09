@@ -225,9 +225,9 @@ bash webapp/scripts/newer-deploy-commit.sh <deployed commit> origin/master .gith
 ```
 
 Re-running an older run no longer rolls production back, because the guard
-skips it. To roll back, deploy the old image by hand:
-`flyctl deploy --image ghcr.io/evengul/mc-org:sha-<old commit>`, which is
-the owner's call.
+skips it. To roll back, deploy the old image by hand from `webapp/`, where
+`fly.toml` is: `flyctl deploy --image ghcr.io/evengul/mc-org:sha-<old commit>`.
+That is the owner's call, and it leaves `ingest-scheduler` on the newer image.
 
 **Green is not proof that production is healthy.** Wait about five minutes after
 the run finishes, then check production through the Axiom connector, from the

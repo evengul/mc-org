@@ -33,7 +33,7 @@ jobs:
 
   # Skips a deploy that a newer master commit's own run supersedes (MCO-835). The deploy group
   # is taken in the order compiles finish, not commit order, so without this an older commit
-  # whose compile ran slower deployed on top of a newer one (PRs 679 and 680, 2026-12-09).
+  # whose compile ran slower deploys on top of a newer one.
   #
   # It runs after compile and outside deploy-group on purpose. By the time this run's compile
   # is done, any newer commit that could take the group first is already on master, so it is
@@ -53,7 +53,7 @@ jobs:
           filter: blob:none
       - id: check
         run: |
-          git fetch -q origin master
+          git fetch -q origin +refs/heads/master:refs/remotes/origin/master
           newer=$(bash webapp/scripts/newer-deploy-commit.sh "$GITHUB_SHA" origin/master .github/workflows/prod.yml)
           if [ -z "$newer" ]; then
             echo "deploy=true" >> "$GITHUB_OUTPUT"
