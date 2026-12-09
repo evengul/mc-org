@@ -1,5 +1,6 @@
 package app.mcorg.presentation.templated.idea
 
+import app.mcorg.item.Experience
 import app.mcorg.pipeline.idea.DupingFilter
 import app.mcorg.domain.model.idea.IdeaVisibility
 import app.mcorg.domain.model.minecraft.MinecraftVersion
@@ -195,7 +196,7 @@ private fun FlowOrPhrasingContent.makes(line: MakesLine) {
             is MakesLine.Modes -> span("design-row__outputs") {
                 // One run of text after the name: a tag between the name and its comma would let the
                 // pretty-printer put a space before it ("logs , 37,600").
-                val rest = listOfNotNull(rateRange(line.minRate, line.maxRate), "in ${line.modeCount} modes")
+                val rest = listOfNotNull(rateRange(line.minRate, line.maxRate, line.item?.itemId), "in ${line.modeCount} modes")
                     .joinToString(", ", prefix = ", ")
                 span("design-row__output") {
                     if (line.item != null) {
@@ -212,15 +213,22 @@ private fun FlowOrPhrasingContent.makes(line: MakesLine) {
 private fun SPAN.output(output: DesignOutput) {
     span("design-row__output") {
         itemName(output.itemId, output.name)
-        output.ratePerHour?.let { span("design-row__rate") { +ratePerHourText(it) } }
+        output.ratePerHour?.let { span("design-row__rate") { +outputRateText(output.itemId, it) } }
     }
 }
 
-private fun rateRange(min: Int?, max: Int?): String? = when {
-    min == null || max == null -> null
-    min == max -> ratePerHourText(min)
-    else -> "${formatPlainCount(min.toLong())}–${formatPlainCount(max.toLong())} / hour"
+private fun rateRange(min: Int?, max: Int?, itemId: String?): String? {
+    val unit = if (itemId != null && Experience.isExperience(itemId)) "points / hour" else "/ hour"
+    return when {
+        min == null || max == null -> null
+        min == max -> if (itemId != null) outputRateText(itemId, min) else ratePerHourText(min)
+        else -> "${formatPlainCount(min.toLong())}–${formatPlainCount(max.toLong())} $unit"
+    }
 }
+
+/** "785 / hour", or "12,000 points / hour" for experience (MCO-834): its figure is not a count of items. */
+internal fun outputRateText(itemId: String, ratePerHour: Int): String =
+    if (Experience.isExperience(itemId) && ratePerHour > 0) Experience.rateText(ratePerHour) else ratePerHourText(ratePerHour)
 
 /**
  * "1.21+", "1.18–1.21.4": a row has room for the range, not the sentence the design page writes.

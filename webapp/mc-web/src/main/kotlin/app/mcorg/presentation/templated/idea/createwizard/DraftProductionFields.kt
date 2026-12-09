@@ -1,5 +1,6 @@
 package app.mcorg.presentation.templated.idea.createwizard
 
+import app.mcorg.item.Experience
 import app.mcorg.presentation.templated.dsl.secondaryButton
 import app.mcorg.presentation.templated.dsl.ghostButton
 import app.mcorg.domain.model.idea.IdeaCategory
@@ -162,7 +163,11 @@ fun FlowContent.draftProductionFields(
         // draws, with the way's index and the item id as placeholders.
         listOf(RATE_FIELD to "production-rate-template", USE_FIELD to "production-use-template").forEach { (field, templateId) ->
             formTemplate(
-                mapOf("id" to templateId, "data-mode-index-token" to MODE_INDEX_TOKEN, "data-item-token" to ITEM_TOKEN),
+                mapOf(
+                    "id" to templateId, "data-mode-index-token" to MODE_INDEX_TOKEN, "data-item-token" to ITEM_TOKEN,
+                    // What design-form.js and design-ways.js need to label an experience row (MCO-834).
+                    "data-experience-id" to Experience.ID, "data-experience-rate-label" to Experience.RATE_LABEL,
+                ),
                 createHTML().ul { productionRateRow(MODE_INDEX_TOKEN, ITEM_TOKEN, "", null, field) },
             )
         }
@@ -325,6 +330,7 @@ private fun FlowContent.productionModeBlock(
                     versionRange = versionRange,
                     placeholder = "Search items by name...",
                     ariaLabel = "Item it makes",
+                    offerExperience = true,
                 )
             }
             ghostButton(classes = "production-mode__another") {
@@ -425,7 +431,10 @@ private fun IdeaModeKind.namePlaceholder() = when (this) {
 /** A closed row's name while it has none: what MCO-802 saves it as, and that it is not set (board WA4). */
 internal fun unnamedWay(position: Int) = "Way ${position + 1}, not named yet"
 
-private fun perHour(name: String, rate: Int?) = rate?.let { "$name ${"%,d".format(Locale.ROOT, it)} / hour" } ?: name
+/** "Ice 72,000 / hour", or "Experience 12,000 points / hour" (MCO-834). design-ways.js has the same. */
+private fun perHour(itemId: String, name: String, rate: Int?) = rate?.let {
+    if (Experience.isExperience(itemId)) "$name ${Experience.rateText(it)}" else "$name ${"%,d".format(Locale.ROOT, it)} / hour"
+} ?: name
 
 /**
  * A closed row's second line (board WA1): the way's fastest output and how fast, "Cherry Log
@@ -434,7 +443,7 @@ private fun perHour(name: String, rate: Int?) = rate?.let { "$name ${"%,d".forma
 internal fun wayMakesLine(mode: DesignFormProductionMode, itemNames: Map<String, String>): String {
     val top = mode.rates.entries.sortedWith(compareByDescending<Map.Entry<String, Int?>> { it.value ?: -1 }.thenBy { it.key })
         .firstOrNull() ?: return "Nothing listed"
-    val lead = perHour(itemDisplayName(top.key, itemNames[top.key]), top.value)
+    val lead = perHour(top.key, itemDisplayName(top.key, itemNames[top.key]), top.value)
     val more = mode.rates.size - 1
     return if (more > 0) "$lead, and $more more" else lead
 }
@@ -470,7 +479,9 @@ private fun UL.productionRateRow(index: String, itemId: String, name: String, ra
         span("production-rate__name") { +name }
         label("production-rate__label") {
             htmlFor = inputId
-            +"Per hour"
+            // Experience is counted in points, not items (MCO-834); design-form.js says the same
+            // on a row it adds.
+            +(if (Experience.isExperience(itemId)) Experience.RATE_LABEL else "Per hour")
         }
         input(type = InputType.number, classes = "form-control production-rate__input") {
             id = inputId
@@ -513,7 +524,7 @@ internal fun whatItMakesSummary(modes: List<DesignFormProductionMode>, itemNames
     if (rates.isEmpty()) return "Nothing listed"
     val top = rates.sortedWith(compareByDescending<Map.Entry<String, Int?>> { it.value ?: -1 }).first()
     val name = itemDisplayName(top.key, itemNames[top.key])
-    val lead = top.value?.let { "$name ${"%,d".format(Locale.ROOT, it)} / hour" } ?: name
+    val lead = perHour(top.key, name, top.value)
     val more = rates.map { it.key }.distinct().size - 1
     return if (more > 0) "$lead, and $more more" else lead
 }
@@ -539,7 +550,7 @@ private fun waysSummary(modes: List<DesignFormProductionMode>, used: List<String
         .firstOrNull()
     val listing = modes.count { it.rates.isNotEmpty() }
     val makes = top?.let {
-        val lead = perHour(itemDisplayName(it.key, itemNames[it.key]), it.value)
+        val lead = perHour(it.key, itemDisplayName(it.key, itemNames[it.key]), it.value)
         if (listing > 1) ": $lead, and ${listing - 1} more" else ": $lead"
     } ?: ""
     val uses = used.firstOrNull()?.let { first ->

@@ -23,8 +23,17 @@ function ways() {
   return document.querySelectorAll('#production-modes .production-mode');
 }
 
-function perHour(name, rate) {
-  return isNaN(rate) ? name : name + ' ' + rate.toLocaleString('en-US') + ' / hour';
+// Experience's id, from the rate row template the server renders (MCO-834).
+function experienceId() {
+  const template = document.getElementById('production-rate-template');
+  return template ? template.dataset.experienceId : null;
+}
+
+// "Ice 72,000 / hour", or "Experience 12,000 points / hour": the same line DraftProductionFields.kt writes.
+function perHour(name, rate, id) {
+  if (isNaN(rate)) return name;
+  const unit = id && id === experienceId() ? ' points / hour' : ' / hour';
+  return name + ' ' + rate.toLocaleString('en-US') + unit;
 }
 
 // A list's rows as the page shows them: item id, name, and per hour (NaN while not measured).
@@ -62,7 +71,7 @@ function readRates(way) {
 function makesLine(way) {
   const read = readRates(way);
   if (read.length === 0) return 'Nothing listed';
-  const lead = perHour(read[0].name, read[0].rate);
+  const lead = perHour(read[0].name, read[0].rate, read[0].id);
   return read.length > 1 ? lead + ', and ' + (read.length - 1) + ' more' : lead;
 }
 
@@ -206,7 +215,7 @@ function goneLine(way) {
   const parts = [];
   const rates = readRates(way);
   if (rates.length > 0) {
-    const lead = perHour(rates[0].name, rates[0].rate);
+    const lead = perHour(rates[0].name, rates[0].rate, rates[0].id);
     parts.push(rates.length > 1 ? lead + ' and ' + (rates.length - 1) + ' more' : lead);
   }
   const uses = document.getElementById('production-uses-' + way.dataset.modeIndex);
@@ -244,7 +253,7 @@ function sectionLine(live) {
     const listing = rateRows.filter(function (rows) { return rows.length > 0; }).length;
     let makes = '';
     if (all.length > 0) {
-      const lead = perHour(all[0].name, all[0].rate);
+      const lead = perHour(all[0].name, all[0].rate, all[0].id);
       makes = listing > 1 ? ': ' + lead + ', and ' + (listing - 1) + ' more' : ': ' + lead;
     }
     let usesPart = '';
@@ -262,7 +271,7 @@ function sectionLine(live) {
   }
   if (rates.length === 0) return 'Nothing listed';
   const top = rates.slice().sort(byRate)[0];
-  const lead = perHour(top.name, top.rate);
+  const lead = perHour(top.name, top.rate, top.id);
   const more = distinctIds(rates).length - 1;
   return more > 0 ? lead + ', and ' + more + ' more' : lead;
 }

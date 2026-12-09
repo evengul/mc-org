@@ -2,6 +2,7 @@ package app.mcorg.presentation.templated.idea.createwizard
 
 import app.mcorg.domain.idea.toParams
 import app.mcorg.domain.model.minecraft.MinecraftVersionRange
+import app.mcorg.pipeline.items.OFFER_EXPERIENCE_PARAM
 import app.mcorg.presentation.templated.dsl.itemSearchField
 import kotlinx.html.FlowContent
 import kotlinx.html.div
@@ -32,6 +33,8 @@ fun FlowContent.draftItemSearchCombo(
     labelText: String? = null,
     /** The input's accessible name where a visible label would only repeat the heading above it. */
     ariaLabel: String? = null,
+    /** Offer Experience as well as items: only what a way makes can be experience (MCO-834). */
+    offerExperience: Boolean = false,
 ) {
     div(("item-search-combo $extraClasses").trim()) {
         if (labelText != null) {
@@ -46,7 +49,7 @@ fun FlowContent.draftItemSearchCombo(
             resultsId = "item-search-results-$scope",
             inputId = inputId,
             placeholder = placeholder,
-            searchVals = versionRange.toSearchVals(),
+            searchVals = versionRange.toSearchVals(offerExperience),
             input = {
                 ariaLabel?.let { attributes["aria-label"] = it }
             },
@@ -64,7 +67,8 @@ fun FlowContent.draftItemSearchCombo(
  * Mirrors what `handleSearchItems` feeds to `ValidateIdeaMinecraftVersionStep`. The values are
  * version strings and the range's type, never anything a user typed.
  */
-fun MinecraftVersionRange.toSearchVals(): String {
+fun MinecraftVersionRange.toSearchVals(offerExperience: Boolean = false): String {
     val (type, from, to) = toParams()
-    return """{"versionRangeType":"$type","versionFrom":"$from","versionTo":"$to"}"""
+    val experience = if (offerExperience) ""","$OFFER_EXPERIENCE_PARAM":"true"""" else ""
+    return """{"versionRangeType":"$type","versionFrom":"$from","versionTo":"$to"$experience}"""
 }

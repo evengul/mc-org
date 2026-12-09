@@ -5,7 +5,7 @@ import app.mcorg.item.ItemGlyphSprites
 import kotlinx.html.FlowOrPhrasingContent
 
 /**
- * Item glyph for [itemId] — one of the 73 Seam-drawn Minecraft item icons.
+ * Item glyph for [itemId] — one of the 74 Seam-drawn Minecraft item icons.
  *
  * Emitted as a bare `<svg>` that draws its symbol from [ItemGlyphSprites.sprite] with `<use>`,
  * because the tint works by inheriting `currentColor` from a CSS class, and an `<img src="…svg">`

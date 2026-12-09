@@ -1,5 +1,6 @@
 package app.mcorg.pipeline.idea.validators
 
+import app.mcorg.item.Experience
 import app.mcorg.domain.model.idea.IdeaProductionMode
 import app.mcorg.domain.model.minecraft.MinecraftVersionRange
 import app.mcorg.pipeline.Step
@@ -114,10 +115,16 @@ data class ValidateIdeaProductionsStep(
         // rejecting a form that is fine.
         val known = knownItemIds(versionRange) ?: return emptyList()
 
-        return submitted.filterNot { it in known }.map { itemId ->
-            val index = modes.entries.first { itemId in it.value.second }.key
+        return submitted.filterNot { it in known }.mapNotNull { itemId ->
+            val index = if (Experience.isExperience(itemId)) {
+                // Not in the catalog, but a way can make it (MCO-834). Nothing eats it, so it is
+                // wrong only as a use.
+                modes.keys.firstOrNull { params.contains("productionUse[$it][$itemId]") } ?: return@mapNotNull null
+            } else {
+                modes.entries.first { itemId in it.value.second }.key
+            }
             // A use is checked like a rate (MCO-452) and named as one, on its own field.
-            val makes = params.contains("productionRate[$index][$itemId]")
+            val makes = params.contains("productionRate[$index][$itemId]") && !Experience.isExperience(itemId)
             ValidationFailure.CustomValidation(
                 if (makes) "productionRate[$index][$itemId]" else "productionUse[$index][$itemId]",
                 // Player copy (MCO-645): the id is what is wrong, but the id is not something the

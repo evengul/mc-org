@@ -167,6 +167,10 @@ function addProductionRate(block, uses) {
     // Text, as everywhere a catalog name lands.
     row.querySelector('.production-rate__name').textContent = label;
     row.querySelector('button').setAttribute('aria-label', 'Remove ' + label);
+    // Experience is counted in points, not items (MCO-834), as the server labels its own rows.
+    if (itemId === template.dataset.experienceId) {
+      row.querySelector('.production-rate__label').textContent = template.dataset.experienceRateLabel;
+    }
     list.appendChild(row);
   }
   clearSelectedItem(combo);
