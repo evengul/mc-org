@@ -987,6 +987,80 @@ class CuratedSelectionTest {
         assertTrue(result.complete)
     }
 
+    /**
+     * MCO-568. Every competitor here is a real 26.3 source: a water bottle is 1-in-47 per barter
+     * and 1-in-100 per cast, a Potion of Healing is 0.4 per abandoned-camp secret chest. Brewing
+     * has to beat those on price, not by being the only route in the fixture.
+     */
+    private val brewingChain = listOf(
+        recipe(
+            "synthetic/water_bottle.json",
+            inputs = listOf(item("minecraft:glass_bottle") to 1),
+            output = "minecraft:potion/water" to 1,
+            type = ResourceSource.SourceType.MechanicTypes.COLLECT
+        ),
+        ResourceSource(
+            type = ResourceSource.SourceType.LootTypes.BARTER,
+            filename = "gameplay/piglin_bartering.json",
+            producedItems = listOf(item("minecraft:potion/water") to ResourceQuantity.ExpectedYield(0.0213))
+        ),
+        ResourceSource(
+            type = ResourceSource.SourceType.LootTypes.FISHING,
+            filename = "gameplay/fishing.json",
+            producedItems = listOf(item("minecraft:potion/water") to ResourceQuantity.ExpectedYield(0.01))
+        ),
+        chestLoot("abandoned_camp_secret_chest", "minecraft:potion/healing", expectedYield = 0.4),
+        recipe("glass_bottle.json", listOf(item("minecraft:glass") to 3), "minecraft:glass_bottle" to 3),
+        blockLoot("glass_src", "minecraft:glass"),
+        blockLoot("nether_wart", "minecraft:nether_wart", quantity = 3),
+        blockLoot("melon_src", "minecraft:glistering_melon_slice"),
+        entityLoot("creeper", "minecraft:gunpowder", expectedYield = 1.5),
+        recipe(
+            "brewing/potion_water_nether_wart.json",
+            inputs = listOf(item("minecraft:potion/water") to 3, item("minecraft:nether_wart") to 1),
+            output = "minecraft:potion/awkward" to 3,
+            type = ResourceSource.SourceType.RecipeTypes.BREWING
+        ),
+        recipe(
+            "brewing/potion_awkward_glistering_melon_slice.json",
+            inputs = listOf(item("minecraft:potion/awkward") to 3, item("minecraft:glistering_melon_slice") to 1),
+            output = "minecraft:potion/healing" to 3,
+            type = ResourceSource.SourceType.RecipeTypes.BREWING
+        ),
+        recipe(
+            "brewing/potion_healing_gunpowder.json",
+            inputs = listOf(item("minecraft:potion/healing") to 3, item("minecraft:gunpowder") to 1),
+            output = "minecraft:splash_potion/healing" to 3,
+            type = ResourceSource.SourceType.RecipeTypes.BREWING
+        ),
+    )
+
+    @Test
+    fun `potion of healing is brewed from a filled water bottle, not looted from a camp`() {
+        val result = plan(brewingChain, "minecraft:potion/healing", amount = 11)
+
+        assertEquals(
+            "minecraft:brewing:brewing/potion_awkward_glistering_melon_slice.json",
+            result.sourceKeyOf("minecraft:potion/healing")
+        )
+        assertEquals("minecraft:brewing:brewing/potion_water_nether_wart.json", result.sourceKeyOf("minecraft:potion/awkward"))
+        assertEquals("mcorg:collect:synthetic/water_bottle.json", result.sourceKeyOf("minecraft:potion/water"))
+        assertTrue(result.complete)
+    }
+
+    @Test
+    fun `a splash potion is brewed with gunpowder, in whole brews of three`() {
+        val result = plan(brewingChain, "minecraft:splash_potion/healing", amount = 11)
+
+        assertEquals("minecraft:brewing:brewing/potion_healing_gunpowder.json", result.sourceKeyOf("minecraft:splash_potion/healing"))
+        val activities = result.activityList.associateBy { it.item.id }
+        val splash = activities.getValue("minecraft:splash_potion/healing")
+        assertEquals(4, splash.crafts, "11 bottles is four brews of three")
+        assertEquals(1, splash.leftover)
+        assertEquals(4, activities.getValue("minecraft:gunpowder").quantity, "one gunpowder per brew, not per bottle")
+        assertEquals(12, activities.getValue("minecraft:potion/healing").quantity)
+    }
+
     @Test
     fun `honey bottle prefers bottling a beehive over chest loot`() {
         val sources = listOf(
