@@ -76,8 +76,10 @@ class RenewabilitySnapshotTest {
     @Test
     fun `the counts Even reviewed`() {
         val counts = snapshots.associate { s -> s.version to (s.verdicts.size to s.verdicts.count { it.value }) }
-        assertEquals(1819 to 1413, counts["26.3.0"])
-        assertEquals(1551 to 1245, counts["1.21.11"])
+        // MCO-853 added the caught fish buckets: three new items and two flips on 26.3, five new
+        // items on 1.21.11, every one renewable (a water bucket and a mob that respawns).
+        assertEquals(1822 to 1418, counts["26.3.0"])
+        assertEquals(1556 to 1250, counts["1.21.11"])
     }
 
     @Test
