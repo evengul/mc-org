@@ -200,7 +200,11 @@ class DesignImageCaptionIT : WithUser() {
         saveDesign(client, twoWays = true, editing = design)
         assertEquals(listOf(null, "Cheap variant", "Skirt variant"), images(design).map { it.wayName })
 
-        // Saved without the skirt variant: down to one way, so nothing is left to tell apart.
+        // The skirt variant renamed: its image lets go, the cheap variant's keeps its way.
+        saveDesign(client, twoWays = true, editing = design, secondWay = "Gold variant")
+        assertEquals(listOf(null, "Cheap variant", null), images(design).map { it.wayName })
+
+        // Saved without a second way: down to one, so nothing is left to tell apart.
         saveDesign(client, twoWays = false, editing = design)
         assertEquals(listOf(null, null, null), images(design).map { it.wayName })
         // The pictures themselves are never deleted with a way.
@@ -253,7 +257,12 @@ class DesignImageCaptionIT : WithUser() {
      * Saves a wither skeleton farm through the real form, built two ways or one, and returns its id.
      * With [editing], the same design is saved again through its edit route.
      */
-    private suspend fun saveDesign(client: HttpClient, twoWays: Boolean, editing: Int? = null): Int {
+    private suspend fun saveDesign(
+        client: HttpClient,
+        twoWays: Boolean,
+        editing: Int? = null,
+        secondWay: String = "Skirt variant",
+    ): Int {
         val form = ParametersBuilder().apply {
             append("name", "Wither skeleton farm")
             append("category", "FARM")
@@ -262,7 +271,7 @@ class DesignImageCaptionIT : WithUser() {
             append("productionRate[0][minecraft:wither_skeleton_skull]", "120")
             if (twoWays) {
                 append("productionMode[1][kind]", "RUNTIME")
-                append("productionMode[1][name]", "Skirt variant")
+                append("productionMode[1][name]", secondWay)
                 append("productionRate[1][minecraft:coal]", "800")
             }
         }.build()
