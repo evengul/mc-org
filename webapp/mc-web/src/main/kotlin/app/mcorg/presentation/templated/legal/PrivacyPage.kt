@@ -176,7 +176,7 @@ private fun FlowContent.uploads() = legalSection("Uploads and reporting a file",
     }
 }
 
-// MCO-249: V2_113_0__source_report.sql, SourceReports.kt (note optional, 1000 characters, never
+// MCO-249: V2_111_1__source_report.sql, SourceReports.kt (note optional, 1000 characters, never
 // logged, cleared on resolve; deleted with the account; no address stored).
 private fun FlowContent.sourceReports() = legalSection("Reporting a wrong source", anchor = "source-reports") {
     p {
