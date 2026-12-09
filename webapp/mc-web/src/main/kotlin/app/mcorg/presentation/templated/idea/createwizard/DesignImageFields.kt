@@ -2,6 +2,9 @@ package app.mcorg.presentation.templated.idea.createwizard
 
 import app.mcorg.pipeline.idea.images.DESIGN_IMAGE_FIELD
 import app.mcorg.pipeline.idea.images.DesignImage
+import app.mcorg.pipeline.idea.images.MAX_IMAGE_CAPTION_LENGTH
+import app.mcorg.pipeline.idea.images.imageCaptionField
+import app.mcorg.pipeline.idea.images.imageWayField
 import app.mcorg.pipeline.idea.images.MAX_DESIGN_IMAGES
 import app.mcorg.presentation.OnSuccess
 import app.mcorg.presentation.hxOnSuccess
@@ -17,6 +20,7 @@ import app.mcorg.presentation.templated.dsl.secondaryButton
 import app.mcorg.presentation.templated.idea.focusStyle
 import kotlinx.html.ButtonType
 import kotlinx.html.FlowContent
+import kotlinx.html.HTMLTag
 import kotlinx.html.InputType
 import kotlinx.html.div
 import kotlinx.html.hr
@@ -25,7 +29,9 @@ import kotlinx.html.img
 import kotlinx.html.input
 import kotlinx.html.label
 import kotlinx.html.li
+import kotlinx.html.option
 import kotlinx.html.p
+import kotlinx.html.select
 import kotlinx.html.span
 import kotlinx.html.tabIndex
 import kotlinx.html.stream.createHTML
@@ -50,21 +56,25 @@ const val SAVE_THEN_IMAGES = "images"
  * The inputs sit inside the design's `<form>` and post multipart straight from themselves, never
  * from a nested form, which would close the outer one early (see `draftItemRequirementFields`).
  */
-fun FlowContent.designImageFields(ideaId: Int?, images: List<DesignImage>) {
+fun FlowContent.designImageFields(ideaId: Int?, images: List<DesignImage>, ways: List<String>) {
     div("design-images") {
         id = DESIGN_IMAGES_ID
-        designImagesContent(ideaId, images)
+        designImagesContent(ideaId, images, ways)
     }
 }
 
 /** The fields alone, for the image routes to answer with. */
-fun designImageFieldsHtml(ideaId: Int, images: List<DesignImage>): String =
+fun designImageFieldsHtml(ideaId: Int, images: List<DesignImage>, ways: List<String>): String =
     createHTML().div("design-images") {
         id = DESIGN_IMAGES_ID
-        designImagesContent(ideaId, images)
+        designImagesContent(ideaId, images, ways)
     }
 
-private fun FlowContent.designImagesContent(ideaId: Int?, images: List<DesignImage>) {
+/**
+ * [ways] are the design's stored ways. A gallery image can be tied to one only once there are two
+ * (MCO-843): with one, there is nothing to tell apart.
+ */
+private fun FlowContent.designImagesContent(ideaId: Int?, images: List<DesignImage>, ways: List<String>) {
     if (ideaId == null) {
         div("form-group") {
             span("form-label") { +"Image" }
@@ -82,7 +92,7 @@ private fun FlowContent.designImagesContent(ideaId: Int?, images: List<DesignIma
         return
     }
     headpieceField(ideaId, images.firstOrNull())
-    if (images.isNotEmpty()) galleryField(ideaId, images.drop(1), atCap = images.size >= MAX_DESIGN_IMAGES)
+    if (images.isNotEmpty()) galleryField(ideaId, images.drop(1), atCap = images.size >= MAX_DESIGN_IMAGES, ways = ways.takeIf { it.size > 1 })
 }
 
 private fun FlowContent.headpieceField(ideaId: Int, headpiece: DesignImage?) {
@@ -97,6 +107,8 @@ private fun FlowContent.headpieceField(ideaId: Int, headpiece: DesignImage?) {
             } else {
                 focusSetter(ideaId, headpiece, url)
             }
+            // The headpiece leads the whole design, so it takes a caption but no way.
+            imageDetails(ideaId, headpiece, ways = null)
             div("design-images__actions") {
                 uploadButton(ideaId, "Replace", replacing = headpiece.id)
                 if (url != null && headpiece.focalY != null && headpiece.cutOnPhone()) imageAction(ideaId, headpiece.id, "focus", "Back to the middle")
@@ -113,7 +125,7 @@ private fun FlowContent.headpieceField(ideaId: Int, headpiece: DesignImage?) {
     }
 }
 
-private fun FlowContent.galleryField(ideaId: Int, gallery: List<DesignImage>, atCap: Boolean) {
+private fun FlowContent.galleryField(ideaId: Int, gallery: List<DesignImage>, atCap: Boolean, ways: List<String>?) {
     hr("design-images__rule")
     div("form-group") {
         span("form-label") { +"More images" }
@@ -127,17 +139,20 @@ private fun FlowContent.galleryField(ideaId: Int, gallery: List<DesignImage>, at
                         } else {
                             img(classes = "design-images__thumb") {
                                 src = url
-                                alt = "Image ${i + 2}"
+                                alt = image.caption ?: "Image ${i + 2}"
                                 attributes["width"] = "88"
                                 attributes["height"] = "88"
                             }
                         }
-                        div("design-images__actions") {
-                            // Positions in the whole order: the headpiece is 0, this image is i + 1.
-                            imageAction(ideaId, image.id, "place?index=0", "Use as headpiece")
-                            if (i > 0) imageAction(ideaId, image.id, "place?index=$i", "Earlier")
-                            if (i < gallery.lastIndex) imageAction(ideaId, image.id, "place?index=${i + 2}", "Later")
-                            imageAction(ideaId, image.id, "remove", "Remove")
+                        div("design-images__body") {
+                            imageDetails(ideaId, image, ways)
+                            div("design-images__actions") {
+                                // Positions in the whole order: the headpiece is 0, this image is i + 1.
+                                imageAction(ideaId, image.id, "place?index=0", "Use as headpiece")
+                                if (i > 0) imageAction(ideaId, image.id, "place?index=$i", "Earlier")
+                                if (i < gallery.lastIndex) imageAction(ideaId, image.id, "place?index=${i + 2}", "Later")
+                                imageAction(ideaId, image.id, "remove", "Remove")
+                            }
                         }
                     }
                 }
@@ -146,8 +161,72 @@ private fun FlowContent.galleryField(ideaId: Int, gallery: List<DesignImage>, at
         if (!atCap) uploadButton(ideaId, "Add another image")
         p("form-help-text") {
             +"A nether side, the inside, a redstone layer. Up to $MAX_DESIGN_IMAGES images in all."
+            if (ways != null) +" An image tied to a way shows beside that way's rates and materials. A way added since the last Save is offered once it is saved."
         }
     }
+}
+
+/**
+ * An image's caption and, when [ways] is not null, its way (MCO-843). Each saves on its own when it
+ * changes, through the image's details route, sending only its own value: the fields sit inside the
+ * design's form, whose other fields are the Save's business. The ids let htmx put focus back in the
+ * field it was in once the image fields are drawn again.
+ */
+private fun FlowContent.imageDetails(ideaId: Int, image: DesignImage, ways: List<String>?) {
+    val captionField = imageCaptionField(image.id)
+    val wayField = imageWayField(image.id)
+    div("design-images__details") {
+        div("design-images__detail") {
+            label("form-label design-images__detail-label") {
+                htmlFor = captionField
+                +"Caption"
+            }
+            input(type = InputType.text, classes = "form-control") {
+                id = captionField
+                name = captionField
+                maxLength = MAX_IMAGE_CAPTION_LENGTH.toString()
+                placeholder = "What it shows"
+                image.caption?.let { value = it }
+                detailsRequest(ideaId, image.id, captionField)
+                // Enter saves the caption rather than the whole design (design-image-details.js).
+                attributes["data-image-caption"] = ""
+            }
+        }
+        if (ways != null) {
+            div("design-images__detail") {
+                label("form-label design-images__detail-label") {
+                    htmlFor = wayField
+                    +"Way"
+                }
+                select("form-control") {
+                    id = wayField
+                    name = wayField
+                    detailsRequest(ideaId, image.id, wayField)
+                    option {
+                        value = ""
+                        selected = image.wayName == null || image.wayName !in ways
+                        +"All ways"
+                    }
+                    ways.forEach { way ->
+                        option {
+                            value = way
+                            selected = image.wayName == way
+                            +way
+                        }
+                    }
+                }
+            }
+        }
+        fieldError(captionField)
+    }
+}
+
+private fun HTMLTag.detailsRequest(ideaId: Int, imageId: Int, field: String) {
+    hxPost("/designs/$ideaId/images/$imageId/details")
+    hxTrigger("change")
+    attributes["hx-params"] = field
+    hxTarget("#$DESIGN_IMAGES_ID")
+    hxSwap("outerHTML")
 }
 
 /**

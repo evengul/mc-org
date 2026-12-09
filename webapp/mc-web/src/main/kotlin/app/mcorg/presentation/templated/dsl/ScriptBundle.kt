@@ -33,6 +33,7 @@ object ScriptBundle : AssetBundle(dir = "/static/scripts", extension = "js") {
         "checklist",
         "confirmation-modal",
         "design-form",
+        "design-image-details",
         "design-image-focus",
         "design-ways",
         "dirty-form",

@@ -32,6 +32,8 @@
 .design-page__block--materials { order: 4; }
 /* Same order as materials and later in the main column, so it follows them on a phone too. */
 .design-page__block--gallery   { order: 4; }
+/* The images tied to a way (MCO-843) come before the shared gallery, on a phone too. */
+.design-page__block--ways      { order: 4; }
 /* The schematic shares the reference's place, before it in the source: after Import (MCO-644's slot). */
 .design-page__block--schematic { order: 5; }
 .design-page__block--reference { order: 5; }
@@ -667,4 +669,44 @@
     flex-direction: column;
     align-items: flex-start;
     gap: var(--space-1);
+}
+
+/* A captioned image (MCO-843) is a figure: the caption right under the image, then the report link,
+   though the caption is last in the source, where a figcaption may sit. */
+figure.design-image__frame {
+    margin: 0;
+}
+
+.design-image__caption {
+    order: 1;
+    font-size: var(--text-sm);
+    color: var(--text-muted);
+}
+
+figure.design-image__frame .report-file-link {
+    order: 2;
+}
+
+/* Each way's images under its name and one line of what it makes and costs. */
+.design-ways {
+    gap: var(--space-5);
+}
+
+.design-way {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.design-way__name {
+    margin: 0;
+    font-family: var(--font-ui);
+    font-size: var(--text-sm);
+    font-weight: 600;
+}
+
+.design-way__facts {
+    margin: 0;
+    font-size: var(--text-sm);
+    color: var(--text-muted);
 }

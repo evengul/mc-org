@@ -4,6 +4,7 @@ import app.mcorg.presentation.templated.idea.createwizard.DESIGN_IMAGES_ID
 import app.mcorg.presentation.templated.idea.createwizard.SAVE_THEN_IMAGES
 import app.mcorg.presentation.templated.idea.createwizard.SAVE_THEN_PARAM
 import app.mcorg.pipeline.idea.images.GetDesignImagesStep
+import app.mcorg.pipeline.idea.images.GetDesignWayNamesStep
 import app.mcorg.pipeline.idea.schematics.DesignSchematics
 import app.mcorg.pipeline.idea.schematics.GetDesignSchematicsStep
 import app.mcorg.pipeline.idea.schematics.SaveDesignSchematicsInput
@@ -214,6 +215,7 @@ private suspend fun editForm(ideaId: Int?, data: DesignFormData, postedFiles: Li
         ideaId = ideaId,
         data = shown,
         images = ideaId?.let { GetDesignImagesStep.process(it).getOrNull() }.orEmpty(),
+        imageWays = ideaId?.let { GetDesignWayNamesStep.process(it).getOrNull() }.orEmpty(),
         materials = materialsSummaryOf(shown.itemRequirements.orEmpty()),
         files = files,
         sourceUrl = schematics.sourceUrl,

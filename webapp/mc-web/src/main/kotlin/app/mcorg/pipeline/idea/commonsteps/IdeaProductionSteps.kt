@@ -7,6 +7,7 @@ import app.mcorg.pipeline.DatabaseSteps
 import app.mcorg.pipeline.Result
 import app.mcorg.pipeline.SafeSQL
 import app.mcorg.pipeline.failure.AppFailure
+import app.mcorg.pipeline.idea.images.releaseImagesOfRemovedWays
 import app.mcorg.pipeline.TransactionConnection
 
 /**
@@ -160,8 +161,21 @@ private const val MAX_WAY_NAME_LENGTH = 120
  * the non-lossy reading: two modes claiming the same name claim to be the same way of running the
  * farm, so their items combine, and the faster of two rates for one item wins — consistent with
  * [app.mcorg.domain.model.idea.bestRateFor], which already answers "how fast, at best".
+ *
+ * The design's images are tied to its ways by name (MCO-843), so once the ways are written, an image
+ * whose way is gone goes back to "All ways" ([releaseImagesOfRemovedWays]).
  */
 suspend fun replaceIdeaProductionModes(
+    ideaId: Int,
+    modes: List<IdeaProductionModeInput>,
+    connection: TransactionConnection,
+): Result<AppFailure.DatabaseError, Unit> {
+    val written = writeIdeaProductionModes(ideaId, modes, connection)
+    if (written is Result.Failure) return written
+    return releaseImagesOfRemovedWays(ideaId, connection)
+}
+
+private suspend fun writeIdeaProductionModes(
     ideaId: Int,
     modes: List<IdeaProductionModeInput>,
     connection: TransactionConnection,
