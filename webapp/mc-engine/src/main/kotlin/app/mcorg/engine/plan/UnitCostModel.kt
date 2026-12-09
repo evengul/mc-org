@@ -757,6 +757,9 @@ class EffortTable(
     internal fun findFactor(source: SourceNode): Double {
         val stem = source.filename.substringAfterLast('/').substringBeforeLast('.')
         return when {
+            // Traders per unit bought from this trade. The type's number is the wait for any trader.
+            source.sourceType == SourceType.TradeTypes.WANDERING_TRADER ->
+                WanderingTraderTrades.visitsPerTransaction(source.filename)
             source.sourceType.isTrade() -> tradeLevelFactor(source.filename)
             source.sourceType == SourceType.LootTypes.CHEST ->
                 CHEST_FINDING.firstOrNull { source.filename.contains(it.first) }?.second ?: 1.0
@@ -802,7 +805,7 @@ class EffortTable(
          * takes to *reach* it — the tables below, read by [EffortTable.findFactor]. 1.0
          * means the type's number already tells the truth.
          *
-         * Four things are keyed here, and nothing else is:
+         * Five things are keyed here, and nothing else is:
          *
          * 1. **Ore and debris.** Mining is quick; finding is not. `blocks/dirt.json` and
          *    `blocks/ancient_debris.json` are the same swing of the same pickaxe and nothing in
@@ -816,8 +819,11 @@ class EffortTable(
          *    a great deal of trading to unlock and a novice trade costs nothing, and the level
          *    is the one distinguishing fact the data *does* carry — no curation needed, which
          *    is why it is the most trustworthy line here.
-         * 4. **Structure gating** (MCO-501), the only *derived* entry: how rare the structure
-         *    a craftable block is found in happens to be. See [structureFindFactor].
+         * 4. **Structure gating** (MCO-501), derived: how rare the structure a craftable block
+         *    is found in happens to be. See [structureFindFactor].
+         * 5. **Which trade a wandering trader offers** (MCO-850), derived:
+         *    `1 / (chance x max_uses)`, the traders it takes per unit when you buy all a trader
+         *    offers. See [WanderingTraderTrades].
          *
          * Everything else is 1.0. That is the point: the list is short enough to argue with.
          */
@@ -1279,13 +1285,13 @@ class EffortTable(
          * item belongs to the assembled plan (MCO-493's conclusion), and there is no plan-level
          * fixed-cost concept yet. Do not re-amortise it into this number to compensate.
          *
-         * **[WANDERING_TRADER] is left at eight and is a different animal.** Its number is not a
-         * transaction price at all — it is *waiting for a random trader to turn up*, which no
-         * amount of setup makes cheaper. Pricing it as a transaction let `emerald` win by selling
-         * a water bucket to a passing trader at 0.53 min, a route that is real in the data and a
-         * fluke in practice. Note the sweep reports **no plateau** anywhere in its range, i.e.
-         * this value is standing in for availability that the effort table cannot express; that
-         * is unfinished, and it belongs with the availability multipliers rather than here.
+         * **[WANDERING_TRADER] is a different animal: it is the wait for a trader, [TRADER_WAIT]
+         * minutes.** Not a transaction price at all — no amount of setup makes a random trader
+         * turn up sooner. Which trade that trader offers, and how many times it sells it, is the
+         * source's half, `1 / (chance x max_uses)`, in [findFactor] (MCO-850). It was a flat eight until then, and the sweep reported **no
+         * plateau** anywhere in its range: one number was standing in for an availability that
+         * differs per trade. At eight the trader won fish buckets and a potion at 11–14 minutes,
+         * for trades a player meets once in 8–16 traders.
          *
          * **One number per profession is defensible; one number per *level* is not.** Sweeping
          * all fourteen professions together over [0.25, 30] against 26.2.0 moves 98 selections
@@ -1320,7 +1326,19 @@ class EffortTable(
             SourceType.TradeTypes.LIBRARIAN, SourceType.TradeTypes.MASON,
             SourceType.TradeTypes.SHEPHERD, SourceType.TradeTypes.SMITH,
             SourceType.TradeTypes.TOOLSMITH, SourceType.TradeTypes.WEAPONSMITH,
-        ).associate { it.id to 1.0 } + (SourceType.TradeTypes.WANDERING_TRADER.id to 8.0)
+        ).associate { it.id to 1.0 } + (SourceType.TradeTypes.WANDERING_TRADER.id to TRADER_WAIT)
+
+        /**
+         * Minutes of play until a wandering trader turns up: about 14 in-game days of 20 minutes.
+         *
+         * Read from `WanderingTraderSpawner` (26.4), since the spawn rule is code, not data. Once
+         * an in-game day the spawner rolls `nextInt(100) <= chance`, where chance starts at 25 and
+         * rises by 25 a day to at most 75, then passes a further 1-in-10 gate in `spawn()`; a
+         * trader that spawns resets the chance to 25. That is 2.6%, 5.1% and then 7.6% a day,
+         * 14.1 days on average. The wiki rounds the same rule to 2.5/5/7.5% and gets 14.3.
+         * Only time with the world running counts, so this is play time, not calendar time.
+         */
+        internal const val TRADER_WAIT = 283.0
 
         /**
          * The first-guess table, written in one sitting before anything was measured. Kept

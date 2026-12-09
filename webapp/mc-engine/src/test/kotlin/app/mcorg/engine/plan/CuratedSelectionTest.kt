@@ -1248,4 +1248,71 @@ class CuratedSelectionTest {
             "the 1-in-5 chest must beat the 1-in-125 one; tying them hands the pick to the id sort"
         )
     }
+
+    // ── the wandering trader (MCO-850) ──────────────────────────────────────
+
+    /**
+     * A wandering trader's trade. [filename] is the stem of the real trade file, which is what
+     * [WanderingTraderTrades] looks the trade's chance up by.
+     */
+    private fun traderTrade(filename: String, emeralds: Int, produces: String) = ResourceSource(
+        type = ResourceSource.SourceType.TradeTypes.WANDERING_TRADER,
+        filename = "wandering_trader/$filename.json",
+        requiredItems = listOf(item("minecraft:emerald") to ResourceQuantity.ItemQuantity(emeralds)),
+        producedItems = listOf(item(produces) to ResourceQuantity.ItemQuantity(1)),
+    )
+
+    @Test
+    fun `pufferfish_bucket - a trader-only item costs the traders it takes to find the trade`() {
+        // The real data has no other route: bucketing a pufferfish is not a source in the graph,
+        // so the trader is the answer whatever it costs, and what is being pinned is the price.
+        // A pufferfish bucket is one of 80 common trades and a trader offers 5 of them, so it
+        // takes 16 traders on average, each about 4.7 hours of play apart, and the one that has
+        // it sells 4. Four traders per bucket, about 19 hours. At the flat eight minutes this
+        // replaced it cost 11.4 minutes on 26.4.
+        val sources = listOf(
+            blockLoot("emerald_ore", "minecraft:emerald"),
+            traderTrade("emerald_pufferfish_bucket", emeralds = 3, produces = "minecraft:pufferfish_bucket"),
+        )
+
+        val result = plan(sources, "minecraft:pufferfish_bucket", amount = 1)
+        val model = UnitCostModel(graphOf(sources))
+        val emerald = model.cost.getValue("minecraft:emerald")
+        val bucket = model.cost.getValue("minecraft:pufferfish_bucket")
+
+        assertEquals(
+            "minecraft:trade/wandering_trader:wandering_trader/emerald_pufferfish_bucket.json",
+            result.sourceKeyOf("minecraft:pufferfish_bucket"),
+        )
+        assertEquals(EffortTable.TRADER_WAIT * 80 / 5 / 4 + 3 * emerald, bucket, 1e-6)
+        assertTrue(bucket > 10 * 60, "four traders is most of a day of play, not minutes: $bucket min")
+    }
+
+    @Test
+    fun `nautilus_shell - with emeralds farmed, a nautilus still beats waiting for a trader`() {
+        // The real 26.4 sources: a nautilus drops a shell one kill in twenty (10 min), and a
+        // wandering trader sells one for 5 emeralds. With emeralds priced, the old flat eight
+        // minutes already lost (8 + 5 emeralds = 13.6). In a world that farms emeralds they
+        // cost nothing, and the trader won at 8 — a trade a player meets once in 16 traders,
+        // which then sells 5: about 3.2 traders, some 15 hours, per shell.
+        // That is the case where a stored plan changes: with nothing supplied, no item on
+        // master switches source.
+        val sources = listOf(
+            blockLoot("emerald_ore", "minecraft:emerald"),
+            traderTrade("emerald_nautilus_shell", emeralds = 5, produces = "minecraft:nautilus_shell"),
+            entityLoot("nautilus", "minecraft:nautilus_shell", expectedYield = 0.05),
+        )
+
+        val result = plan(
+            sources,
+            "minecraft:nautilus_shell",
+            amount = 1,
+            supplied = mapOf("minecraft:emerald" to SupplySource.Farm("Emerald farm")),
+        )
+
+        assertEquals(
+            "minecraft:entity:entities/nautilus.json",
+            result.sourceKeyOf("minecraft:nautilus_shell"),
+        )
+    }
 }
