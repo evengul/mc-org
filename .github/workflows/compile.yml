@@ -43,6 +43,9 @@ jobs:
       # When the dev scripts may skip `mvn install` (MCO-658). A second, no JDK needed.
       - name: Test the dev scripts' build library
         run: bash scripts/tests/build-lib.test.sh
+      # Which newer commit, if any, supersedes a prod deploy (MCO-835). Needs git only.
+      - name: Test the prod deploy guard
+        run: bash scripts/tests/newer-deploy-commit.test.sh
       # What the Neon MCP guard denies, asks about and allows on the master branch. Needs jq only.
       - name: Test the Neon master guard for MCP calls
         run: bash ../.claude/hooks/tests/guard-neon-master-mcp.test.sh
