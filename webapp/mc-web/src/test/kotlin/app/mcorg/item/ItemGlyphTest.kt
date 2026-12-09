@@ -193,9 +193,15 @@ class ItemGlyphTest {
 
     @Test
     fun `the set is the size we designed`() {
-        assertEquals(73, ItemGlyph.ALL.size)
+        assertEquals(74, ItemGlyph.ALL.size)
         val renderable = itemIds.filter { ItemGlyph.isRenderable(it) }
         assertTrue(renderable.size > 1500, "renderable items: ${renderable.size}")
         renderable.forEach { assertNotNull(ItemGlyph.resolve(it), "no glyph for $it") }
+    }
+
+    @Test
+    fun `experience has its own glyph, and the bottle o' enchanting stays a potion (MCO-834)`() {
+        assertEquals("experience", ItemGlyph.resolve(Experience.ID)?.name)
+        assertEquals("potion", ItemGlyph.resolve("minecraft:experience_bottle")?.name)
     }
 }

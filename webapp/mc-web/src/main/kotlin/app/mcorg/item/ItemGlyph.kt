@@ -1,7 +1,7 @@
 package app.mcorg.item
 
 /**
- * Maps a Minecraft item id onto one of the 73 Seam item glyphs.
+ * Maps a Minecraft item id onto one of the 74 Seam item glyphs.
  *
  * Seam draws its own item icons rather than extracting Mojang's textures: the Minecraft Usage
  * Guidelines define "assets" to include textures, graphics and models, and bar redistributing game
@@ -9,7 +9,7 @@ package app.mcorg.item
  *
  * The set is small because **shape is drawn once and material is applied as colour**. Minecraft ids
  * split cleanly into a shape (`_slab`, `_door`, `_ingot`) and a material (`oak_`, `cyan_`,
- * `weathered_`). 73 glyphs plus five [TintAxis]es therefore cover every real item id — 16 wool
+ * `weathered_`). 74 glyphs plus five [TintAxis]es therefore cover every real item id — 16 wool
  * textures are one glyph and a colour, not sixteen drawings.
  *
  * Deliberately placed outside the presentation layer: ingestion resolves ids too, to report items
@@ -78,6 +78,10 @@ object ItemGlyph {
      * like an icon. That is why `copper` is last.
      */
     private val RULES: List<Pair<Regex, Glyph>> = listOf(
+        // --- not an item: Seam's own id for the experience a design makes (MCO-834) ---
+        // `seam:experience` resolves through its bare id like any other, and no game id is bare
+        // `experience`. The bottle o' enchanting stays a potion: it is a bottle you carry.
+        rule("^experience$", "experience"),
         // --- shaped building blocks: the shape reads louder than the material ---
         rule("_stairs$", "stairs", TintAxis.MATERIAL),
         rule("_slab$", "slab", TintAxis.MATERIAL),

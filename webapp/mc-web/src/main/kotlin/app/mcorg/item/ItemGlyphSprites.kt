@@ -5,7 +5,7 @@ import java.security.MessageDigest
 import java.util.Locale
 
 /**
- * The 73 glyph drawings, read once from `static/icons/items/` on the classpath.
+ * The 74 glyph drawings, read once from `static/icons/items/` on the classpath.
  *
  * A glyph is drawn with `<use>` into [sprite], never as `<img src>`: an SVG loaded through `<img>`
  * is an isolated document and cannot inherit `currentColor`, and inheriting the surrounding colour
