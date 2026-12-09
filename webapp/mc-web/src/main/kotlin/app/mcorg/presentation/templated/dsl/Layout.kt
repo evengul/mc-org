@@ -57,6 +57,17 @@ fun pageShell(
                 href = "/static/seam-icon-180.png"
                 attributes["sizes"] = "180x180"
             }
+            // Home-screen install: the manifest makes it open standalone (no browser chrome) on iOS
+            // and Android. No service worker — the app is server-rendered behind auth, so there is
+            // nothing useful to show offline.
+            link {
+                rel = "manifest"
+                href = "/static/manifest.webmanifest"
+            }
+            meta {
+                name = "apple-mobile-web-app-title"
+                content = "Seam"
+            }
             // One bundle at one content-hashed URL. There is deliberately no per-page list any
             // more — see StylesheetBundle for what that list cost.
             link {

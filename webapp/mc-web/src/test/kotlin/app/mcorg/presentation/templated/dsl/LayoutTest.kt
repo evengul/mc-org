@@ -36,6 +36,13 @@ class LayoutTest {
     }
 
     @Test
+    fun `pageShell links the web app manifest`() {
+        val html = pageShell { div { } }
+        assertTrue(html.contains("rel=\"manifest\" href=\"/static/manifest.webmanifest\""), html)
+        assertTrue(LayoutTest::class.java.getResource("/static/manifest.webmanifest") != null, "manifest not on the classpath")
+    }
+
+    @Test
     fun `pageShell puts the page first and the brand last in the title`() {
         val html = pageShell(pageTitle = "Survival roadmap") { div { } }
         assertTrue(html.contains("<title>Survival roadmap | Seam</title>"), html)
