@@ -106,7 +106,10 @@ internal fun forPage(derived: Result<AppFailure, GatheringPlan>): Result<AppFail
  *    `manual` source pick opts that item out, and a project link overlays it as a
  *    [SupplySource.LinkedProject] terminal.
  * 7. Load persisted [PlanOverrides] for the project.
- * 8. Run [GatheringPlanner.plan] and return the result.
+ * 8. Run [GatheringPlanner.plan].
+ * 9. Materialise the demand it implies for `project_demand`, from that plan as it is.
+ * 10. Return it with each target's logged part added back ([LoggedAgainstTargets]), since every
+ *    line subtracts what is logged itself. [processDemand] returns it as it is.
  *
  * Fails with:
  * - [AppFailure.DatabaseError.NotFound] when the world or its version graph is not found.
@@ -159,11 +162,14 @@ private const val ASSUME_TAG_BELOW_SHARE = 0.0001
  * [pickWithoutPin] is the planner's own source for the item named by `derive`'s `leaveOutPin`, or null when none was named.
  */
 internal data class Derivation(
+    /** The plan as its lines read it: each target's logged part added back ([LoggedAgainstTargets]). */
     val plan: GatheringPlan?,
     val write: DemandWrite?,
     val pickWithoutPin: String? = null,
     /** The tag answers `derive`'s `answer` chose and the [plan] already carries; empty when none was asked for. */
     val answers: Map<String, String> = emptyMap(),
+    /** The planner's own plan, targets net of what is logged: what is left to gather, as [write] stores it. */
+    val demand: GatheringPlan? = plan,
 )
 
 /**
@@ -222,6 +228,20 @@ object GenerateGatheringPlanStep : Step<GatheringPlanInput, AppFailure, Gatherin
         }
         derivation.write?.let { store(it) }
         return planOf(derivation)
+    }
+
+    /**
+     * [process], but the planner's own plan: targets net of what is logged, so every quantity is
+     * what is left to gather and nothing reads progress beside it. What `project_demand` stores;
+     * for a reader that pairs quantities with progress, [process].
+     */
+    suspend fun processDemand(input: GatheringPlanInput): Result<AppFailure, GatheringPlan> {
+        val derivation = when (val r = derive(input)) {
+            is Result.Success -> r.value
+            is Result.Failure -> return r
+        }
+        derivation.write?.let { store(it) }
+        return planOf(derivation.copy(plan = derivation.demand))
     }
 
     /**
@@ -387,7 +407,9 @@ object GenerateGatheringPlanStep : Step<GatheringPlanInput, AppFailure, Gatherin
         // share of any shared intermediates recomputes as if it were never a target.
         val activeItems = items.filterNot { it.ignored }
 
-        // 5. Build targets — net of collected; skip fully-collected items
+        // 5. Build targets — net of collected; skip fully-collected items. Net, so what is derived
+        // from a half-logged target is for what is left of it; the plan the lines read adds the
+        // logged part back (step 10, LoggedAgainstTargets).
         val targets: List<PlanTarget> = activeItems.mapNotNull { item ->
             val net = (item.required - item.collected).toLong()
             if (net <= 0) null
@@ -474,8 +496,15 @@ object GenerateGatheringPlanStep : Step<GatheringPlanInput, AppFailure, Gatherin
             demandWrite(input.projectId, it, versionString, gameDataEpoch, activeItems, supplied, answeredOverrides, plan, woodSpecies)
         }
 
+        // 10. The lines subtract what is logged themselves, so they read each target in full.
         return Result.success(
-            Derivation(plan = plan, write = write, pickWithoutPin = pickWithoutPin, answers = answers)
+            Derivation(
+                plan = LoggedAgainstTargets.addedBack(plan, LoggedAgainstTargets.of(activeItems)),
+                write = write,
+                pickWithoutPin = pickWithoutPin,
+                answers = answers,
+                demand = plan,
+            )
         )
     }
 

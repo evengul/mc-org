@@ -5,6 +5,7 @@ import app.mcorg.domain.model.project.ProjectState
 import app.mcorg.pipeline.Result
 import app.mcorg.pipeline.failure.AppFailure
 import app.mcorg.pipeline.project.commonsteps.GetFarmSupplyEdgesStep
+import app.mcorg.pipeline.resources.commonsteps.GetAllResourceGatheringItemsStep
 import app.mcorg.pipeline.resources.commonsteps.GetProgressForProjectStep
 
 /** What one plan still asks of a farm for one item. */
@@ -69,6 +70,9 @@ data class FarmAsks(
          * @param edges the world's farm supply edges, as the roadmap reads them: one per plan and
          *   item, already narrowed to the farm each plan's line comes from (MCO-603).
          * @param progress what each plan has logged, by plan and item.
+         * @param loggedAgainstTargets by plan, what [LoggedAgainstTargets] says the planner already
+         *   took off each target. The edges carry the stored demand, which is net of it, and each
+         *   line subtracts [progress] whole, so it is added back as the plan's page adds it.
          */
         fun of(
             farmId: Int,
@@ -76,6 +80,7 @@ data class FarmAsks(
             edges: List<ProjectResourceEdge>,
             progress: Map<Int, Map<String, Int>>,
             rates: List<FarmModeRate>,
+            loggedAgainstTargets: Map<Int, Map<String, Long>>,
         ): FarmAsks {
             val mine = edges.filter { it.producerId == farmId && it.consumerState !in NOT_ASKING && it.quantity != null }
             val producer = rates.groupBy { it.itemId }.mapValues { (itemId, r) ->
@@ -85,12 +90,14 @@ data class FarmAsks(
             // Plan by plan, so an item rides along on a mode that plan already runs, as on its page.
             val perPlan = mine.groupBy { it.consumerId }.map { (planId, planEdges) ->
                 val logged = progress[planId].orEmpty()
+                val addBack = loggedAgainstTargets[planId].orEmpty()
                 val lines = planEdges.map { edge ->
+                    val quantity = edge.quantity!! + (addBack[edge.itemId] ?: 0L)
                     SuppliedLine(
                         itemId = edge.itemId!!,
                         itemName = edge.itemName ?: edge.itemId!!,
-                        quantity = edge.quantity!!,
-                        logged = (logged[edge.itemId] ?: 0).toLong().coerceIn(0, edge.quantity!!),
+                        quantity = quantity,
+                        logged = (logged[edge.itemId] ?: 0).toLong().coerceIn(0, quantity),
                     )
                 }.filterNot { it.isDone }
                 Triple(planId, planEdges.first().consumerName, FarmRuns.derive(lines, producer, rates).singleOrNull())
@@ -141,13 +148,20 @@ data class FarmAsks(
                 is Result.Success -> r.value
                 is Result.Failure -> return r
             }
-            val progress = edges.map { it.consumerId }.distinct().associateWith { planId ->
+            val plans = edges.map { it.consumerId }.distinct()
+            val progress = plans.associateWith { planId ->
                 when (val r = GetProgressForProjectStep.process(planId)) {
                     is Result.Success -> r.value
                     is Result.Failure -> return r
                 }
             }
-            return Result.success(of(farmId, farmName, edges, progress, rates))
+            val loggedAgainstTargets = plans.associateWith { planId ->
+                when (val r = GetAllResourceGatheringItemsStep.process(planId)) {
+                    is Result.Success -> LoggedAgainstTargets.of(r.value)
+                    is Result.Failure -> return r
+                }
+            }
+            return Result.success(of(farmId, farmName, edges, progress, rates, loggedAgainstTargets))
         }
     }
 }
