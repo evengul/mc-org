@@ -272,15 +272,19 @@ class UnitCostModel(
     fun best(item: MinecraftId): SourceNode? = tiedBest(item).firstOrNull()
 
     /**
-     * Every source that could actually ground a chain for [item], with its cost, cheapest first.
+     * Every source that could actually ground a chain for [item], with its cost, cheapest first —
+     * leaving out a source of unknown yield that a known one outranks ([preferredSources]), since
+     * "the alternative would cost nothing" is not a number that source can honestly give.
      *
      * Diagnostics only, and read-only. [best] answers "what should I do"; this answers "what
      * would the alternatives have cost", which is the question behind any rule that trades
      * minutes for something else — MCO-493's dominance rule needs exactly this to be given a
      * number instead of a guess.
      */
-    fun rankedFeasible(item: MinecraftId): List<Pair<SourceNode, Double>> =
-        ranked(item).filter { it.second < UNREACHABLE }
+    fun rankedFeasible(item: MinecraftId): List<Pair<SourceNode, Double>> {
+        val preferred = chosenSources(item)
+        return ranked(item).filter { it.second < UNREACHABLE && it.first in preferred }
+    }
 
     /**
      * **Every** source for [item], cheapest first, with what each one costs.
@@ -304,7 +308,7 @@ class UnitCostModel(
      */
     fun ranked(item: MinecraftId): List<Pair<SourceNode, Double>> {
         val feasible = feasibleSources(item)
-        val preferred = preferredSources(item)
+        val preferred = chosenSources(item)
         return graph.getSourcesForItem(item)
             .map { source -> source to if (source in feasible) costOf(source, item) else UNREACHABLE }
             .sortedWith(
@@ -335,7 +339,7 @@ class UnitCostModel(
      * Read-only, and it changes no ranking: [best] is defined as this list's head.
      */
     fun tiedBest(item: MinecraftId): List<SourceNode> {
-        val candidates = preferredSources(item)
+        val candidates = chosenSources(item)
             .map { it to costOf(it, item) }
             .filter { it.second < UNREACHABLE }
         val cheapest = candidates.minOfOrNull { it.second } ?: return emptyList()
@@ -412,10 +416,21 @@ class UnitCostModel(
      * honest 0.1. As the *only* way to get an item it is still a way, and stays.
      *
      * A filter rather than a price, for the same reason the feasibility guard is one: there is no
-     * honest number to put on "sometimes". Structural like that guard too, so it cannot change as
-     * the relaxation settles.
+     * honest number to put on "sometimes". An item whose known sources all fail to price falls back
+     * to the unknown ones ([unknownYieldAllowed]), so the filter can hide a worse route but never
+     * the only one.
      */
     private fun preferredSources(item: MinecraftId): Set<SourceNode> =
+        if (item.id in unknownYieldAllowed) feasibleSources(item) else knownYieldSources(item)
+
+    /** [preferredSources] once the relaxation has decided which items fall back. */
+    private fun chosenSources(item: MinecraftId): Set<SourceNode> {
+        cost
+        return preferredSources(item)
+    }
+
+    /** The feasible sources of known yield, or all of them when none has one. */
+    private fun knownYieldSources(item: MinecraftId): Set<SourceNode> =
         preferenceMemo.getOrPut(item.id) {
             val feasible = feasibleSources(item)
             val node = graph.getItemNode(item)
@@ -424,6 +439,13 @@ class UnitCostModel(
         }
 
     private val preferenceMemo = HashMap<String, Set<SourceNode>>()
+
+    /**
+     * Items whose known sources all came out unreachable, so the relaxation let their unknown-yield
+     * sources back in ([relax]). Feasibility answers "yes" for any tag, so a recipe can look
+     * possible and still never price; it must not hide the drop that does.
+     */
+    private val unknownYieldAllowed = HashSet<String>()
 
     /**
      * Is there any chain that produces [candidate] without passing through [avoidId]?
@@ -599,8 +621,19 @@ class UnitCostModel(
                 }
             }
             if (!changed) {
-                settled = true
-                return c
+                // Settled on known yields. An item none of them could price falls back to its
+                // unknown-yield sources, and the relaxation continues: costs only fall from
+                // UNREACHABLE, so nothing already settled moves except through it.
+                val fallback = items.map { it.item }.filter { item ->
+                    item !is MinecraftTag && item.id !in supplied && item.id !in unknownYieldAllowed &&
+                        (c[item.id] ?: UNREACHABLE) >= UNREACHABLE &&
+                        feasibleSources(item).size > knownYieldSources(item).size
+                }
+                if (fallback.isEmpty()) {
+                    settled = true
+                    return c
+                }
+                fallback.forEach { unknownYieldAllowed.add(it.id) }
             }
         }
         return c

@@ -111,6 +111,22 @@ class EntryParserTest {
     }
 
     @Test
+    fun `an added draw below zero takes items away, it is not clamped like a count`() {
+        val json = """
+        {
+            "type": "minecraft:item",
+            "name": "minecraft:stick",
+            "functions": [
+                {"function": "minecraft:set_count", "count": 2},
+                {"function": "minecraft:set_count", "add": true, "count": {"type": "minecraft:uniform", "min": -1, "max": 1}}
+            ]
+        }
+        """
+        val entry = assertResultSuccess(parseEntry(json))
+        assertEquals(2.0, entry.drops.single().countPerSelection)
+    }
+
+    @Test
     fun `a binomial count averages n times p`() {
         val json = """
         {

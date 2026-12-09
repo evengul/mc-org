@@ -64,6 +64,9 @@ class LootConditions private constructor(
      */
     fun withChoices(): LootConditions = LootConditions(peaks, choices = true)
 
+    /** Whether this is the [withChoices] player, so a referenced table can be read for the same one. */
+    val makesChoices: Boolean get() = choices
+
     /**
      * How these conditions block the `alternatives` children after them. A child for one kind of
      * mob does not block the child for another: the white sheep's child and the black sheep's are

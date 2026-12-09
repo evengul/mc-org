@@ -35,7 +35,18 @@ class LootTableParser(
 ) {
     private val logger = LoggerFactory.getLogger(LootTableParser::class.java)
 
-    suspend fun parse(json: JsonElement, filename: String, ancestry: List<String> = emptyList()): Result<ExtractionFailure, ResourceSource> {
+    /**
+     * [choices] reads the table for one player only — the baseline one (`false`) or the one who
+     * made the drop's choices (`true`) — which is how a referenced table is read inside the
+     * matching pass of its parent. Null, the default for a table read on its own, reads it for
+     * both and keeps the baseline yield wherever there is one.
+     */
+    suspend fun parse(
+        json: JsonElement,
+        filename: String,
+        ancestry: List<String> = emptyList(),
+        choices: Boolean? = null,
+    ): Result<ExtractionFailure, ResourceSource> {
         val type = json.objectResult(filename)
             .flatMap { it.getResult("type", filename) }
             .flatMap { it.primitiveResult(filename) }
@@ -66,9 +77,13 @@ class LootTableParser(
             .flatMap { it.arrayResult(filename) }
             .flatMap { pools ->
                 val baseline = LootConditions.of(json)
-                parsePools(pools, filename, ancestry, baseline, table = json).flatMap { yields ->
-                    parsePools(pools, filename, ancestry, baseline.withChoices(), table = json)
-                        .mapSuccess { withChoices -> preferBaseline(yields, withChoices) }
+                when (choices) {
+                    false -> parsePools(pools, filename, ancestry, baseline, table = json)
+                    true -> parsePools(pools, filename, ancestry, baseline.withChoices(), table = json)
+                    null -> parsePools(pools, filename, ancestry, baseline, table = json).flatMap { yields ->
+                        parsePools(pools, filename, ancestry, baseline.withChoices(), table = json)
+                            .mapSuccess { withChoices -> preferBaseline(yields, withChoices) }
+                    }
                 }
             }
 
@@ -107,7 +122,7 @@ class LootTableParser(
      * whose conditions pass, so an item's yield is
      * `P(pool) * E[rolls] * E[entry's share of the draw] * E[countPerSelection]`, summed across
      * pools. The count has the pool's and then the [table]'s own modifiers applied on top of the
-     * entry's: a sweet berry bush writes its 2..3 on the pool, and was a flat 1 until MCO-647.
+     * entry's: a sweet berry bush writes its 2..3 on the pool, not on the berries.
      *
      * Null yield = obtainable, amount unknown: an unrecognized number provider, a nested unknown,
      * or a drop this player only gets under a circumstance ([LootConditions] gives it a chance of
@@ -180,8 +195,21 @@ class LootTableParser(
         val certainWeight = entries.filter { it.chance == 1.0 }.sumOf { it.weight }
         val uncertain = entries.indices.filter { entries[it].chance.let { c -> c != null && c > 0.0 && c < 1.0 } }
         val unknownWeight = entries.filter { it.chance == null }.sumOf { it.weight }
+        if (uncertain.size > MAX_ENUMERATED_ENTRIES) {
+            // Too many to enumerate: each entry against the others' expected weight. Exact for one
+            // uncertain entry, close for several, and never a 2^k walk over a large pool.
+            val expectedOthers = certainWeight + unknownWeight + uncertain.sumOf { entries[it].chance!! * entries[it].weight }
+            return entries.map { entry ->
+                when (val p = entry.chance) {
+                    null -> null
+                    0.0 -> 0.0
+                    1.0 -> entry.weight / expectedOthers
+                    else -> p * entry.weight / (expectedOthers - p * entry.weight + entry.weight)
+                }
+            }
+        }
         val expected = DoubleArray(entries.size)
-        // Enumerate which uncertain entries are in the draw; 2^k with k the uncertain ones, at most a handful.
+        // Enumerate which uncertain entries are in the draw: 2^k, k at most MAX_ENUMERATED_ENTRIES.
         for (mask in 0 until (1 shl uncertain.size)) {
             var probability = 1.0
             var weight = certainWeight + unknownWeight
@@ -347,7 +375,7 @@ class LootTableParser(
      * is reached only when every child before it failed, so child `i` drops with chance
      * `p_i * product(1 - p_j)` over the children before it: on gravel, flint at 0.1 and gravel at
      * the remaining 0.9. With every chance 0 or 1 that is simply the first child that passes —
-     * the mature wheat, not the seed fallback. Until MCO-647 it was always the last child.
+     * the mature wheat, not the seed fallback.
      *
      * A child that is never reached (a Silk Touch child, a child after one that always passes)
      * keeps its items as obtainable with unknown yield, as do the children after one whose
@@ -411,7 +439,7 @@ class LootTableParser(
             is JsonPrimitive -> {
                 val reference = element.content
                 if (reference.contains("/")) {
-                    parseReferencedTable(reference, weight, filename, ancestry)
+                    parseReferencedTable(reference, weight, filename, ancestry, conditions.makesChoices)
                 } else {
                     LootNumbers.countAfterFunctions(lootTable, filename, conditions).mapSuccess { count ->
                         LootEntry(weight, listOf(LootDrop(reference, count)))
@@ -446,6 +474,7 @@ class LootTableParser(
         weight: Double,
         filename: String,
         ancestry: List<String>,
+        choices: Boolean,
     ): Result<ExtractionFailure, LootEntry> {
         if (reference in ancestry) {
             val chain = ancestry.dropWhile { it != reference } + reference
@@ -471,7 +500,7 @@ class LootTableParser(
             return Result.failure(ExtractionFailure.JsonFailure.ParseError(content, lootTablePath.toFile().name))
         }
 
-        val sources = parse(referencedJson, lootTablePath.toFile().name, ancestry + reference)
+        val sources = parse(referencedJson, lootTablePath.toFile().name, ancestry + reference, choices)
         if (sources is Result.Failure) {
             logger.warn("Error parsing referenced loot table file at $lootTablePath for file: $filename")
             return sources
@@ -492,4 +521,10 @@ class LootTableParser(
         return ServerPathResolvers.resolveLootTablesPath(path, version)
             .resolve(relativePath)
     }
+
+    private companion object {
+        /** Entries of fractional chance in one pool beyond which the draw is approximated. */
+        const val MAX_ENUMERATED_ENTRIES = 12
+    }
+
 }

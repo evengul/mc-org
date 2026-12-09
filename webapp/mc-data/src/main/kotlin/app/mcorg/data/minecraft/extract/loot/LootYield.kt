@@ -52,7 +52,7 @@ internal object LootNumbers {
      * at or above zero keep the plain midpoint, which is the same number for the integer draws
      * and is what a `chance` or `rolls` range needs.
      */
-    fun average(element: JsonElement?): Double? = when (element) {
+    fun average(element: JsonElement?, clampDraws: Boolean = true): Double? = when (element) {
         null -> null
         is JsonPrimitive -> element.doubleOrNull
         is JsonObject -> {
@@ -67,7 +67,7 @@ internal object LootNumbers {
                     if (n != null && p != null) n * p else null
                 }
                 value != null -> value
-                min != null && max != null && min < 0 -> {
+                clampDraws && min != null && max != null && min < 0 -> {
                     val draws = floor(min).toInt()..floor(max).toInt()
                     draws.sumOf { maxOf(it, 0) }.toDouble() / draws.count()
                 }
@@ -149,8 +149,9 @@ internal object LootNumbers {
                     val countElement = modifierObj["count"]
                         ?: return Result.failure(ExtractionFailure.JsonFailure.KeyNotFound(modifierObj, "count", filename))
                     // An unknown provider makes the count unknown, but the remaining modifiers are still checked.
-                    val avg = average(countElement)
                     val add = (modifierObj["add"] as? JsonPrimitive)?.content == "true"
+                    // An added draw below zero takes items away, so only a count that replaces is clamped.
+                    val avg = average(countElement, clampDraws = !add)
                     when {
                         avg == null -> null
                         add -> running?.plus(avg)

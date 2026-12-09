@@ -311,4 +311,15 @@ class PoolParserTest {
         val yields = assertResultSuccess(parsePools(json))
         assertEquals(2.5, yields["minecraft:sweet_berries"])
     }
+
+    @Test
+    fun `a pool with many entries in the draw by chance is approximated, not walked 2^k times`() {
+        val entries = (1..40).joinToString(",") {
+            """{"type": "minecraft:item", "name": "minecraft:item_$it", "conditions": [{"condition": "minecraft:random_chance", "chance": 0.5}]}"""
+        }
+        val yields = assertResultSuccess(parsePools("""[{"entries": [$entries]}]"""))
+        assertEquals(40, yields.size)
+        val total = yields.values.sumOf { it!! }
+        assertTrue(total in 0.9..1.0, "one draw a roll, almost always with someone in it: $total")
+    }
 }

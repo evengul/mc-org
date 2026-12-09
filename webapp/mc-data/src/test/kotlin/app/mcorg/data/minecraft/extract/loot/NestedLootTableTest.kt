@@ -422,6 +422,26 @@ class NestedLootTableTest {
     }
 
     @Test
+    fun `a referenced table is read for the same player as the pass that reads its parent`() {
+        // The child drops ink sacs only with Silk Touch; the parent also drops them for anyone.
+        writeLootTable(
+            "blocks/child.json",
+            """{"type": "minecraft:block", "pools": [{"rolls": 1, "entries": [{"type": "minecraft:item", "name": "minecraft:ink_sac",
+                "conditions": [{"condition": "minecraft:match_tool", "predicate": {"items": ["minecraft:shears"]}}]}]}]}"""
+        )
+        val parent = Json.parseToJsonElement(
+            """{"type": "minecraft:block", "pools": [
+                {"rolls": 1, "entries": [{"type": "minecraft:loot_table", "value": "minecraft:blocks/child"}]},
+                {"rolls": 1, "entries": [{"type": "minecraft:item", "name": "minecraft:ink_sac",
+                    "conditions": [{"condition": "minecraft:random_chance", "chance": 0.1}]}]}
+            ]}"""
+        )
+        val source = TestUtils.assertResultSuccess(runBlocking { LootTableParser(tempDir, version).parse(parent, "parent.json") })
+        // The baseline player gets the 0.1 only; the child's shears drop is not theirs to add.
+        assertEquals(ResourceQuantity.ExpectedYield(0.1), source.producedItems.single().second)
+    }
+
+    @Test
     fun `dilution is inherited by references nested inside a weighted entry`() {
         val nested = Json.parseToJsonElement(
             """

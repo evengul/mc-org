@@ -77,4 +77,22 @@ class UnknownYieldTest {
         val ranked = model(listOf(milk, chest)).ranked(item("minecraft:milk_bucket"))
         assertEquals("minecraft:entity_interact:milk_bucket", ranked.first().first.getKey())
     }
+
+    @Test
+    fun `a known route that never prices does not hide the drop that does`() {
+        // A recipe looks feasible because a tag always does, but no member of the tag has a source.
+        val tagged = ResourceSource(
+            type = SourceType.RecipeTypes.CRAFTING_SHAPELESS,
+            filename = "froglight.json",
+            requiredItems = listOf(
+                app.mcorg.domain.model.minecraft.MinecraftTag("#minecraft:nothing", "Nothing", listOf(item("minecraft:unobtainium")))
+                    as MinecraftId to ResourceQuantity.ItemQuantity(1)
+            ),
+            producedItems = listOf(item("minecraft:ochre_froglight") as MinecraftId to ResourceQuantity.ItemQuantity(1)),
+        )
+        val frog = drop(SourceType.LootTypes.ENTITY, "entities/magma_cube.json", "minecraft:ochre_froglight", ResourceQuantity.Unknown)
+        val model = model(listOf(tagged, frog))
+        assertEquals("minecraft:entity:entities/magma_cube.json", model.best(item("minecraft:ochre_froglight"))?.getKey())
+        assertTrue(model.cost.getValue("minecraft:ochre_froglight") < UnitCostModel.UNREACHABLE)
+    }
 }
