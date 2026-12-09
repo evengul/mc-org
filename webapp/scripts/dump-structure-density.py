@@ -28,6 +28,8 @@ fails when the newest version disagrees with what is committed.
 Usage:
     scripts/dump-structure-density.py            # newest release from Mojang
     scripts/dump-structure-density.py 1.21.4     # a specific version
+    scripts/dump-structure-density.py 26.4 --jar=/path/server.jar   # a jar already on disk
+    scripts/dump-structure-density.py --natural-only   # refresh natural-blocks.txt alone
 """
 import gzip
 import io
@@ -101,13 +103,27 @@ def readers(jar_bytes):
     return out
 
 
+# The worldgen folders the natural-block walk reads. `configured_feature/` was renamed
+# `feature/` at 26.3, which also moved block-state providers and surface rules out of the
+# features and noise settings into folders of their own, referenced by id. Every spelling is
+# accepted, so one script reads 1.20 through today.
+WORLDGEN_DIRS = (
+    "biome", "noise_settings", "placed_feature", "configured_feature", "feature",
+    "block_state_provider", "material_rule", "material_condition",
+)
+
+
 def read_jar(jar_bytes):
-    """-> ({set_name: placement json}, {template_path: raw nbt})
+    """-> ({set_name: placement json}, {template_path: raw nbt}, {worldgen path: json}, {block ids})
 
     `structures/` was singularised to `structure/` at 1.21, the same rename that already
     forced fallbacks in ExtractRelevantMinecraftFilesStep, so both spellings are accepted.
+    `loot_tables/` lost its plural at the same release; the block ids are read from either.
     """
-    sets, templates, worldgen = {}, {}, {}
+    sets, templates, worldgen, blocks = {}, {}, {}, set()
+    worldgen_path = re.compile(
+        r"data/minecraft/worldgen/(" + "|".join(WORLDGEN_DIRS) + r")/(.+)\.json$"
+    )
     for z in readers(jar_bytes):
         for name in z.namelist():
             m = re.match(r"data/minecraft/worldgen/structure_set/(.+)\.json$", name)
@@ -116,13 +132,13 @@ def read_jar(jar_bytes):
             m = re.match(r"data/minecraft/structures?/(.+)\.nbt$", name)
             if m and m.group(1) not in templates:
                 templates[m.group(1)] = z.read(name)
-            m = re.match(
-                r"data/minecraft/worldgen/(noise_settings|configured_feature|placed_feature|biome)/(.+)\.json$",
-                name,
-            )
+            m = worldgen_path.match(name)
             if m and name not in worldgen:
                 worldgen[name] = json.loads(z.read(name))
-    return sets, templates, worldgen
+            m = re.match(r"data/minecraft/loot_tables?/blocks/(.+)\.json$", name)
+            if m:
+                blocks.add("minecraft:" + m.group(1))
+    return sets, templates, worldgen, blocks
 
 
 def chunks_per_occurrence(placement):
@@ -251,27 +267,166 @@ def palette_blocks(raw):
             if b"/" not in m}
 
 
-def block_state_names(node, out):
-    """Every block id sitting in a block-state `Name` field, anywhere in the tree.
+# Subtrees that *test* blocks rather than place them. A placed feature's `placement` holds
+# its filters -- `would_survive` naming `minecraft:birch_sapling` is a check that a birch
+# could grow there, not a sapling lying on the ground -- and the same predicates turn up
+# inside features (`can_replace`, an ore's `target`). Taking them as placements said every
+# sapling and `attached_melon_stem` was natural (MCO-600).
+PREDICATE_TYPES = {
+    "minecraft:" + t for t in (
+        "all_of", "any_of", "not", "true", "matching_blocks", "matching_block_tag",
+        "matching_fluids", "would_survive", "solid", "replaceable", "has_sturdy_face",
+        "inside_world_bounds", "unobstructed", "block_match", "blockstate_match",
+        "tag_match", "random_block_match", "random_blockstate_match", "always_true",
+    )
+}
 
-    Deliberately keyed on `Name` rather than scanning for `minecraft:` strings: worldgen JSON
-    is full of ids that are not blocks — rule types (`minecraft:bandlands`), noise ids, biome
-    ids, feature references. A regex over the raw text finds 129 "blocks" in noise_settings
-    where there are 37.
+# Keys whose value names blocks without placing them, or is not a block at all. Every one
+# was found by listing the keys a block id sits under in a real jar (MCO-600):
+#   type        -- a feature or decorator type; `minecraft:beehive` is one, and so are
+#                  `cocoa`, `bamboo` and `blue_ice`. Those go through CODE_PLACED instead.
+#   noise, random_name -- a noise id or a random seed's name; `minecraft:calcite` is both.
+#   the rest    -- what a feature may grow on, replace, or spread next to.
+NOT_PLACED_KEYS = {
+    "placement", "type", "noise", "random_name",
+    "can_be_placed_on", "valid_blocks", "valid_base_block", "target",
+    "accepted_neighbors", "muddy_roots_in", "can_replace", "can_place_on", "replaceable",
+    "predicate", "predicates", "allowed_placement", "can_grow_through",
+}
+
+# Keys that only ever hold a reference to another feature, never a block. A placed feature
+# called `minecraft:cactus` places the cactus feature; the string is not the block.
+REFERENCE_KEYS = {"feature", "features", "default"}
+
+# Feature and tree-decorator *types* whose code places blocks the JSON never names. This is
+# the curated half, and it is small on purpose: a type only counts when a feature some biome
+# reaches has it, so the jar still decides whether the block is natural.
+#
+# Each entry was checked against the Minecraft Wiki's feature and block pages (MCO-600), not
+# recalled. Blocks without block loot are left out (bedrock, fire, the spawner): the gate only
+# ever asks about a loot table's block.
+#
+# Two blocks these types place are left out ON PURPOSE, and they are the same argument as
+# `pile_hay`. A dungeon's `chest` and an End spike's `iron_bars` cage are generated, but both
+# have recipes, and listing them would make "break a chest" mining rather than picking up
+# something crafted -- one dungeon would price every chest in the game. They are loot-room
+# furniture, which is what structure membership is for, not something the ground is made of.
+# Natural, and held back on purpose (MCO-600). The cost model prices a natural block as one
+# ordinary swing, with no rarity, so listing a block the world places *rarely* makes it as
+# cheap as dirt. Raw iron blocks are real -- ore veins place them -- but reading them as
+# natural priced raw iron at 0.011 min and moved about a hundred iron and copper items.
+# Each block here moved prices when it was let in, and is in this list for that reason alone:
+#
+#   raw_iron_block, raw_copper_block  ore veins        2.75 -> 0.05, and all of iron with it
+#   bone_block                        fossils          1.70 -> 0.05, bone meal and two dyes
+#   glowstone                         Nether ceilings  4.25 -> 0.05
+#   creaking_heart                    pale oak trunks  105  -> 0.05, and resin with it
+#   brittle_ice                       crevasses        MCO-712 pinned the blue-ice transform
+#   cobblestone                       dungeon floors   same price, but read "break cobblestone"
+#
+# They are written to the snapshot's [rare] section, which the gate does not read, so the
+# fact is kept for when the model can price rarity (MCO-525/526) and this list can go.
+RARE_NATURAL = {
+    "minecraft:" + b for b in (
+        "raw_iron_block", "raw_copper_block", "bone_block", "glowstone", "creaking_heart",
+        "brittle_ice", "cobblestone",
+    )
+}
+
+CODE_PLACED = {
+    "minecraft:" + kind: tuple("minecraft:" + b for b in placed)
+    for kind, placed in {
+        # Features.
+        "vines": ("vine",),                                   # wiki: Vines (feature)
+        "freeze_top_layer": ("ice", "snow"),                  # wiki: Freeze Top Layer
+        "underwater_magma": ("magma_block",),                 # wiki: Magma Block, Generation
+        "blue_ice": ("blue_ice",),                            # wiki: Blue Ice, Generation
+        "bamboo": ("bamboo", "podzol"),                       # wiki: Configured feature, podzol disk
+        "chorus_plant": ("chorus_plant", "chorus_flower"),    # wiki: Chorus Flower, Generation
+        "end_island": ("end_stone",),                         # wiki: End Island
+        "end_spike": ("obsidian",),                           # wiki: End spike (not iron_bars, above)
+        "monster_room": ("cobblestone", "mossy_cobblestone"), # wiki: Monster Room (not chest, above)
+        "fossil": ("bone_block", "coal_ore", "diamond_ore", "deepslate_diamond_ore"),  # wiki: Fossil
+        # A catalyst's charge spreads sculk and grows sensors and shriekers out of it.
+        "sculk_patch": ("sculk", "sculk_sensor", "sculk_shrieker"),  # wiki: Sculk Patch, Sculk Sensor
+        # "consist of coral blocks, coral, coral fans and sea pickles" -- wiki: Coral Reef.
+        **{
+            kind: tuple(
+                f"{colour}_coral{part}"
+                for colour in ("tube", "brain", "bubble", "fire", "horn")
+                for part in ("_block", "", "_fan")
+            ) + ("sea_pickle",)
+            for kind in ("coral_tree", "coral_claw", "coral_mushroom")
+        },
+        # Before 26.3 the dripstone features were code; 26.3 made them `speleothem` types
+        # that name their blocks. Kept so an older jar still regenerates the same set.
+        **{
+            kind: ("dripstone_block", "pointed_dripstone")    # wiki: Dripstone Block, Pointed Dripstone
+            for kind in ("large_dripstone", "dripstone_cluster", "pointed_dripstone")
+        },
+        # Tree decorators.
+        "trunk_vine": ("vine",),                              # wiki: Vines, on jungle trunks
+        "leave_vine": ("vine",),                              # wiki: Vines, on canopy edges
+        "cocoa": ("cocoa",),                                  # wiki: Cocoa Beans, on jungle logs
+        "beehive": ("bee_nest",),                             # wiki: Bee Nest, Generation
+        "creaking_heart": ("creaking_heart",),                # wiki: Creaking Heart
+        "pale_moss": ("pale_hanging_moss",),                  # wiki: Pale Hanging Moss
+    }.items()
+}
+
+
+def _doc_index(worldgen):
+    """{"minecraft:<id>": [docs]} over every folder a string reference can point into."""
+    index = defaultdict(list)
+    for path, doc in worldgen.items():
+        m = re.match(r"data/minecraft/worldgen/([a-z_]+)/(.+)\.json$", path)
+        if m and m.group(1) not in ("biome", "noise_settings"):
+            index["minecraft:" + m.group(2)].append(doc)
+    return index
+
+
+def _walk(roots, index, blocks):
+    """Every block reached from `roots`, plus every feature or decorator type met on the way.
+
+    A string is taken as a reference when it names a document in a reference folder, and
+    followed; as a block when the jar has block loot for it and it is in no key above. Both
+    can be true at once -- `"state": "minecraft:blue_ice"` is a block, and `blue_ice` is also
+    a feature -- so both are acted on. Following an extra document only ever adds what that
+    document places, and the alternative is guessing which of the two Mojang meant.
+
+    Block states are `{"Name": ...}` before 26.3 and `{"id": ...}` or a bare string after;
+    the bare string is why the walk asks the loot registry rather than the shape.
     """
-    if isinstance(node, dict):
-        name = node.get("Name")
-        if isinstance(name, str) and name.startswith("minecraft:"):
-            out.add(name)
-        for value in node.values():
-            block_state_names(value, out)
-    elif isinstance(node, list):
-        for value in node:
-            block_state_names(value, out)
+    found, types = set(), set()
+    seen = set()
+    stack = [(root, "") for root in roots]
+    while stack:
+        node, key = stack.pop()
+        if isinstance(node, dict):
+            kind = node.get("type")
+            if kind in PREDICATE_TYPES or "predicate_type" in node:
+                continue
+            if isinstance(kind, str):
+                types.add(kind)
+            for k, v in node.items():
+                if k not in NOT_PLACED_KEYS:
+                    stack.append((v, k))
+        elif isinstance(node, list):
+            stack.extend((v, key) for v in node)
+        elif isinstance(node, str):
+            ref = node if ":" in node else "minecraft:" + node
+            for doc in index.get(ref, ()):
+                if id(doc) not in seen:
+                    seen.add(id(doc))
+                    stack.append((doc, ""))
+            if key in ("Name", "id") or (key not in REFERENCE_KEYS and ref in blocks):
+                if ref in blocks:
+                    found.add(ref)
+    return found, types
 
 
-def natural_blocks(worldgen):
-    """-> ({terrain block ids}, {feature block ids})
+def natural_blocks(worldgen, blocks):
+    """-> ({terrain block ids}, {feature block ids}, {reached feature/decorator types})
 
     Two different claims, kept apart because they answer different questions:
 
@@ -282,61 +437,61 @@ def natural_blocks(worldgen):
 
     ## Only features a biome actually asks for
 
-    `configured_feature/` holds more than the wild world. It also holds the decoration that
+    The feature folder holds more than the wild world. It also holds the decoration that
     *structures* place -- `pile_hay` and `pile_pumpkin` are village dressing, not something
-    growing in a field. Taking the directory wholesale said hay bales lie around for free,
+    growing in a field. Taking the folder wholesale said hay bales lie around for free,
     which made wheat cost 0.01 min by breaking one and unpacking it: MCO-317's "route a
     common item through an unpack chain" in a new place.
 
     The discriminator is derived rather than a list of exceptions. **A feature is wild when
-    some biome lists it.** Every `biome/*.json` carries a `features` array of placed-feature
-    ids; a placed feature names the configured feature it places. Anything not reachable that
-    way is only ever put down by a structure, and belongs to structure membership instead --
-    where it is priced as "go and find one" rather than "it is lying about".
+    some biome reaches it.** Every `biome/*.json` carries a `features` array of placed-feature
+    ids, and the walk follows every id from there, as far as it goes.
 
-    On 26.2 that is 208 of 262 placed features, reaching 159 of 227 configured features.
+    ## As far as it goes (MCO-600)
+
+    The first version followed one hop -- biome, placed feature, configured feature -- and
+    stopped. Trees and most flowers sit behind a `random_selector` or a
+    `weighted_random_selector` that names further placed features by id, so every log but oak
+    and cherry, most flowers, the corals and the mushroom blocks were missing. 26.3 added more
+    hops still: providers and surface rules moved into folders of their own, referenced by id.
 
     ## Known gap
 
     One rule rather than a general failure: `minecraft:bandlands` is a surface-rule type whose
     terracotta palette lives in code, not in the JSON. So plain, white and orange terracotta
-    appear here and the four banded colours (red, yellow, brown, light gray) do not. It does
-    not block MCO-527's case -- dyed terracotta is crafted from plain terracotta, so pricing
-    the plain block prices the rest through the chain.
+    appear here and the four banded colours (red, yellow, brown, light gray) do not. Dyed
+    terracotta is crafted from plain terracotta, so pricing the plain block prices the rest
+    through the chain.
     """
-    biomes = {k: v for k, v in worldgen.items() if "/biome/" in k}
-    placed = {k.split("/")[-1][:-5]: v for k, v in worldgen.items() if "/placed_feature/" in k}
+    index = _doc_index(worldgen)
+    noise = [v for k, v in worldgen.items() if "/noise_settings/" in k]
+    wild = [
+        feature
+        for k, biome in worldgen.items() if "/biome/" in k
+        for step in biome.get("features", []) or []
+        for feature in step
+    ]
 
-    wild_placed = set()
-    for biome in biomes.values():
-        for step in biome.get("features", []) or []:
-            for feature in step:
-                if isinstance(feature, str):
-                    wild_placed.add(feature.split(":")[-1])
-
-    wild_configured = set()
-    for name in wild_placed:
-        feature = (placed.get(name) or {}).get("feature")
-        if isinstance(feature, str):
-            wild_configured.add(feature.split(":")[-1])
-
-    terrain, features = set(), set()
-    for path, doc in worldgen.items():
-        if "/noise_settings/" in path:
-            block_state_names(doc, terrain)
-        elif "/configured_feature/" in path:
-            if path.split("/")[-1][:-5] in wild_configured:
-                block_state_names(doc, features)
+    terrain, _ = _walk(noise, index, blocks)
+    features, types = _walk(wild, index, blocks)
+    for kind in types:
+        features.update(b for b in CODE_PLACED.get(kind, ()) if b in blocks)
 
     # Air is a block state in the format and a block in no useful sense.
     return (
         {b for b in terrain if not b.endswith("air")},
         {b for b in features if not b.endswith("air")},
+        types,
     )
 
 
-def build(version, manifest):
-    sets, templates, worldgen = read_jar(server_jar(version, manifest))
+def build(version, manifest, jar_path=None):
+    if jar_path:
+        with open(jar_path, "rb") as f:
+            jar = f.read()
+    else:
+        jar = server_jar(version, manifest)
+    sets, templates, worldgen, blocks = read_jar(jar)
     if not sets:
         raise SystemExit(f"{version} ships no worldgen/structure_set data (pre-1.20?)")
 
@@ -376,7 +531,7 @@ def build(version, manifest):
             if n > counts[key]:
                 counts[key] = n
 
-    return version, placement, membership, counts, len(templates), natural_blocks(worldgen)
+    return version, placement, membership, counts, len(templates), natural_blocks(worldgen, blocks)
 
 
 def write(version, placement, membership, counts, template_count):
@@ -460,14 +615,31 @@ def write_natural(version, terrain, features):
             "#\n"
             "# Structure-placed blocks are NOT here: they are membership in structure-density.txt,\n"
             "# where they carry a rarity as well. A block in a structure and nowhere else is\n"
-            "# findable but not natural, and the two are priced differently.\n"
+            "# findable but not natural, and the two are priced differently. So `cobweb` (built by\n"
+            "# mineshaft code) and `crying_obsidian` (ruined portals, bastions) are absent by\n"
+            "# design, and so are a dungeon's `chest` and an End spike's `iron_bars`.\n"
+            "#\n"
+            "# How it is read (MCO-600): from every biome's features and the surface rules, every\n"
+            "# feature, provider and rule they name is followed, as far as it goes. Blocks a filter\n"
+            "# only tests for (a sapling in `would_survive`) do not count. Feature types whose code\n"
+            "# places blocks the JSON never names (vines, coral, sculk, fossils, bee nests, ...) come\n"
+            "# from a short curated map in the script, and count only when a biome reaches that\n"
+            "# type. Only blocks with block loot are listed: that is all the gate ever asks about.\n"
             f"version={version}\n"
         )
         f.write("\n[terrain]\n")
-        for block in sorted(terrain):
+        for block in sorted(terrain - RARE_NATURAL):
             f.write(f"{block}\n")
         f.write("\n[feature]\n")
-        for block in sorted(features - terrain):
+        for block in sorted(features - terrain - RARE_NATURAL):
+            f.write(f"{block}\n")
+        f.write(
+            "\n[rare]\n"
+            "# Natural, but placed rarely, and held back: the gate prices a natural block as one\n"
+            "# swing, with no rarity. NaturalBlocks does not read this section. See RARE_NATURAL\n"
+            "# in the script for what each one moved when it was let in.\n"
+        )
+        for block in sorted((terrain | features) & RARE_NATURAL):
             f.write(f"{block}\n")
     return NATURAL_DEST
 
@@ -489,7 +661,7 @@ def committed_placements():
     return out
 
 
-def check(version, manifest):
+def check(version, manifest, jar_path=None):
     """Exit non-zero when a jar disagrees with what is committed.
 
     Run this when a new Minecraft version is ingested. It is the half of the scheme a unit
@@ -497,7 +669,7 @@ def check(version, manifest):
     the real maintenance risk, since no placement has changed since 1.20 but trial chambers
     did appear at 1.21.
     """
-    _, fresh, _, _, _, _ = build(version, manifest)
+    _, fresh, _, _, _, _ = build(version, manifest, jar_path)
     old = committed_placements()
 
     added = sorted(set(fresh) - set(old))
@@ -519,8 +691,15 @@ def check(version, manifest):
 
 
 if __name__ == "__main__":
-    args = [a for a in sys.argv[1:] if a != "--check"]
-    checking = "--check" in sys.argv
+    flags = {a for a in sys.argv[1:] if a.startswith("--")}
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    checking = "--check" in flags
+    # `--natural-only` refreshes natural-blocks.txt and leaves structure-density.txt alone,
+    # so a fix to one snapshot does not move prices through the other in the same change.
+    natural_only = "--natural-only" in flags
+    # `--jar=<path>` reads a server jar already on disk instead of downloading it. The
+    # version argument still names it, for the snapshot's version line.
+    jar_path = next((a.split("=", 1)[1] for a in flags if a.startswith("--jar=")), None)
 
     requested = args[0] if args else None
     latest, manifest = newest_release()
@@ -529,17 +708,22 @@ if __name__ == "__main__":
         sys.stderr.write(f"note: {latest} is the newest release; using {requested}\n")
 
     if checking:
-        raise SystemExit(check(version, manifest))
+        raise SystemExit(check(version, manifest, jar_path))
 
-    version, placement, membership, counts, templates, natural = build(version, manifest)
+    version, placement, membership, counts, templates, natural = build(version, manifest, jar_path)
+    terrain, features, _ = natural
+    natural_path = write_natural(version, terrain, features)
+    if natural_only:
+        print(f"natural blocks: {len(terrain)} terrain, {len(features)} from features, "
+              f"{len(terrain | features)} distinct")
+        print(f"wrote {os.path.relpath(natural_path)}")
+        raise SystemExit(0)
     path = write(version, placement, membership, counts, templates)
-    natural_path = write_natural(version, *natural)
     derived = sum(1 for c, _ in placement.values() if c is not None)
     counted = len({block for block, _ in counts})
     print(f"version {version}: {len(placement)} structure sets ({derived} with a derived density), "
           f"{len(membership)} blocks from {templates} templates, {counted} with a counted "
           f"blocks-per-visit")
-    terrain, features = natural
     print(f"natural blocks: {len(terrain)} terrain, {len(features)} from features, "
           f"{len(terrain | features)} distinct")
     print(f"wrote {os.path.relpath(path)}")

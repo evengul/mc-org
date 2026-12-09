@@ -40,9 +40,11 @@ data class DemandFingerprint(val value: String) {
          * mobs started paying their trip once rather than per kill, and potted plants stopped
          * counting as a way to get the plant (MCO-564); 5 when loot yields started reading their
          * conditions, so a wither skeleton skull drops on one kill in forty rather than every kill
-         * (MCO-647), and a drop of unknown rate became a last resort (MCO-651).
+         * (MCO-647), and a drop of unknown rate became a last resort (MCO-651); 6 when the
+         * natural-block snapshot started following every feature a biome reaches, so breaking a
+         * spruce log, a coral block or a snow layer counts as finding one (MCO-600).
          */
-        const val REVISION: Int = 5
+        const val REVISION: Int = 6
 
         /**
          * Hashes every input [GenerateGatheringPlanStep] reads.
