@@ -31,10 +31,10 @@ import java.nio.file.Path
  * - `wants` and optional `additional_wants` become `requiredItems`
  * - `gives` becomes the single `producedItems` entry
  * - `given_item_modifiers` decide which variant `gives` is ([VariantModifiers]): a wandering
- *   trader's long invisibility potion, a librarian's random enchanted book (MCO-444). This used to
- *   say they were ignored because the tool tracks resource flow, not enchantments; a design that
- *   uses Splash Potions of Oozing made that a wrong answer. A random roll spreads the trade's
- *   count over the variants as an expected yield.
+ *   trader's long invisibility potion, a librarian's random enchanted book (MCO-444). Which potion
+ *   or book a trade gives is the whole point of trading for it, so the modifiers are read rather
+ *   than treated as decoration. A random roll spreads the trade's count over the variants as an
+ *   expected yield.
  * - A `wants` stack's `minecraft:potion_contents` component names the variant it wants (the
  *   wandering trader buys water bottles).
  * - A `count` of `0` signals runtime-calculated price and is stored as

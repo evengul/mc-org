@@ -174,7 +174,8 @@ object VariantModifiers {
     }
 
     /**
-     * A modifier's `options`: absent (every one of [all]), one id, a list of ids, or a `#tag`.
+     * A modifier's `options` (`enchantments` before 1.21): absent (every one of [all]), one id, a
+     * list of ids, or a `#tag`.
      * Returned without namespace, as [ItemVariantRegistry] keys them.
      */
     private fun options(
@@ -183,7 +184,9 @@ object VariantModifiers {
         all: List<String>,
         filename: String,
     ): Result<ExtractionFailure, List<String>> {
-        val ids = when (val options = modifier["options"]) {
+        // Before 1.21, `enchant_randomly` listed them under `enchantments` (bastion's soul-speed
+        // book); reading only `options` turned that into "any enchantment but soul speed".
+        val ids = when (val options = modifier["options"] ?: modifier["enchantments"]) {
             null -> return Result.success(all)
             is JsonPrimitive -> listOf(options.content)
             is JsonArray -> options.mapNotNull { (it as? JsonPrimitive)?.content }

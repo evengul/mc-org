@@ -1,6 +1,7 @@
 package app.mcorg.pipeline.project
 
 import app.mcorg.domain.model.minecraft.Item
+import app.mcorg.domain.model.minecraft.ItemVariant
 import app.mcorg.domain.model.minecraft.PlacedForms
 
 /**
@@ -161,7 +162,11 @@ fun resolvePlacedCell(blockId: String, byId: Map<String, Item>): PlacedCell {
     if ("_wall_" in blockId) {
         byId[blockId.replace("_wall_", "_")]?.let { return PlacedCell.Material(it) }
     }
-    return byId[blockId]?.let { PlacedCell.Material(it) } ?: PlacedCell.Unknown
+    byId[blockId]?.let { return PlacedCell.Material(it) }
+    // A chest's potion or book reads as its variant (MCO-444). One this version's catalog lacks
+    // (an over-enchanted book, a potion from a datapack) is still that item, so it counts as the
+    // base rather than as something the import cannot place.
+    return ItemVariant.baseOf(blockId)?.let { byId[it] }?.let { PlacedCell.Material(it) } ?: PlacedCell.Unknown
 }
 
 /**

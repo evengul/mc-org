@@ -28,6 +28,7 @@ import io.ktor.server.routing.route
 import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
 import kotlinx.coroutines.runBlocking
+import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
@@ -82,6 +83,28 @@ class DesignItemVariantsIT : WithUser() {
             ),
         )
         if (StoreMinecraftDataStep.process(serverData) is Result.Failure) fail("could not store the catalog")
+    }
+
+    /** The designs this class saves, deleted afterwards: the IT database is shared, and a catalog page holds only so many. */
+    private val savedDesigns = mutableListOf<Int>()
+
+    @AfterAll
+    fun cleanUp(): Unit = runBlocking {
+        if (savedDesigns.isNotEmpty()) {
+            DatabaseSteps.update<Unit>(
+                sql = SafeSQL.delete("DELETE FROM ideas WHERE id = ANY (?)"),
+                parameterSetter = { stmt, _ -> stmt.setArray(1, stmt.connection.createArrayOf("integer", savedDesigns.toTypedArray())) },
+            ).process(Unit)
+        }
+        DatabaseSteps.update<Unit>(
+            sql = SafeSQL.delete("DELETE FROM minecraft_items WHERE version = ?"),
+            parameterSetter = { stmt, _ -> stmt.setString(1, version.toString()) },
+        ).process(Unit)
+        DatabaseSteps.update<Unit>(
+            sql = SafeSQL.delete("DELETE FROM minecraft_version WHERE version = ?"),
+            parameterSetter = { stmt, _ -> stmt.setString(1, version.toString()) },
+        ).process(Unit)
+        Unit
     }
 
     @Test
@@ -168,6 +191,7 @@ class DesignItemVariantsIT : WithUser() {
         assertEquals(HttpStatusCode.OK, saved.status, saved.bodyAsText())
         val ideaId = saved.headers["HX-Redirect"]?.substringAfterLast("/")?.toInt()
             ?: fail("the design was not saved: ${saved.bodyAsText().take(2000)}")
+        savedDesigns += ideaId
         return client.get("/designs/$ideaId/edit") { addAuthCookie(this, user) }
             .also { assertEquals(HttpStatusCode.OK, it.status) }
             .bodyAsText()

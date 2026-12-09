@@ -192,6 +192,16 @@ class ItemVariantsTest {
     }
 
     @Test
+    fun `before 1_21 enchant_randomly named its options enchantments`() {
+        val shares = resolve(
+            "minecraft:book",
+            """{"functions": [{"function": "minecraft:enchant_randomly", "enchantments": ["minecraft:soul_speed"]}]}""",
+            context(version = v1_18),
+        )
+        assertEquals(setOf("minecraft:enchanted_book/soul_speed/1", "minecraft:enchanted_book/soul_speed/2", "minecraft:enchanted_book/soul_speed/3"), shares.keys)
+    }
+
+    @Test
     fun `a book enchanted any other way is an enchanted book of no known enchantment`() {
         assertEquals(
             mapOf("minecraft:enchanted_book" to 1.0),
