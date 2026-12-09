@@ -39,6 +39,7 @@ import kotlinx.html.label
 import kotlinx.html.InputType
 import kotlinx.html.main
 import kotlinx.html.p
+import app.mcorg.presentation.templated.dsl.flowFragment
 import kotlinx.html.stream.createHTML
 import kotlinx.html.strong
 
@@ -192,9 +193,7 @@ private fun FlowContent.decommissionSection(project: Project, outputs: Int) {
 }
 
 fun storageTrackingSectionHtml(worldId: Int, projectId: Int, tracking: StorageTracking): String =
-    createHTML().div {
-        storageTrackingSection(worldId, projectId, tracking)
-    }.removePrefix("<div>").removeSuffix("</div>")
+    flowFragment { storageTrackingSection(worldId, projectId, tracking) }
 
 /**
  * The Storage-tracked switch (MCO-540), named for what it does rather than for the mechanism.

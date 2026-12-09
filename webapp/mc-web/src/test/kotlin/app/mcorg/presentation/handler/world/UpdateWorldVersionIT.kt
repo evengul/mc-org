@@ -39,6 +39,7 @@ import org.junit.jupiter.api.extension.ExtendWith
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 
 /**
  * MCO-157 — the Game Version selector and the preflight behind it.
@@ -76,6 +77,81 @@ class UpdateWorldVersionIT : WithUser() {
 
         assertEquals(HttpStatusCode.OK, response.status)
         assertEquals("1.20.3", storedVersion(worldId))
+    }
+
+    @Test
+    fun `a switch that leaves items missing clears the preview and shows the missing-items notice`() =
+        testApplication {
+            // MCO-717: the response used to be only the alert, so the preview — its "Switching
+            // leaves items missing" and its Switch button — stayed on the page after the switch.
+            setupRoutes()
+            val worldId = createWorld("Version Switch Gap World")
+            val projectId = createProject(worldId, "Cottage")
+            addRequirement(projectId, "minecraft:grass", "Grass")
+
+            val response = client.patch("/worlds/$worldId/settings/version") {
+                addAuthCookie(this)
+                contentType(ContentType.Application.FormUrlEncoded)
+                setBody("version=1.20.3")
+            }
+
+            assertEquals(HttpStatusCode.OK, response.status)
+            val body = response.bodyAsText()
+            assertContains(body, "world-version-updated-success-alert")
+
+            assertContains(body, EMPTY_PREVIEW, message = "the preview slot must come back empty, out of band")
+
+            val notice = assertNotNull(openingTag(body, "world-version-gap-notice"))
+            assertContains(notice, """hx-swap-oob="true"""")
+            assertFalse(notice.contains("hidden"), "the notice must be visible: $notice")
+            assertContains(body, "Items missing.")
+            assertContains(body, "Minecraft 1.20.3 does not have")
+            assertFalse(body.contains("Switch to"))
+        }
+
+    @Test
+    fun `a safe switch clears the preview and hides the missing-items notice`() = testApplication {
+        setupRoutes()
+        val worldId = createWorld("Version Switch Safe World")
+        val projectId = createProject(worldId, "Stone Path")
+        addRequirement(projectId, "minecraft:stone", "Stone")
+
+        val response = client.patch("/worlds/$worldId/settings/version") {
+            addAuthCookie(this)
+            contentType(ContentType.Application.FormUrlEncoded)
+            setBody("version=1.20.3")
+        }
+
+        assertEquals(HttpStatusCode.OK, response.status)
+        val body = response.bodyAsText()
+        assertContains(body, EMPTY_PREVIEW)
+        // A notice left over from the version before must go too, so the slot is sent hidden.
+        val notice = assertNotNull(openingTag(body, "world-version-gap-notice"))
+        assertContains(notice, """hx-swap-oob="true"""")
+        assertContains(notice, "hidden")
+        assertFalse(body.contains("Items missing."))
+        assertEquals(
+            Regex("<div[ >]").findAll(body).count(),
+            Regex("</div>").findAll(body).count(),
+            "every div in the response must close exactly once: $body",
+        )
+    }
+
+    @Test
+    fun `the switch button disables itself while its request is in flight`() = testApplication {
+        // htmx 4's default sync is "queue first": a second click during the PATCH would be sent
+        // once the first answered. Disabling the button makes the second click impossible.
+        setupRoutes()
+        val worldId = createWorld("Version Double Click World")
+
+        val response = client.get("/worlds/$worldId/settings/version/impact?version=1.20.3") {
+            addAuthCookie(this)
+        }
+
+        val button = assertNotNull(
+            Regex("<button[^>]*hx-patch[^>]*>").find(response.bodyAsText())?.value
+        )
+        assertContains(button, """hx-disable="this"""")
     }
 
     @Test
@@ -217,6 +293,11 @@ class UpdateWorldVersionIT : WithUser() {
     }
 
     // ---- fixtures ------------------------------------------------------------------
+
+    private val EMPTY_PREVIEW = """<div id="world-version-impact" hx-swap-oob="true"></div>"""
+
+    private fun openingTag(body: String, id: String): String? =
+        Regex("""<div[^>]*id="$id"[^>]*>""").find(body)?.value
 
     private fun ApplicationTestBuilder.setupRoutes() {
         routing {

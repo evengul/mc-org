@@ -11,17 +11,14 @@ import app.mcorg.pipeline.minecraftfiles.GetSupportedVersionsStep
 import app.mcorg.presentation.handler.defaultHandleError
 import app.mcorg.presentation.handler.handlePipeline
 import app.mcorg.presentation.handler.respondRefusal
-import app.mcorg.presentation.templated.dsl.AlertType
-import app.mcorg.presentation.templated.dsl.createAlert
 import app.mcorg.presentation.templated.settings.versionImpactFragment
+import app.mcorg.presentation.templated.settings.versionSwitchedFragment
 import app.mcorg.presentation.utils.getWorldId
 import app.mcorg.presentation.utils.respondHtml
 import io.ktor.http.*
 import io.ktor.server.application.*
 import io.ktor.server.request.*
 import io.ktor.server.response.*
-import kotlinx.html.li
-import kotlinx.html.stream.createHTML
 
 suspend fun ApplicationCall.handleUpdateWorldVersion() {
     val parameters = this.receiveParameters()
@@ -29,14 +26,10 @@ suspend fun ApplicationCall.handleUpdateWorldVersion() {
 
     handlePipeline(
         onSuccess = { version ->
-            respondHtml(createHTML().li {
-                createAlert(
-                    id = "world-version-updated-success-alert",
-                    type = AlertType.SUCCESS,
-                    title = "World version updated",
-                    message = "This world now plans against Minecraft $version.",
-                )
-            })
+            // The notice is a courtesy: a failed read leaves it hidden rather than failing a
+            // switch that has already been stored, as the settings page does on load.
+            val currentImpact = worldVersionImpact(worldId, version.toString()).getOrNull()
+            respondHtml(versionSwitchedFragment(version, currentImpact))
         },
     ) {
         val version = ValidateWorldVersionInputStep.run(parameters)
