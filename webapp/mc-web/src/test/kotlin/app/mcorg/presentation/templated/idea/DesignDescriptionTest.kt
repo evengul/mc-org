@@ -161,8 +161,14 @@ class DesignDescriptionTest {
         // A fence is read as an inline code span, which is shown as text in single backticks.
         assertEquals("<p>`code`</p>", render("```\ncode\n```"))
         assertEquals("<p>a `x`</p>", render("a `x`"))
-        // A line of dashes under a line is CommonMark's other way of writing a heading.
-        assertEquals("<h3 class=\"design-description__heading\">a</h3>", render("a\n---"))
+    }
+
+    @Test
+    fun `a separator line is text, and does not turn the line above it into a heading`() {
+        assertEquals("<p>Positives<br>---</p>", render("Positives\n---"))
+        assertEquals("<p>a</p><p>- - -</p>", render("a\n\n- - -"))
+        assertEquals("<p>***</p>", render("***"))
+        assertEquals("<p>___</p>", render("___"))
     }
 
     // --- Links -----------------------------------------------------------------------------------

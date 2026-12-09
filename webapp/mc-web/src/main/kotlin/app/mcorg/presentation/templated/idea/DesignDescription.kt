@@ -56,26 +56,30 @@ private val parser: Parser = Parser.builder()
 private const val LINK_REL = "ugc nofollow noopener"
 
 fun FlowContent.designDescription(text: String) {
-    val document = parser.parse(endListsAtUnindentedText(text))
+    val document = parser.parse(preprocess(text))
     div("design-description") {
         children(document).forEach { block(it) }
     }
 }
 
 /**
- * Ends a list at the first unindented line that is not an item.
+ * Two adjustments for posts written for Discord rather than for CommonMark.
  *
- * CommonMark lets an item's last line run on into the next one ("lazy continuation"), so a post
- * pasted as `Positives:` / `- Cheap` / `Negatives:` / `- Loud`, with no blank lines, would put
- * "Negatives:" inside the last positive, and its items in the same list. Archive posts are written
- * that way often enough that a blank line is put in for them. A line indented under an item still
- * continues it.
+ * A list ends at the first unindented line that is not an item. CommonMark lets an item's last
+ * line run on into the next one ("lazy continuation"), so a post pasted as `Positives:` / `- Cheap`
+ * / `Negatives:` / `- Loud`, with no blank lines, would put "Negatives:" inside the last positive,
+ * and its items in the same list. Archive posts are written that way often enough that a blank line
+ * is put in for them. A line indented under an item still continues it.
+ *
+ * A separator line is escaped, so it shows as the characters it is.
  */
-internal fun endListsAtUnindentedText(text: String): String {
+internal fun preprocess(text: String): String {
     val lines = text.replace("\r\n", "\n").replace('\r', '\n').split('\n')
     val out = ArrayList<String>(lines.size + 4)
     var inList = false
-    for (line in lines) {
+    for (raw in lines) {
+        // Unescaped, `---` turns the line above it into a heading, and `- - -` is a list of lists.
+        val line = if (SEPARATOR.matches(raw)) raw.replaceFirst(Regex("""[-*_]"""), """\\$0""") else raw
         when {
             line.isBlank() -> inList = false
             LIST_ITEM.matches(line) -> inList = true
@@ -88,6 +92,8 @@ internal fun endListsAtUnindentedText(text: String): String {
     }
     return out.joinToString("\n")
 }
+
+private val SEPARATOR = Regex("""^ {0,3}([-*_])(\s*\1){2,}\s*$""")
 
 private val LIST_ITEM = Regex("""^ {0,3}([-*+]|\d{1,9}[.)])(\s.*)?$""")
 
