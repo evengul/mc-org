@@ -7,8 +7,9 @@
 -- replaceIdeaProductionModes deletes and re-inserts every way each time the form is saved (see
 -- ImportSelection, which names its mode for the same reason). A reference with ON DELETE SET NULL
 -- would put every image back on "All ways" at every Save. The save clears a name no way carries any
--- more, so removing or renaming a way returns its images to "All ways". 120 is what a way name can be.
+-- more, so removing or renaming a way returns its images to "All ways". No length limit of its own:
+-- it only ever holds a stored way's name, and those have none.
 
 ALTER TABLE idea_image
     ADD COLUMN caption  TEXT CHECK (char_length(caption) BETWEEN 1 AND 60),
-    ADD COLUMN way_name TEXT CHECK (char_length(way_name) BETWEEN 1 AND 120);
+    ADD COLUMN way_name TEXT CHECK (char_length(way_name) > 0);

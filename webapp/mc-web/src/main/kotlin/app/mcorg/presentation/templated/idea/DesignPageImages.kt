@@ -57,6 +57,8 @@ internal fun wayImages(images: List<DesignImage>, modes: List<IdeaProductionMode
 fun FlowContent.designWayImages(images: List<DesignImage>, modes: List<IdeaProductionMode>, items: Map<String, ItemFacts>) {
     val byWay = wayImages(images, modes)
     if (byWay.isEmpty()) return
+    // Numbered as the shared gallery numbers its images, among every offered one after the headpiece.
+    val galleryNumber = images.drop(1).filter { it.pageUrl() != null }.withIndex().associate { (i, image) -> image.id to i + 2 }
     section("design-page__block design-page__block--ways design-gallery design-ways") {
         id = "design-ways"
         h2("design-gallery__title") { +"Each way" }
@@ -67,7 +69,7 @@ fun FlowContent.designWayImages(images: List<DesignImage>, modes: List<IdeaProdu
                 ul("design-gallery__list") {
                     byWay.getValue(mode.name).forEach { image ->
                         val url = image.pageUrl() ?: return@forEach
-                        li { designImage(image, url, alt = "Image ${image.position + 1} of the design", lazy = true) }
+                        li { designImage(image, url, alt = "Image ${galleryNumber.getValue(image.id)} of the design", lazy = true) }
                     }
                 }
             }
