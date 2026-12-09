@@ -117,7 +117,14 @@ package app.mcorg.data.minecraft
  *       it is, not as a plain book, and the tipped-arrow imbue recipe is one recipe per potion.
  *       Reads two new tag folders, `tags/enchantment` (1.21+) and `tags/potion` (26.1+)
  *       (2026-12).
+ *  - 15: brewing (MCO-568). 26.3's `minecraft:brewing` recipes, ignored until now, are read as one
+ *       potion variant turning into another: one brew is three bottles and one reagent in, three
+ *       bottles out, and fuel is not charged. Gunpowder (splash) and dragon's breath (lingering)
+ *       come with them, since those recipes change the base item too. A synthetic source fills a
+ *       glass bottle with water (`synthetic/water_bottle.json`), which every version with potion
+ *       variants gains. Before 26.3 brewing is game code, so those versions get the water bottle
+ *       and no brewing (2026-12).
  */
 object ExtractionVersion {
-    const val CURRENT = 14
+    const val CURRENT = 15
 }

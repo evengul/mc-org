@@ -30,6 +30,8 @@ class ExtractRecipesStepTest : ServerFileTest(
 
         val byType = recipes.groupBy { it.type }.mapValues { it.value.size }
         when {
+            // + brewing, which is data from 26.3 (MCO-568)
+            version >= MinecraftVersion.Release(26, 3, 0) -> assertEquals(11, byType.size)
             version >= MinecraftVersion.Release(26, 1, 0) -> assertEquals(10, byType.size)
             version > MinecraftVersion.Release(1, 21, 1) -> assertEquals(9, byType.size)
             else -> assertEquals(8, byType.size)

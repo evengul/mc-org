@@ -252,6 +252,21 @@ class SyntheticSourcesTest {
      * stays, is not.
      */
     @Test
+    fun `a water bottle is filled from water and spends the glass bottle`() {
+        val bottle = producing("minecraft:potion/water").single()
+
+        assertEquals(SourceType.MechanicTypes.COLLECT, bottle.type)
+        assertEquals("synthetic/water_bottle.json", bottle.filename)
+        assertEquals(listOf("minecraft:glass_bottle"), bottle.requiredItems.map { it.first.id })
+    }
+
+    @Test
+    fun `a version without potion variants gets no water bottle`() {
+        val sources = SyntheticSources.all(setOf("minecraft:glass_bottle"), v26_2)
+        assertTrue(sources.none { it.filename == "synthetic/water_bottle.json" })
+    }
+
+    @Test
     fun `brittle ice forms from water poured next to blue ice`() {
         val brittle = producing("minecraft:brittle_ice").single()
 

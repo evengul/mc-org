@@ -56,4 +56,7 @@ sealed interface ExtractionFailure {
 
     /** The lang-derived potion list disagrees with the data generator's potion registry (MCO-444). */
     data class PotionRegistryMismatch(val version: MinecraftVersion, val missing: List<String>, val extra: List<String>) : ExtractionFailure
+
+    /** Brewing recipes (26.3+) naming potion variants the version's catalog does not have (MCO-568). */
+    data class UnknownBrewingVariants(val version: MinecraftVersion, val variantIds: List<String>) : ExtractionFailure
 }

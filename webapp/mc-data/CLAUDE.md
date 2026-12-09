@@ -48,6 +48,7 @@ extract/
     SmithingTransformParser.kt — Smithing table recipes
     TransmuteRecipeParser.kt   — Transmutation recipes
     CraftingImbueParser.kt     — crafting_imbue recipes (26.1+)
+    BrewingRecipeParser.kt     — brewing recipes (26.3+): one potion variant into another
     CraftingValuesParser.kt    — Shared crafting value extraction
     ItemRefParser.kt           — parseItemRef: one helper for all ingredient/result id spellings
     RecipeItemIdParser.kt      — Result-item id resolution across version schemas
@@ -70,8 +71,13 @@ failure/
   `ExtractionFailure.Multiple` so new/changed formats are noticed, not silently dropped.
   Unknown recipe types that contain `_special_` are deliberately IGNORED instead, as are the
   types whose result is a *component* written onto an item whose id does not change — they
-  flatten to `x -> x` (`smithing_trim`, `crafting_decorated_pot`, `crafting_dye`, and from
-  26.3 `brewing`, which turns one potion variant into another; MCO-568 tracks modelling it).
+  flatten to `x -> x` (`smithing_trim`, `crafting_decorated_pot`, `crafting_dye`).
+- **Brewing (26.3+, MCO-568).** `minecraft:brewing` writes a potion onto a bottle whose item id
+  does not change, which used to put it on the ignored list. The potion is a variant with an id
+  of its own (below), so `BrewingRecipeParser` reads it as one variant turning into another:
+  3 bottles + 1 reagent -> 3 bottles, fuel not charged. A variant the version's catalog lacks
+  fails the version (`checkBrewingVariants`). Before 26.3 brewing is game code and no version
+  has it; every version with variants does get `synthetic/water_bottle.json`.
 - **Item variants (MCO-444).** Potions, splash and lingering potions, tipped arrows and enchanted
   books are one registry item each in the game, told apart by a data component. Here every variant
   is an item of its own, `minecraft:<base>/<potion>` or `minecraft:enchanted_book/<id>/<level>`

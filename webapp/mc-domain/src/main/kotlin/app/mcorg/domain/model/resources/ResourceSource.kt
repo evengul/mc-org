@@ -37,7 +37,8 @@ data class ResourceSource(
                 RecipeTypes.CRAFTING_SHAPED, RecipeTypes.CRAFTING_SHAPELESS, RecipeTypes.CRAFTING_TRANSMUTE,
                 RecipeTypes.CRAFTING_IMBUE,
                 RecipeTypes.SMELTING, RecipeTypes.BLASTING, RecipeTypes.SMOKING,
-                RecipeTypes.CAMPFIRE_COOKING, RecipeTypes.STONECUTTING, RecipeTypes.SMITHING_TRANSFORM
+                RecipeTypes.CAMPFIRE_COOKING, RecipeTypes.STONECUTTING, RecipeTypes.SMITHING_TRANSFORM,
+                RecipeTypes.BREWING,
             )
             val LOOT_TYPES = setOf(
                 LootTypes.BLOCK, LootTypes.ENTITY, LootTypes.SHEARING,
@@ -101,6 +102,8 @@ data class ResourceSource(
             val SMOKING = SourceType("minecraft:smoking", "Smoking", 80)
             val BLASTING = SourceType("minecraft:blasting", "Blasting", 80)
             val SMITHING_TRANSFORM = SourceType("minecraft:smithing_transform", "Smithing Table", 75)
+            /** One brew at a brewing stand: three bottles and one reagent (26.3+, MCO-568). */
+            val BREWING = SourceType("minecraft:brewing", "Brewing", 80)
             val IGNORED = SourceType("mcorg:ignored_recipe", "Ignored Recipe", 0)
         }
 
@@ -147,6 +150,7 @@ data class ResourceSource(
                     RecipeTypes.SMOKING.id -> RecipeTypes.SMOKING
                     RecipeTypes.CAMPFIRE_COOKING.id -> RecipeTypes.CAMPFIRE_COOKING
                     RecipeTypes.STONECUTTING.id -> RecipeTypes.STONECUTTING
+                    RecipeTypes.BREWING.id -> RecipeTypes.BREWING
                     RecipeTypes.IGNORED.id -> RecipeTypes.IGNORED
                     MechanicTypes.COLLECT.id -> MechanicTypes.COLLECT
                     MechanicTypes.IN_WORLD_TRANSFORM.id -> MechanicTypes.IN_WORLD_TRANSFORM
@@ -191,6 +195,7 @@ data class ResourceSource(
                 RecipeTypes.SMOKING,
                 RecipeTypes.CAMPFIRE_COOKING,
                 RecipeTypes.STONECUTTING,
+                RecipeTypes.BREWING,
                 RecipeTypes.IGNORED,
                 MechanicTypes.COLLECT,
                 MechanicTypes.IN_WORLD_TRANSFORM,

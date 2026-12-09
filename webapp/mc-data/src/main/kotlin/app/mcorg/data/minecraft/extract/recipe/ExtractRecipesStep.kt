@@ -26,6 +26,7 @@ data object ExtractRecipesStep : Step<ExtractionContext, ExtractionFailure, List
         return parseJsonFilesRecursively(input.version, ServerPathResolvers.resolveRecipesPath(input.root, input.version)) { content, filename ->
             parseFile(content, filename)
         }
+            .flatMapSuccess { sources -> checkBrewingVariants(sources, input) }
             .map { sources ->
                 sources.flatMap { imbueVariants(it, input) }
                     .map { canonicaliser.canonicalise(it).withNames(input) }
@@ -57,6 +58,25 @@ data object ExtractRecipesStep : Step<ExtractionContext, ExtractionFailure, List
                 producedItems = listOf(MinecraftIdFactory.minecraftIdFromId(output) to result.second),
             )
         }
+    }
+
+    /**
+     * Fails the version when a brewing recipe names a potion variant its catalog lacks. Dropping
+     * the recipe instead would quietly cut a brewing chain in two, and the store would refuse the
+     * id anyway: it is a foreign key into the version's items.
+     */
+    internal fun checkBrewingVariants(
+        sources: List<ResourceSource>,
+        context: ExtractionContext,
+    ): Result<ExtractionFailure, List<ResourceSource>> {
+        val unknown = sources.asSequence()
+            .filter { it.type == ResourceSource.SourceType.RecipeTypes.BREWING }
+            .flatMap { it.requiredItems + it.producedItems }
+            .map { (item, _) -> item.id }
+            .filter { ItemVariant.isVariant(it) && it !in context.itemIds }
+            .toSortedSet()
+        return if (unknown.isEmpty()) Result.success(sources)
+        else Result.failure(ExtractionFailure.UnknownBrewingVariants(context.version, unknown.toList()))
     }
 
     private suspend fun parseFile(
@@ -113,20 +133,14 @@ data object ExtractRecipesStep : Step<ExtractionContext, ExtractionFailure, List
                     filename
                 )
 
+                // Brewing (26.3+) writes a component onto an item whose id does not change, like
+                // the ignored types below, but the potion it writes is a variant with an id of its
+                // own (ItemVariant, MCO-444), so it reads as one variant turning into another.
+                "minecraft:brewing" -> BrewingRecipeParser.parse(json, filename)
+
                 // Ignored on purpose: each writes a *component* onto an item whose id does not
-                // change, so flattened to ids they are all `x -> x`. 26.3 moved brewing out of
-                // game code into 279 datapack recipes and it joins them for the same reason —
-                // `{"input": potion{awkward}, "reagent": sugar, "output": potion{swiftness}}`
-                // reads as `minecraft:potion + minecraft:sugar -> minecraft:potion`, since every
-                // potion in the game shares one item id and differs only in `potion_contents`.
-                //
-                // Extracting that as written would add 279 self-loops and make any potion look
-                // reachable from any other. Nothing regresses by skipping it: brewing was
-                // hardcoded and absent from the data before 26.3, so no potion has ever been
-                // obtainable in a plan. The variants now have ids of their own (ItemVariant,
-                // MCO-444), keyed on the same potion ids these recipes name; brewing them, and
-                // what a brewing stand costs, is MCO-568.
-                "minecraft:brewing",
+                // change, and nothing gives that component an id, so flattened to ids they are
+                // all `x -> x`.
                 "minecraft:smithing_trim",
                 "minecraft:crafting_decorated_pot",
                 "minecraft:crafting_dye" -> Result.success(

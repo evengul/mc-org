@@ -237,7 +237,7 @@ class Renewability private constructor(
         private val RECIPE_TYPES = setOf(
             "minecraft:crafting_shaped", "minecraft:crafting_shapeless", "minecraft:crafting_transmute",
             "minecraft:crafting_imbue", "minecraft:stonecutting", "minecraft:smelting", "minecraft:blasting",
-            "minecraft:smoking", "minecraft:campfire_cooking", "minecraft:smithing_transform",
+            "minecraft:smoking", "minecraft:campfire_cooking", "minecraft:smithing_transform", "minecraft:brewing",
         )
 
         private val KINDS = mapOf(
