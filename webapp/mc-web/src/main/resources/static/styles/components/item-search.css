@@ -57,8 +57,10 @@
     cursor: pointer;
 }
 
-/* Spelled out rather than borrowed from worlds.css's `svg.icon`, which belongs to the breadcrumb. */
-.item-search-clear svg {
+/* Spelled out rather than borrowed from worlds.css's `svg.icon`, which belongs to the breadcrumb.
+   `lucideSvg` gives this icon that class too, so the selector names it and outranks that rule
+   whatever order the bundle puts the two files in. */
+.item-search-clear > svg.icon {
     fill: none;
     stroke: currentColor;
     stroke-width: 2;
