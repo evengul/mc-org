@@ -33,12 +33,19 @@ data class BuiltRenewability(
  */
 object BuildRenewabilityForVersionStep : Step<String, AppFailure, BuiltRenewability> {
 
-    override suspend fun process(input: String): Result<AppFailure, BuiltRenewability> {
+    override suspend fun process(input: String): Result<AppFailure, BuiltRenewability> = build(input, donorOverride = null)
+
+    /**
+     * [donorOverride] pins the version trades are borrowed from, for the diagnostics CLI: a
+     * snapshot must borrow from a version that is itself snapshotted, and the newest ingested one
+     * may not be yet (26.4 arrived after 26.3's verdicts were reviewed).
+     */
+    suspend fun build(input: String, donorOverride: String?): Result<AppFailure, BuiltRenewability> {
         val own = when (val r = GetItemSourceGraphForVersionStep.cached(input)) {
             is Result.Success -> r.value
             is Result.Failure -> return r
         }
-        val donorVersion = if (Renewability.hasVillagerTrades(own.graph)) null else {
+        val donorVersion = if (Renewability.hasVillagerTrades(own.graph)) null else donorOverride ?: run {
             when (val r = VersionsWithTradesStep.process(Unit)) {
                 is Result.Success -> newest(r.value)
                 is Result.Failure -> return r

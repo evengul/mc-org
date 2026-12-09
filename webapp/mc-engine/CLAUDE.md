@@ -130,7 +130,13 @@ mvn -q -pl mc-web exec:java@renewability-diagnostics -Dexec.args="version=26.3.0
 mvn -q -pl mc-web exec:java@renewability-diagnostics -Dexec.args="version=26.3.0 why tuff"     # one verdict, all evidence
 mvn -q -pl mc-web exec:java@renewability-diagnostics -Dexec.args="review versions=26.3.0,1.21.11"
 mvn -q -pl mc-web exec:java@renewability-diagnostics -Dexec.args="version=26.3.0 snapshot"     # accept
+mvn -q -pl mc-web exec:java@renewability-diagnostics -Dexec.args="version=1.21.11 donor=26.3.0 snapshot"
 ```
+
+A 1.x version borrows its villager trades from the newest ingested version that has some, and the
+snapshot test borrows from the version named in `verdicts.tsv`'s header, so that version needs a
+snapshot of its own. When a newer version is ingested before it is reviewed (26.4 after 26.3),
+pin the donor with `donor=`.
 
 `review` fills the review page (`mc-web/.../cli/renewability-review/`, see its README); a
 version whose verdicts match its snapshot opens with nothing to review. Fix a wrong verdict in

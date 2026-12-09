@@ -1,6 +1,6 @@
 # Reviewed renewability verdicts for 1.21.11 (MCO-565). Written by renewability-diagnostics
 # `snapshot`; RenewabilitySnapshotTest fails when the engine disagrees. 1 = renewable.
-# trades borrowed from 26.4.0
+# trades borrowed from 26.3.0
 acacia_boat	1
 acacia_button	1
 acacia_chest_boat	1
@@ -1335,20 +1335,47 @@ target	1
 terracotta	1
 tide_armor_trim_smithing_template	0
 tinted_glass	1
-tipped_arrow/fire_resistance	0
-tipped_arrow/harming	0
-tipped_arrow/healing	0
-tipped_arrow/invisibility	0
-tipped_arrow/leaping	0
-tipped_arrow/night_vision	0
+tipped_arrow/fire_resistance	1
+tipped_arrow/harming	1
+tipped_arrow/healing	1
+tipped_arrow/infested	1
+tipped_arrow/invisibility	1
+tipped_arrow/leaping	1
+tipped_arrow/long_fire_resistance	1
+tipped_arrow/long_invisibility	1
+tipped_arrow/long_leaping	1
+tipped_arrow/long_night_vision	1
+tipped_arrow/long_poison	1
+tipped_arrow/long_regeneration	1
+tipped_arrow/long_slow_falling	1
+tipped_arrow/long_slowness	1
+tipped_arrow/long_strength	1
+tipped_arrow/long_swiftness	1
+tipped_arrow/long_turtle_master	1
+tipped_arrow/long_water_breathing	1
+tipped_arrow/long_weakness	1
+tipped_arrow/night_vision	1
+tipped_arrow/oozing	1
 tipped_arrow/poison	1
-tipped_arrow/regeneration	0
+tipped_arrow/regeneration	1
+tipped_arrow/slow_falling	1
 tipped_arrow/slowness	1
-tipped_arrow/strength	0
-tipped_arrow/strong_slowness	0
-tipped_arrow/swiftness	0
-tipped_arrow/water_breathing	0
+tipped_arrow/strength	1
+tipped_arrow/strong_harming	1
+tipped_arrow/strong_healing	1
+tipped_arrow/strong_leaping	1
+tipped_arrow/strong_poison	1
+tipped_arrow/strong_regeneration	1
+tipped_arrow/strong_slowness	1
+tipped_arrow/strong_strength	1
+tipped_arrow/strong_swiftness	1
+tipped_arrow/strong_turtle_master	1
+tipped_arrow/swiftness	1
+tipped_arrow/turtle_master	1
+tipped_arrow/water_breathing	1
 tipped_arrow/weakness	1
+tipped_arrow/weaving	1
+tipped_arrow/wind_charged	1
 tnt	0
 tnt_minecart	0
 torch	1

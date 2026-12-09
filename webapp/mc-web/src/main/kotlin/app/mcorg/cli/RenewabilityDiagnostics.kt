@@ -37,6 +37,7 @@ import kotlin.system.exitProcess
  *
  * # accept the current verdicts: write the snapshot and its fixture for the version
  * mvn -q -pl mc-web exec:java@renewability-diagnostics -Dexec.args="version=26.3.0 snapshot"
+ * mvn -q -pl mc-web exec:java@renewability-diagnostics -Dexec.args="version=1.21.11 donor=26.3.0 snapshot"
  * ```
  *
  * Snapshots live in `mc-engine/src/test/resources/renewability/<version>/` — `verdicts.tsv` and
@@ -66,6 +67,7 @@ private suspend fun run(args: List<String>): Int {
     var why = false
     var snapshot = false
     var review = false
+    var donor: String? = null
     val items = mutableListOf<String>()
     for (arg in args) {
         when {
@@ -76,6 +78,7 @@ private suspend fun run(args: List<String>): Int {
             arg == "why" -> why = true
             arg == "snapshot" -> snapshot = true
             arg == "review" -> review = true
+            arg.startsWith("donor=") -> donor = arg.substringAfter('=')
             else -> items += arg.removePrefix("minecraft:")
         }
     }
@@ -85,7 +88,7 @@ private suspend fun run(args: List<String>): Int {
         System.err.println("version=<v> is required (or: review versions=<v1>,<v2>)")
         return 1
     }
-    val renewability = load(v) ?: return 1
+    val renewability = load(v, donor) ?: return 1
     return when {
         snapshot -> writeSnapshot(v, renewability, dir)
         why -> { printWhy(renewability, items); 0 }
@@ -93,8 +96,8 @@ private suspend fun run(args: List<String>): Int {
     }
 }
 
-private suspend fun load(version: String): Renewability? =
-    when (val r = BuildRenewabilityForVersionStep.process(version)) {
+private suspend fun load(version: String, donor: String? = null): Renewability? =
+    when (val r = BuildRenewabilityForVersionStep.build(version, donor)) {
         is Result.Success -> r.value.renewability
         is Result.Failure -> {
             System.err.println("No renewability for version '$version' (${r.error}). Is it ingested?")

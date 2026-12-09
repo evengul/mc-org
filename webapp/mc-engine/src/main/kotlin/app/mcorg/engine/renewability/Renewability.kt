@@ -264,7 +264,10 @@ class Renewability private constructor(
          *
          * [tradeDonor] lends its villager trades to a version that has none of its own — no 1.x
          * version ingests trades, and a trading hall works there as well as in 26.x. Only trades
-         * whose every item exists in [registry] are borrowed, and none that take a tag.
+         * whose every input exists in [registry] are borrowed, and none that take a tag. A trade
+         * that rolls among item variants (a fletcher's tipped arrows, a librarian's books) keeps
+         * the variants [registry] has: the same villager in this version rolls among its own, and
+         * one potion the donor added must not take every other arrow with it (MCO-444).
          */
         fun of(
             graph: ItemSourceGraph,
@@ -275,7 +278,9 @@ class Renewability private constructor(
             val own = flatten(graph)
             val borrowed = tradeDonor?.graph?.let(::flatten).orEmpty()
                 .filter { it.type.startsWith(TRADE_PREFIX) && it.type != WANDERING_TRADER }
-                .filter { it.consumedTags.isEmpty() && registry.containsAll(it.produces + it.consumes) }
+                .filter { it.consumedTags.isEmpty() && registry.containsAll(it.consumes) }
+                .map { it.copy(produces = it.produces.filterTo(linkedSetOf()) { id -> id in registry }) }
+                .filter { it.produces.isNotEmpty() }
                 .map { it.copy(filename = "borrowed from ${tradeDonor?.version}: ${it.filename}") }
             // The graph's tag nodes carry their members from the same table; they fill in for a
             // tag [tags] does not name rather than leave a recipe's input with no members at all.
