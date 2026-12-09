@@ -47,6 +47,7 @@ fun sourceMethodLabel(type: SourceType): String = when (type) {
     SourceType.RecipeTypes.SMOKING -> "Smoking"
     SourceType.RecipeTypes.BLASTING -> "Blasting"
     SourceType.RecipeTypes.SMITHING_TRANSFORM -> "Smithing table"
+    SourceType.RecipeTypes.BREWING -> "Brewing"
     SourceType.RecipeTypes.IGNORED -> "Ignored recipe"
     SourceType.TradeTypes.WANDERING_TRADER -> "Wandering trader"
     SourceType.MechanicTypes.COLLECT -> "Collect"

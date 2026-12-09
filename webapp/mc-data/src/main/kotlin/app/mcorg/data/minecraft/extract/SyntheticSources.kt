@@ -1,6 +1,7 @@
 package app.mcorg.data.minecraft.extract
 
 import app.mcorg.domain.model.minecraft.Item
+import app.mcorg.domain.model.minecraft.ItemVariant
 import app.mcorg.domain.model.minecraft.MinecraftVersion
 import app.mcorg.domain.model.resources.ResourceQuantity
 import app.mcorg.domain.model.resources.ResourceSource
@@ -164,6 +165,19 @@ object SyntheticSources {
                 "synthetic/powder_snow.json", SourceType.MechanicTypes.IN_WORLD_TRANSFORM,
                 produces = produce("minecraft:powder_snow"),
                 requires = listOf(require("minecraft:powder_snow_bucket")),
+            )
+        )
+
+        // Water bottle: use a glass bottle on any water. Every brew starts from one, and the data's
+        // only routes were a 1-in-50 barter and a 1-in-100 fishing catch (MCO-568). Unlike a
+        // bucket, the bottle *is* consumed: it becomes the potion, and drinking or throwing that
+        // does not hand it back to the plan. Filtered out of every version without the variant
+        // ids (MCO-444) by [all].
+        add(
+            source(
+                "synthetic/water_bottle.json", SourceType.MechanicTypes.COLLECT,
+                produces = produce(ItemVariant.potion(ItemVariant.POTION, "water")),
+                requires = listOf(require("minecraft:glass_bottle")),
             )
         )
 
