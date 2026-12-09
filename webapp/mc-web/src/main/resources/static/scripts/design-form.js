@@ -55,9 +55,38 @@ function rowFrom(template, replacements) {
 
 /** The summary over the list is the server's: ask it again (MaterialsSummaryHandler). */
 function materialsChanged() {
-  const summary = document.getElementById(MATERIALS_SUMMARY_ID);
-  if (summary && window.htmx) htmx.trigger(summary, 'materials-changed');
+  refreshMaterialsSummary(MATERIALS_SUMMARY_ID);
 }
+
+// A Materials summary (this list's, or a way's) replaces itself with its answer (outerHTML), so it
+// asks one question at a time. htmx would queue a second one, but against the element the first
+// answer removes, and that answer lands nowhere: the summary stayed one change behind (MCO-812).
+// A change while a request is out marks the summary instead, and the list as it is then is asked
+// for once the answer is in. By id, since the element asked is not the one that answers.
+const summariesOut = new Map(); // id -> asked again while out
+
+function refreshMaterialsSummary(id) {
+  const summary = document.getElementById(id);
+  if (!summary || !window.htmx) return;
+  if (summariesOut.has(id)) {
+    summariesOut.set(id, true);
+    return;
+  }
+  summariesOut.set(id, false);
+  htmx.trigger(summary, 'materials-changed');
+}
+window.refreshMaterialsSummary = refreshMaterialsSummary;
+
+// After the swap, on an error and on a timeout alike. htmx 4 fires an event for an element that is
+// no longer in the page on the document, so this listens there; by then the request's element is
+// its replacement, which carries the same id.
+document.addEventListener('htmx:finally:request', function (e) {
+  const asked = e.detail && e.detail.ctx && e.detail.ctx.sourceElement;
+  if (!asked || !asked.id || !summariesOut.has(asked.id)) return;
+  const again = summariesOut.get(asked.id);
+  summariesOut.delete(asked.id);
+  if (again) refreshMaterialsSummary(asked.id);
+});
 
 function toggleMaterialList(button) {
   const block = document.getElementById(MATERIALS_ID);

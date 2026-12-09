@@ -332,16 +332,15 @@ function keepWay(way) {
 
 // A way's Materials summary, re-rendered by the server from the rows its list holds now. Asked a
 // moment later, once: an upload swaps the list and then appends its files, and the summary names
-// the files ("From x.litematic."), but a second request while the first is out is dropped.
+// the files ("From x.litematic."). A change while a request is out is design-form.js's to hold.
 const pendingSummaries = new Set();
 
 function refreshSummary(summary) {
-  if (!summary || !window.htmx || pendingSummaries.has(summary.id)) return;
+  if (!summary || pendingSummaries.has(summary.id)) return;
   pendingSummaries.add(summary.id);
   setTimeout(function () {
     pendingSummaries.delete(summary.id);
-    const current = document.getElementById(summary.id);
-    if (current) htmx.trigger(current, 'materials-changed');
+    window.refreshMaterialsSummary(summary.id);
   }, 50);
 }
 
