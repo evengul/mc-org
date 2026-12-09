@@ -42,9 +42,11 @@ data class DemandFingerprint(val value: String) {
          * conditions, so a wither skeleton skull drops on one kill in forty rather than every kill
          * (MCO-647), and a drop of unknown rate became a last resort (MCO-651); 6 when the
          * natural-block snapshot started following every feature a biome reaches, so breaking a
-         * spruce log, a coral block or a snow layer counts as finding one (MCO-600).
+         * spruce log, a coral block or a snow layer counts as finding one (MCO-600); 7 when a
+         * brew at a brewing stand got its own effort, 0.33 minutes rather than the table's
+         * 1-minute default (MCO-568).
          */
-        const val REVISION: Int = 6
+        const val REVISION: Int = 7
 
         /**
          * Hashes every input [GenerateGatheringPlanStep] reads.

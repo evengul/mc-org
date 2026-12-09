@@ -1365,6 +1365,13 @@ class EffortTable(
                 SourceType.RecipeTypes.BLASTING.id to 0.08,
                 SourceType.RecipeTypes.SMOKING.id to 0.08,
                 SourceType.RecipeTypes.CAMPFIRE_COOKING.id to 0.5,
+                // A brew is 20 seconds for up to three bottles, and one source is one brew of
+                // three, so like the furnaces this is the game's number rather than a felt one
+                // (MCO-568, signed off 2026-12-09). Inert: swept [0.05, 5] on 26.3.0, nothing
+                // moves; brewing wins every potion it makes. The first item leaves it at 10 and
+                // nine by 40, as chest loot catches up. No 1.x or 26.1-26.2 version has any
+                // brewing sources, so it reads inert there for that reason too.
+                SourceType.RecipeTypes.BREWING.id to 0.33,
 
                 // --- Mining and collecting: a block you have already found. ---
                 // 3 seconds: swing, pick up, step to the next one. LOAD-BEARING, and with no
