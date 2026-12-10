@@ -469,6 +469,12 @@ private fun ContainerTagRow.toDto() = ContainerTagDto(
     taggedAt = taggedAt.toString(),
     lastSeenAt = lastSeenAt?.toString(),
     state = state,
+    location = when (locationKind) {
+        LOCATION_CARRIED, LOCATION_ENDER_CHEST ->
+            LocationDto(kind = locationKind, player = carriedBy?.let { CarrierDto(it.uuid.toString(), it.name) })
+        else -> LocationDto(kind = locationKind, dimension = dimension, x = x, y = y, z = z)
+    },
+    stamped = stamped,
     carriedBy = carriedBy?.let { CarrierDto(it.uuid.toString(), it.name) },
     carriedIn = if (inEnderChest) CARRIED_IN_ENDER_CHEST else null,
 )
@@ -547,22 +553,19 @@ suspend fun ApplicationCall.handleTagContainer() {
         kind = body.kind,
         taggedBy = getApiUserId(),
     )
-    // Which project held this position before, if any. Re-tagging carries the container's stored
-    // contents across to the new project, so BOTH rollups are wrong the moment the row moves: the
-    // old one still claims stock it no longer has, and the new one does not yet show it. The next
-    // sweep would fix it, but "wrong until something else happens" is not a state to ship — and
-    // with no reporter running, nothing else happens.
-    val priorProject = (FindContainerTagProjectByPositionStep.process(
-        ContainerPositionKey(worldId, body.dimension, body.x, body.y, body.z)
-    ) as? Result.Success)?.value
-
     when (val r = UpsertContainerTagStep.process(input)) {
         is Result.Success -> {
+            // Re-tagging carries the container's stored contents across to the new project, so BOTH
+            // rollups are wrong the moment the row moves: the old one still claims stock it no
+            // longer has, and the new one does not yet show it. The next sweep would fix it, but
+            // "wrong until something else happens" is not a state to ship — and with no reporter
+            // running, nothing else happens.
+            val priorProject = r.value.priorProjectId
             if (priorProject != null && priorProject != body.projectId) {
                 RecomputeMeasurementStep.process(priorProject)
             }
             RecomputeMeasurementStep.process(body.projectId)
-            respondJson(HttpStatusCode.OK, r.value.toDto())
+            respondJson(HttpStatusCode.OK, r.value.row.toDto())
         }
         is Result.Failure -> respondApiError(HttpStatusCode.InternalServerError, "server_error", "Could not tag container")
     }
@@ -718,38 +721,35 @@ suspend fun ApplicationCall.handlePushReporterContents() {
             respondApiError(HttpStatusCode.BadRequest, "invalid_request", "Item counts cannot be negative")
             return
         }
-        // Only an in-transit box has a carrier, and it must have one: the name is what tells
-        // someone who to ask, and the uuid is what a restarted reporter reads back.
-        val carrier = if (c.state == CONTAINER_STATE_IN_TRANSIT) {
-            c.carriedBy?.toCarrier() ?: run {
-                respondApiError(
-                    HttpStatusCode.BadRequest,
-                    "invalid_request",
-                    "in_transit needs carried_by with a player uuid and a name",
-                )
-                return
-            }
-        } else {
-            null
+        val location = try {
+            c.location?.toLocation() ?: legacyLocation(c)
+        } catch (e: InvalidLocation) {
+            respondApiError(HttpStatusCode.BadRequest, "invalid_request", e.message)
+            return
         }
-        // A move is the sweep having read the box at its new position, so it can only be `ok`.
-        val movedTo = c.movedTo?.let { to ->
-            if (c.state != CONTAINER_STATE_OK || to.dimension.isBlank() || to.dimension.length > MAX_DIMENSION_LENGTH) {
-                respondApiError(HttpStatusCode.BadRequest, "invalid_request", "moved_to needs state ok and a dimension")
-                return
-            }
-            ContainerPosition(to.dimension, to.x, to.y, to.z)
+        // Only an in-transit box is on a player, and it must say which: the name is what tells
+        // someone who to ask, and the uuid is what a restarted reporter reads back.
+        val onPlayer = location?.kind == LOCATION_CARRIED || location?.kind == LOCATION_ENDER_CHEST
+        if ((c.state == CONTAINER_STATE_IN_TRANSIT) != onPlayer) {
+            respondApiError(
+                HttpStatusCode.BadRequest,
+                "invalid_request",
+                "in_transit goes with a carried or ender_chest location, and only with one",
+            )
+            return
+        }
+        // A position is where the sweep read the container, so it comes only with a reading of it.
+        if (location?.position != null && c.state != CONTAINER_STATE_OK) {
+            respondApiError(HttpStatusCode.BadRequest, "invalid_request", "A position in a location needs state ok")
+            return
         }
         containers += ReportedContainer(
             id = c.id,
             state = c.state,
             seenAt = seenAt,
             items = c.items.map { ReportedItem(it.itemId, it.count) },
-            carriedBy = carrier,
-            // Anything but `ender_chest` reads as on the player rather than refusing the push: where
-            // the box is only changes a label, and a 400 would refuse every container in the world.
-            inEnderChest = carrier != null && c.carriedIn == CARRIED_IN_ENDER_CHEST,
-            movedTo = movedTo,
+            location = location,
+            stamped = c.stamped,
         )
     }
 
@@ -765,7 +765,7 @@ suspend fun ApplicationCall.handlePushReporterContents() {
                     accepted = r.value.accepted,
                     rejected = r.value.rejected,
                     projectsRecomputed = r.value.projectsRecomputed,
-                    movesRefused = r.value.movesRefused,
+                    removed = r.value.removed,
                 ),
             )
         }
@@ -774,8 +774,57 @@ suspend fun ApplicationCall.handlePushReporterContents() {
     }
 }
 
-/** The states a sweep may report. Mirrors `container_tags.state`'s CHECK constraint. */
-private val REPORTABLE_STATES = setOf("ok", "unreadable", "missing", CONTAINER_STATE_IN_TRANSIT)
+/**
+ * The states a sweep may report: `container_tags.state`'s CHECK constraint, plus `gone`, which is
+ * never stored because it deletes the tag (MCO-873).
+ */
+private val REPORTABLE_STATES = setOf("ok", "unreadable", "missing", CONTAINER_STATE_IN_TRANSIT, CONTAINER_STATE_GONE)
+
+/** A reading whose location cannot be used; its message is the 400's. */
+private class InvalidLocation(override val message: String) : Exception(message)
+
+/**
+ * A location as the reporter sends it, checked: a known kind, a whole position for `placed` and
+ * `in_container`, and a usable player for `carried` and `ender_chest`. Failure is the 400's message.
+ */
+private fun LocationDto.toLocation(): Location {
+    if (kind !in LOCATION_KINDS) throw InvalidLocation("Unknown location kind: $kind")
+    return when (kind) {
+        LOCATION_CARRIED, LOCATION_ENDER_CHEST -> {
+            val carrier = player?.toCarrier()
+                ?: throw InvalidLocation("A $kind location needs a player uuid and a name")
+            Location(kind, player = carrier)
+        }
+        else -> {
+            val d = dimension
+            if (d == null || d.isBlank() || d.length > MAX_DIMENSION_LENGTH || x == null || y == null || z == null) {
+                throw InvalidLocation("A $kind location needs a dimension and x, y, z")
+            }
+            Location(kind, position = ContainerPosition(d, x, y, z))
+        }
+    }
+}
+
+/**
+ * The location a reporter from before MCO-873 means with `carried_by`, `carried_in` and
+ * `moved_to`. Read only when the reading has no `location`, and goes once no reporter sends them.
+ */
+private fun legacyLocation(c: ReportedContainerDto): Location? {
+    if (c.state == CONTAINER_STATE_IN_TRANSIT) {
+        val carrier = c.carriedBy?.toCarrier()
+            ?: throw InvalidLocation("in_transit needs carried_by with a player uuid and a name")
+        // Anything but `ender_chest` reads as on the player rather than refusing the push: where
+        // the box is only changes a label, and a 400 would refuse every container in the world.
+        val kind = if (c.carriedIn == CARRIED_IN_ENDER_CHEST) LOCATION_ENDER_CHEST else LOCATION_CARRIED
+        return Location(kind, player = carrier)
+    }
+    val to = c.movedTo ?: return null
+    // A move is the sweep having read the box at its new position, so it can only be `ok`.
+    if (c.state != CONTAINER_STATE_OK || to.dimension.isBlank() || to.dimension.length > MAX_DIMENSION_LENGTH) {
+        throw InvalidLocation("moved_to needs state ok and a dimension")
+    }
+    return Location(LOCATION_PLACED, position = ContainerPosition(to.dimension, to.x, to.y, to.z))
+}
 
 /**
  * Null when the carrier is unusable, which only a broken reporter sends. An over-long name is cut to

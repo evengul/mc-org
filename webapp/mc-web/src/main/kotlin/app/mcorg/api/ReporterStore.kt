@@ -8,6 +8,7 @@ import app.mcorg.pipeline.TransactionConnection
 import app.mcorg.pipeline.failure.AppFailure
 import app.mcorg.pipeline.getOrElse
 import app.mcorg.pipeline.resources.FollowMeasurementStep
+import org.slf4j.LoggerFactory
 import java.sql.ResultSet
 import java.time.Instant
 import java.time.OffsetDateTime
@@ -151,13 +152,23 @@ data class ReportedContainer(
     val state: String,
     val seenAt: Instant,
     val items: List<ReportedItem>,
-    /** Set exactly when [state] is `in_transit`. */
-    val carriedBy: Carrier? = null,
-    /** In the carrier's ender chest rather than on them (MCO-628). Only with `in_transit`. */
-    val inEnderChest: Boolean = false,
-    /** Where a tagged shulker box was set down and read, when that is not its tagged position. */
-    val movedTo: ContainerPosition? = null,
+    /**
+     * Where the container is, when the reading says. `carried` or `ender_chest` exactly when [state]
+     * is `in_transit`. Null is the tag's own position for `ok`, and unchanged otherwise.
+     */
+    val location: Location? = null,
+    /** The reporter has written the tag's id onto the container. */
+    val stamped: Boolean = false,
 )
+
+/**
+ * Where a tagged container is (MCO-873). [position] is set for `placed` and `in_container`, and
+ * [player] for `carried` and `ender_chest`.
+ */
+data class Location(val kind: String, val position: ContainerPosition? = null, val player: Carrier? = null) {
+    val carriedBy: Carrier? get() = player?.takeIf { kind == LOCATION_CARRIED || kind == LOCATION_ENDER_CHEST }
+    val inEnderChest: Boolean get() = kind == LOCATION_ENDER_CHEST
+}
 
 /** The player carrying a tagged shulker box (MCO-548). */
 data class Carrier(val uuid: UUID, val name: String)
@@ -175,9 +186,14 @@ data class PushContentsResult(
     /** Named containers that are not this world's; silently skipped rather than trusted. */
     val rejected: Int,
     val projectsRecomputed: Int,
-    /** Containers whose move was refused, and which were therefore written as `missing`. */
-    val movesRefused: List<Long> = emptyList(),
+    /** Tags deleted because their container was reported `gone`. */
+    val removed: Int = 0,
 )
+
+/** What the push needs to know about a named tag before it writes. */
+private data class OwnedTag(val projectId: Int, val kind: String)
+
+private val logger = LoggerFactory.getLogger("app.mcorg.api.ReporterStore")
 
 /**
  * Applies a sweep's reading and re-rolls the affected projects' measurements, in one transaction.
@@ -190,13 +206,16 @@ data class PushContentsResult(
  * Every write is scoped by `world_id`, so a reporter token cannot reach another world's containers
  * even if it names their ids.
  *
- * **A reporter can move a tag, but only a shulker box's, and only to a free position** (MCO-630).
- * It cannot create one: tagging records who did it, and a reporter token is nobody. Moving keeps
- * the tag's id, project and tagger — it is the same box, stamped with that tag's id, set down
- * somewhere new — so that reason still holds. A chest's tag cannot move because a chest cannot be
- * carried. A position another tag holds is refused rather than merged, and the tag is written as
- * `missing`: claiming the reading for either tag would be a guess, and the box is not where its own
- * tag says. The refused ids go back to the reporter, so it can stop sending the move.
+ * **A reporter can move a shulker box's tag, and delete any other tag** (MCO-630, MCO-873). It
+ * cannot create one: tagging records who did it, and a reporter token is nobody.
+ *
+ * - A box read somewhere new moves its tag there. Moving keeps the tag's id, project and tagger:
+ *   it is the same box, stamped with that tag's id. Nothing is refused. A box's position is a
+ *   reported fact, not a claim on that position, so a box inside a tagged chest shares its position.
+ *   A chest's tag never moves, because a chest cannot be carried.
+ * - A container reported `gone` loses its tag, and its contents and count go with it. Only the
+ *   reporter can see that a container is gone, so the delete is its call. A shulker box is never
+ *   gone, because it can turn up again (MCO-875); its `gone` is stored as `missing`.
  */
 object PushContainerContentsStep : Step<PushContentsInput, AppFailure.DatabaseError, PushContentsResult> {
 
@@ -209,24 +228,38 @@ object PushContainerContentsStep : Step<PushContentsInput, AppFailure.DatabaseEr
                     // 1. Which named containers are really this world's? Anything else is dropped
                     //    rather than written — the id came from a config file on someone's server.
                     val owned = resolveOwned(tx, inner).getOrElse { return Result.failure(it) }
-                    val affectedProjects = owned.values.toSet()
+                    val affectedProjects = owned.values.map { it.projectId }.toSet()
 
                     // 2. Replace each named container's contents and stamp what the sweep saw.
-                    val movesRefused = mutableListOf<Long>()
+                    var removed = 0
+                    val deleted = mutableSetOf<Long>()
                     for (reported in inner.containers) {
-                        if (reported.id !in owned) continue
-                        var container = reported
-                        val to = reported.movedTo
-                        if (to != null) {
-                            val moved = moveTag(tx, inner.worldId, reported.id, to)
-                                .getOrElse { return Result.failure(it) }
-                            if (moved == 0) {
-                                movesRefused += reported.id
-                                container = reported.copy(
-                                    state = CONTAINER_STATE_MISSING, items = emptyList(), carriedBy = null, inEnderChest = false,
-                                    movedTo = null,
-                                )
-                            }
+                        // A tag deleted earlier in this push is gone; writing contents for it would
+                        // break the foreign key and lose the whole push.
+                        if (reported.id in deleted) continue
+                        val tag = owned[reported.id] ?: continue
+                        val isBox = tag.kind == SHULKER_BOX_KIND
+                        if (reported.state == CONTAINER_STATE_GONE && !isBox) {
+                            // `container_contents` cascades with the tag.
+                            deleteTag(tx, inner.worldId, reported.id).getOrElse { return Result.failure(it) }
+                            logger.info(
+                                "Removed container tag {} in world {} (project {}): the reporter found its {} gone",
+                                reported.id, inner.worldId, tag.projectId, tag.kind,
+                            )
+                            removed++
+                            deleted += reported.id
+                            continue
+                        }
+                        val container = when {
+                            reported.state == CONTAINER_STATE_GONE ->
+                                reported.copy(state = CONTAINER_STATE_MISSING, items = emptyList(), location = null)
+                            // Anything but a box is always placed at its own position.
+                            !isBox -> reported.copy(location = null)
+                            else -> reported
+                        }
+                        val to = container.location?.position
+                        if (isBox && to != null) {
+                            moveTag(tx, inner.worldId, container.id, to).getOrElse { return Result.failure(it) }
                         }
                         clearContents(tx, container.id).getOrElse { return Result.failure(it) }
                         // A container the sweep could not read contributes nothing, so its rows
@@ -251,40 +284,39 @@ object PushContainerContentsStep : Step<PushContentsInput, AppFailure.DatabaseEr
                             accepted = owned.size,
                             rejected = inner.containers.size - owned.size,
                             projectsRecomputed = affectedProjects.size,
-                            movesRefused = movesRefused,
+                            removed = removed,
                         )
                     )
                 }
             }
         }.process(input)
 
-    /** Named container ids that exist in this world, mapped to the project they are tagged to. */
+    /** Named container ids that exist in this world, with the project they are tagged to and their kind. */
     private suspend fun resolveOwned(
         tx: TransactionConnection,
         input: PushContentsInput,
-    ): Result<AppFailure.DatabaseError, Map<Long, Int>> {
+    ): Result<AppFailure.DatabaseError, Map<Long, OwnedTag>> {
         if (input.containers.isEmpty()) return Result.success(emptyMap())
         val ids = input.containers.map { it.id }
         val placeholders = ids.joinToString(",") { "?" }
-        return DatabaseSteps.query<Unit, Map<Long, Int>>(
+        return DatabaseSteps.query<Unit, Map<Long, OwnedTag>>(
             sql = SafeSQL.select(
-                "SELECT id, project_id FROM container_tags WHERE world_id = ? AND id IN ($placeholders)"
+                "SELECT id, project_id, kind FROM container_tags WHERE world_id = ? AND id IN ($placeholders)"
             ),
             parameterSetter = { st, _ ->
                 st.setInt(1, input.worldId)
                 ids.forEachIndexed { i, id -> st.setLong(i + 2, id) }
             },
             resultMapper = { rs ->
-                buildMap { while (rs.next()) put(rs.getLong("id"), rs.getInt("project_id")) }
+                buildMap { while (rs.next()) put(rs.getLong("id"), OwnedTag(rs.getInt("project_id"), rs.getString("kind"))) }
             },
             transactionConnection = tx,
         ).process(Unit)
     }
 
     /**
-     * Moves a shulker box's tag to where its box now stands. 0 rows means refused: the tag is not a
-     * shulker box's, or another tag holds the position. Checked here rather than left to the unique
-     * constraint, whose violation would abort the whole push instead of this one container.
+     * Moves a shulker box's tag to where its box now stands, or to the container it is in. Never
+     * refused: boxes are left out of the position's uniqueness (V2_119_0).
      */
     private suspend fun moveTag(tx: TransactionConnection, worldId: Int, tagId: Long, to: ContainerPosition) =
         DatabaseSteps.update<Unit>(
@@ -293,11 +325,6 @@ object PushContainerContentsStep : Step<PushContentsInput, AppFailure.DatabaseEr
                 UPDATE container_tags
                 SET dimension = ?, x = ?, y = ?, z = ?, group_key = ?
                 WHERE id = ? AND world_id = ? AND kind = 'shulker_box'
-                  AND NOT EXISTS (
-                      SELECT 1 FROM container_tags other
-                      WHERE other.world_id = ? AND other.dimension = ?
-                        AND other.x = ? AND other.y = ? AND other.z = ? AND other.id <> ?
-                  )
                 """.trimIndent()
             ),
             parameterSetter = { st, _ ->
@@ -307,10 +334,16 @@ object PushContainerContentsStep : Step<PushContentsInput, AppFailure.DatabaseEr
                 st.setString(5, "${to.x},${to.y},${to.z}")
                 st.setLong(6, tagId)
                 st.setInt(7, worldId)
-                st.setInt(8, worldId)
-                st.setString(9, to.dimension)
-                st.setInt(10, to.x); st.setInt(11, to.y); st.setInt(12, to.z)
-                st.setLong(13, tagId)
+            },
+            transactionConnection = tx,
+        ).process(Unit)
+
+    private suspend fun deleteTag(tx: TransactionConnection, worldId: Int, tagId: Long) =
+        DatabaseSteps.update<Unit>(
+            sql = SafeSQL.delete("DELETE FROM container_tags WHERE id = ? AND world_id = ?"),
+            parameterSetter = { st, _ ->
+                st.setLong(1, tagId)
+                st.setInt(2, worldId)
             },
             transactionConnection = tx,
         ).process(Unit)
@@ -346,27 +379,41 @@ object PushContainerContentsStep : Step<PushContentsInput, AppFailure.DatabaseEr
     ).process(Unit)
 
     /**
-     * `state`, `last_seen_at` and the carrier are the reporter's to write, and this is where it
-     * writes them. The carrier is cleared by any other state, so a box put back in storage stops
-     * naming whoever last had it — and so is `carried_in`, so a box taken back out of an ender chest
-     * stops saying it is in one.
+     * `state`, `last_seen_at`, the location and the stamp are the reporter's to write, and this is
+     * where it writes them. The carrier is cleared by any location that is not on a player, so a box
+     * put back in storage stops naming whoever last had it. `carried_in` is still written next to
+     * `location_kind` for the app before V2_119_0, and goes with it.
+     *
+     * With no location in the reading, `ok` is placed at the tag's position, and anything else keeps
+     * where it was, except that a box no longer read on a player is no longer on one.
+     *
+     * The stamp is only ever set. The reporter cannot unstamp a container, and one that has lost its
+     * stamp is a different container, reported `gone`.
      */
     private suspend fun stampTag(tx: TransactionConnection, container: ReportedContainer) =
         DatabaseSteps.update<Unit>(
             sql = SafeSQL.update(
                 """
                 UPDATE container_tags
-                SET state = ?, last_seen_at = ?, carried_by_uuid = ?, carried_by_name = ?, carried_in = ?
+                SET state = ?, last_seen_at = ?, carried_by_uuid = ?, carried_by_name = ?, carried_in = ?,
+                    location_kind = COALESCE(?, CASE WHEN location_kind IN ('carried', 'ender_chest')
+                                                     THEN 'placed' ELSE location_kind END),
+                    stamped = stamped OR ?
                 WHERE id = ?
                 """.trimIndent()
             ),
             parameterSetter = { st, _ ->
+                val location = container.location
+                    ?: if (container.state == CONTAINER_STATE_OK) Location(LOCATION_PLACED) else null
+                val carrier = location?.carriedBy
                 st.setString(1, container.state)
                 st.setObject(2, OffsetDateTime.ofInstant(container.seenAt, ZoneOffset.UTC))
-                st.setObject(3, container.carriedBy?.uuid)
-                st.setString(4, container.carriedBy?.name)
-                st.setString(5, if (container.inEnderChest) CARRIED_IN_ENDER_CHEST else null)
-                st.setLong(6, container.id)
+                st.setObject(3, carrier?.uuid)
+                st.setString(4, carrier?.name)
+                st.setString(5, if (location?.inEnderChest == true) CARRIED_IN_ENDER_CHEST else null)
+                st.setString(6, location?.kind)
+                st.setBoolean(7, container.stamped)
+                st.setLong(8, container.id)
             },
             transactionConnection = tx,
         ).process(Unit)
@@ -378,6 +425,11 @@ object PushContainerContentsStep : Step<PushContentsInput, AppFailure.DatabaseEr
 const val CONTAINER_STATE_OK = "ok"
 const val CONTAINER_STATE_IN_TRANSIT = "in_transit"
 const val CONTAINER_STATE_MISSING = "missing"
+
+/** Reported, never stored: the tagged container is not there any more, so its tag is deleted. */
+const val CONTAINER_STATE_GONE = "gone"
+
+const val SHULKER_BOX_KIND = "shulker_box"
 
 /** `carried_in` for a tagged shulker box in its carrier's ender chest. Absent is on the player. */
 const val CARRIED_IN_ENDER_CHEST = "ender_chest"
@@ -479,43 +531,6 @@ object GetWorldStorageStep : Step<Int, AppFailure.DatabaseError, List<WorldStora
             parameterSetter = { st, worldId -> st.setInt(1, worldId) },
             resultMapper = { rs -> buildList { while (rs.next()) add(rs.mapToStorageRow()) } },
         ).process(input)
-}
-
-data class ContainerPositionKey(
-    val worldId: Int,
-    val dimension: String,
-    val x: Int,
-    val y: Int,
-    val z: Int,
-)
-
-/**
- * The project currently tagged at a position, or NotFound if none is. Read *before* an upsert, so
- * the caller knows whether a re-tag is moving the container's stored contents to a new project and
- * therefore which rollups have gone stale.
- */
-object FindContainerTagProjectByPositionStep :
-    Step<ContainerPositionKey, AppFailure.DatabaseError, Int> {
-    override suspend fun process(input: ContainerPositionKey): Result<AppFailure.DatabaseError, Int> =
-        DatabaseSteps.query<ContainerPositionKey, Int?>(
-            sql = SafeSQL.select(
-                """
-                SELECT project_id
-                FROM container_tags
-                WHERE world_id = ? AND dimension = ? AND x = ? AND y = ? AND z = ?
-                """.trimIndent()
-            ),
-            parameterSetter = { st, k ->
-                st.setInt(1, k.worldId)
-                st.setString(2, k.dimension)
-                st.setInt(3, k.x)
-                st.setInt(4, k.y)
-                st.setInt(5, k.z)
-            },
-            resultMapper = { if (it.next()) it.getInt("project_id") else null },
-        ).process(input).flatMap {
-            if (it == null) Result.failure(AppFailure.DatabaseError.NotFound) else Result.success(it)
-        }
 }
 
 /** The project a tag belongs to, for re-rolling its measurement after the tag is deleted. */

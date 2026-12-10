@@ -152,10 +152,17 @@ data class PlanActivityDto(
  * A tagged container. [groupKey] is shared by both halves of a double chest (the position itself
  * otherwise) — the sweep dedupes on it so a joined chest is not counted twice.
  *
- * [lastSeenAt] and [state] are written only by the reporter (phase B): `unreadable` until a sweep
- * has read the position, then `ok`, or `missing` once the block is gone, or `in_transit` while a
- * tagged shulker box is on the player [carriedBy] names (MCO-548) — or in their ender chest, when
- * [carriedIn] is `ender_chest` (MCO-628). Timestamps are ISO-8601.
+ * [lastSeenAt] and [state] are written only by the reporter: `unreadable` until a sweep has read
+ * it, then `ok`, `missing` for a shulker box nobody can find, or `in_transit` while a tagged box is
+ * on a player or in their ender chest (MCO-548, MCO-628). A container that is gone has no tag at all
+ * (MCO-873). Timestamps are ISO-8601.
+ *
+ * [location] is where the container is: always `placed` at its own position for anything but a
+ * shulker box. [stamped] says the reporter has written this tag's id onto the container, so a
+ * container without that stamp at the position is another one.
+ *
+ * [carriedBy] and [carriedIn] repeat [location] in the shape reporters before MCO-873 read. They go
+ * once no such reporter is left.
  */
 @Serializable
 data class ContainerTagDto(
@@ -171,9 +178,37 @@ data class ContainerTagDto(
     @SerialName("tagged_at") val taggedAt: String,
     @SerialName("last_seen_at") val lastSeenAt: String? = null,
     @SerialName("state") val state: String,
+    @SerialName("location") val location: LocationDto? = null,
+    @SerialName("stamped") val stamped: Boolean = false,
     @SerialName("carried_by") val carriedBy: CarrierDto? = null,
     @SerialName("carried_in") val carriedIn: String? = null,
 )
+
+/**
+ * Where a tagged container is (MCO-873). [kind] is one of [LOCATION_KINDS]:
+ * - `placed` — standing at [dimension] [x],[y],[z].
+ * - `in_container` — inside the container standing there.
+ * - `carried` — on [player]. The position fields are absent.
+ * - `ender_chest` — in [player]'s ender chest. The position fields are absent.
+ *
+ * Only a shulker box is ever anything but `placed` at its own tag's position. In a pull, [player] can
+ * be absent on a carried box whose carrier deleted their Seam account.
+ */
+@Serializable
+data class LocationDto(
+    @SerialName("kind") val kind: String,
+    @SerialName("dimension") val dimension: String? = null,
+    @SerialName("x") val x: Int? = null,
+    @SerialName("y") val y: Int? = null,
+    @SerialName("z") val z: Int? = null,
+    @SerialName("player") val player: CarrierDto? = null,
+)
+
+const val LOCATION_PLACED = "placed"
+const val LOCATION_IN_CONTAINER = "in_container"
+const val LOCATION_CARRIED = "carried"
+const val LOCATION_ENDER_CHEST = "ender_chest"
+val LOCATION_KINDS = setOf(LOCATION_PLACED, LOCATION_IN_CONTAINER, LOCATION_CARRIED, LOCATION_ENDER_CHEST)
 
 /**
  * The player carrying an `in_transit` shulker box. [name] is for whoever is looking for the stock;
@@ -233,15 +268,25 @@ data class ReportedItemDto(
 )
 
 /**
- * One container as the sweep found it. [state] is `ok`, `unreadable` (the chunk has not been loaded
- * since tagging), `missing` (the block is gone) or `in_transit` (a tagged shulker box a player
- * picked up — its contents travel with it). `ok` and `in_transit` carry items worth storing, and
- * `in_transit` must name [carriedBy]. [carriedIn] says where on that player: absent for on them,
- * `ender_chest` for in their ender chest (MCO-628).
+ * One container as the sweep found it. [state] is:
+ * - `ok` — read, and the items are what it holds.
+ * - `unreadable` — not read yet.
+ * - `missing` — a tagged shulker box nobody can find. Its tag stays.
+ * - `in_transit` — a tagged shulker box on a player or in their ender chest. Its contents travel
+ *   with it, and they count.
+ * - `gone` — the tagged container is not there: the position is empty, or holds another kind of
+ *   container, or one stamped with another tag. **The webapp deletes the tag** (MCO-873). A shulker
+ *   box is never gone, since it can turn up again, so a box's `gone` is stored as `missing`.
  *
- * [movedTo] says a tagged shulker box was set down somewhere new and read there, so its tag should
- * follow it (MCO-630). Only with `ok`, and only a `shulker_box` tag moves; see
- * `PushContainerContentsStep`.
+ * [location] says where the container is (see [LocationDto]). A shulker box's reading carries it,
+ * and a box read somewhere new moves its tag there. `carried` and `ender_chest` go with
+ * `in_transit` and name the player. Absent, the location is the tag's own position, or for
+ * `missing` and `unreadable`, whatever it was last.
+ *
+ * [stamped] says the reporter has written the tag's id onto the container. Only `true` is recorded.
+ *
+ * [carriedBy], [carriedIn] and [movedTo] are the shape before MCO-873 and are read only when
+ * [location] is absent. They go once no reporter sends them.
  */
 @Serializable
 data class ReportedContainerDto(
@@ -249,6 +294,8 @@ data class ReportedContainerDto(
     @SerialName("state") val state: String,
     @SerialName("seen_at") val seenAt: String,
     @SerialName("items") val items: List<ReportedItemDto> = emptyList(),
+    @SerialName("location") val location: LocationDto? = null,
+    @SerialName("stamped") val stamped: Boolean = false,
     @SerialName("carried_by") val carriedBy: CarrierDto? = null,
     @SerialName("carried_in") val carriedIn: String? = null,
     @SerialName("moved_to") val movedTo: PositionDto? = null,
@@ -287,11 +334,8 @@ data class ReporterContentsResponse(
     /** Named containers that are not this world's. Reported back rather than silently ignored. */
     @SerialName("rejected") val rejected: Int,
     @SerialName("projects_recomputed") val projectsRecomputed: Int,
-    /**
-     * Ids whose move was refused — the position is another tag's, or the tag is not a shulker box's.
-     * Those tags are written as `missing`, and the reporter stops sending the move and says why.
-     */
-    @SerialName("moves_refused") val movesRefused: List<Long> = emptyList(),
+    /** Tags deleted because the reporter found their container `gone` (MCO-873). */
+    @SerialName("removed") val removed: Int = 0,
 )
 
 // ── The HUD's count poll (MCO-532) ─────────────────────────────────────────────
