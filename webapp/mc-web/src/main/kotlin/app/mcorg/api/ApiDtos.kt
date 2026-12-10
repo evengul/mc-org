@@ -154,7 +154,8 @@ data class PlanActivityDto(
  *
  * [lastSeenAt] and [state] are written only by the reporter (phase B): `unreadable` until a sweep
  * has read the position, then `ok`, or `missing` once the block is gone, or `in_transit` while a
- * tagged shulker box is on the player [carriedBy] names (MCO-548). Timestamps are ISO-8601.
+ * tagged shulker box is on the player [carriedBy] names (MCO-548) — or in their ender chest, when
+ * [carriedIn] is `ender_chest` (MCO-628). Timestamps are ISO-8601.
  */
 @Serializable
 data class ContainerTagDto(
@@ -171,6 +172,7 @@ data class ContainerTagDto(
     @SerialName("last_seen_at") val lastSeenAt: String? = null,
     @SerialName("state") val state: String,
     @SerialName("carried_by") val carriedBy: CarrierDto? = null,
+    @SerialName("carried_in") val carriedIn: String? = null,
 )
 
 /**
@@ -234,7 +236,8 @@ data class ReportedItemDto(
  * One container as the sweep found it. [state] is `ok`, `unreadable` (the chunk has not been loaded
  * since tagging), `missing` (the block is gone) or `in_transit` (a tagged shulker box a player
  * picked up — its contents travel with it). `ok` and `in_transit` carry items worth storing, and
- * `in_transit` must name [carriedBy].
+ * `in_transit` must name [carriedBy]. [carriedIn] says where on that player: absent for on them,
+ * `ender_chest` for in their ender chest (MCO-628).
  *
  * [movedTo] says a tagged shulker box was set down somewhere new and read there, so its tag should
  * follow it (MCO-630). Only with `ok`, and only a `shulker_box` tag moves; see
@@ -247,6 +250,7 @@ data class ReportedContainerDto(
     @SerialName("seen_at") val seenAt: String,
     @SerialName("items") val items: List<ReportedItemDto> = emptyList(),
     @SerialName("carried_by") val carriedBy: CarrierDto? = null,
+    @SerialName("carried_in") val carriedIn: String? = null,
     @SerialName("moved_to") val movedTo: PositionDto? = null,
 )
 

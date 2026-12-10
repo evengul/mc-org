@@ -153,6 +153,8 @@ data class ReportedContainer(
     val items: List<ReportedItem>,
     /** Set exactly when [state] is `in_transit`. */
     val carriedBy: Carrier? = null,
+    /** In the carrier's ender chest rather than on them (MCO-628). Only with `in_transit`. */
+    val inEnderChest: Boolean = false,
     /** Where a tagged shulker box was set down and read, when that is not its tagged position. */
     val movedTo: ContainerPosition? = null,
 )
@@ -221,7 +223,8 @@ object PushContainerContentsStep : Step<PushContentsInput, AppFailure.DatabaseEr
                             if (moved == 0) {
                                 movesRefused += reported.id
                                 container = reported.copy(
-                                    state = CONTAINER_STATE_MISSING, items = emptyList(), carriedBy = null, movedTo = null,
+                                    state = CONTAINER_STATE_MISSING, items = emptyList(), carriedBy = null, inEnderChest = false,
+                                    movedTo = null,
                                 )
                             }
                         }
@@ -345,14 +348,15 @@ object PushContainerContentsStep : Step<PushContentsInput, AppFailure.DatabaseEr
     /**
      * `state`, `last_seen_at` and the carrier are the reporter's to write, and this is where it
      * writes them. The carrier is cleared by any other state, so a box put back in storage stops
-     * naming whoever last had it.
+     * naming whoever last had it — and so is `carried_in`, so a box taken back out of an ender chest
+     * stops saying it is in one.
      */
     private suspend fun stampTag(tx: TransactionConnection, container: ReportedContainer) =
         DatabaseSteps.update<Unit>(
             sql = SafeSQL.update(
                 """
                 UPDATE container_tags
-                SET state = ?, last_seen_at = ?, carried_by_uuid = ?, carried_by_name = ?
+                SET state = ?, last_seen_at = ?, carried_by_uuid = ?, carried_by_name = ?, carried_in = ?
                 WHERE id = ?
                 """.trimIndent()
             ),
@@ -361,7 +365,8 @@ object PushContainerContentsStep : Step<PushContentsInput, AppFailure.DatabaseEr
                 st.setObject(2, OffsetDateTime.ofInstant(container.seenAt, ZoneOffset.UTC))
                 st.setObject(3, container.carriedBy?.uuid)
                 st.setString(4, container.carriedBy?.name)
-                st.setLong(5, container.id)
+                st.setString(5, if (container.inEnderChest) CARRIED_IN_ENDER_CHEST else null)
+                st.setLong(6, container.id)
             },
             transactionConnection = tx,
         ).process(Unit)
@@ -373,6 +378,9 @@ object PushContainerContentsStep : Step<PushContentsInput, AppFailure.DatabaseEr
 const val CONTAINER_STATE_OK = "ok"
 const val CONTAINER_STATE_IN_TRANSIT = "in_transit"
 const val CONTAINER_STATE_MISSING = "missing"
+
+/** `carried_in` for a tagged shulker box in its carrier's ender chest. Absent is on the player. */
+const val CARRIED_IN_ENDER_CHEST = "ender_chest"
 
 /** The states whose contents count. Mirrored in SQL as `state IN ('ok', 'in_transit')`. */
 private val COUNTED_STATES = setOf(CONTAINER_STATE_OK, CONTAINER_STATE_IN_TRANSIT)

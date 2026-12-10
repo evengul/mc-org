@@ -299,6 +299,173 @@ class ReporterContentsIT : WithUser() {
         assertTrue(!accepts("in_transit", evenUuid, null), "a carrier with no name to show")
     }
 
+    // ── In an ender chest (MCO-628) ────────────────────────────────────────────
+
+    @Test
+    fun `a box in its carrier's ender chest keeps counting, and says it is there`() = testApplication {
+        routing { install(AuthPlugin); apiV1Routes() }
+        val worldId = createWorld("ender")
+        val projectId = createProject(worldId)
+        val token = mintReporterToken(worldId)
+        val box = tagContainer(worldId, projectId, 0, 64, 0, kind = "shulker_box")
+        push(token, containerInTransit(box, evenUuid, "Even", iron to 12L))
+
+        val response = push(token, containerInTransit(box, evenUuid, "Even", iron to 12L, carriedIn = "ender_chest"))
+        assertEquals(HttpStatusCode.OK, response.status, response.bodyAsText())
+
+        assertEquals(12, storage(worldId).single { it.itemId == iron }.measured)
+        val tag = containerTags(worldId).single { it.id == box }
+        assertEquals("in_transit", tag.state)
+        assertEquals(CarrierDto(evenUuid, "Even"), tag.carriedBy)
+        assertEquals("ender_chest", tag.carriedIn)
+        assertEquals("ender_chest", reporterTags(token).containers.single { it.id == box }.carriedIn)
+
+        val measurements = runBlocking { GetProjectMeasurementsStep.process(projectId) }
+        assertEquals(
+            listOf(CarriedBoxes("Even", 1, inEnderChest = true)),
+            (measurements as Result.Success).value.carried,
+        )
+    }
+
+    @Test
+    fun `a box taken back out of the ender chest, or put back in storage, stops saying it is in one`() = testApplication {
+        routing { install(AuthPlugin); apiV1Routes() }
+        val worldId = createWorld("ender-out")
+        val projectId = createProject(worldId)
+        val token = mintReporterToken(worldId)
+        val box = tagContainer(worldId, projectId, 0, 64, 0, kind = "shulker_box")
+        push(token, containerInTransit(box, evenUuid, "Even", iron to 12L, carriedIn = "ender_chest"))
+
+        push(token, containerInTransit(box, evenUuid, "Even", iron to 12L))
+        assertNull(containerTags(worldId).single { it.id == box }.carriedIn, "back on the player")
+
+        push(token, containerInTransit(box, evenUuid, "Even", iron to 12L, carriedIn = "ender_chest"))
+        push(token, container(box, iron to 12L))
+        val tag = containerTags(worldId).single { it.id == box }
+        assertEquals("ok", tag.state)
+        assertNull(tag.carriedIn, "back in storage")
+    }
+
+    @Test
+    fun `one player's boxes on them and in their ender chest are told apart`() = testApplication {
+        routing { install(AuthPlugin); apiV1Routes() }
+        val worldId = createWorld("ender-split")
+        val projectId = createProject(worldId)
+        val token = mintReporterToken(worldId)
+        val onHim = tagContainer(worldId, projectId, 0, 64, 0, kind = "shulker_box")
+        val stored = tagContainer(worldId, projectId, 1, 64, 0, kind = "shulker_box")
+        val alsoStored = tagContainer(worldId, projectId, 2, 64, 0, kind = "shulker_box")
+
+        push(
+            token,
+            containerInTransit(onHim, evenUuid, "Even", iron to 1L),
+            containerInTransit(stored, evenUuid, "Even", iron to 1L, carriedIn = "ender_chest"),
+            containerInTransit(alsoStored, evenUuid, "Even", iron to 1L, carriedIn = "ender_chest"),
+        )
+
+        val measurements = runBlocking { GetProjectMeasurementsStep.process(projectId) }
+        assertEquals(
+            listOf(CarriedBoxes("Even", 2, inEnderChest = true), CarriedBoxes("Even", 1)),
+            (measurements as Result.Success).value.carried,
+        )
+        assertEquals(3, storage(worldId).single { it.itemId == iron }.measured)
+    }
+
+    @Test
+    fun `a player who renamed is one name, whether the box is on them or in their ender chest`() = testApplication {
+        routing { install(AuthPlugin); apiV1Routes() }
+        val worldId = createWorld("ender-rename")
+        val projectId = createProject(worldId)
+        val token = mintReporterToken(worldId)
+        val stored = tagContainer(worldId, projectId, 0, 64, 0, kind = "shulker_box")
+        val carried = tagContainer(worldId, projectId, 1, 64, 0, kind = "shulker_box")
+
+        // The ender-chest box was last read before the rename; nothing about it has changed since.
+        push(token, containerInTransit(stored, evenUuid, "OldName", iron to 1L, seenAt = "2026-09-08T10:10:00Z", carriedIn = "ender_chest"))
+        push(token, containerInTransit(carried, evenUuid, "Even", iron to 1L, seenAt = "2026-09-08T10:20:00Z"))
+
+        val measurements = runBlocking { GetProjectMeasurementsStep.process(projectId) }
+        assertEquals(
+            setOf(CarriedBoxes("Even", 1), CarriedBoxes("Even", 1, inEnderChest = true)),
+            (measurements as Result.Success).value.carried.toSet(),
+        )
+    }
+
+    @Test
+    fun `a place the webapp does not know reads as on the player rather than refusing the push`() = testApplication {
+        routing { install(AuthPlugin); apiV1Routes() }
+        val worldId = createWorld("ender-unknown")
+        val projectId = createProject(worldId)
+        val token = mintReporterToken(worldId)
+        val box = tagContainer(worldId, projectId, 0, 64, 0, kind = "shulker_box")
+        val chest = tagContainer(worldId, projectId, 5, 64, 0)
+
+        val response = push(
+            token,
+            containerInTransit(box, evenUuid, "Even", iron to 4L, carriedIn = "bundle"),
+            container(chest, iron to 3L),
+        )
+        assertEquals(HttpStatusCode.OK, response.status, response.bodyAsText())
+        assertNull(containerTags(worldId).single { it.id == box }.carriedIn)
+        assertEquals(7, storage(worldId).single { it.itemId == iron }.measured)
+    }
+
+    @Test
+    fun `re-tagging the position of a box in an ender chest forgets where it was`() = testApplication {
+        routing { install(AuthPlugin); apiV1Routes() }
+        val worldId = createWorld("ender-retag")
+        val projectId = createProject(worldId)
+        val token = mintReporterToken(worldId)
+        val box = tagContainer(worldId, projectId, 0, 64, 0, kind = "shulker_box")
+        push(token, containerInTransit(box, evenUuid, "Even", iron to 4L, carriedIn = "ender_chest"))
+
+        // Another box set down and tagged where this one stood; the database would refuse an ender
+        // chest left on the reset, unreadable tag.
+        val response = client.post("/api/v1/worlds/$worldId/containers") {
+            header("Authorization", "Bearer ${issueToken()}")
+            contentType(ContentType.Application.Json)
+            setBody(
+                """{"dimension":"minecraft:overworld","x":0,"y":64,"z":0,
+                    "project_id":$projectId,"kind":"shulker_box"}""".trimIndent()
+            )
+        }
+        assertEquals(HttpStatusCode.OK, response.status, response.bodyAsText())
+
+        val tag = containerTags(worldId).single { it.id == box }
+        assertEquals("unreadable", tag.state)
+        assertNull(tag.carriedIn)
+    }
+
+    @Test
+    fun `the database holds an ender chest only for a box in transit`() {
+        val worldId = createWorld("ender-check")
+        val projectId = createProject(worldId)
+        val box = tagContainer(worldId, projectId, 0, 64, 0, kind = "shulker_box")
+
+        fun accepts(state: String, carriedIn: String?, uuid: String? = null, name: String? = null): Boolean =
+            Database.getConnection().use { conn ->
+                conn.prepareStatement(
+                    """
+                    UPDATE container_tags
+                    SET state = ?, carried_in = ?, carried_by_uuid = ?::uuid, carried_by_name = ?
+                    WHERE id = ?
+                    """.trimIndent()
+                ).use { st ->
+                    st.setString(1, state); st.setString(2, carriedIn); st.setString(3, uuid); st.setString(4, name)
+                    st.setLong(5, box)
+                    runCatching { st.executeUpdate() }.isSuccess
+                }
+            }
+
+        assertTrue(accepts("in_transit", "ender_chest", evenUuid, "Even"))
+        // The carrier deleted their account: "in someone's ender chest" is still worth saying.
+        assertTrue(accepts("in_transit", "ender_chest"), "carrier forgotten, place kept")
+        assertTrue(accepts("in_transit", null, evenUuid, "Even"), "on the player")
+        assertTrue(!accepts("ok", "ender_chest"), "an ender chest on a box in storage")
+        assertTrue(!accepts("missing", "ender_chest"), "an ender chest on a missing box")
+        assertTrue(!accepts("in_transit", "inventory", evenUuid, "Even"), "on the player is NULL, not a value")
+    }
+
     @Test
     fun `a carrier's long name cannot refuse the push it arrives in`() = testApplication {
         routing { install(AuthPlugin); apiV1Routes() }
@@ -813,10 +980,12 @@ class ReporterContentsIT : WithUser() {
         name: String,
         vararg items: Pair<String, Long>,
         seenAt: String = "2026-09-08T10:10:00Z",
+        carriedIn: String? = null,
     ): String {
         val itemJson = items.joinToString(",") { """{"item_id":"${it.first}","count":${it.second}}""" }
+        val where = carriedIn?.let { ""","carried_in":"$it"""" } ?: ""
         return """{"id":$id,"state":"in_transit","seen_at":"$seenAt","items":[$itemJson],""" +
-            """"carried_by":{"uuid":"$uuid","name":"$name"}}"""
+            """"carried_by":{"uuid":"$uuid","name":"$name"}$where}"""
     }
 
     private suspend fun ApplicationTestBuilder.push(token: String, vararg containers: String): HttpResponse =

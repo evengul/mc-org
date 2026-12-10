@@ -81,16 +81,28 @@ internal fun followedText(measured: MeasuredStock?, followed: FollowedChests): S
 private fun chestCount(count: Int) = if (count == 1) "1 chest" else "$count chests"
 
 /**
- * "Even is carrying 2 tagged shulker boxes; Alex 1. What is in them still counts."
+ * "Even is carrying 2 tagged shulker boxes; Alex 1. 1 tagged shulker box is in Sam's ender chest.
+ * What is in them still counts."
  *
- * A carrier with no name is one who deleted their account (V2_81_0): "Someone is carrying …".
+ * Boxes in an ender chest get their own sentence (MCO-628): they are not on the player, and whoever
+ * is looking for the stock needs to know the player has to go and fetch it. A carrier with no name
+ * is one who deleted their account (V2_81_0): "Someone is carrying …", "… in someone's ender chest".
  */
 internal fun carriedText(carried: List<CarriedBoxes>): String {
     fun boxes(n: Int) = if (n == 1) "1 tagged shulker box" else "$n tagged shulker boxes"
-    val first = carried.first()
-    val rest = carried.drop(1).joinToString("") { "; ${it.playerName ?: "someone"} ${it.boxes}" }
+    val (stored, onPlayers) = carried.partition { it.inEnderChest }
+    val sentences = mutableListOf<String>()
+    onPlayers.firstOrNull()?.let { first ->
+        val rest = onPlayers.drop(1).joinToString("") { "; ${it.playerName ?: "someone"} ${it.boxes}" }
+        sentences += "${first.playerName ?: "Someone"} is carrying ${boxes(first.boxes)}$rest."
+    }
+    stored.firstOrNull()?.let { first ->
+        val verb = if (first.boxes == 1) "is" else "are"
+        val rest = stored.drop(1).joinToString("") { "; ${it.boxes} in ${it.playerName ?: "someone"}'s" }
+        sentences += "${boxes(first.boxes)} $verb in ${first.playerName ?: "someone"}'s ender chest$rest."
+    }
     val them = if (carried.sumOf { it.boxes } == 1) "it" else "them"
-    return "${first.playerName ?: "Someone"} is carrying ${boxes(first.boxes)}$rest. What is in $them still counts."
+    return sentences.joinToString(" ") + " What is in $them still counts."
 }
 
 

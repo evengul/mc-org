@@ -470,6 +470,7 @@ private fun ContainerTagRow.toDto() = ContainerTagDto(
     lastSeenAt = lastSeenAt?.toString(),
     state = state,
     carriedBy = carriedBy?.let { CarrierDto(it.uuid.toString(), it.name) },
+    carriedIn = if (inEnderChest) CARRIED_IN_ENDER_CHEST else null,
 )
 
 suspend fun ApplicationCall.handleGetContainerTags() {
@@ -745,6 +746,9 @@ suspend fun ApplicationCall.handlePushReporterContents() {
             seenAt = seenAt,
             items = c.items.map { ReportedItem(it.itemId, it.count) },
             carriedBy = carrier,
+            // Anything but `ender_chest` reads as on the player rather than refusing the push: where
+            // the box is only changes a label, and a 400 would refuse every container in the world.
+            inEnderChest = carrier != null && c.carriedIn == CARRIED_IN_ENDER_CHEST,
             movedTo = movedTo,
         )
     }
