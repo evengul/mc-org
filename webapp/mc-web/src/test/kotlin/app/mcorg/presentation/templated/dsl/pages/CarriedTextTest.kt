@@ -38,4 +38,35 @@ class CarriedTextTest {
             carriedText(listOf(CarriedBoxes("Alex", 1), CarriedBoxes(null, 1))),
         )
     }
+
+    // MCO-628: a box in an ender chest is not on the player, and the line has to say which.
+
+    @Test
+    fun `a box in an ender chest says whose ender chest, not who is carrying it`() {
+        assertEquals(
+            "1 tagged shulker box is in Even's ender chest. What is in it still counts.",
+            carriedText(listOf(CarriedBoxes("Even", 1, inEnderChest = true))),
+        )
+        assertEquals(
+            "2 tagged shulker boxes are in Even's ender chest; 1 in Alex's. What is in them still counts.",
+            carriedText(listOf(CarriedBoxes("Even", 2, inEnderChest = true), CarriedBoxes("Alex", 1, inEnderChest = true))),
+        )
+    }
+
+    @Test
+    fun `boxes carried and boxes in ender chests are separate sentences, whatever order they come in`() {
+        assertEquals(
+            "Alex is carrying 1 tagged shulker box. 2 tagged shulker boxes are in Even's ender chest. " +
+                "What is in them still counts.",
+            carriedText(listOf(CarriedBoxes("Even", 2, inEnderChest = true), CarriedBoxes("Alex", 1))),
+        )
+    }
+
+    @Test
+    fun `an ender chest whose owner deleted their account is someone's`() {
+        assertEquals(
+            "1 tagged shulker box is in someone's ender chest. What is in it still counts.",
+            carriedText(listOf(CarriedBoxes(null, 1, inEnderChest = true))),
+        )
+    }
 }

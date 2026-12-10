@@ -1,5 +1,6 @@
 package app.mcorg.pipeline.resources
 
+import app.mcorg.api.CARRIED_IN_ENDER_CHEST
 import app.mcorg.config.CacheManager
 import app.mcorg.pipeline.DatabaseSteps
 import app.mcorg.pipeline.Result
@@ -55,11 +56,13 @@ class ProjectMeasurements(
 data class FollowedChests(val containerCount: Int)
 
 /**
- * How many of a project's tagged shulker boxes one player is carrying (MCO-548). Their contents are
- * in the counts already; this is for whoever goes to the storage and finds the boxes gone.
+ * How many of a project's tagged shulker boxes one player is carrying (MCO-548), or holds in their
+ * ender chest when [inEnderChest] (MCO-628). Their contents are in the counts already; this is for
+ * whoever goes to the storage and finds the boxes gone.
+ *
+ * [playerName] is null for a carrier who has since deleted their account (V2_81_0).
  */
-/** [playerName] is null for a carrier who has since deleted their account (V2_81_0). */
-data class CarriedBoxes(val playerName: String?, val boxes: Int)
+data class CarriedBoxes(val playerName: String?, val boxes: Int, val inEnderChest: Boolean = false)
 
 /**
  * A project's storage-tracked setting, with what the settings page needs to say about it.
@@ -72,7 +75,10 @@ data class StorageTracking(
     val tracked: Boolean,
     val taggedContainers: Int,
     val readableContainers: Int,
-    /** Of [readableContainers], the tagged shulker boxes players are carrying (MCO-548). */
+    /**
+     * Of [readableContainers], the tagged shulker boxes players are carrying (MCO-548) or holding in
+     * their ender chests (MCO-628).
+     */
     val carriedContainers: Int = 0,
 )
 
@@ -145,28 +151,45 @@ object GetProjectMeasurementsStep : Step<Int, AppFailure.DatabaseError, ProjectM
 }
 
 /**
- * Who is carrying this project's tagged shulker boxes, most boxes first.
+ * Who is carrying this project's tagged shulker boxes, most boxes first: one row per player for the
+ * boxes on them, and another for the boxes in their ender chest.
  *
- * One player is one uuid, shown under the name of their latest reading. A push names only the boxes
- * whose reading changed, so after a rename an untouched box still carries the old name, and
- * grouping by name would show one player as two.
+ * One player is one uuid, shown under the name of their latest reading — across both places, so an
+ * untouched box in the ender chest does not keep a name the player has since changed. A push names
+ * only the boxes whose reading changed, so after a rename an untouched box still carries the old
+ * name, and grouping by name would show one player as two.
  */
 private object GetCarriedBoxesStep : Step<Int, AppFailure.DatabaseError, List<CarriedBoxes>> {
     override suspend fun process(input: Int) =
         DatabaseSteps.query<Int, List<CarriedBoxes>>(
             sql = SafeSQL.select(
                 """
-                SELECT (ARRAY_AGG(carried_by_name ORDER BY last_seen_at DESC NULLS LAST))[1] AS carried_by_name,
-                       COUNT(*) AS boxes
-                FROM container_tags
-                WHERE project_id = ? AND state = 'in_transit'
-                GROUP BY carried_by_uuid
+                SELECT carried_by_name, carried_in, COUNT(*) AS boxes
+                FROM (
+                    SELECT carried_by_uuid, carried_in,
+                           FIRST_VALUE(carried_by_name) OVER (
+                               PARTITION BY carried_by_uuid ORDER BY last_seen_at DESC NULLS LAST
+                           ) AS carried_by_name
+                    FROM container_tags
+                    WHERE project_id = ? AND state = 'in_transit'
+                ) boxes
+                GROUP BY carried_by_uuid, carried_in, carried_by_name
                 ORDER BY boxes DESC, carried_by_name
                 """.trimIndent()
             ),
             parameterSetter = { st, projectId -> st.setInt(1, projectId) },
             resultMapper = { rs ->
-                buildList { while (rs.next()) add(CarriedBoxes(rs.getString("carried_by_name"), rs.getInt("boxes"))) }
+                buildList {
+                    while (rs.next()) {
+                        add(
+                            CarriedBoxes(
+                                playerName = rs.getString("carried_by_name"),
+                                boxes = rs.getInt("boxes"),
+                                inEnderChest = rs.getString("carried_in") == CARRIED_IN_ENDER_CHEST,
+                            )
+                        )
+                    }
+                }
             },
         ).process(input)
 }

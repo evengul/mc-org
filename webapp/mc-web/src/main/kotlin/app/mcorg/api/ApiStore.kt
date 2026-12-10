@@ -308,6 +308,8 @@ data class ContainerTagRow(
     val state: String,
     /** Who has it, when [state] is `in_transit`. */
     val carriedBy: Carrier? = null,
+    /** In their ender chest rather than on them (MCO-628). */
+    val inEnderChest: Boolean = false,
 )
 
 private fun ResultSet.mapToContainerTag() = ContainerTagRow(
@@ -324,12 +326,13 @@ private fun ResultSet.mapToContainerTag() = ContainerTagRow(
     lastSeenAt = getTimestamp("last_seen_at")?.toInstant(),
     state = getString("state"),
     carriedBy = getObject("carried_by_uuid", UUID::class.java)?.let { Carrier(it, getString("carried_by_name")) },
+    inEnderChest = getString("carried_in") == CARRIED_IN_ENDER_CHEST,
 )
 
 private const val CONTAINER_TAG_COLUMNS =
     "ct.id, ct.project_id, ct.dimension, ct.x, ct.y, ct.z, ct.group_key, ct.kind, " +
         "ct.tagged_at, ct.last_seen_at, ct.state, ct.carried_by_uuid, ct.carried_by_name, " +
-        "mp.username AS tagged_by_name"
+        "ct.carried_in, mp.username AS tagged_by_name"
 
 /** Every tagged container in a world, oldest first. */
 object ListContainerTagsStep : Step<Int, AppFailure.DatabaseError, List<ContainerTagRow>> {
@@ -407,13 +410,15 @@ object UpsertContainerTagStep : Step<UpsertContainerTagInput, AppFailure.Databas
                                                  OR container_tags.state = 'in_transit'
                                             THEN NULL ELSE container_tags.last_seen_at END,
                         carried_by_uuid = NULL,
-                        carried_by_name = NULL
+                        carried_by_name = NULL,
+                        carried_in      = NULL
                     RETURNING id, project_id, dimension, x, y, z, group_key, kind,
-                              tagged_by, tagged_at, last_seen_at, state, carried_by_uuid, carried_by_name
+                              tagged_by, tagged_at, last_seen_at, state, carried_by_uuid, carried_by_name,
+                              carried_in
                 )
                 SELECT ct.id, ct.project_id, ct.dimension, ct.x, ct.y, ct.z, ct.group_key, ct.kind,
                        ct.tagged_at, ct.last_seen_at, ct.state, ct.carried_by_uuid, ct.carried_by_name,
-                       mp.username AS tagged_by_name
+                       ct.carried_in, mp.username AS tagged_by_name
                 FROM upserted ct
                 LEFT JOIN minecraft_profiles mp ON mp.user_id = ct.tagged_by
                 """.trimIndent()
