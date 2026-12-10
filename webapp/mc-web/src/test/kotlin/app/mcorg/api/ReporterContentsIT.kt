@@ -375,6 +375,94 @@ class ReporterContentsIT : WithUser() {
         assertTrue(storage(worldId).none { it.itemId == iron }, "the carried box's contents stop counting here")
     }
 
+    // ── A placed box takes its tag with it (MCO-630) ───────────────────────────
+
+    @Test
+    fun `a box set down somewhere new takes its tag there, and keeps counting`() = testApplication {
+        routing { install(AuthPlugin); apiV1Routes() }
+        val worldId = createWorld("moved")
+        val projectId = createProject(worldId)
+        val token = mintReporterToken(worldId)
+        val box = tagContainer(worldId, projectId, 0, 64, 0, kind = "shulker_box")
+        push(token, containerInTransit(box, evenUuid, "Even", iron to 10L))
+
+        val response = push(token, containerMovedTo(box, "minecraft:the_nether", 5, 70, -3, iron to 10L))
+        assertEquals(HttpStatusCode.OK, response.status, response.bodyAsText())
+        assertEquals(emptyList(), contentsResponse(response).movesRefused)
+
+        val tag = containerTags(worldId).single { it.id == box }
+        assertEquals(listOf("minecraft:the_nether", "5", "70", "-3"), listOf(tag.dimension, "${tag.x}", "${tag.y}", "${tag.z}"))
+        assertEquals("5,70,-3", tag.groupKey)
+        assertEquals("ok", tag.state)
+        assertNull(tag.carriedBy)
+        assertEquals(projectId, tag.projectId, "the same tag, for the same project")
+        assertEquals(10, storage(worldId).single { it.itemId == iron }.measured)
+    }
+
+    @Test
+    fun `a move sent again after it landed is accepted, since the reporter resends until confirmed`() = testApplication {
+        routing { install(AuthPlugin); apiV1Routes() }
+        val worldId = createWorld("moved-twice")
+        val projectId = createProject(worldId)
+        val token = mintReporterToken(worldId)
+        val box = tagContainer(worldId, projectId, 0, 64, 0, kind = "shulker_box")
+
+        push(token, containerMovedTo(box, "minecraft:overworld", 5, 70, -3, iron to 10L))
+        val again = push(token, containerMovedTo(box, "minecraft:overworld", 5, 70, -3, iron to 12L))
+        assertEquals(emptyList(), contentsResponse(again).movesRefused, "its own position is not another tag's")
+        assertEquals(12, storage(worldId).single { it.itemId == iron }.measured)
+    }
+
+    @Test
+    fun `a move onto another tag's position is refused, and the box reads missing`() = testApplication {
+        routing { install(AuthPlugin); apiV1Routes() }
+        val worldId = createWorld("moved-taken")
+        val projectId = createProject(worldId)
+        val token = mintReporterToken(worldId)
+        val box = tagContainer(worldId, projectId, 0, 64, 0, kind = "shulker_box")
+        tagContainer(worldId, projectId, 5, 70, -3)
+        push(token, containerInTransit(box, evenUuid, "Even", iron to 10L))
+
+        // Claiming the reading for either tag would be a guess, so neither gets it — and the box is
+        // not where its own tag says, so it stops counting rather than keeping a stale carrier.
+        val response = push(token, containerMovedTo(box, "minecraft:overworld", 5, 70, -3, iron to 99L))
+        assertEquals(HttpStatusCode.OK, response.status, response.bodyAsText())
+        assertEquals(listOf(box), contentsResponse(response).movesRefused)
+
+        val tag = containerTags(worldId).single { it.id == box }
+        assertEquals(listOf(0, 64, 0), listOf(tag.x, tag.y, tag.z))
+        assertEquals("missing", tag.state)
+        assertNull(tag.carriedBy)
+        assertTrue(storage(worldId).none { it.itemId == iron }, "neither tag counts the refused reading")
+    }
+
+    @Test
+    fun `only a shulker box's tag can move, because only a shulker box can be carried`() = testApplication {
+        routing { install(AuthPlugin); apiV1Routes() }
+        val worldId = createWorld("moved-chest")
+        val projectId = createProject(worldId)
+        val token = mintReporterToken(worldId)
+        val chest = tagContainer(worldId, projectId, 0, 64, 0)
+
+        val response = push(token, containerMovedTo(chest, "minecraft:overworld", 5, 70, -3, iron to 1L))
+        assertEquals(listOf(chest), contentsResponse(response).movesRefused)
+        assertEquals(listOf(0, 64, 0), containerTags(worldId).single { it.id == chest }.let { listOf(it.x, it.y, it.z) })
+    }
+
+    @Test
+    fun `a move is only ever an ok reading with a dimension`() = testApplication {
+        routing { install(AuthPlugin); apiV1Routes() }
+        val worldId = createWorld("moved-invalid")
+        val projectId = createProject(worldId)
+        val token = mintReporterToken(worldId)
+        val box = tagContainer(worldId, projectId, 0, 64, 0, kind = "shulker_box")
+
+        val missing = """{"id":$box,"state":"missing","seen_at":"2026-09-08T10:05:00Z","items":[],""" +
+            """"moved_to":{"dimension":"minecraft:overworld","x":1,"y":2,"z":3}}"""
+        assertEquals(HttpStatusCode.BadRequest, push(token, missing).status)
+        assertEquals(HttpStatusCode.BadRequest, push(token, containerMovedTo(box, "", 1, 2, 3)).status)
+    }
+
     @Test
     fun `re-tagging a container to another project moves its stock immediately`() = testApplication {
         routing { install(AuthPlugin); apiV1Routes() }
@@ -709,6 +797,15 @@ class ReporterContentsIT : WithUser() {
 
     private fun containerInState(id: Long, state: String) =
         """{"id":$id,"state":"$state","seen_at":"2026-09-08T10:05:00Z","items":[]}"""
+
+    private fun containerMovedTo(id: Long, dimension: String, x: Int, y: Int, z: Int, vararg items: Pair<String, Long>): String {
+        val itemJson = items.joinToString(",") { """{"item_id":"${it.first}","count":${it.second}}""" }
+        return """{"id":$id,"state":"ok","seen_at":"2026-09-08T10:20:00Z","items":[$itemJson],""" +
+            """"moved_to":{"dimension":"$dimension","x":$x,"y":$y,"z":$z}}"""
+    }
+
+    private suspend fun contentsResponse(response: HttpResponse): ReporterContentsResponse =
+        apiJson.decodeFromString(ReporterContentsResponse.serializer(), response.bodyAsText())
 
     private fun containerInTransit(
         id: Long,

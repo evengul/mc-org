@@ -235,6 +235,10 @@ data class ReportedItemDto(
  * since tagging), `missing` (the block is gone) or `in_transit` (a tagged shulker box a player
  * picked up — its contents travel with it). `ok` and `in_transit` carry items worth storing, and
  * `in_transit` must name [carriedBy].
+ *
+ * [movedTo] says a tagged shulker box was set down somewhere new and read there, so its tag should
+ * follow it (MCO-630). Only with `ok`, and only a `shulker_box` tag moves; see
+ * `PushContainerContentsStep`.
  */
 @Serializable
 data class ReportedContainerDto(
@@ -243,6 +247,16 @@ data class ReportedContainerDto(
     @SerialName("seen_at") val seenAt: String,
     @SerialName("items") val items: List<ReportedItemDto> = emptyList(),
     @SerialName("carried_by") val carriedBy: CarrierDto? = null,
+    @SerialName("moved_to") val movedTo: PositionDto? = null,
+)
+
+/** A block position in a dimension, as the game names it (`minecraft:overworld`). */
+@Serializable
+data class PositionDto(
+    @SerialName("dimension") val dimension: String,
+    @SerialName("x") val x: Int,
+    @SerialName("y") val y: Int,
+    @SerialName("z") val z: Int,
 )
 
 /**
@@ -269,6 +283,11 @@ data class ReporterContentsResponse(
     /** Named containers that are not this world's. Reported back rather than silently ignored. */
     @SerialName("rejected") val rejected: Int,
     @SerialName("projects_recomputed") val projectsRecomputed: Int,
+    /**
+     * Ids whose move was refused — the position is another tag's, or the tag is not a shulker box's.
+     * Those tags are written as `missing`, and the reporter stops sending the move and says why.
+     */
+    @SerialName("moves_refused") val movesRefused: List<Long> = emptyList(),
 )
 
 // ── The HUD's count poll (MCO-532) ─────────────────────────────────────────────

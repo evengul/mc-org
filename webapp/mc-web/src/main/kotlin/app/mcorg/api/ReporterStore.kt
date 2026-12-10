@@ -153,10 +153,14 @@ data class ReportedContainer(
     val items: List<ReportedItem>,
     /** Set exactly when [state] is `in_transit`. */
     val carriedBy: Carrier? = null,
+    /** Where a tagged shulker box was set down and read, when that is not its tagged position. */
+    val movedTo: ContainerPosition? = null,
 )
 
 /** The player carrying a tagged shulker box (MCO-548). */
 data class Carrier(val uuid: UUID, val name: String)
+
+data class ContainerPosition(val dimension: String, val x: Int, val y: Int, val z: Int)
 
 data class PushContentsInput(
     val worldId: Int,
@@ -169,6 +173,8 @@ data class PushContentsResult(
     /** Named containers that are not this world's; silently skipped rather than trusted. */
     val rejected: Int,
     val projectsRecomputed: Int,
+    /** Containers whose move was refused, and which were therefore written as `missing`. */
+    val movesRefused: List<Long> = emptyList(),
 )
 
 /**
@@ -181,6 +187,14 @@ data class PushContentsResult(
  *
  * Every write is scoped by `world_id`, so a reporter token cannot reach another world's containers
  * even if it names their ids.
+ *
+ * **A reporter can move a tag, but only a shulker box's, and only to a free position** (MCO-630).
+ * It cannot create one: tagging records who did it, and a reporter token is nobody. Moving keeps
+ * the tag's id, project and tagger — it is the same box, stamped with that tag's id, set down
+ * somewhere new — so that reason still holds. A chest's tag cannot move because a chest cannot be
+ * carried. A position another tag holds is refused rather than merged, and the tag is written as
+ * `missing`: claiming the reading for either tag would be a guess, and the box is not where its own
+ * tag says. The refused ids go back to the reporter, so it can stop sending the move.
  */
 object PushContainerContentsStep : Step<PushContentsInput, AppFailure.DatabaseError, PushContentsResult> {
 
@@ -196,8 +210,21 @@ object PushContainerContentsStep : Step<PushContentsInput, AppFailure.DatabaseEr
                     val affectedProjects = owned.values.toSet()
 
                     // 2. Replace each named container's contents and stamp what the sweep saw.
-                    for (container in inner.containers) {
-                        if (container.id !in owned) continue
+                    val movesRefused = mutableListOf<Long>()
+                    for (reported in inner.containers) {
+                        if (reported.id !in owned) continue
+                        var container = reported
+                        val to = reported.movedTo
+                        if (to != null) {
+                            val moved = moveTag(tx, inner.worldId, reported.id, to)
+                                .getOrElse { return Result.failure(it) }
+                            if (moved == 0) {
+                                movesRefused += reported.id
+                                container = reported.copy(
+                                    state = CONTAINER_STATE_MISSING, items = emptyList(), carriedBy = null, movedTo = null,
+                                )
+                            }
+                        }
                         clearContents(tx, container.id).getOrElse { return Result.failure(it) }
                         // A container the sweep could not read contributes nothing, so its rows
                         // stay cleared; only a readable one gets contents written back — at its
@@ -221,6 +248,7 @@ object PushContainerContentsStep : Step<PushContentsInput, AppFailure.DatabaseEr
                             accepted = owned.size,
                             rejected = inner.containers.size - owned.size,
                             projectsRecomputed = affectedProjects.size,
+                            movesRefused = movesRefused,
                         )
                     )
                 }
@@ -249,6 +277,40 @@ object PushContainerContentsStep : Step<PushContentsInput, AppFailure.DatabaseEr
             transactionConnection = tx,
         ).process(Unit)
     }
+
+    /**
+     * Moves a shulker box's tag to where its box now stands. 0 rows means refused: the tag is not a
+     * shulker box's, or another tag holds the position. Checked here rather than left to the unique
+     * constraint, whose violation would abort the whole push instead of this one container.
+     */
+    private suspend fun moveTag(tx: TransactionConnection, worldId: Int, tagId: Long, to: ContainerPosition) =
+        DatabaseSteps.update<Unit>(
+            sql = SafeSQL.update(
+                """
+                UPDATE container_tags
+                SET dimension = ?, x = ?, y = ?, z = ?, group_key = ?
+                WHERE id = ? AND world_id = ? AND kind = 'shulker_box'
+                  AND NOT EXISTS (
+                      SELECT 1 FROM container_tags other
+                      WHERE other.world_id = ? AND other.dimension = ?
+                        AND other.x = ? AND other.y = ? AND other.z = ? AND other.id <> ?
+                  )
+                """.trimIndent()
+            ),
+            parameterSetter = { st, _ ->
+                st.setString(1, to.dimension)
+                st.setInt(2, to.x); st.setInt(3, to.y); st.setInt(4, to.z)
+                // A shulker box is never half of a pair, so its group is its own position.
+                st.setString(5, "${to.x},${to.y},${to.z}")
+                st.setLong(6, tagId)
+                st.setInt(7, worldId)
+                st.setInt(8, worldId)
+                st.setString(9, to.dimension)
+                st.setInt(10, to.x); st.setInt(11, to.y); st.setInt(12, to.z)
+                st.setLong(13, tagId)
+            },
+            transactionConnection = tx,
+        ).process(Unit)
 
     private suspend fun clearContents(tx: TransactionConnection, tagId: Long) =
         DatabaseSteps.update<Long>(
@@ -310,6 +372,7 @@ object PushContainerContentsStep : Step<PushContentsInput, AppFailure.DatabaseEr
 
 const val CONTAINER_STATE_OK = "ok"
 const val CONTAINER_STATE_IN_TRANSIT = "in_transit"
+const val CONTAINER_STATE_MISSING = "missing"
 
 /** The states whose contents count. Mirrored in SQL as `state IN ('ok', 'in_transit')`. */
 private val COUNTED_STATES = setOf(CONTAINER_STATE_OK, CONTAINER_STATE_IN_TRANSIT)

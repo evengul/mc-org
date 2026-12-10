@@ -731,12 +731,21 @@ suspend fun ApplicationCall.handlePushReporterContents() {
         } else {
             null
         }
+        // A move is the sweep having read the box at its new position, so it can only be `ok`.
+        val movedTo = c.movedTo?.let { to ->
+            if (c.state != CONTAINER_STATE_OK || to.dimension.isBlank() || to.dimension.length > MAX_DIMENSION_LENGTH) {
+                respondApiError(HttpStatusCode.BadRequest, "invalid_request", "moved_to needs state ok and a dimension")
+                return
+            }
+            ContainerPosition(to.dimension, to.x, to.y, to.z)
+        }
         containers += ReportedContainer(
             id = c.id,
             state = c.state,
             seenAt = seenAt,
             items = c.items.map { ReportedItem(it.itemId, it.count) },
             carriedBy = carrier,
+            movedTo = movedTo,
         )
     }
 
@@ -752,6 +761,7 @@ suspend fun ApplicationCall.handlePushReporterContents() {
                     accepted = r.value.accepted,
                     rejected = r.value.rejected,
                     projectsRecomputed = r.value.projectsRecomputed,
+                    movesRefused = r.value.movesRefused,
                 ),
             )
         }
