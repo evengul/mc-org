@@ -284,10 +284,10 @@ data class ReporterContentsResponse(
     @SerialName("rejected") val rejected: Int,
     @SerialName("projects_recomputed") val projectsRecomputed: Int,
     /**
-     * Moves that were refused — the position is another tag's, or the tag is not a shulker box's.
-     * Those containers are not written at all, so the reporter can say why its box is still missing.
+     * Ids whose move was refused — the position is another tag's, or the tag is not a shulker box's.
+     * Those tags are written as `missing`, and the reporter stops sending the move and says why.
      */
-    @SerialName("moves_refused") val movesRefused: Int = 0,
+    @SerialName("moves_refused") val movesRefused: List<Long> = emptyList(),
 )
 
 // ── The HUD's count poll (MCO-532) ─────────────────────────────────────────────

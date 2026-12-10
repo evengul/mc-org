@@ -173,8 +173,8 @@ data class PushContentsResult(
     /** Named containers that are not this world's; silently skipped rather than trusted. */
     val rejected: Int,
     val projectsRecomputed: Int,
-    /** Containers whose move was refused, and which were therefore not written. */
-    val movesRefused: Int = 0,
+    /** Containers whose move was refused, and which were therefore written as `missing`. */
+    val movesRefused: List<Long> = emptyList(),
 )
 
 /**
@@ -192,8 +192,9 @@ data class PushContentsResult(
  * It cannot create one: tagging records who did it, and a reporter token is nobody. Moving keeps
  * the tag's id, project and tagger — it is the same box, stamped with that tag's id, set down
  * somewhere new — so that reason still holds. A chest's tag cannot move because a chest cannot be
- * carried. A position another tag holds is refused rather than merged, and the container is not
- * written at all: claiming its reading for either tag would be a guess.
+ * carried. A position another tag holds is refused rather than merged, and the tag is written as
+ * `missing`: claiming the reading for either tag would be a guess, and the box is not where its own
+ * tag says. The refused ids go back to the reporter, so it can stop sending the move.
  */
 object PushContainerContentsStep : Step<PushContentsInput, AppFailure.DatabaseError, PushContentsResult> {
 
@@ -209,16 +210,19 @@ object PushContainerContentsStep : Step<PushContentsInput, AppFailure.DatabaseEr
                     val affectedProjects = owned.values.toSet()
 
                     // 2. Replace each named container's contents and stamp what the sweep saw.
-                    var movesRefused = 0
-                    for (container in inner.containers) {
-                        if (container.id !in owned) continue
-                        val to = container.movedTo
+                    val movesRefused = mutableListOf<Long>()
+                    for (reported in inner.containers) {
+                        if (reported.id !in owned) continue
+                        var container = reported
+                        val to = reported.movedTo
                         if (to != null) {
-                            val moved = moveTag(tx, inner.worldId, container.id, to)
+                            val moved = moveTag(tx, inner.worldId, reported.id, to)
                                 .getOrElse { return Result.failure(it) }
                             if (moved == 0) {
-                                movesRefused++
-                                continue
+                                movesRefused += reported.id
+                                container = reported.copy(
+                                    state = CONTAINER_STATE_MISSING, items = emptyList(), carriedBy = null, movedTo = null,
+                                )
                             }
                         }
                         clearContents(tx, container.id).getOrElse { return Result.failure(it) }
@@ -241,7 +245,7 @@ object PushContainerContentsStep : Step<PushContentsInput, AppFailure.DatabaseEr
 
                     return Result.success(
                         PushContentsResult(
-                            accepted = owned.size - movesRefused,
+                            accepted = owned.size,
                             rejected = inner.containers.size - owned.size,
                             projectsRecomputed = affectedProjects.size,
                             movesRefused = movesRefused,
@@ -368,6 +372,7 @@ object PushContainerContentsStep : Step<PushContentsInput, AppFailure.DatabaseEr
 
 const val CONTAINER_STATE_OK = "ok"
 const val CONTAINER_STATE_IN_TRANSIT = "in_transit"
+const val CONTAINER_STATE_MISSING = "missing"
 
 /** The states whose contents count. Mirrored in SQL as `state IN ('ok', 'in_transit')`. */
 private val COUNTED_STATES = setOf(CONTAINER_STATE_OK, CONTAINER_STATE_IN_TRANSIT)
