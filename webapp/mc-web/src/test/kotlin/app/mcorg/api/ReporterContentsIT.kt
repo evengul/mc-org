@@ -411,30 +411,28 @@ class ReporterContentsIT : WithUser() {
     }
 
     @Test
-    fun `re-tagging the position of a box in an ender chest forgets where it was`() = testApplication {
-        routing { install(AuthPlugin); apiV1Routes() }
-        val worldId = createWorld("ender-retag")
-        val projectId = createProject(worldId)
-        val token = mintReporterToken(worldId)
-        val box = tagContainer(worldId, projectId, 0, 64, 0, kind = "shulker_box")
-        push(token, containerInTransit(box, evenUuid, "Even", iron to 4L, carriedIn = "ender_chest"))
+    fun `tagging a new box where a box in an ender chest stood is a second tag, and the first keeps its place`() =
+        testApplication {
+            routing { install(AuthPlugin); apiV1Routes() }
+            val worldId = createWorld("ender-retag")
+            val projectId = createProject(worldId)
+            val token = mintReporterToken(worldId)
+            val box = tagContainer(worldId, projectId, 0, 64, 0, kind = "shulker_box")
+            push(token, containerInTransit(box, evenUuid, "Even", iron to 4L, carriedIn = "ender_chest"))
 
-        // Another box set down and tagged where this one stood; the database would refuse an ender
-        // chest left on the reset, unreadable tag.
-        val response = client.post("/api/v1/worlds/$worldId/containers") {
-            header("Authorization", "Bearer ${issueToken()}")
-            contentType(ContentType.Application.Json)
-            setBody(
-                """{"dimension":"minecraft:overworld","x":0,"y":64,"z":0,
-                    "project_id":$projectId,"kind":"shulker_box"}""".trimIndent()
-            )
+            // A position is only where a box was last set down, so it says nothing about which box a
+            // tag means (MCO-873). The box in the ender chest is still the first tag's.
+            val response = postTag(worldId, projectId, 0, 64, 0, "shulker_box")
+            assertEquals(HttpStatusCode.OK, response.status, response.bodyAsText())
+
+            val tags = containerTags(worldId)
+            assertEquals(2, tags.size)
+            val first = tags.single { it.id == box }
+            assertEquals("in_transit", first.state)
+            assertEquals("ender_chest", first.carriedIn)
+            assertEquals(LocationDto("ender_chest", player = CarrierDto(evenUuid, "Even")), first.location)
+            assertEquals(4, storage(worldId).single { it.itemId == iron }.measured)
         }
-        assertEquals(HttpStatusCode.OK, response.status, response.bodyAsText())
-
-        val tag = containerTags(worldId).single { it.id == box }
-        assertEquals("unreadable", tag.state)
-        assertNull(tag.carriedIn)
-    }
 
     @Test
     fun `the database holds an ender chest only for a box in transit`() {
@@ -490,7 +488,7 @@ class ReporterContentsIT : WithUser() {
     }
 
     @Test
-    fun `re-tagging a carried box's position as another kind drops the carrier with the reading`() = testApplication {
+    fun `tagging a barrel where a carried box stood leaves the box's tag alone`() = testApplication {
         routing { install(AuthPlugin); apiV1Routes() }
         val worldId = createWorld("carried-retag")
         val projectId = createProject(worldId)
@@ -498,51 +496,62 @@ class ReporterContentsIT : WithUser() {
         val box = tagContainer(worldId, projectId, 0, 64, 0, kind = "shulker_box")
         push(reporterToken, containerInTransit(box, evenUuid, "Even", iron to 10L))
 
-        // A barrel now stands where the box was. The tag's reading resets to unreadable, and the
-        // carrier must go with it — a carrier on an unreadable tag is refused by the database.
-        val response = client.post("/api/v1/worlds/$worldId/containers") {
-            header("Authorization", "Bearer ${issueToken()}")
-            contentType(ContentType.Application.Json)
-            setBody(
-                """{"dimension":"minecraft:overworld","x":0,"y":64,"z":0,
-                    "project_id":$projectId,"kind":"barrel"}""".trimIndent()
-            )
-        }
+        val response = postTag(worldId, projectId, 0, 64, 0, "barrel")
         assertEquals(HttpStatusCode.OK, response.status, response.bodyAsText())
 
-        val tag = containerTags(worldId).single { it.id == box }
-        assertEquals("unreadable", tag.state)
-        assertNull(tag.carriedBy)
+        val tags = containerTags(worldId)
+        assertEquals(setOf("shulker_box", "barrel"), tags.map { it.kind }.toSet())
+        val boxTag = tags.single { it.id == box }
+        assertEquals("in_transit", boxTag.state)
+        assertEquals(CarrierDto(evenUuid, "Even"), boxTag.carriedBy)
+        assertEquals("unreadable", tags.single { it.kind == "barrel" }.state)
+        assertEquals(10, storage(worldId).single { it.itemId == iron }.measured)
     }
 
     @Test
-    fun `tagging a new box where a carried one stood does not inherit its carrier`() = testApplication {
-        routing { install(AuthPlugin); apiV1Routes() }
-        val worldId = createWorld("carried-replaced")
-        val projectId = createProject(worldId)
-        val reporterToken = mintReporterToken(worldId)
-        val box = tagContainer(worldId, projectId, 0, 64, 0, kind = "shulker_box")
-        push(reporterToken, containerInTransit(box, evenUuid, "Even", iron to 10L))
+    fun `tagging a new box where a carried one stood is a second tag, and the carried one keeps counting`() =
+        testApplication {
+            routing { install(AuthPlugin); apiV1Routes() }
+            val worldId = createWorld("carried-replaced")
+            val projectId = createProject(worldId)
+            val reporterToken = mintReporterToken(worldId)
+            val box = tagContainer(worldId, projectId, 0, 64, 0, kind = "shulker_box")
+            push(reporterToken, containerInTransit(box, evenUuid, "Even", iron to 10L))
 
-        // Alex sets down a different shulker box on the same spot and tags it. Same kind, so only
-        // the in-transit state says this is not the box Even is carrying.
-        val response = client.post("/api/v1/worlds/$worldId/containers") {
-            header("Authorization", "Bearer ${issueToken()}")
-            contentType(ContentType.Application.Json)
-            setBody(
-                """{"dimension":"minecraft:overworld","x":0,"y":64,"z":0,
-                    "project_id":$projectId,"kind":"shulker_box"}""".trimIndent()
-            )
+            // Alex sets down a different shulker box on the same spot and tags it. Same kind and
+            // same position, but the first tag's box is on Even, so it is not this one.
+            val response = postTag(worldId, projectId, 0, 64, 0, "shulker_box")
+            assertEquals(HttpStatusCode.OK, response.status, response.bodyAsText())
+
+            val tags = containerTags(worldId)
+            assertEquals(2, tags.size)
+            assertEquals(CarrierDto(evenUuid, "Even"), tags.single { it.id == box }.carriedBy)
+            assertEquals("unreadable", tags.single { it.id != box }.state)
+            assertEquals(10, storage(worldId).single { it.itemId == iron }.measured)
         }
-        assertEquals(HttpStatusCode.OK, response.status, response.bodyAsText())
 
-        val tag = containerTags(worldId).single { it.id == box }
-        assertEquals("unreadable", tag.state, "the next sweep reads the new box at the position")
-        assertNull(tag.carriedBy)
-        assertTrue(storage(worldId).none { it.itemId == iron }, "the carried box's contents stop counting here")
+    @Test
+    fun `re-tagging a placed box keeps its one tag, and a box tag never takes a chest's`() = testApplication {
+        routing { install(AuthPlugin); apiV1Routes() }
+        val worldId = createWorld("box-retag")
+        val projectId = createProject(worldId)
+        val other = createProject(worldId)
+        val box = tagContainer(worldId, projectId, 0, 64, 0, kind = "shulker_box")
+        val chest = tagContainer(worldId, projectId, 5, 64, 0)
+
+        assertEquals(HttpStatusCode.OK, postTag(worldId, other, 0, 64, 0, "shulker_box").status)
+        // A box tag at a chest's position: the chest was broken and a box set down before the
+        // reporter saw it. The chest's tag goes at the next read; it is not taken over.
+        assertEquals(HttpStatusCode.OK, postTag(worldId, other, 5, 64, 0, "shulker_box").status)
+
+        val tags = containerTags(worldId)
+        assertEquals(3, tags.size)
+        assertEquals(other, tags.single { it.id == box }.projectId, "the placed box's own tag moved project")
+        assertEquals(projectId, tags.single { it.id == chest }.projectId)
+        assertEquals("chest", tags.single { it.id == chest }.kind)
     }
 
-    // ── A placed box takes its tag with it (MCO-630) ───────────────────────────
+    // ── A placed box takes its tag with it (MCO-630, MCO-873) ─────────────────────
 
     @Test
     fun `a box set down somewhere new takes its tag there, and keeps counting`() = testApplication {
@@ -553,67 +562,106 @@ class ReporterContentsIT : WithUser() {
         val box = tagContainer(worldId, projectId, 0, 64, 0, kind = "shulker_box")
         push(token, containerInTransit(box, evenUuid, "Even", iron to 10L))
 
-        val response = push(token, containerMovedTo(box, "minecraft:the_nether", 5, 70, -3, iron to 10L))
+        val response = push(token, containerAt(box, "placed", "minecraft:the_nether", 5, 70, -3, iron to 10L))
         assertEquals(HttpStatusCode.OK, response.status, response.bodyAsText())
-        assertEquals(emptyList(), contentsResponse(response).movesRefused)
 
         val tag = containerTags(worldId).single { it.id == box }
         assertEquals(listOf("minecraft:the_nether", "5", "70", "-3"), listOf(tag.dimension, "${tag.x}", "${tag.y}", "${tag.z}"))
         assertEquals("5,70,-3", tag.groupKey)
         assertEquals("ok", tag.state)
         assertNull(tag.carriedBy)
+        assertEquals(LocationDto("placed", "minecraft:the_nether", 5, 70, -3), tag.location)
         assertEquals(projectId, tag.projectId, "the same tag, for the same project")
         assertEquals(10, storage(worldId).single { it.itemId == iron }.measured)
     }
 
     @Test
-    fun `a move sent again after it landed is accepted, since the reporter resends until confirmed`() = testApplication {
+    fun `a reporter from before the location field can still move a box with moved_to`() = testApplication {
         routing { install(AuthPlugin); apiV1Routes() }
-        val worldId = createWorld("moved-twice")
+        val worldId = createWorld("moved-legacy")
         val projectId = createProject(worldId)
         val token = mintReporterToken(worldId)
         val box = tagContainer(worldId, projectId, 0, 64, 0, kind = "shulker_box")
 
         push(token, containerMovedTo(box, "minecraft:overworld", 5, 70, -3, iron to 10L))
         val again = push(token, containerMovedTo(box, "minecraft:overworld", 5, 70, -3, iron to 12L))
-        assertEquals(emptyList(), contentsResponse(again).movesRefused, "its own position is not another tag's")
+        assertEquals(HttpStatusCode.OK, again.status, again.bodyAsText())
         assertEquals(12, storage(worldId).single { it.itemId == iron }.measured)
+        assertEquals(LocationDto("placed", "minecraft:overworld", 5, 70, -3), containerTags(worldId).single().location)
     }
 
     @Test
-    fun `a move onto another tag's position is refused, and the box reads missing`() = testApplication {
+    fun `a box set down where a chest's tag stands is moved there, not refused`() = testApplication {
         routing { install(AuthPlugin); apiV1Routes() }
-        val worldId = createWorld("moved-taken")
+        val worldId = createWorld("moved-onto-chest")
+        val boxProject = createProject(worldId)
+        val chestProject = createProject(worldId)
+        val token = mintReporterToken(worldId)
+        val box = tagContainer(worldId, boxProject, 0, 64, 0, kind = "shulker_box")
+        val chest = tagContainer(worldId, chestProject, 5, 70, -3)
+
+        // MCO-630's live test: the chest was broken and the box set down where it stood. The box's
+        // stock stays the box's project's, and the chest's tag goes when the reporter finds it gone.
+        val response = push(
+            token,
+            containerAt(box, "placed", "minecraft:overworld", 5, 70, -3, iron to 9L),
+            containerInState(chest, "gone"),
+        )
+        assertEquals(HttpStatusCode.OK, response.status, response.bodyAsText())
+
+        val tags = containerTags(worldId)
+        assertEquals(listOf(box), tags.map { it.id })
+        assertEquals(listOf(5, 70, -3), tags.single().let { listOf(it.x, it.y, it.z) })
+        assertEquals(boxProject, storage(worldId).single { it.itemId == iron }.projectId)
+    }
+
+    @Test
+    fun `a box inside a tagged chest reports the chest's position without breaking the unique key`() = testApplication {
+        routing { install(AuthPlugin); apiV1Routes() }
+        val worldId = createWorld("in-container")
         val projectId = createProject(worldId)
         val token = mintReporterToken(worldId)
-        val box = tagContainer(worldId, projectId, 0, 64, 0, kind = "shulker_box")
-        tagContainer(worldId, projectId, 5, 70, -3)
-        push(token, containerInTransit(box, evenUuid, "Even", iron to 10L))
+        val chest = tagContainer(worldId, projectId, 5, 70, -3)
+        val first = tagContainer(worldId, projectId, 0, 64, 0, kind = "shulker_box")
+        val second = tagContainer(worldId, projectId, 1, 64, 0, kind = "shulker_box")
 
-        // Claiming the reading for either tag would be a guess, so neither gets it — and the box is
-        // not where its own tag says, so it stops counting rather than keeping a stale carrier.
-        val response = push(token, containerMovedTo(box, "minecraft:overworld", 5, 70, -3, iron to 99L))
+        // Two boxes in one tagged chest. The chest counts what is in them, so the boxes count nothing
+        // while they are there (MCO-876).
+        val response = push(
+            token,
+            container(chest, iron to 20L),
+            containerAt(first, "in_container", "minecraft:overworld", 5, 70, -3),
+            containerAt(second, "in_container", "minecraft:overworld", 5, 70, -3),
+        )
         assertEquals(HttpStatusCode.OK, response.status, response.bodyAsText())
-        assertEquals(listOf(box), contentsResponse(response).movesRefused)
 
-        val tag = containerTags(worldId).single { it.id == box }
-        assertEquals(listOf(0, 64, 0), listOf(tag.x, tag.y, tag.z))
-        assertEquals("missing", tag.state)
-        assertNull(tag.carriedBy)
-        assertTrue(storage(worldId).none { it.itemId == iron }, "neither tag counts the refused reading")
+        val tags = containerTags(worldId)
+        for (box in listOf(first, second)) {
+            val tag = tags.single { it.id == box }
+            assertEquals("ok", tag.state)
+            assertEquals(LocationDto("in_container", "minecraft:overworld", 5, 70, -3), tag.location)
+        }
+        assertEquals(20, storage(worldId).single { it.itemId == iron }.measured)
+        // And the pull a restarted reporter seeds from says the same.
+        assertEquals(
+            LocationDto("in_container", "minecraft:overworld", 5, 70, -3),
+            reporterTags(token).containers.single { it.id == first }.location,
+        )
     }
 
     @Test
-    fun `only a shulker box's tag can move, because only a shulker box can be carried`() = testApplication {
+    fun `a chest's tag never moves, because a chest cannot be carried`() = testApplication {
         routing { install(AuthPlugin); apiV1Routes() }
         val worldId = createWorld("moved-chest")
         val projectId = createProject(worldId)
         val token = mintReporterToken(worldId)
         val chest = tagContainer(worldId, projectId, 0, 64, 0)
 
-        val response = push(token, containerMovedTo(chest, "minecraft:overworld", 5, 70, -3, iron to 1L))
-        assertEquals(listOf(chest), contentsResponse(response).movesRefused)
-        assertEquals(listOf(0, 64, 0), containerTags(worldId).single { it.id == chest }.let { listOf(it.x, it.y, it.z) })
+        val response = push(token, containerAt(chest, "placed", "minecraft:overworld", 5, 70, -3, iron to 1L))
+        assertEquals(HttpStatusCode.OK, response.status, response.bodyAsText())
+        val tag = containerTags(worldId).single { it.id == chest }
+        assertEquals(listOf(0, 64, 0), listOf(tag.x, tag.y, tag.z))
+        assertEquals(LocationDto("placed", "minecraft:overworld", 0, 64, 0), tag.location)
     }
 
     @Test
@@ -628,6 +676,174 @@ class ReporterContentsIT : WithUser() {
             """"moved_to":{"dimension":"minecraft:overworld","x":1,"y":2,"z":3}}"""
         assertEquals(HttpStatusCode.BadRequest, push(token, missing).status)
         assertEquals(HttpStatusCode.BadRequest, push(token, containerMovedTo(box, "", 1, 2, 3)).status)
+        val missingPlaced = """{"id":$box,"state":"missing","seen_at":"2026-09-08T10:05:00Z","items":[],""" +
+            """"location":{"kind":"placed","dimension":"minecraft:overworld","x":1,"y":2,"z":3}}"""
+        assertEquals(HttpStatusCode.BadRequest, push(token, missingPlaced).status)
+    }
+
+    @Test
+    fun `a location must be whole, and on a player exactly when in transit`() = testApplication {
+        routing { install(AuthPlugin); apiV1Routes() }
+        val worldId = createWorld("location-invalid")
+        val projectId = createProject(worldId)
+        val token = mintReporterToken(worldId)
+        val box = tagContainer(worldId, projectId, 0, 64, 0, kind = "shulker_box")
+
+        fun reading(state: String, location: String) =
+            """{"id":$box,"state":"$state","seen_at":"2026-09-08T10:05:00Z","items":[],"location":$location}"""
+        val player = """{"uuid":"$evenUuid","name":"Even"}"""
+        val refused = listOf(
+            reading("ok", """{"kind":"in_a_minecart","dimension":"minecraft:overworld","x":1,"y":2,"z":3}"""),
+            reading("ok", """{"kind":"placed","dimension":"minecraft:overworld","x":1}"""),
+            reading("in_transit", """{"kind":"carried"}"""),
+            reading("in_transit", """{"kind":"placed","dimension":"minecraft:overworld","x":1,"y":2,"z":3}"""),
+            reading("ok", """{"kind":"ender_chest","player":$player}"""),
+        )
+        for (body in refused) assertEquals(HttpStatusCode.BadRequest, push(token, body).status, body)
+        assertEquals("unreadable", containerTags(worldId).single().state, "nothing refused was stored")
+
+        assertEquals(HttpStatusCode.OK, push(token, reading("in_transit", """{"kind":"ender_chest","player":$player}""")).status)
+        val tag = reporterTags(token).containers.single()
+        assertEquals(LocationDto("ender_chest", player = CarrierDto(evenUuid, "Even")), tag.location)
+        assertEquals("ender_chest", tag.carriedIn, "still said the old way, for a reporter from before MCO-873")
+        assertEquals(CarrierDto(evenUuid, "Even"), tag.carriedBy)
+    }
+
+    // ── A tag whose container is gone is removed (MCO-873) ──────────────────────
+
+    @Test
+    fun `a container found gone loses its tag, its contents and its count`() = testApplication {
+        routing { install(AuthPlugin); apiV1Routes() }
+        val worldId = createWorld("gone")
+        val projectId = createProject(worldId)
+        val token = mintReporterToken(worldId)
+        val chest = tagContainer(worldId, projectId, 0, 64, 0)
+        val kept = tagContainer(worldId, projectId, 1, 64, 0)
+        push(token, container(chest, iron to 10L), container(kept, iron to 3L))
+
+        val response = push(token, containerInState(chest, "gone"))
+        assertEquals(HttpStatusCode.OK, response.status, response.bodyAsText())
+        assertEquals(1, contentsResponse(response).removed)
+
+        assertEquals(listOf(kept), containerTags(worldId).map { it.id })
+        assertEquals(3, storage(worldId).single { it.itemId == iron }.measured)
+        assertEquals(1, storedContentRows(worldId))
+
+        // A chest placed there later is untagged until someone tags it, and tagging it is a new tag.
+        assertEquals(HttpStatusCode.OK, postTag(worldId, projectId, 0, 64, 0, "chest").status)
+        val fresh = containerTags(worldId).single { it.id != kept }
+        assertTrue(fresh.id != chest)
+        assertEquals("unreadable", fresh.state)
+        assertEquals(false, fresh.stamped)
+    }
+
+    @Test
+    fun `a shulker box is never gone, because it can turn up again`() = testApplication {
+        routing { install(AuthPlugin); apiV1Routes() }
+        val worldId = createWorld("gone-box")
+        val projectId = createProject(worldId)
+        val token = mintReporterToken(worldId)
+        val box = tagContainer(worldId, projectId, 0, 64, 0, kind = "shulker_box")
+        push(token, containerInTransit(box, evenUuid, "Even", iron to 10L))
+
+        val response = push(token, containerInState(box, "gone"))
+        assertEquals(HttpStatusCode.OK, response.status, response.bodyAsText())
+        assertEquals(0, contentsResponse(response).removed)
+
+        val tag = containerTags(worldId).single()
+        assertEquals("missing", tag.state)
+        assertNull(tag.carriedBy)
+        assertEquals("placed", tag.location?.kind, "no longer on a player")
+        assertTrue(storage(worldId).none { it.itemId == iron })
+    }
+
+    @Test
+    fun `gone for another world's tag is rejected, not obeyed`() = testApplication {
+        routing { install(AuthPlugin); apiV1Routes() }
+        val worldId = createWorld("gone-mine")
+        val otherWorld = createWorld("gone-theirs")
+        val token = mintReporterToken(worldId)
+        val theirs = tagContainer(otherWorld, createProject(otherWorld), 0, 64, 0)
+
+        val response = push(token, containerInState(theirs, "gone"))
+        assertEquals(HttpStatusCode.OK, response.status, response.bodyAsText())
+        assertEquals(1, contentsResponse(response).rejected)
+        assertEquals(0, contentsResponse(response).removed)
+        assertEquals(1, containerTagRows(otherWorld))
+    }
+
+    @Test
+    fun `a stamp is recorded once and stays, and is returned to the reporter`() = testApplication {
+        routing { install(AuthPlugin); apiV1Routes() }
+        val worldId = createWorld("stamped")
+        val projectId = createProject(worldId)
+        val token = mintReporterToken(worldId)
+        val chest = tagContainer(worldId, projectId, 0, 64, 0)
+        assertEquals(false, reporterTags(token).containers.single().stamped)
+
+        push(token, """{"id":$chest,"state":"ok","seen_at":"2026-09-08T10:00:00Z","items":[],"stamped":true}""")
+        assertEquals(true, reporterTags(token).containers.single().stamped)
+
+        // A later reading that does not say so does not unstamp it: only the reporter writes the
+        // stamp, and a container that lost it is reported gone instead.
+        push(token, container(chest, iron to 1L))
+        assertEquals(true, reporterTags(token).containers.single().stamped)
+
+        // Re-tagging clears it: the container standing there now may be a new one, which the sweep
+        // would otherwise find unstamped and delete the tag just made.
+        assertEquals(HttpStatusCode.OK, postTag(worldId, createProject(worldId), 0, 64, 0, "chest").status)
+        assertEquals(false, reporterTags(token).containers.single().stamped)
+    }
+
+    @Test
+    fun `a gone tag named twice in one push is removed once, and the rest of the push lands`() = testApplication {
+        routing { install(AuthPlugin); apiV1Routes() }
+        val worldId = createWorld("gone-twice")
+        val projectId = createProject(worldId)
+        val token = mintReporterToken(worldId)
+        val chest = tagContainer(worldId, projectId, 0, 64, 0)
+        val kept = tagContainer(worldId, projectId, 1, 64, 0)
+
+        val response = push(token, containerInState(chest, "gone"), container(chest, iron to 5L), container(kept, iron to 3L))
+        assertEquals(HttpStatusCode.OK, response.status, response.bodyAsText())
+        assertEquals(listOf(kept), containerTags(worldId).map { it.id })
+        assertEquals(3, storage(worldId).single { it.itemId == iron }.measured)
+    }
+
+    @Test
+    fun `a box tagged where a missing box was last seen is a new tag`() = testApplication {
+        routing { install(AuthPlugin); apiV1Routes() }
+        val worldId = createWorld("missing-retag")
+        val projectId = createProject(worldId)
+        val token = mintReporterToken(worldId)
+        val box = tagContainer(worldId, projectId, 0, 64, 0, kind = "shulker_box")
+        push(token, containerInState(box, "missing"))
+
+        assertEquals(HttpStatusCode.OK, postTag(worldId, projectId, 0, 64, 0, "shulker_box").status)
+        val tags = containerTags(worldId)
+        assertEquals(2, tags.size)
+        assertEquals("missing", tags.single { it.id == box }.state)
+    }
+
+    @Test
+    fun `a box written in transit by the app before the migration still reads as carried`() = testApplication {
+        routing { install(AuthPlugin); apiV1Routes() }
+        val worldId = createWorld("deploy-window")
+        val projectId = createProject(worldId)
+        val box = tagContainer(worldId, projectId, 0, 64, 0, kind = "shulker_box")
+        // What the old app's stampTag writes: the carrier and carried_in, and no location_kind.
+        Database.getConnection().use { conn ->
+            conn.prepareStatement(
+                """
+                UPDATE container_tags
+                SET state = 'in_transit', carried_by_uuid = ?::uuid, carried_by_name = 'Even', carried_in = 'ender_chest'
+                WHERE id = ?
+                """.trimIndent()
+            ).use { st -> st.setString(1, evenUuid); st.setLong(2, box); st.executeUpdate() }
+        }
+
+        val tag = containerTags(worldId).single()
+        assertEquals(LocationDto("ender_chest", player = CarrierDto(evenUuid, "Even")), tag.location)
     }
 
     @Test
@@ -970,6 +1186,37 @@ class ReporterContentsIT : WithUser() {
         return """{"id":$id,"state":"ok","seen_at":"2026-09-08T10:20:00Z","items":[$itemJson],""" +
             """"moved_to":{"dimension":"$dimension","x":$x,"y":$y,"z":$z}}"""
     }
+
+    private fun containerAt(
+        id: Long,
+        kind: String,
+        dimension: String,
+        x: Int,
+        y: Int,
+        z: Int,
+        vararg items: Pair<String, Long>,
+    ): String {
+        val itemJson = items.joinToString(",") { """{"item_id":"${it.first}","count":${it.second}}""" }
+        return """{"id":$id,"state":"ok","seen_at":"2026-09-08T10:20:00Z","items":[$itemJson],""" +
+            """"location":{"kind":"$kind","dimension":"$dimension","x":$x,"y":$y,"z":$z}}"""
+    }
+
+    private suspend fun ApplicationTestBuilder.postTag(worldId: Int, projectId: Int, x: Int, y: Int, z: Int, kind: String) =
+        client.post("/api/v1/worlds/$worldId/containers") {
+            header("Authorization", "Bearer ${issueToken()}")
+            contentType(ContentType.Application.Json)
+            setBody(
+                """{"dimension":"minecraft:overworld","x":$x,"y":$y,"z":$z,"project_id":$projectId,"kind":"$kind"}"""
+            )
+        }
+
+    private fun containerTagRows(worldId: Int): Int =
+        Database.getConnection().use { conn ->
+            conn.prepareStatement("SELECT COUNT(*) FROM container_tags WHERE world_id = ?").use { st ->
+                st.setInt(1, worldId)
+                st.executeQuery().use { rs -> rs.next(); rs.getInt(1) }
+            }
+        }
 
     private suspend fun contentsResponse(response: HttpResponse): ReporterContentsResponse =
         apiJson.decodeFromString(ReporterContentsResponse.serializer(), response.bodyAsText())

@@ -1,6 +1,6 @@
 package app.mcorg.pipeline.resources
 
-import app.mcorg.api.CARRIED_IN_ENDER_CHEST
+import app.mcorg.api.LOCATION_ENDER_CHEST
 import app.mcorg.config.CacheManager
 import app.mcorg.pipeline.DatabaseSteps
 import app.mcorg.pipeline.Result
@@ -164,16 +164,16 @@ private object GetCarriedBoxesStep : Step<Int, AppFailure.DatabaseError, List<Ca
         DatabaseSteps.query<Int, List<CarriedBoxes>>(
             sql = SafeSQL.select(
                 """
-                SELECT carried_by_name, carried_in, COUNT(*) AS boxes
+                SELECT carried_by_name, location_kind, COUNT(*) AS boxes
                 FROM (
-                    SELECT carried_by_uuid, carried_in,
+                    SELECT carried_by_uuid, location_kind,
                            FIRST_VALUE(carried_by_name) OVER (
                                PARTITION BY carried_by_uuid ORDER BY last_seen_at DESC NULLS LAST
                            ) AS carried_by_name
                     FROM container_tags
                     WHERE project_id = ? AND state = 'in_transit'
                 ) boxes
-                GROUP BY carried_by_uuid, carried_in, carried_by_name
+                GROUP BY carried_by_uuid, location_kind, carried_by_name
                 ORDER BY boxes DESC, carried_by_name
                 """.trimIndent()
             ),
@@ -185,7 +185,7 @@ private object GetCarriedBoxesStep : Step<Int, AppFailure.DatabaseError, List<Ca
                             CarriedBoxes(
                                 playerName = rs.getString("carried_by_name"),
                                 boxes = rs.getInt("boxes"),
-                                inEnderChest = rs.getString("carried_in") == CARRIED_IN_ENDER_CHEST,
+                                inEnderChest = rs.getString("location_kind") == LOCATION_ENDER_CHEST,
                             )
                         )
                     }

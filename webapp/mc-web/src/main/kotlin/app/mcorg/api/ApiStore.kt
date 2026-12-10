@@ -4,7 +4,9 @@ import app.mcorg.pipeline.Step
 import app.mcorg.pipeline.DatabaseSteps
 import app.mcorg.pipeline.Result
 import app.mcorg.pipeline.SafeSQL
+import app.mcorg.pipeline.TransactionConnection
 import app.mcorg.pipeline.failure.AppFailure
+import app.mcorg.pipeline.getOrElse
 import java.sql.ResultSet
 import java.time.Duration
 import java.time.Instant
@@ -308,9 +310,14 @@ data class ContainerTagRow(
     val state: String,
     /** Who has it, when [state] is `in_transit`. */
     val carriedBy: Carrier? = null,
+    /** `placed`, `in_container`, `carried` or `ender_chest` (MCO-873). */
+    val locationKind: String = LOCATION_PLACED,
+    /** The reporter has written this tag's id onto the container. */
+    val stamped: Boolean = false,
+) {
     /** In their ender chest rather than on them (MCO-628). */
-    val inEnderChest: Boolean = false,
-)
+    val inEnderChest: Boolean get() = locationKind == LOCATION_ENDER_CHEST
+}
 
 private fun ResultSet.mapToContainerTag() = ContainerTagRow(
     id = getLong("id"),
@@ -326,13 +333,26 @@ private fun ResultSet.mapToContainerTag() = ContainerTagRow(
     lastSeenAt = getTimestamp("last_seen_at")?.toInstant(),
     state = getString("state"),
     carriedBy = getObject("carried_by_uuid", UUID::class.java)?.let { Carrier(it, getString("carried_by_name")) },
-    inEnderChest = getString("carried_in") == CARRIED_IN_ENDER_CHEST,
+    locationKind = locationKindOf(getString("location_kind"), getString("state"), getString("carried_in")),
+    stamped = getBoolean("stamped"),
 )
+
+/**
+ * The stored location, except for a box written `in_transit` by an app from before V2_119_0, which
+ * wrote `carried_in` and not `location_kind`. Only rows from the minutes between that migration and
+ * the app swap look like this, and the next push that names the box writes both.
+ */
+private fun locationKindOf(stored: String, state: String, carriedIn: String?): String =
+    if (state == CONTAINER_STATE_IN_TRANSIT && stored != LOCATION_CARRIED && stored != LOCATION_ENDER_CHEST) {
+        if (carriedIn == CARRIED_IN_ENDER_CHEST) LOCATION_ENDER_CHEST else LOCATION_CARRIED
+    } else {
+        stored
+    }
 
 private const val CONTAINER_TAG_COLUMNS =
     "ct.id, ct.project_id, ct.dimension, ct.x, ct.y, ct.z, ct.group_key, ct.kind, " +
         "ct.tagged_at, ct.last_seen_at, ct.state, ct.carried_by_uuid, ct.carried_by_name, " +
-        "ct.carried_in, mp.username AS tagged_by_name"
+        "ct.location_kind, ct.carried_in, ct.stamped, mp.username AS tagged_by_name"
 
 /** Every tagged container in a world, oldest first. */
 object ListContainerTagsStep : Step<Int, AppFailure.DatabaseError, List<ContainerTagRow>> {
@@ -367,77 +387,165 @@ data class UpsertContainerTagInput(
     val taggedBy: Int,
 )
 
+/** The tag as written, and the project the container belonged to before, if it was tagged already. */
+data class UpsertedContainerTag(val row: ContainerTagRow, val priorProjectId: Int?)
+
 /**
- * Creates a tag, or moves the one already at that position to the new project. Keyed on the
- * `(world_id, dimension, x, y, z)` unique constraint, so re-tagging is one row, not two.
+ * Creates a tag, or moves the one already on that container to the new project, so re-tagging is
+ * one row, not two.
+ *
+ * **Which tag is "already on that container" depends on the kind** (MCO-873). A position holds at
+ * most one container that cannot move, and the unique index says so for everything but shulker
+ * boxes. A box tag's position is only where the box was last seen, so two box tags can share one,
+ * and so can a box and the chest it sits in. Re-tagging a box therefore finds the box tag that is
+ * placed at the position, and never a chest's tag, a box that is being carried, or a `missing` box,
+ * which is somewhere else and can turn up again. A chest broken and replaced by a box gets a second
+ * tag, and the chest's goes at the reporter's next read.
  *
  * **Re-tagging the same kind keeps the reading; changing kind discards it.** Re-tagging is normally
  * the same physical container being pointed at a different project, so its last reading stays valid
  * and simply counts toward the new project — the next sweep re-filters it to that project's items.
  * But if the `kind` changed, the block itself changed: someone broke the chest and put a barrel
  * there. Keeping `state = 'ok'` then would present a reading of a container that no longer exists
- * as current, and phase B's contents hang off this row id, so those stale contents would keep
- * counting. So the reporter's columns follow `kind` — the carrier with them.
+ * as current, and the contents hang off this row id, so those stale contents would keep counting.
+ * So the reporter's columns follow `kind`.
  *
- * **Re-tagging a position whose box is being carried discards the reading too**, whatever the kind.
- * Tagging needs a block at the position, and the tag's own box is on a player, so this is a
- * different container — a second shulker box set down where the first was picked up looks the same
- * to `kind`. Keeping `in_transit` would name the first box's carrier for the second box.
+ * **Re-tagging always clears the stamp.** A re-tag is a person pointing at the container standing
+ * there now, which may be a new one: a chest broken and replaced before the sweep noticed. Kept, the
+ * stamp would make the sweep find the new chest unstamped and delete the tag just made. The same
+ * container is unharmed: it still carries a stamp with this tag's id, which matches.
  *
- * The insert and the read-back are one statement. Split in two they race: a concurrent DELETE
- * between them makes a successful write report a 500. A data-modifying CTE closes the window, and
- * the join is the only reason a read-back was needed at all.
+ * Two first tags of one position at once both find nothing and both insert. The insert skips on the
+ * unique index rather than failing, and the loser updates the winner's row instead.
+ *
+ * Tagging cannot check that a container is standing at the position: the webapp cannot see the
+ * world. A tag on an empty position is reported `gone` at the reporter's first read, and deleted.
  */
-object UpsertContainerTagStep : Step<UpsertContainerTagInput, AppFailure.DatabaseError, ContainerTagRow> {
-    override suspend fun process(input: UpsertContainerTagInput): Result<AppFailure.DatabaseError, ContainerTagRow> =
-        DatabaseSteps.query<UpsertContainerTagInput, ContainerTagRow?>(
-            sql = SafeSQL.with(
+object UpsertContainerTagStep : Step<UpsertContainerTagInput, AppFailure.DatabaseError, UpsertedContainerTag> {
+    override suspend fun process(input: UpsertContainerTagInput): Result<AppFailure.DatabaseError, UpsertedContainerTag> =
+        DatabaseSteps.transaction<UpsertContainerTagInput, UpsertedContainerTag> { tx ->
+            object : Step<UpsertContainerTagInput, AppFailure.DatabaseError, UpsertedContainerTag> {
+                override suspend fun process(
+                    inner: UpsertContainerTagInput,
+                ): Result<AppFailure.DatabaseError, UpsertedContainerTag> {
+                    var existing = findExisting(tx, inner).getOrElse { return Result.failure(it) }
+                    if (existing == null) {
+                        val inserted = insert(tx, inner).getOrElse { return Result.failure(it) }
+                        if (inserted != null) {
+                            val row = readBack(tx, inserted).getOrElse { return Result.failure(it) }
+                                ?: return Result.failure(AppFailure.DatabaseError.NoIdReturned)
+                            return Result.success(UpsertedContainerTag(row, null))
+                        }
+                        // Another request tagged this position between the look and the insert.
+                        existing = findExisting(tx, inner).getOrElse { return Result.failure(it) }
+                            ?: return Result.failure(AppFailure.DatabaseError.NoIdReturned)
+                    }
+                    update(tx, existing.first, inner).getOrElse { return Result.failure(it) }
+                    val id = existing.first
+                    val row = readBack(tx, id).getOrElse { return Result.failure(it) }
+                        ?: return Result.failure(AppFailure.DatabaseError.NoIdReturned)
+                    return Result.success(UpsertedContainerTag(row, existing?.second))
+                }
+            }
+        }.process(input)
+
+    /** The tag already on the container at this position, as (id, project_id). Locked for the update. */
+    private suspend fun findExisting(tx: TransactionConnection, input: UpsertContainerTagInput) =
+        DatabaseSteps.query<Unit, Pair<Long, Int>?>(
+            sql = SafeSQL.select(
                 """
-                WITH upserted AS (
-                    INSERT INTO container_tags
-                        (world_id, project_id, dimension, x, y, z, group_key, kind, tagged_by)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-                    ON CONFLICT (world_id, dimension, x, y, z) DO UPDATE
-                    SET project_id   = EXCLUDED.project_id,
-                        kind         = EXCLUDED.kind,
-                        group_key    = EXCLUDED.group_key,
-                        tagged_by    = EXCLUDED.tagged_by,
-                        tagged_at    = CURRENT_TIMESTAMP,
-                        state        = CASE WHEN container_tags.kind IS DISTINCT FROM EXCLUDED.kind
-                                                 OR container_tags.state = 'in_transit'
-                                            THEN 'unreadable' ELSE container_tags.state END,
-                        last_seen_at = CASE WHEN container_tags.kind IS DISTINCT FROM EXCLUDED.kind
-                                                 OR container_tags.state = 'in_transit'
-                                            THEN NULL ELSE container_tags.last_seen_at END,
-                        carried_by_uuid = NULL,
-                        carried_by_name = NULL,
-                        carried_in      = NULL
-                    RETURNING id, project_id, dimension, x, y, z, group_key, kind,
-                              tagged_by, tagged_at, last_seen_at, state, carried_by_uuid, carried_by_name,
-                              carried_in
-                )
-                SELECT ct.id, ct.project_id, ct.dimension, ct.x, ct.y, ct.z, ct.group_key, ct.kind,
-                       ct.tagged_at, ct.last_seen_at, ct.state, ct.carried_by_uuid, ct.carried_by_name,
-                       ct.carried_in, mp.username AS tagged_by_name
-                FROM upserted ct
-                LEFT JOIN minecraft_profiles mp ON mp.user_id = ct.tagged_by
+                SELECT id, project_id
+                FROM container_tags
+                WHERE world_id = ? AND dimension = ? AND x = ? AND y = ? AND z = ?
+                  AND CASE WHEN ? = 'shulker_box'
+                           THEN kind = 'shulker_box' AND location_kind = 'placed' AND state <> 'missing'
+                           ELSE kind <> 'shulker_box' END
+                ORDER BY id
+                LIMIT 1
+                FOR UPDATE
                 """.trimIndent()
             ),
-            parameterSetter = { st, i ->
-                st.setInt(1, i.worldId)
-                st.setInt(2, i.projectId)
-                st.setString(3, i.dimension)
-                st.setInt(4, i.x)
-                st.setInt(5, i.y)
-                st.setInt(6, i.z)
-                st.setString(7, i.groupKey)
-                st.setString(8, i.kind)
-                st.setInt(9, i.taggedBy)
+            parameterSetter = { st, _ ->
+                st.setInt(1, input.worldId)
+                st.setString(2, input.dimension)
+                st.setInt(3, input.x)
+                st.setInt(4, input.y)
+                st.setInt(5, input.z)
+                st.setString(6, input.kind)
             },
+            resultMapper = { if (it.next()) it.getLong("id") to it.getInt("project_id") else null },
+            transactionConnection = tx,
+        ).process(Unit)
+
+    /** The new tag's id, or null when a concurrent request took the position first. */
+    private suspend fun insert(tx: TransactionConnection, input: UpsertContainerTagInput) =
+        DatabaseSteps.query<Unit, Long?>(
+            sql = SafeSQL.insert(
+                """
+                INSERT INTO container_tags
+                    (world_id, project_id, dimension, x, y, z, group_key, kind, tagged_by)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT (world_id, dimension, x, y, z) WHERE kind <> 'shulker_box' DO NOTHING
+                RETURNING id
+                """.trimIndent()
+            ),
+            parameterSetter = { st, _ ->
+                st.setInt(1, input.worldId)
+                st.setInt(2, input.projectId)
+                st.setString(3, input.dimension)
+                st.setInt(4, input.x)
+                st.setInt(5, input.y)
+                st.setInt(6, input.z)
+                st.setString(7, input.groupKey)
+                st.setString(8, input.kind)
+                st.setInt(9, input.taggedBy)
+            },
+            resultMapper = { if (it.next()) it.getLong("id") else null },
+            transactionConnection = tx,
+        ).process(Unit)
+
+    private suspend fun update(tx: TransactionConnection, id: Long, input: UpsertContainerTagInput) =
+        DatabaseSteps.update<Unit>(
+            sql = SafeSQL.update(
+                """
+                UPDATE container_tags
+                SET project_id   = ?,
+                    group_key    = ?,
+                    tagged_by    = ?,
+                    tagged_at    = CURRENT_TIMESTAMP,
+                    state        = CASE WHEN kind IS DISTINCT FROM ? THEN 'unreadable' ELSE state END,
+                    last_seen_at = CASE WHEN kind IS DISTINCT FROM ? THEN NULL ELSE last_seen_at END,
+                    stamped      = FALSE,
+                    kind         = ?
+                WHERE id = ?
+                """.trimIndent()
+            ),
+            parameterSetter = { st, _ ->
+                st.setInt(1, input.projectId)
+                st.setString(2, input.groupKey)
+                st.setInt(3, input.taggedBy)
+                st.setString(4, input.kind)
+                st.setString(5, input.kind)
+                st.setString(6, input.kind)
+                st.setLong(7, id)
+            },
+            transactionConnection = tx,
+        ).process(Unit)
+
+    private suspend fun readBack(tx: TransactionConnection, id: Long) =
+        DatabaseSteps.query<Unit, ContainerTagRow?>(
+            sql = SafeSQL.select(
+                """
+                SELECT $CONTAINER_TAG_COLUMNS
+                FROM container_tags ct
+                LEFT JOIN minecraft_profiles mp ON mp.user_id = ct.tagged_by
+                WHERE ct.id = ?
+                """.trimIndent()
+            ),
+            parameterSetter = { st, _ -> st.setLong(1, id) },
             resultMapper = { if (it.next()) it.mapToContainerTag() else null },
-        ).process(input).flatMap {
-            if (it == null) Result.failure(AppFailure.DatabaseError.NoIdReturned) else Result.success(it)
-        }
+            transactionConnection = tx,
+        ).process(Unit)
 }
 
 /**
