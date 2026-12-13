@@ -450,6 +450,11 @@ document.addEventListener('change', function (e) {
 // to build it answers with partials, whose settle fires on the document rather than on what they
 // replaced, so the way it added is found by its mark.
 document.addEventListener('htmx:after:settle', function (e) {
+  // A lone way has no summary to open it by, so it is always open. A whole form swapped in (a
+  // refused save, a form filled from a design library) joins the old form's name group while that
+  // is still in the page, and the browser closes it: Makes and Uses vanished until a second way
+  // was added. Open again; nothing is focused, since nothing was added.
+  document.querySelectorAll('.production-mode--alone:not([open])').forEach(function (way) { way.open = true; });
   const added = document.querySelector('.production-mode[data-way-open]');
   if (added) {
     // Swapped in while the old rows were still there, it joined a name group with an open member
