@@ -1,7 +1,13 @@
 package app.mcorg.pipeline.idea.form
 
 import app.mcorg.pipeline.Result
+import app.mcorg.pipeline.idea.schematics.SOURCE_PARAM
 import app.mcorg.pipeline.idea.schematics.parseDesignFormFilesOfPostedWays
+import app.mcorg.pipeline.idea.schematics.parseFilesAtSource
+import app.mcorg.pipeline.idea.source.SOURCE_IMAGE_PARAM
+import app.mcorg.presentation.hxPartial
+import app.mcorg.presentation.templated.idea.createwizard.DESIGN_LIBRARY_BUTTON_ID
+import kotlinx.html.stream.createHTML
 import app.mcorg.pipeline.idea.schematics.parseSourceUrl
 import app.mcorg.pipeline.idea.schematics.parseWorldDownloadAtSource
 import app.mcorg.pipeline.idea.source.SourceHit
@@ -33,7 +39,8 @@ import io.ktor.server.response.respond
 suspend fun ApplicationCall.handleSearchDesignSource() {
     val query = request.queryParameters["q"]?.trim().orEmpty()
     val linked = DesignSources.all.firstNotNullOfOrNull { source -> source.keyOf(query)?.let { source to it } }
-    val source = linked?.first ?: DesignSources.all.first()
+    // A pasted link names its own library; otherwise the one whose search was typed in.
+    val source = linked?.first ?: DesignSources.named(request.queryParameters[SOURCE_NAME_PARAM]) ?: DesignSources.all.first()
     val hits = when {
         query.isEmpty() -> emptyList()
         linked != null -> when (val design = source.design(linked.second)) {
@@ -84,6 +91,7 @@ private suspend fun ApplicationCall.fillFromSource(ideaId: Int?) {
         // This design's image or none: an earlier pick's must not end up on another design.
         sourceImageUrl = design?.previewImageUrl,
         sourceNotice = notice,
+        library = postedLibrary(ideaId, params),
     )
     respondHtml(
         designFormFragment(
@@ -94,4 +102,35 @@ private suspend fun ApplicationCall.fillFromSource(ideaId: Int?) {
             defaultAuthorName = user.minecraftUsername,
         )
     )
+}
+
+/**
+ * POST /designs/create/library — the library button on a new design's title line (MCO-884): the
+ * form as posted, drawn again with that library's search open and focused, and the button removed.
+ * Nothing is asked of the library until the player searches.
+ */
+suspend fun ApplicationCall.handleOpenDesignLibrary() {
+    val user = getUser()
+    val params = receiveParameters()
+    val library = postedLibrary(ideaId = null, params) ?: run { respond(HttpStatusCode.NoContent); return }
+    val data = parseDesignForm(params, user.minecraftUsername, keepEmptyWays = true)
+    val files = parseDesignFormFilesOfPostedWays(params)
+    val sourceUrl = parseSourceUrl(params)
+    val form = editForm(ideaId = null, data, files.renumberedFor(data)).copy(
+        sourceUrl = sourceUrl ?: params[SOURCE_PARAM]?.trim(),
+        filesAtSource = parseFilesAtSource(params) || DesignSources.forUrl(sourceUrl) != null,
+        worldDownloadAtSource = parseWorldDownloadAtSource(params),
+        sourceImageUrl = params[SOURCE_IMAGE_PARAM]?.takeIf { url -> DesignSources.all.any { it.isPreviewImage(url) } },
+        library = library,
+        focusLibrary = true,
+    )
+    val formHtml = designFormFragment(
+        form = form,
+        supportedVersions = GetSupportedVersionsStep.getSupportedVersions(),
+        itemNames = formItemNames(data),
+        errors = emptyList(),
+        defaultAuthorName = user.minecraftUsername,
+    )
+    // The button has done its job: one library open at a time, and it is the one on the page.
+    respondHtml(formHtml + createHTML().hxPartial("#$DESIGN_LIBRARY_BUTTON_ID", swap = "outerHTML") {})
 }

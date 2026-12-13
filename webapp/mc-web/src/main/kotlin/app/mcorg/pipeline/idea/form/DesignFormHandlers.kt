@@ -1,6 +1,7 @@
 package app.mcorg.pipeline.idea.form
 
 import app.mcorg.presentation.templated.idea.createwizard.DESIGN_IMAGES_ID
+import app.mcorg.presentation.templated.idea.createwizard.DESIGN_LIBRARY_PARAM
 import app.mcorg.presentation.templated.idea.createwizard.SAVE_THEN_IMAGES
 import app.mcorg.presentation.templated.idea.createwizard.SAVE_THEN_PARAM
 import app.mcorg.pipeline.idea.images.GetDesignImagesStep
@@ -59,6 +60,7 @@ import app.mcorg.presentation.templated.idea.createwizard.draftProductionFields
 import app.mcorg.presentation.templated.idea.createwizard.placedIn
 import app.mcorg.presentation.templated.idea.createwizard.DESIGN_SAVE_HINTS_ID
 import app.mcorg.presentation.templated.idea.createwizard.saveHints
+import io.ktor.http.Parameters
 import kotlinx.html.stream.createHTML
 
 /**
@@ -67,7 +69,10 @@ import kotlinx.html.stream.createHTML
  */
 suspend fun ApplicationCall.handleGetNewDesignForm() {
     val user = getUser()
-    respondHtml(designFormPage(user, DesignForm(ideaId = null, data = DesignFormData()), GetSupportedVersionsStep.getSupportedVersions(), emptyMap()))
+    // `?library=RedenMC` opens with that library's search, focused (MCO-884); an unknown name is ignored.
+    val library = DesignSources.named(request.queryParameters[DESIGN_LIBRARY_PARAM])
+    val form = DesignForm(ideaId = null, data = DesignFormData(), library = library, focusLibrary = library != null)
+    respondHtml(designFormPage(user, form, GetSupportedVersionsStep.getSupportedVersions(), emptyMap()))
 }
 
 /**
@@ -166,6 +171,7 @@ private suspend fun ApplicationCall.saveDesign(ideaId: Int?) {
                     filesAtSource = filesAtSource,
                     worldDownloadAtSource = worldDownloadAtSource,
                     sourceImageUrl = sourceImageUrl,
+                    library = postedLibrary(ideaId, params),
                 ),
                 supportedVersions = GetSupportedVersionsStep.getSupportedVersions(),
                 itemNames = formItemNames(data),
@@ -334,3 +340,7 @@ internal suspend fun formItemNames(data: DesignFormData): Map<String, String> {
     }
     return GetItemDisplayNamesStep.process(ids).getOrNull().orEmpty()
 }
+
+/** The library a new design's form had open, from its hidden field (MCO-884). An existing design has none. */
+internal fun postedLibrary(ideaId: Int?, params: Parameters) =
+    if (ideaId == null) DesignSources.named(params[DESIGN_LIBRARY_PARAM]) else null

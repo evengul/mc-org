@@ -4,7 +4,9 @@ import app.mcorg.domain.model.idea.schema.CategoryValue
 import app.mcorg.pipeline.idea.images.DesignImage
 import app.mcorg.pipeline.idea.schematics.DesignFormFile
 import app.mcorg.pipeline.idea.schematics.SOURCE_PARAM
+import app.mcorg.pipeline.idea.source.DesignSource
 import app.mcorg.pipeline.idea.source.DesignSources
+import kotlinx.html.hiddenInput
 import kotlinx.html.hr
 import app.mcorg.presentation.templated.dsl.pageHeading
 import app.mcorg.presentation.templated.dsl.primaryButton
@@ -80,6 +82,10 @@ data class DesignForm(
     val sourceImageUrl: String? = null,
     /** What the form says after a pick or a pasted link (MCO-845). */
     val sourceNotice: SourceNotice? = null,
+    /** The library whose search a new design's form shows (MCO-884); none until the player asks. */
+    val library: DesignSource? = null,
+    /** The player just opened [library], so its search takes the cursor. */
+    val focusLibrary: Boolean = false,
 ) {
     /** Where Save posts: one route for a new design, the design's own for an existing one. */
     val action: String get() = if (ideaId == null) "/designs/create" else "/designs/$ideaId/edit"
@@ -118,7 +124,11 @@ fun designFormPage(
     main {
         container {
             // The design's name, or "New design", and no lead (MCO-721, board F1).
-            pageHeading(title = title)
+            // A new design offers the libraries on its title line until one is open (MCO-884, C1).
+            pageHeading(
+                title = title,
+                actions = if (form.ideaId == null && form.library == null) ({ designLibraryButton() }) else null,
+            )
             div {
                 id = DESIGN_FORM_ID
                 designFormContent(form, supportedVersions, itemNames, errors, user.minecraftUsername)
@@ -149,9 +159,10 @@ private fun FlowContent.designFormContent(
     defaultAuthorName: String,
 ) {
     val data = form.data
-    // Outside the form, so Enter in the search never saves the design. A new design only: an
-    // existing one is filled from a pasted Source link instead (MCO-845).
-    if (form.ideaId == null) designSourceSearch()
+    // Outside the form, so Enter in the search never saves the design. A new design only, and only
+    // once the player opened a library (MCO-884): an existing one is filled from a pasted Source link.
+    val library = form.library?.takeIf { form.ideaId == null }
+    library?.let { designSourceSearch(it, focus = form.focusLibrary) }
     form.sourceNotice?.let { sourceNotice(it) }
     form(classes = "idea-form") {
         encType = FormEncType.applicationXWwwFormUrlEncoded
@@ -176,6 +187,7 @@ private fun FlowContent.designFormContent(
 
         // Always visible: the two answers a save needs, and the fast path for everything else.
         sourceImageField(form.sourceImageUrl)
+        library?.let { hiddenInput(name = DESIGN_LIBRARY_PARAM) { value = it.name } }
         draftNameField(data, messages)
         draftCategorySelect(data, messages)
         designMaterialsField(form, itemNames)

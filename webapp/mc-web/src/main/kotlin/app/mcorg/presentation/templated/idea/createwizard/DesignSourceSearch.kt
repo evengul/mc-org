@@ -15,7 +15,14 @@ import app.mcorg.presentation.hxTarget
 import app.mcorg.presentation.hxTrigger
 import app.mcorg.presentation.templated.dsl.formatPlainCount
 import app.mcorg.presentation.templated.dsl.ghostButton
+import app.mcorg.presentation.templated.dsl.ButtonVariant
+import app.mcorg.presentation.templated.dsl.buttonClasses
+import app.mcorg.presentation.templated.dsl.sectionHeading
 import kotlinx.html.ButtonType
+import kotlinx.html.HTMLTag
+import kotlinx.html.button
+import kotlinx.html.details
+import kotlinx.html.summary
 import kotlinx.html.FlowContent
 import kotlinx.html.InputType
 import kotlinx.html.a
@@ -33,9 +40,10 @@ import kotlinx.html.stream.createHTML
 import kotlinx.html.ul
 
 /*
- * "Start from a design on RedenMC" (MCO-845): the top of a new design's form. A search lists the
+ * "Start from a design on RedenMC" (MCO-845): the top of a new design's form, once the player asks
+ * for it with the library button on the form's title line (MCO-884, board C1). A search lists the
  * library's designs as text, and "Use this" fills the form from the one picked. A link pasted into
- * the search, or into Source, does the same.
+ * the search, or into Source, does the same, and Source needs no button.
  *
  * Text only, on purpose: a thumbnail would be the player's browser loading the library's images,
  * which is the traffic RedenMC pays for. The one image Seam takes is copied once, at the first save.
@@ -46,6 +54,17 @@ const val DESIGN_SOURCE_QUERY_ID = "design-source-query"
 
 /** Where the search posts: the query is `q`. */
 const val DESIGN_SOURCE_SEARCH_URL = "/designs/create/source/search"
+
+/**
+ * The library whose search the form shows, by its name (MCO-884). A hidden field of the form, so a
+ * pick and a refused save draw the search again; on `/designs/create` it opens the search directly.
+ */
+const val DESIGN_LIBRARY_PARAM = "library"
+
+/** Where the library button posts the form, to get it back with the library's search open. */
+const val DESIGN_LIBRARY_OPEN_URL = "/designs/create/library"
+
+const val DESIGN_LIBRARY_BUTTON_ID = "design-library-button"
 
 /** What a pick or a pasted link sends the whole form with, so nothing typed so far is lost. */
 private const val WHOLE_FORM = "#$DESIGN_FORM_ID form.idea-form"
@@ -62,8 +81,62 @@ sealed interface SourceNotice {
     data class Failed(val source: DesignSource) : SourceNotice
 }
 
-fun FlowContent.designSourceSearch() {
-    val source = DesignSources.all.first()
+/**
+ * The library button at the end of a new design's title line (MCO-884, boards C1 and C3). One
+ * library is a button naming it; two or more are "From a library", the project menu's dropdown
+ * (np-menu) with a door per library. Each posts the form as it stands and gets it back with that
+ * library's search open and focused, so nothing typed is lost; the response also removes this.
+ */
+fun FlowContent.designLibraryButton(libraries: List<DesignSource> = DesignSources.all) {
+    val only = libraries.singleOrNull()
+    if (only != null) {
+        button(classes = buttonClasses(ButtonVariant.SECONDARY, classes = "design-library-button")) {
+            id = DESIGN_LIBRARY_BUTTON_ID
+            type = ButtonType.button
+            opensLibrary(only)
+            libraryLogo(only, "design-library-button__logo")
+            +"From ${only.name}"
+        }
+    } else if (libraries.isNotEmpty()) {
+        details("np-menu") {
+            id = DESIGN_LIBRARY_BUTTON_ID
+            summary(buttonClasses(ButtonVariant.SECONDARY, classes = "np-menu__trigger design-library-button")) { +"From a library" }
+            div("np-menu__panel") {
+                div("np-menu__header") { sectionHeading("Libraries") }
+                libraries.forEach { source ->
+                    button(classes = "np-menu__door") {
+                        type = ButtonType.button
+                        opensLibrary(source)
+                        libraryLogo(source, "design-library-button__logo")
+                        span("np-menu__door-text") {
+                            span("np-menu__door-title") { +source.name }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun HTMLTag.opensLibrary(source: DesignSource) {
+    hxPost(DESIGN_LIBRARY_OPEN_URL)
+    hxInclude(WHOLE_FORM)
+    // A library's name is its adapter's own constant, so it needs no escaping in JSON.
+    attributes["hx-vals"] = """{"$DESIGN_LIBRARY_PARAM":"${source.name}"}"""
+    hxTarget("#$DESIGN_FORM_ID")
+    hxSwap("outerHTML")
+}
+
+private fun FlowContent.libraryLogo(source: DesignSource, classes: String) {
+    img(src = source.logoPath, classes = classes) {
+        alt = ""
+        attributes["width"] = "20"
+        attributes["height"] = "20"
+    }
+}
+
+/** [focus]: the player just asked for it, so the cursor goes in the box. */
+fun FlowContent.designSourceSearch(source: DesignSource, focus: Boolean = false) {
     section("design-source-search") {
         div("design-source-search__head") {
             img(src = source.logoPath, classes = "design-source-credit__logo") {
@@ -79,7 +152,7 @@ fun FlowContent.designSourceSearch() {
         input(type = InputType.search, classes = "form-control") {
             id = DESIGN_SOURCE_QUERY_ID
             name = "q"
-            placeholder = "Search ${source.name}, or paste a link to a design there"
+            placeholder = "Search ${source.name}, or paste a link"
             maxLength = "200"
             attributes["autocomplete"] = "off"
             // Arrows, Enter and Escape over the results (design-source-search.js).
@@ -90,6 +163,9 @@ fun FlowContent.designSourceSearch() {
             hxTarget("#$DESIGN_SOURCE_RESULTS_ID")
             hxSwap("innerHTML")
             attributes["hx-sync"] = "this:replace"
+            // Which library the search asks; a pasted link finds its own library whatever this says.
+            attributes["hx-vals"] = """{"$SOURCE_NAME_PARAM":"${source.name}"}"""
+            if (focus) attributes["autofocus"] = ""
         }
         p("form-help-text") {
             +"Seam fills in what ${source.name} knows. The file stays there, and the design links to it. "

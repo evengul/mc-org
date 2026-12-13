@@ -14,6 +14,7 @@ import app.mcorg.pipeline.idea.createfragments.handleGetCreditNameField
 import app.mcorg.pipeline.idea.createfragments.handleAcceptLitematicReview
 import app.mcorg.pipeline.idea.createfragments.handleParseLitematica
 import app.mcorg.pipeline.idea.form.handleCreateDesign
+import app.mcorg.pipeline.idea.form.handleOpenDesignLibrary
 import app.mcorg.pipeline.idea.form.handleGetEditDesignForm
 import app.mcorg.pipeline.idea.form.handleGetNewDesignForm
 import app.mcorg.pipeline.idea.form.handleUpdateDesign
@@ -115,6 +116,11 @@ class IdeaHandler {
                                 call.handleFillNewDesignFromSource()
                             }
                         }
+                    }
+                    // The library button (MCO-884): the form back with a library's search open. It
+                    // calls no library, so it is not behind the library's rate limit.
+                    post("/library") {
+                        call.handleOpenDesignLibrary()
                     }
                     route("/litematic") {
                         limitSchematicUploads()

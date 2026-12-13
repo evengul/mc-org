@@ -179,3 +179,22 @@
 .design-source-notice__link:hover {
     color: var(--accent-hover);
 }
+
+/* The library button on a new design's title line (MCO-884, board C1): the library's logo beside
+   its name. A tap target on a phone, where the title line is the only place it has (C3). */
+.design-library-button {
+    gap: var(--space-2);
+}
+
+.design-library-button__logo {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    image-rendering: pixelated;
+}
+
+@media (max-width: 767px) {
+    .design-library-button {
+        min-height: 44px;
+    }
+}
