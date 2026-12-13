@@ -152,7 +152,7 @@ fun FlowContent.designSourceSearch(source: DesignSource, focus: Boolean = false)
         input(type = InputType.search, classes = "form-control") {
             id = DESIGN_SOURCE_QUERY_ID
             name = "q"
-            placeholder = "Search ${source.name}, or paste a link to a design there"
+            placeholder = "Search ${source.name}, or paste a link"
             maxLength = "200"
             attributes["autocomplete"] = "off"
             // Arrows, Enter and Escape over the results (design-source-search.js).
