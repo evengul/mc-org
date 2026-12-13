@@ -28,7 +28,7 @@
           live here rather than in mc-bom. kotlin.version / junit.version / flyway.version
           also appear in mc-bom (for the libraries); Dependabot bumps both occurrences.
         -->
-        <kotlin.version>2.3.21</kotlin.version>
+        <kotlin.version>2.5.0</kotlin.version>
         <junit.version>6.1.3</junit.version>
         <flyway.version>13.13.0</flyway.version>
         <surefire.version>3.6.1</surefire.version>

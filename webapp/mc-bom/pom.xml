@@ -29,7 +29,7 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 
         <!-- Families managed via their own upstream BOM -->
-        <kotlin.version>2.3.21</kotlin.version>
+        <kotlin.version>2.5.0</kotlin.version>
         <kotlinx_coroutines_version>1.11.0</kotlinx_coroutines_version>
         <ktor_version>3.6.2</ktor_version>
         <junit.version>6.1.3</junit.version>
