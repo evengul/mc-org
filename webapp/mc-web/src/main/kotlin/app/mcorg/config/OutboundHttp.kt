@@ -35,6 +35,10 @@ import java.net.SocketTimeoutException
  *    retry are what it wants from the shared client, the JSON-shaped `Step` surface of
  *    [ApiProvider] is not, so it calls the client directly. It used to be a `java.net.URL`
  *    connection with its own timeouts and no retry.
+ *    RedenMC's API and its image host (MCO-845) go through [ApiProvider] on this client too, each
+ *    call with an 8s timeout of its own (a player is waiting) and a check that a redirect did not
+ *    leave the configured host. The preview image is read as bytes, bounded at the image upload
+ *    limit, through the provider's `request` with a mapper of its own.
  *  * [webhook] — signed POSTs to subscriber callback URLs (`WebhookDeliveryPoller`). Deliberately
  *    a *separate client* on the same engine, because it wants the opposite policy on every axis:
  *    5s for every timeout (a receiver is someone else's server, and the outbox loop must not park

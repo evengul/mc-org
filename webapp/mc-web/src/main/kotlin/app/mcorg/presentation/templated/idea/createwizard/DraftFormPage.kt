@@ -75,6 +75,10 @@ data class DesignForm(
     val worldDownloadAtSource: Boolean = false,
     /** Each way to build it's Materials summary, by its index, once Materials is by way (MCO-804). */
     val wayMaterials: Map<Int, MaterialsSummary> = emptyMap(),
+    /** The preview image a source gave, copied at the first save (MCO-845). */
+    val sourceImageUrl: String? = null,
+    /** What the form says after a pick or a pasted link (MCO-845). */
+    val sourceNotice: SourceNotice? = null,
 ) {
     /** Where Save posts: one route for a new design, the design's own for an existing one. */
     val action: String get() = if (ideaId == null) "/designs/create" else "/designs/$ideaId/edit"
@@ -144,6 +148,10 @@ private fun FlowContent.designFormContent(
     defaultAuthorName: String,
 ) {
     val data = form.data
+    // Outside the form, so Enter in the search never saves the design. A new design only: an
+    // existing one is filled from a pasted Source link instead (MCO-845).
+    if (form.ideaId == null) designSourceSearch()
+    form.sourceNotice?.let { sourceNotice(it) }
     form(classes = "idea-form") {
         encType = FormEncType.applicationXWwwFormUrlEncoded
         hxPost(form.action)
@@ -166,6 +174,7 @@ private fun FlowContent.designFormContent(
         }
 
         // Always visible: the two answers a save needs, and the fast path for everything else.
+        sourceImageField(form.sourceImageUrl)
         draftNameField(data, messages)
         draftCategorySelect(data, messages)
         designMaterialsField(form, itemNames)
@@ -185,12 +194,12 @@ private fun FlowContent.designFormContent(
                 (sharingRefused && data.itemUsedFasterThanMade != null),
         )
         aboutItSection(form, messages, open = form.openImages || refused("description", "difficulty", "categoryData"))
-        optionalSection("Versions and credit", versionsAndCreditSummary(data), open = refused(*VERSIONS_AND_CREDIT_PARAMS.toTypedArray()) || sharingRefused) {
+        optionalSection("Versions and credit", versionsAndCreditSummary(data), open = refused(*VERSIONS_AND_CREDIT_PARAMS.toTypedArray()) || sharingRefused || form.sourceNotice != null) {
             draftVersionFields(data, supportedVersions, messages)
             hr("idea-form__rule")
             draftAuthorFields(data, defaultAuthorName)
             draftCreditFields(data.credits.orEmpty(), messages)
-            designSourceField(form.sourceUrl, form.worldDownloadAtSource)
+            designSourceField(form.sourceUrl, form.worldDownloadAtSource, sourceFillUrl(form.action))
         }
 
         div("idea-form__actions") {

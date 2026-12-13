@@ -53,6 +53,9 @@ import io.ktor.http.HttpMethod
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.delete
 import io.ktor.server.routing.get
+import app.mcorg.pipeline.idea.form.handleSearchDesignSource
+import app.mcorg.pipeline.idea.form.handleFillNewDesignFromSource
+import app.mcorg.pipeline.idea.form.handleFillDesignFromSource
 import io.ktor.server.routing.method
 import io.ktor.server.routing.patch
 import io.ktor.server.routing.post
@@ -101,6 +104,18 @@ class IdeaHandler {
                     post("/ways") {
                         call.handleAddWayToBuildIt()
                     }
+                    // A design library searched from the form, and the form filled from a pick or a
+                    // pasted link (MCO-845). Every call here is a call to the library.
+                    rateLimited(SeamRateLimit.DESIGN_SOURCE) {
+                        route("/source") {
+                            get("/search") {
+                                call.handleSearchDesignSource()
+                            }
+                            post {
+                                call.handleFillNewDesignFromSource()
+                            }
+                        }
+                    }
                     route("/litematic") {
                         limitSchematicUploads()
                         post {
@@ -143,6 +158,12 @@ class IdeaHandler {
                         }
                         post {
                             call.handleUpdateDesign()
+                        }
+                        // A pasted Source link that is a library's design page (MCO-845).
+                        rateLimited(SeamRateLimit.DESIGN_SOURCE) {
+                            post("/source") {
+                                call.handleFillDesignFromSource()
+                            }
                         }
                     }
                     // A design's images (MCO-645). Changed at once, not with the form's Save. The

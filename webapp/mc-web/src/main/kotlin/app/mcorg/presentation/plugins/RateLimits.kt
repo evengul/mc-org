@@ -100,6 +100,14 @@ enum class SeamRateLimit(
      */
     SOURCE_REPORT_BURST(limit = 5, period = 1.minutes, perPlayer = true),
     SOURCE_REPORT_SUSTAINED(limit = 30, period = 1.hours, perPlayer = true),
+
+    /**
+     * Searching a design library and filling the form from it (MCO-845): signed in, and every call
+     * is an outbound call to the library, which pays for its own traffic. The search waits for a
+     * 400 ms pause in typing, so a player looking for a design makes a handful a minute. Per player;
+     * the adapter's own budget bounds all players together.
+     */
+    DESIGN_SOURCE(limit = 60, period = 1.minutes, perPlayer = true),
 }
 
 /**

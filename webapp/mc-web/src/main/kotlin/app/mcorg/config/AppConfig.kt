@@ -57,6 +57,12 @@ object AppConfig {
     // public texture host and only a test has a reason to move it (to WireMock). `apply` leaves it be.
     var mojangTexturesBaseUrl: String = "https://textures.minecraft.net"
 
+    // RedenMC's API and its image host (MCO-845). Not environment variables, for the same reason:
+    // public hosts that only a test moves (to WireMock). The adapter never calls a host a response
+    // named, only these two plus a path it has checked.
+    var redenMcApiBaseUrl: String = "https://api.redenmc.com"
+    var redenMcStaticBaseUrl: String = "https://static.redenmc.com"
+
     // Username for the demo sign-in bypass. No default: when unset, demo sign-in fails closed.
     var demoUser: String? = null
 
