@@ -103,6 +103,95 @@ class DesignSourceIT : WithUser() {
 
     private fun fixture(name: String) = javaClass.getResource("/redenmc/$name")!!.readText()
 
+    // --- Opening a library (MCO-884) ------------------------------------------------------------
+
+    private val searchBox = """id="design-source-query""""
+
+    @Test
+    fun `a new design's form has the library button and no search`() = testApplication {
+        val client = app()
+        val body = client.get("/designs/create") { addAuthCookie(this) }.bodyAsText()
+        assertContains(body, """id="design-library-button"""")
+        assertContains(body, ">From RedenMC<")
+        assertFalse(body.contains(searchBox), "the search waits for the button")
+        assertEquals(0, calls.size)
+    }
+
+    @Test
+    fun `the button brings the form back with RedenMC's search focused, keeps what was typed, and removes itself`() = testApplication {
+        val client = app()
+        val response = client.submitForm(
+            "/designs/create/library",
+            form("library" to "RedenMC", "name" to "Typed", "itemRequirements[minecraft:hopper]" to "4"),
+        ) { addAuthCookie(this); htmx() }
+
+        assertEquals(HttpStatusCode.OK, response.status)
+        val body = response.bodyAsText()
+        assertContains(body, searchBox)
+        assertContains(body, "Start from a design on RedenMC")
+        assertTrue(Regex("""<input[^>]*id="design-source-query"[^>]*autofocus""").containsMatchIn(body), "the cursor goes in the search")
+        assertContains(body, """value="Typed"""")
+        assertContains(body, "minecraft:hopper")
+        assertContains(body, """name="library" value="RedenMC"""")
+        assertContains(body, """hx-target="#design-library-button" hx-swap="outerHTML"""")
+        assertEquals(0, calls.size, "opening the search asks RedenMC nothing")
+    }
+
+    @Test
+    fun `an unknown library changes nothing`() = testApplication {
+        val client = app()
+        val response = client.submitForm("/designs/create/library", form("library" to "Elsewhere")) { addAuthCookie(this); htmx() }
+        assertEquals(HttpStatusCode.NoContent, response.status)
+    }
+
+    @Test
+    fun `opening a library needs a signed-in player`() = testApplication {
+        val client = app()
+        val response = client.submitForm("/designs/create/library", form("library" to "RedenMC"))
+        assertEquals(HttpStatusCode.Found, response.status)
+    }
+
+    @Test
+    fun `a link to the form with a library opens on its search, without the button`() = testApplication {
+        val client = app()
+        val body = client.get("/designs/create?library=redenmc") { addAuthCookie(this) }.bodyAsText()
+        assertContains(body, searchBox)
+        assertFalse(body.contains("""id="design-library-button""""))
+    }
+
+    @Test
+    fun `the search stays open through a pick and a refused save, and only takes the cursor when opened`() = testApplication {
+        val client = app()
+        val picked = client.submitForm(
+            "/designs/create/source",
+            form("sourceName" to "RedenMC", "sourceKey" to "supremeraid", "library" to "RedenMC"),
+        ) { addAuthCookie(this); htmx() }.bodyAsText()
+        assertContains(picked, searchBox)
+        assertFalse(Regex("""<input[^>]*id="design-source-query"[^>]*autofocus""").containsMatchIn(picked))
+
+        val refused = client.submitForm("/designs/create", form("name" to "", "library" to "RedenMC")) { addAuthCookie(this); htmx() }.bodyAsText()
+        assertContains(refused, "Couldn't save.")
+        assertContains(refused, searchBox)
+    }
+
+    @Test
+    fun `a pasted RedenMC link fills a form with no search open, and opens none`() = testApplication {
+        val client = app()
+        val body = client.submitForm("/designs/create/source", form("source" to supremeRaid)) { addAuthCookie(this); htmx() }.bodyAsText()
+        assertContains(body, """value="4.48M Supreme Raid Farm"""")
+        assertFalse(body.contains(searchBox))
+    }
+
+    @Test
+    fun `editing a design offers no library`() = testApplication {
+        val client = app()
+        val saved = client.submitForm("/designs/create", form("name" to "My raid farm", "category" to "FARM")) { addAuthCookie(this); htmx() }
+        val id = designId(saved.headers["HX-Redirect"])
+        val body = client.get("/designs/$id/edit") { addAuthCookie(this) }.bodyAsText()
+        assertFalse(body.contains("""id="design-library-button""""))
+        assertFalse(body.contains(searchBox))
+    }
+
     // --- Picking -------------------------------------------------------------------------------
 
     @Test
