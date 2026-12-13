@@ -82,6 +82,9 @@ fun FlowContent.designSourceSearch() {
             placeholder = "Search ${source.name}, or paste a link to a design there"
             maxLength = "200"
             attributes["autocomplete"] = "off"
+            // Arrows, Enter and Escape over the results (design-source-search.js).
+            attributes["data-source-search"] = ""
+            attributes["aria-controls"] = DESIGN_SOURCE_RESULTS_ID
             hxGet(DESIGN_SOURCE_SEARCH_URL)
             hxTrigger("input changed delay:400ms, search")
             hxTarget("#$DESIGN_SOURCE_RESULTS_ID")
@@ -134,6 +137,8 @@ private fun FlowContent.sourceHit(source: DesignSource, hit: SourceHit) {
         }
         ghostButton(small = true) {
             type = ButtonType.button
+            // What Enter presses on the result marked from the keyboard (design-source-search.js).
+            attributes["data-source-use"] = ""
             hxPost(DESIGN_SOURCE_PICK_URL)
             hxInclude(WHOLE_FORM)
             // The key is held to [A-Za-z0-9_-] by the adapter, so it needs no escaping in JSON.

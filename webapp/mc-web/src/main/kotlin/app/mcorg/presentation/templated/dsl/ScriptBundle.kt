@@ -35,6 +35,7 @@ object ScriptBundle : AssetBundle(dir = "/static/scripts", extension = "js") {
         "design-form",
         "design-image-details",
         "design-image-focus",
+        "design-source-search",
         "design-ways",
         "dirty-form",
         "dom-actions",

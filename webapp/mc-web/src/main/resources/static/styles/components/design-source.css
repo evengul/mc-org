@@ -80,8 +80,15 @@
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
     gap: var(--space-2);
-    padding: var(--space-2) 0;
+    /* Inset by its own padding, so a marked row's tint reaches past the text it holds. */
+    margin: 0 calc(-1 * var(--space-2));
+    padding: var(--space-2);
     border-top: 1px solid var(--border);
+}
+
+/* Marked from the keyboard (design-source-search.js), as the item search marks its option. */
+.design-source-hit--active {
+    background: var(--bg-base);
 }
 
 .design-source-hit__text {
