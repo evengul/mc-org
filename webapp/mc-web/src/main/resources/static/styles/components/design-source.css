@@ -152,3 +152,30 @@
         min-height: 44px;
     }
 }
+
+/* Where a library design's file is (MCO-845), inside the drop zone. Lifted above the zone's file
+   input, which covers the whole zone, so the link is the thing clicked. Hidden with the zone's
+   other text once the list has rows (idea-wizard.css). */
+.material-drop__source {
+    position: relative;
+    z-index: 1;
+    font-family: var(--font-body);
+    font-size: var(--text-sm);
+    color: var(--text-primary);
+    text-align: center;
+}
+
+.design-materials:has(#draft-item-list li) .material-drop__source {
+    display: none;
+}
+
+/* Classed links miss reset.css's a:not([class]) ink, so they take it here. */
+.material-drop__source-link,
+.design-source-notice__link {
+    color: var(--accent);
+}
+
+.material-drop__source-link:hover,
+.design-source-notice__link:hover {
+    color: var(--accent-hover);
+}

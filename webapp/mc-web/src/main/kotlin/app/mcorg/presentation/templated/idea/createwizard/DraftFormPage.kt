@@ -4,6 +4,7 @@ import app.mcorg.domain.model.idea.schema.CategoryValue
 import app.mcorg.pipeline.idea.images.DesignImage
 import app.mcorg.pipeline.idea.schematics.DesignFormFile
 import app.mcorg.pipeline.idea.schematics.SOURCE_PARAM
+import app.mcorg.pipeline.idea.source.DesignSources
 import kotlinx.html.hr
 import app.mcorg.presentation.templated.dsl.pageHeading
 import app.mcorg.presentation.templated.dsl.primaryButton
@@ -217,7 +218,10 @@ private fun FlowContent.designFormContent(
 /** Materials: one list, or once the design is built more than one way, a row per way (MCO-804). */
 internal fun FlowContent.designMaterialsField(form: DesignForm, itemNames: Map<String, String>) {
     if (form.data.materialsByWay) designWayMaterialsField(form.data, itemNames, form.wayMaterials, form.files)
-    else draftItemRequirementFields(form.data, itemNames, form.materials, form.files)
+    else draftItemRequirementFields(
+        form.data, itemNames, form.materials, form.files,
+        fileAt = form.sourceUrl?.let { url -> DesignSources.forUrl(url)?.let { it.name to url } }?.takeIf { form.filesAtSource },
+    )
 }
 
 const val DESIGN_SAVE_HINTS_ID = "design-save-hints"

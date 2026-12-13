@@ -57,7 +57,7 @@ class RedactionTest {
         assertRedacted(upstream.toSourceDesignForTest().toString())
         assertRedacted(
             app.mcorg.presentation.templated.idea.createwizard.SourceNotice.Filled(
-                app.mcorg.pipeline.idea.source.RedenMc, secret, onlyBlanks = false, copiesImage = true,
+                app.mcorg.pipeline.idea.source.RedenMc, secret, "https://redenmc.com/litematica/k", onlyBlanks = false, copiesImage = true,
             ).toString()
         )
     }

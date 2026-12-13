@@ -122,6 +122,10 @@ class DesignSourceIT : WithUser() {
         assertContains(body, """value="Uploaded to RedenMC"""")
         assertContains(body, """value="Scorpio"""")
         assertContains(body, """name="sourceImage" value="$image"""")
+        // Where the materials come from: the player's own download, dropped under Materials.
+        assertContains(body, "download the .litematic from RedenMC")
+        assertContains(body, """class="material-drop__source"""")
+        assertContains(body, """href="$supremeRaid" class="material-drop__source-link"""")
         // The materials the player had already listed stay.
         assertContains(body, "minecraft:hopper")
         assertTrue(Regex("""name="filesAtSource" value="on" checked""").containsMatchIn(body), "the file stays at RedenMC")

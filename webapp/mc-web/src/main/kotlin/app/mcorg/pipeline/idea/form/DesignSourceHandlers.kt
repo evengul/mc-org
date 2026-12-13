@@ -75,7 +75,7 @@ private suspend fun ApplicationCall.fillFromSource(ideaId: Int?) {
 
     val data = design?.let { posted.filledFrom(it, onlyBlanks = ideaId != null) } ?: posted
     val notice = if (design == null) SourceNotice.Failed(source)
-        else SourceNotice.Filled(source, design.name, onlyBlanks = ideaId != null, copiesImage = design.previewImageUrl != null)
+        else SourceNotice.Filled(source, design.name, design.pageUrl, onlyBlanks = ideaId != null, copiesImage = design.previewImageUrl != null)
     val form = editForm(ideaId, data, files.renumberedFor(data)).copy(
         sourceUrl = source.pageUrl(key),
         // The library hosts the file: Seam keeps the link, never a copy (MCO-845).

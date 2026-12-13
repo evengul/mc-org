@@ -53,9 +53,9 @@ private const val WHOLE_FORM = "#$DESIGN_FORM_ID form.idea-form"
 /** What the form says after it was filled from a source, or after the source failed. */
 sealed interface SourceNotice {
     /** [onlyBlanks]: an existing design only had its empty fields filled, so the author's answers stand. */
-    data class Filled(val source: DesignSource, val designName: String, val onlyBlanks: Boolean, val copiesImage: Boolean) : SourceNotice {
+    data class Filled(val source: DesignSource, val designName: String, val pageUrl: String, val onlyBlanks: Boolean, val copiesImage: Boolean) : SourceNotice {
         // The name is the library's content (mc-web CLAUDE.md, secret-bearing types).
-        override fun toString() = "Filled(source=${source.name}, designName=${redacted(designName)}, onlyBlanks=$onlyBlanks, copiesImage=$copiesImage)"
+        override fun toString() = "Filled(source=${source.name}, designName=${redacted(designName)}, pageUrl=$pageUrl, onlyBlanks=$onlyBlanks, copiesImage=$copiesImage)"
     }
 
     /** The source could not be read. The link is kept, and everything else is the author's to fill. */
@@ -169,9 +169,19 @@ internal fun FlowContent.sourceNotice(notice: SourceNotice) {
                 span("callout__lead") { +"Filled in from ${notice.source.name}." }
                 p {
                     +if (notice.onlyBlanks) "Only the fields that were empty took ${notice.source.name}'s answers. " else ""
-                    +"Check \"${notice.designName}\", then add its materials and what it makes. "
-                    +"The file stays on ${notice.source.name}"
-                    +if (notice.copiesImage) ", and its preview image is copied into Seam when you save." else "."
+                    +"Check \"${notice.designName}\", then add what it makes. "
+                }
+                // Where the materials come from, said where it is read first: Seam keeps no copy
+                // of the file, so the player's own download is the only list there is.
+                p {
+                    +"For its materials, "
+                    a(href = notice.pageUrl, classes = "design-source-notice__link") {
+                        attributes["target"] = "_blank"
+                        attributes["rel"] = "noopener noreferrer"
+                        +"download the .litematic from ${notice.source.name}"
+                    }
+                    +" and drop it under Materials. Seam reads the list and doesn't keep the file"
+                    +if (notice.copiesImage) ". The preview image is copied into Seam when you save." else "."
                 }
             }
         }
