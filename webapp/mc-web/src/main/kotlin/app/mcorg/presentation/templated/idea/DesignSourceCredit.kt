@@ -15,7 +15,7 @@ import kotlinx.html.span
  *
  * The logo is Seam's own copy under /static: a design page never loads anything from the library.
  */
-fun FlowContent.designSourceCredit(source: DesignSource) {
+fun FlowContent.designSourceCredit(source: DesignSource, withRisk: Boolean = true) {
     div("design-source-credit") {
         img(src = source.logoPath, classes = "design-source-credit__logo") {
             // The name is written beside it, so the logo itself says nothing more to a screen reader.
@@ -25,7 +25,8 @@ fun FlowContent.designSourceCredit(source: DesignSource) {
         }
         div("design-source-credit__text") {
             span("design-source-credit__name") { +"Hosted on ${source.name}" }
-            p("design-source-credit__risk") {
+            // Said once per page: beside the download when the page has one (see IdeaPage's Source row).
+            if (withRisk) p("design-source-credit__risk") {
                 +"${source.name} is a third-party site. Seam hasn't checked its files, so download them at your own risk."
             }
         }

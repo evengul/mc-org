@@ -49,8 +49,8 @@ object RedenMc : DesignSource {
     override val name = "RedenMC"
     override val logoPath = "/static/images/sources/redenmc.png"
 
-    /** What a search lists. RedenMC's own cap is 100. */
-    private const val SEARCH_PAGE_SIZE = 20
+    /** What a search lists: enough to find a design by name, few enough to keep the form in reach. RedenMC's own cap is 100. */
+    private const val SEARCH_PAGE_SIZE = 10
 
     /** A player is waiting on every call, so a source that is slow has failed. */
     private const val TIMEOUT_MS = 8_000L

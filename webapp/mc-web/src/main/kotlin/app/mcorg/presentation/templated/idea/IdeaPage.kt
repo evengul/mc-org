@@ -156,7 +156,8 @@ private fun FlowContent.designFacts(idea: Idea, canManage: Boolean, sharedWith: 
                     // which already says what the world download's own note would.
                     val library = DesignSources.forUrl(sourceUrl)
                     if (schematics.worldDownloadOffered) designWorldDownloadNote(withRisk = library == null)
-                    library?.let { designSourceCredit(it) }
+                    // The full note goes beside the download, in the Schematic block, when there is one.
+                    library?.let { designSourceCredit(it, withRisk = !schematics.offeredAtSource) }
                 }
             }
             // Who did which part (MCO-837). Only when there are any: a design without stays as it was.

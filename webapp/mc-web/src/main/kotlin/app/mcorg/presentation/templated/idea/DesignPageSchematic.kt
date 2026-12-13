@@ -54,11 +54,11 @@ fun FlowContent.designSchematic(idea: Idea, schematics: DesignSchematics) {
         }
         p("design-schematic__credit") {
             +schematicCredit(idea)
-            if (source != null) {
+            // The library's own credit already links it, just above.
+            if (source != null && !(atSource && library != null)) {
                 +" · "
                 externalLink(source) {
                     +when {
-                        atSource && library != null -> "from ${library.name}"
                         atSource -> "from the maker's page"
                         else -> "from the original post"
                     }

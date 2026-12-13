@@ -60,8 +60,10 @@
     gap: var(--space-2);
 }
 
+/* Outside .idea-form, so it takes the form labels' ink itself. */
 .design-source-search__label {
     margin: 0;
+    color: var(--text-primary);
 }
 
 .design-source-results {
@@ -72,11 +74,11 @@
     flex-direction: column;
 }
 
+/* The actions keep their column whatever the text's length; on a phone they go under it. */
 .design-source-hit {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
-    justify-content: space-between;
     gap: var(--space-2);
     padding: var(--space-2) 0;
     border-top: 1px solid var(--border);
@@ -97,9 +99,16 @@
 }
 
 .design-source-hit__meta {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 0.5ch;
     font-family: var(--font-ui);
     font-size: var(--text-sm);
     color: var(--text-muted);
+}
+
+.design-source-hit__part {
+    white-space: nowrap;
 }
 
 .design-source-hit__actions {
@@ -122,4 +131,17 @@
 .design-source-notice {
     max-width: 640px;
     margin-bottom: var(--space-4);
+}
+
+@media (max-width: 767px) {
+    .design-source-hit {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    /* "Use this" is the row's main action: a full tap target on a phone (docs-product). */
+    .design-source-hit__actions > * {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+    }
 }

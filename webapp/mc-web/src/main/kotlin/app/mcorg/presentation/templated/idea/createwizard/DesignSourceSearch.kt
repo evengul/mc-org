@@ -13,6 +13,7 @@ import app.mcorg.presentation.hxPost
 import app.mcorg.presentation.hxSwap
 import app.mcorg.presentation.hxTarget
 import app.mcorg.presentation.hxTrigger
+import app.mcorg.presentation.templated.dsl.formatPlainCount
 import app.mcorg.presentation.templated.dsl.ghostButton
 import kotlinx.html.ButtonType
 import kotlinx.html.FlowContent
@@ -118,9 +119,12 @@ private fun FlowContent.sourceHit(source: DesignSource, hit: SourceHit) {
         val meta = listOfNotNull(
             hit.uploader?.let { "uploaded by $it" },
             hit.versions.takeIf { it.isNotEmpty() }?.let { versionsWords(it) },
-            hit.downloads?.let { if (it == 1) "1 download" else "$it downloads" },
+            hit.downloads?.let { if (it == 1) "1 download" else "${formatPlainCount(it.toLong())} downloads" },
         )
-        if (meta.isNotEmpty()) span("design-source-hit__meta") { +meta.joinToString(" · ") }
+        // One span per part, so a narrow line breaks between parts and never before a "·".
+        if (meta.isNotEmpty()) span("design-source-hit__meta") {
+            meta.forEachIndexed { i, part -> span("design-source-hit__part") { +(if (i == 0) part else "· $part") } }
+        }
     }
     div("design-source-hit__actions") {
         a(href = source.pageUrl(hit.key), classes = "design-source-hit__view") {
