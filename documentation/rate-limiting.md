@@ -20,6 +20,12 @@ the bill this project has been burned by before), or an outbound call.
 | `GET /designs` and `GET /designs/{id}`, signed out (MCO-691) | 60 / min | a database read per page or search |
 | `POST /files/report`, signed in or not (MCO-780) | 5 / min and 20 / hour | a `file_report` row, and the file hidden until the operator looks |
 | `POST .../plan/chain/{item}/report`, signed in (MCO-249) | 5 / min and 30 / hour **per player** | a plan derivation and a `source_report` row |
+| `/designs/create/source/**` and `POST /designs/{id}/edit/source`, signed in (MCO-845) | 60 / min **per player** | an outbound call to a design library (RedenMC), which pays for its own traffic |
+
+The design-library routes are signed in, so they fail the test above, and are limited anyway:
+every call is someone else's traffic bill. Behind the per-player limit, the adapter keeps one
+budget for all players together (`RedenMc.budget`, 120 calls a minute), so many players at once
+cannot add up to a flood either.
 
 `/auth/oidc/microsoft-redirect`, Microsoft's redirect URI, is deliberately outside the limit: it
 only renders "Signing you in…" and forwards to `microsoft-complete`, which is the request that

@@ -1,5 +1,6 @@
 package app.mcorg.presentation.templated.idea
 
+import app.mcorg.pipeline.idea.source.DesignSources
 import app.mcorg.domain.model.idea.Comment
 import app.mcorg.domain.model.idea.DesignCredit
 import app.mcorg.domain.model.idea.Idea
@@ -151,7 +152,12 @@ private fun FlowContent.designFacts(idea: Idea, canManage: Boolean, sharedWith: 
                 dt { +"Source" }
                 dd {
                     designSourceLink(sourceUrl)
-                    if (schematics.worldDownloadOffered) designWorldDownloadNote()
+                    // A library's design page carries its logo and its third-party note (MCO-845),
+                    // which already says what the world download's own note would.
+                    val library = DesignSources.forUrl(sourceUrl)
+                    if (schematics.worldDownloadOffered) designWorldDownloadNote(withRisk = library == null)
+                    // The full note goes beside the download, in the Schematic block, when there is one.
+                    library?.let { designSourceCredit(it, withRisk = !schematics.offeredAtSource) }
                 }
             }
             // Who did which part (MCO-837). Only when there are any: a design without stays as it was.

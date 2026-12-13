@@ -4,6 +4,7 @@ import app.mcorg.domain.model.idea.schema.CategoryValue
 import app.mcorg.pipeline.idea.images.DesignImage
 import app.mcorg.pipeline.idea.schematics.DesignFormFile
 import app.mcorg.pipeline.idea.schematics.SOURCE_PARAM
+import app.mcorg.pipeline.idea.source.DesignSources
 import kotlinx.html.hr
 import app.mcorg.presentation.templated.dsl.pageHeading
 import app.mcorg.presentation.templated.dsl.primaryButton
@@ -75,6 +76,10 @@ data class DesignForm(
     val worldDownloadAtSource: Boolean = false,
     /** Each way to build it's Materials summary, by its index, once Materials is by way (MCO-804). */
     val wayMaterials: Map<Int, MaterialsSummary> = emptyMap(),
+    /** The preview image a source gave, copied at the first save (MCO-845). */
+    val sourceImageUrl: String? = null,
+    /** What the form says after a pick or a pasted link (MCO-845). */
+    val sourceNotice: SourceNotice? = null,
 ) {
     /** Where Save posts: one route for a new design, the design's own for an existing one. */
     val action: String get() = if (ideaId == null) "/designs/create" else "/designs/$ideaId/edit"
@@ -144,6 +149,10 @@ private fun FlowContent.designFormContent(
     defaultAuthorName: String,
 ) {
     val data = form.data
+    // Outside the form, so Enter in the search never saves the design. A new design only: an
+    // existing one is filled from a pasted Source link instead (MCO-845).
+    if (form.ideaId == null) designSourceSearch()
+    form.sourceNotice?.let { sourceNotice(it) }
     form(classes = "idea-form") {
         encType = FormEncType.applicationXWwwFormUrlEncoded
         hxPost(form.action)
@@ -166,6 +175,7 @@ private fun FlowContent.designFormContent(
         }
 
         // Always visible: the two answers a save needs, and the fast path for everything else.
+        sourceImageField(form.sourceImageUrl)
         draftNameField(data, messages)
         draftCategorySelect(data, messages)
         designMaterialsField(form, itemNames)
@@ -185,12 +195,12 @@ private fun FlowContent.designFormContent(
                 (sharingRefused && data.itemUsedFasterThanMade != null),
         )
         aboutItSection(form, messages, open = form.openImages || refused("description", "difficulty", "categoryData"))
-        optionalSection("Versions and credit", versionsAndCreditSummary(data), open = refused(*VERSIONS_AND_CREDIT_PARAMS.toTypedArray()) || sharingRefused) {
+        optionalSection("Versions and credit", versionsAndCreditSummary(data), open = refused(*VERSIONS_AND_CREDIT_PARAMS.toTypedArray()) || sharingRefused || form.sourceNotice != null) {
             draftVersionFields(data, supportedVersions, messages)
             hr("idea-form__rule")
             draftAuthorFields(data, defaultAuthorName)
             draftCreditFields(data.credits.orEmpty(), messages)
-            designSourceField(form.sourceUrl, form.worldDownloadAtSource)
+            designSourceField(form.sourceUrl, form.worldDownloadAtSource, sourceFillUrl(form.action))
         }
 
         div("idea-form__actions") {
@@ -208,7 +218,10 @@ private fun FlowContent.designFormContent(
 /** Materials: one list, or once the design is built more than one way, a row per way (MCO-804). */
 internal fun FlowContent.designMaterialsField(form: DesignForm, itemNames: Map<String, String>) {
     if (form.data.materialsByWay) designWayMaterialsField(form.data, itemNames, form.wayMaterials, form.files)
-    else draftItemRequirementFields(form.data, itemNames, form.materials, form.files)
+    else draftItemRequirementFields(
+        form.data, itemNames, form.materials, form.files,
+        fileAt = form.sourceUrl?.let { url -> DesignSources.forUrl(url)?.let { it.name to url } }?.takeIf { form.filesAtSource },
+    )
 }
 
 const val DESIGN_SAVE_HINTS_ID = "design-save-hints"

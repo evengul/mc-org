@@ -11,7 +11,13 @@ import app.mcorg.pipeline.idea.schematics.SOURCE_PARAM
 import app.mcorg.pipeline.idea.schematics.WORLD_DOWNLOAD_AT_SOURCE_PARAM
 import app.mcorg.pipeline.idea.schematics.designFileNameParam
 import app.mcorg.pipeline.idea.schematics.designFileVariantParam
+import app.mcorg.presentation.hxInclude
 import app.mcorg.presentation.hxPartial
+import app.mcorg.presentation.hxPost
+import app.mcorg.presentation.hxSwap
+import app.mcorg.presentation.hxTarget
+import app.mcorg.presentation.hxTrigger
+import app.mcorg.pipeline.idea.source.DesignSources
 import app.mcorg.presentation.templated.dsl.fieldError
 import app.mcorg.presentation.templated.dsl.ghostButton
 import kotlinx.html.ButtonType
@@ -77,7 +83,7 @@ fun FlowContent.designFileFields(data: DesignFormData, files: List<DesignFormFil
  * message, on every design. Under the credit, because it is the other half of "where is this from".
  * Saving never needs it; sharing one not credited "I did" does.
  */
-fun FlowContent.designSourceField(sourceUrl: String?, worldDownloadAtSource: Boolean) {
+fun FlowContent.designSourceField(sourceUrl: String?, worldDownloadAtSource: Boolean, fillUrl: String) {
     div("form-group design-source") {
         label("form-label") {
             htmlFor = DESIGN_SOURCE_INPUT_ID
@@ -92,10 +98,17 @@ fun FlowContent.designSourceField(sourceUrl: String?, worldDownloadAtSource: Boo
             placeholder = "https://discord.com/channels/…"
             value = sourceUrl.orEmpty()
             maxLength = "2000"
+            // A link to a library's design page fills the form from it (MCO-845); any other link
+            // gets a 204, which leaves the form alone.
+            hxPost(fillUrl)
+            hxTrigger("change")
+            hxInclude("closest form")
+            hxTarget("#$DESIGN_FORM_ID")
+            hxSwap("outerHTML")
         }
         p("form-help-text") {
             +"The post it came from, such as a Discord message. Videos and docs go under References. "
-            +"Sharing needs it unless you made it."
+            +"Sharing needs it unless you made it. A link to a design on ${DesignSources.all.joinToString(" or ") { it.name }} fills in the rest from there."
         }
         fieldError(SOURCE_PARAM)
         // MCO-838: Seam never hosts a world download, only says the post has one.

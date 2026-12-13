@@ -3,6 +3,7 @@ package app.mcorg.presentation.templated.idea
 import app.mcorg.domain.model.idea.Idea
 import app.mcorg.pipeline.idea.schematics.DesignSchematic
 import app.mcorg.pipeline.idea.schematics.DesignSchematics
+import app.mcorg.pipeline.idea.source.DesignSources
 import app.mcorg.presentation.templated.dsl.sectionHeading
 import app.mcorg.presentation.templated.files.reportFileLink
 import kotlinx.html.A
@@ -32,7 +33,15 @@ fun FlowContent.designSchematic(idea: Idea, schematics: DesignSchematics) {
     if (schematics.files.isEmpty() && !atSource) return
     section("design-page__block design-page__block--schematic design-schematic") {
         sectionHeading("Schematic", classes = "design-page__heading")
-        if (atSource && source != null) {
+        val library = DesignSources.forUrl(source)
+        if (atSource && source != null && library != null) {
+            // A library hosts it (MCO-845): the download is on its page, where the author earns from it.
+            p("design-schematic__elsewhere") {
+                +"The .litematic is on ${library.name}. "
+                externalLink(source) { +"Download it there" }
+            }
+            designSourceCredit(library)
+        } else if (atSource && source != null) {
             // The maker offers it behind a link of their own: Seam keeps the link, never the file.
             p("design-schematic__elsewhere") {
                 +"The maker offers the .litematic on their own page. "
@@ -45,9 +54,15 @@ fun FlowContent.designSchematic(idea: Idea, schematics: DesignSchematics) {
         }
         p("design-schematic__credit") {
             +schematicCredit(idea)
-            if (source != null) {
+            // The library's own credit already links it, just above.
+            if (source != null && !(atSource && library != null)) {
                 +" · "
-                externalLink(source) { +if (atSource) "from the maker's page" else "from the original post" }
+                externalLink(source) {
+                    +when {
+                        atSource -> "from the maker's page"
+                        else -> "from the original post"
+                    }
+                }
             }
         }
     }
@@ -65,9 +80,9 @@ fun FlowContent.designSourceLink(sourceUrl: String) {
  * Under the Source link when its post also offers a world download (MCO-838). Seam links to it and
  * never hosts it, because it can't vouch for what a .zip holds; the second line says so, plainly.
  */
-fun FlowContent.designWorldDownloadNote() {
+fun FlowContent.designWorldDownloadNote(withRisk: Boolean = true) {
     span("design-facts__world-download") { +"World download at the source" }
-    p("design-facts__world-download-risk") {
+    if (withRisk) p("design-facts__world-download-risk") {
         +"Seam hasn't checked the files at the source. Download them at your own risk."
     }
 }

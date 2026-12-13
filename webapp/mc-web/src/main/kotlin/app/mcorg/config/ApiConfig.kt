@@ -88,6 +88,33 @@ object MojangTexturesApiConfig : ApiConfig("https://textures.minecraft.net") {
 }
 
 /**
+ * RedenMC's undocumented public JSON API (MCO-845): search, and one design's details. Its owner
+ * said on 2026-12-12 that Seam may use it, and asked for no rate limit or User-Agent; the adapter
+ * keeps its own budget anyway ([app.mcorg.pipeline.idea.source.RedenMc]).
+ */
+object RedenMcApiConfig : ApiConfig("https://api.redenmc.com") {
+    override fun getContentType() = ContentType.Application.Json
+
+    fun searchUrl(query: String, pageSize: Int) =
+        "${AppConfig.redenMcApiBaseUrl}/api/mc-services/litematica/search?q=${query.encodeURLParameter()}&lang=en&page=1&pageSize=$pageSize"
+
+    /** [key] has been held to the adapter's key shape before it gets here: it is a path segment. */
+    fun designUrl(key: String) = "${AppConfig.redenMcApiBaseUrl}/api/mc-services/yisibite/$key/info/en"
+}
+
+/**
+ * RedenMC's image host (MCO-845). It answers only to a Referer on its whitelist, which holds
+ * `https://app.seam.gg/`; an image is copied from it once, never shown from it.
+ */
+object RedenMcStaticApiConfig : ApiConfig("https://static.redenmc.com") {
+    override fun getContentType() = ContentType.Application.Json
+    override fun acceptContentType() = ContentType.Image.Any
+
+    /** [path] has been held to `/hashed/<hash>.<ext>` before it gets here. */
+    fun imageUrl(path: String) = "${AppConfig.redenMcStaticBaseUrl}$path"
+}
+
+/**
  * @param baseUrl defaulted so existing `TestApiConfig()` call sites are unchanged. Overridable so
  * a test can point the real [DefaultApiProvider] at a WireMock port and exercise the shared
  * client's own behaviour — retry, timeouts, rate limiting — rather than a fake (MCO-354).

@@ -26,6 +26,12 @@ private data class RateLimitInfo(
     val resetTime: Instant
 )
 
+/**
+ * [url] as a log line may show it: without its query string, which logging.md keeps out of every
+ * log. A query can hold what a player typed, such as a design search (MCO-845).
+ */
+internal fun loggableUrl(url: String): String = url.substringBefore('?').substringBefore('#')
+
 /** Upper bound on how much of an upstream error body reaches the DEBUG log (MCO-338). */
 const val ERROR_BODY_LOG_LIMIT = 256
 
@@ -240,7 +246,7 @@ class DefaultApiProvider(
                         val errorBody = try {
                             response.bodyAsText()
                         } catch (e: Exception) {
-                            logger.error("Failed to read error body for URL: $url", e)
+                            logger.error("Failed to read error body for URL: {}", loggableUrl(url), e)
                             null
                         }
                         // MCO-338. Two changes to what used to be one unbounded WARN line:
@@ -259,14 +265,14 @@ class DefaultApiProvider(
                         // for callers that need to branch on it.
                         logger.warn(
                             "API request to {} failed with status {} ({} bytes of body, not logged)",
-                            url,
+                            loggableUrl(url),
                             response.status.value,
                             errorBody?.length ?: 0,
                         )
                         if (errorBody != null && logger.isDebugEnabled) {
                             logger.debug(
                                 "Error body from {} (truncated to {} chars): {}",
-                                url,
+                                loggableUrl(url),
                                 ERROR_BODY_LOG_LIMIT,
                                 errorBody.take(ERROR_BODY_LOG_LIMIT),
                             )
@@ -274,10 +280,14 @@ class DefaultApiProvider(
                         Result.failure(AppFailure.ApiError.HttpError(response.status.value, errorBody))
                     }
                 } catch (e: HttpRequestTimeoutException) {
-                    logger.error("API request timed out for URL: $url", e)
+                    // Not the exception: Ktor's timeout message repeats the full URL, query and all.
+                    logger.error("API request timed out for URL: {}", loggableUrl(url))
                     Result.failure(AppFailure.ApiError.TimeoutError)
                 } catch (e: Exception) {
-                    logger.error("API request failed for URL: $url", e)
+                    // A URL with a query can carry what a player typed (MCO-845's search), and an
+                    // exception's message can repeat the URL; then only the exception's type is logged.
+                    if (url.contains('?')) logger.error("API request failed for URL: {} ({})", loggableUrl(url), e::class.simpleName)
+                    else logger.error("API request failed for URL: {}", url, e)
                     Result.failure(when (e) {
                         is ConnectException,
                         is UnknownHostException -> AppFailure.ApiError.NetworkError

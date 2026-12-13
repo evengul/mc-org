@@ -1,0 +1,181 @@
+/* ==========================================================================
+   DESIGN SOURCE (MCO-845)
+   A design library a design comes from: its credit beside the link and the
+   download (logo, name, third-party note), and the search at the top of a new
+   design's form. The logo is Seam's own copy, a pixel-art icon, so it is
+   scaled without smoothing.
+   ========================================================================== */
+
+.design-source-credit {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-2);
+    margin-top: var(--space-2);
+}
+
+.design-source-credit__logo {
+    flex: none;
+    width: 32px;
+    height: 32px;
+    image-rendering: pixelated;
+    border-radius: var(--radius);
+}
+
+.design-source-credit__text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.design-source-credit__name {
+    font-family: var(--font-ui);
+    font-size: var(--text-sm);
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+.design-source-credit__risk {
+    margin: 0;
+    font-family: var(--font-body);
+    font-size: var(--text-sm);
+    color: var(--text-muted);
+}
+
+/* As wide as the form's one column (.idea-form), which it sits above. */
+.design-source-search {
+    max-width: 640px;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    margin-bottom: var(--space-4);
+    padding: var(--space-3) var(--space-4);
+    background: var(--bg-raised);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+}
+
+.design-source-search__head {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+/* Outside .idea-form, so it takes the form labels' ink itself. */
+.design-source-search__label {
+    margin: 0;
+    color: var(--text-primary);
+}
+
+.design-source-results {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+/* The actions keep their column whatever the text's length; on a phone they go under it. */
+.design-source-hit {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--space-2);
+    /* Inset by its own padding, so a marked row's tint reaches past the text it holds. */
+    margin: 0 calc(-1 * var(--space-2));
+    padding: var(--space-2);
+    border-top: 1px solid var(--border);
+}
+
+/* Marked from the keyboard (design-source-search.js), as the item search marks its option. */
+.design-source-hit--active {
+    background: var(--bg-base);
+}
+
+.design-source-hit__text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.design-source-hit__name {
+    font-family: var(--font-body);
+    font-size: var(--text-base);
+    color: var(--text-primary);
+    overflow-wrap: anywhere;
+}
+
+.design-source-hit__meta {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 0.5ch;
+    font-family: var(--font-ui);
+    font-size: var(--text-sm);
+    color: var(--text-muted);
+}
+
+.design-source-hit__part {
+    white-space: nowrap;
+}
+
+.design-source-hit__actions {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+}
+
+/* Classed links miss reset.css's a:not([class]) ink, so they take it here. */
+.design-source-hit__view {
+    font-family: var(--font-ui);
+    font-size: var(--text-sm);
+    color: var(--accent);
+}
+
+.design-source-hit__view:hover {
+    color: var(--accent-hover);
+}
+
+.design-source-notice {
+    max-width: 640px;
+    margin-bottom: var(--space-4);
+}
+
+@media (max-width: 767px) {
+    .design-source-hit {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    /* "Use this" is the row's main action: a full tap target on a phone (docs-product). */
+    .design-source-hit__actions > * {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+    }
+}
+
+/* Where a library design's file is (MCO-845), inside the drop zone. Lifted above the zone's file
+   input, which covers the whole zone, so the link is the thing clicked. Hidden with the zone's
+   other text once the list has rows (idea-wizard.css). */
+.material-drop__source {
+    position: relative;
+    z-index: 1;
+    font-family: var(--font-body);
+    font-size: var(--text-sm);
+    color: var(--text-primary);
+    text-align: center;
+}
+
+.design-materials:has(#draft-item-list li) .material-drop__source {
+    display: none;
+}
+
+/* Classed links miss reset.css's a:not([class]) ink, so they take it here. */
+.material-drop__source-link,
+.design-source-notice__link {
+    color: var(--accent);
+}
+
+.material-drop__source-link:hover,
+.design-source-notice__link:hover {
+    color: var(--accent-hover);
+}

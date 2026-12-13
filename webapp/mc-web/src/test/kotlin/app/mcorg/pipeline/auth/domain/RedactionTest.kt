@@ -47,6 +47,29 @@ class RedactionTest {
     }
 
     @Test
+    fun `a design library's answers hide their names and text (MCO-845)`() {
+        val upstream = app.mcorg.pipeline.idea.source.RedenMcDesign(
+            key = "k", name = secret, author = app.mcorg.pipeline.idea.source.RedenMcAuthor(secret), description = secret,
+        )
+        assertRedacted(upstream.toString())
+        assertRedacted(app.mcorg.pipeline.idea.source.RedenMcAuthor(secret).toString())
+        assertRedacted(app.mcorg.pipeline.idea.source.SourceHit("k", secret, secret, emptyList(), null).toString())
+        assertRedacted(upstream.toSourceDesignForTest().toString())
+        assertRedacted(
+            app.mcorg.presentation.templated.idea.createwizard.SourceNotice.Filled(
+                app.mcorg.pipeline.idea.source.RedenMc, secret, "https://redenmc.com/litematica/k", onlyBlanks = false, copiesImage = true,
+            ).toString()
+        )
+    }
+
+    private fun app.mcorg.pipeline.idea.source.RedenMcDesign.toSourceDesignForTest() =
+        app.mcorg.pipeline.idea.source.SourceDesign(
+            source = app.mcorg.pipeline.idea.source.RedenMc, key = key, name = name, description = description,
+            author = app.mcorg.domain.model.idea.Author.SingleAuthor(secret), credits = emptyList(), versions = null,
+            category = null, references = listOf("https://example.com/$secret"), previewImageUrl = null,
+        )
+
+    @Test
     fun `redacted keeps the length and nothing else`() {
         assertEquals("<redacted:5>", redacted("abcde"))
         assertEquals("<redacted:empty>", redacted(""))

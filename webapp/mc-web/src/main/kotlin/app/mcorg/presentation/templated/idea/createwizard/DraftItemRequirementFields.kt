@@ -19,6 +19,7 @@ import kotlinx.html.ButtonType
 import kotlinx.html.FlowContent
 import kotlinx.html.InputType
 import kotlinx.html.button
+import kotlinx.html.a
 import kotlinx.html.div
 import kotlinx.html.DIV
 import kotlinx.html.span
@@ -51,6 +52,8 @@ fun FlowContent.draftItemRequirementFields(
     summary: MaterialsSummary,
     /** The .litematic files the form lists, for the summary's "From …" line. */
     files: List<DesignFormFile> = emptyList(),
+    /** The library the design's file is on (MCO-845): the drop zone says to fetch it from there. */
+    fileAt: Pair<String, String>? = null,
 ) {
     val versionRange = data.versionRange ?: MinecraftVersionRange.Unbounded
     val rows = data.itemRequirements.orEmpty()
@@ -89,6 +92,19 @@ fun FlowContent.draftItemRequirementFields(
                 attributes["hx-encoding"] = "multipart/form-data"
             }
             span("material-drop__title") { +"Drop .litematic files here" }
+            // A design from a library keeps no file, so its materials come from the player's own
+            // download: say where to get it, beside where it goes (MCO-845).
+            fileAt?.let { (library, url) ->
+                span("material-drop__source") {
+                    +"Download it from "
+                    a(href = url, classes = "material-drop__source-link") {
+                        attributes["target"] = "_blank"
+                        attributes["rel"] = "noopener noreferrer"
+                        +library
+                    }
+                    +", then drop it here. Seam reads the materials and doesn't keep the file."
+                }
+            }
             span("material-drop__hint") {
                 +"One or several, up to 12, each under 8 MB. Seam shows you the list before adding it."
             }

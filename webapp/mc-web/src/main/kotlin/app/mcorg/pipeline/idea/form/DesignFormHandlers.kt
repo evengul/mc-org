@@ -15,6 +15,9 @@ import app.mcorg.pipeline.idea.schematics.SOURCE_PARAM
 import app.mcorg.pipeline.idea.schematics.parseFilesAtSource
 import app.mcorg.pipeline.idea.schematics.parseWorldDownloadAtSource
 import app.mcorg.pipeline.idea.schematics.parseSourceUrl
+import app.mcorg.pipeline.idea.source.CopySourceImageStep
+import app.mcorg.pipeline.idea.source.DesignSources
+import app.mcorg.pipeline.idea.source.SOURCE_IMAGE_PARAM
 import app.mcorg.pipeline.idea.validators.CreditAnswer
 import app.mcorg.config.CacheManager
 import app.mcorg.domain.idea.ideaVisibilityOf
@@ -113,8 +116,12 @@ private suspend fun ApplicationCall.saveDesign(ideaId: Int?) {
     // The .litematic files the form lists, and where they came from (MCO-455).
     val files = parseDesignFormFilesOfPostedWays(params)
     val sourceUrl = parseSourceUrl(params)
-    val filesAtSource = parseFilesAtSource(params)
+    // A library's design keeps its file there (MCO-845): its author earns only from downloads on
+    // the library's own page, so Seam never keeps a copy, whatever the box says.
+    val filesAtSource = parseFilesAtSource(params) || DesignSources.forUrl(sourceUrl) != null
     val worldDownloadAtSource = parseWorldDownloadAtSource(params)
+    // A design picked from a source carries its preview image until the first save (MCO-845).
+    val sourceImageUrl = params[SOURCE_IMAGE_PARAM]?.takeIf { url -> DesignSources.all.any { it.isPreviewImage(url) } }
 
     val errors = ValidateDesignFormStep.process(ValidateDesignFormInput(params, user.minecraftUsername)).getOrNull().orEmpty().toMutableList()
     errors += designFilesFailures(params)
@@ -158,6 +165,7 @@ private suspend fun ApplicationCall.saveDesign(ideaId: Int?) {
                     sourceUrl = sourceUrl ?: params[SOURCE_PARAM]?.trim(),
                     filesAtSource = filesAtSource,
                     worldDownloadAtSource = worldDownloadAtSource,
+                    sourceImageUrl = sourceImageUrl,
                 ),
                 supportedVersions = GetSupportedVersionsStep.getSupportedVersions(),
                 itemNames = formItemNames(data),
@@ -196,6 +204,9 @@ private suspend fun ApplicationCall.saveDesign(ideaId: Int?) {
             else -> wayFiles
         }
         SaveDesignSchematicsStep().run(SaveDesignSchematicsInput(savedId, user.id, savedFiles, sourceUrl, filesAtSource, worldDownloadAtSource))
+        // Copied once, into Seam's own store, so no page ever loads it from the source (MCO-845).
+        // Best effort: a failure leaves the design saved, without an image.
+        sourceImageUrl?.let { CopySourceImageStep(savedId, user.id).process(it) }
         savedId
     }
 }
@@ -207,7 +218,7 @@ private suspend fun ApplicationCall.saveDesign(ideaId: Int?) {
  *
  * [postedFiles] are the files a refused save posted; without them, the design's own.
  */
-private suspend fun editForm(ideaId: Int?, data: DesignFormData, postedFiles: List<DesignFormFile>? = null): DesignForm {
+internal suspend fun editForm(ideaId: Int?, data: DesignFormData, postedFiles: List<DesignFormFile>? = null): DesignForm {
     // Display only: a failed read leaves the image fields empty rather than failing the form.
     val schematics = ideaId?.let { GetDesignSchematicsStep.process(it).getOrNull() } ?: DesignSchematics.NONE
     val (shown, files) = materialsByWay(data, (postedFiles ?: schematics.formFiles()).placedIn(data))
@@ -250,7 +261,7 @@ private fun materialsByWay(data: DesignFormData, files: List<DesignFormFile>): P
  * under: the posted index is found again through each way's [DesignFormProductionMode.formIndex].
  * A file of the list in Materials goes to [baseListOwner] when that list just became a way's.
  */
-private fun List<DesignFormFile>.renumberedFor(data: DesignFormData, baseListOwner: Int? = null): List<DesignFormFile> {
+internal fun List<DesignFormFile>.renumberedFor(data: DesignFormData, baseListOwner: Int? = null): List<DesignFormFile> {
     val renumbered = data.productionModes.orEmpty().withIndex()
         .mapNotNull { (i, mode) -> mode.formIndex?.let { it to i.toString() } }.toMap()
     return map { file ->
@@ -312,7 +323,7 @@ private val GetDesignVisibilityStep = DatabaseSteps.query<Int, IdeaVisibility>(
  *
  * Display only, so a failed lookup degrades to tidied ids rather than failing the page.
  */
-private suspend fun formItemNames(data: DesignFormData): Map<String, String> {
+internal suspend fun formItemNames(data: DesignFormData): Map<String, String> {
     val ids = buildSet {
         data.itemRequirements?.keys?.let(::addAll)
         data.productionModes.orEmpty().forEach { mode ->
