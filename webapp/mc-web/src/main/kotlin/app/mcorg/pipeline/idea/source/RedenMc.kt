@@ -274,7 +274,8 @@ internal fun namedDesigners(description: String?): List<String> {
     if (description == null) return emptyList()
     val lines = description.replace("\r\n", "\n").split('\n')
     for ((i, line) in lines.withIndex()) {
-        DESIGNER_INLINE.matchEntire(line.trim())?.let { return namesIn(it.groupValues[1]) }
+        // A line that names nobody ("Designer: see the credits") leaves the rest to be read.
+        DESIGNER_INLINE.matchEntire(line.trim())?.let { match -> namesIn(match.groupValues[1]).takeIf { it.isNotEmpty() }?.let { return it } }
         if (DESIGNER_HEADING.matches(line.trim())) {
             val next = lines.drop(i + 1).firstOrNull { it.isNotBlank() } ?: return emptyList()
             return namesIn(next)

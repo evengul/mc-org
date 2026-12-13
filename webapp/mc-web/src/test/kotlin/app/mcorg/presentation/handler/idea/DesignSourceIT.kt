@@ -133,11 +133,13 @@ class DesignSourceIT : WithUser() {
         val client = app()
         val response = client.submitForm(
             "/designs/create/source",
-            form("sourceName" to "RedenMC", "sourceKey" to "gone", "name" to "My own farm"),
+            // The image an earlier pick left in the form.
+            form("sourceName" to "RedenMC", "sourceKey" to "gone", "name" to "My own farm", "sourceImage" to image),
         ) { addAuthCookie(this); htmx() }
 
         assertEquals(HttpStatusCode.OK, response.status)
         val body = response.bodyAsText()
+        assertFalse(body.contains("name=\"sourceImage\""), "an earlier pick's image must not go to this design")
         assertContains(body, "Couldn't read that design from RedenMC.")
         assertContains(body, """value="My own farm"""")
         assertContains(body, """value="https://redenmc.com/litematica/gone"""")
@@ -166,6 +168,17 @@ class DesignSourceIT : WithUser() {
         val other = client.submitForm("/designs/create/source", form("source" to "https://discord.com/channels/1/2/3")) { addAuthCookie(this); htmx() }
         assertEquals(HttpStatusCode.NoContent, other.status)
         assertEquals(1, calls.size, "an ordinary link calls nobody")
+    }
+
+    @Test
+    fun `a picked key that is not a RedenMC key changes nothing and calls nobody`() = testApplication {
+        val client = app()
+        val response = client.submitForm(
+            "/designs/create/source",
+            form("sourceName" to "RedenMC", "sourceKey" to "a b\"/../x"),
+        ) { addAuthCookie(this); htmx() }
+        assertEquals(HttpStatusCode.NoContent, response.status)
+        assertEquals(0, calls.size)
     }
 
     @Test

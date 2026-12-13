@@ -79,6 +79,8 @@ class RedenMcTest {
         assertEquals(listOf("Ilmango", "Gnembon"), namedDesigners("Designers: @Ilmango, @Gnembon"))
         assertEquals(listOf("A_b"), namedDesigners("**Designed by:** @A_b"))
         assertEquals(emptyList(), namedDesigners("## Designer\n"))
+        // A line that names nobody does not end the search.
+        assertEquals(listOf("X_y"), namedDesigners("Designer: see the credits below\n## Designer\n- @X_y"))
         assertEquals(emptyList(), namedDesigners("The designer was clever."))
         assertEquals(emptyList(), namedDesigners(null))
     }

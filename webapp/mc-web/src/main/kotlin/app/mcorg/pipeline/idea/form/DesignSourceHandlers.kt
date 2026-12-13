@@ -6,7 +6,6 @@ import app.mcorg.pipeline.idea.schematics.parseSourceUrl
 import app.mcorg.pipeline.idea.schematics.parseWorldDownloadAtSource
 import app.mcorg.pipeline.idea.source.SourceHit
 import app.mcorg.pipeline.idea.source.DesignSources
-import app.mcorg.pipeline.idea.source.SOURCE_IMAGE_PARAM
 import app.mcorg.pipeline.idea.source.SOURCE_KEY_PARAM
 import app.mcorg.pipeline.idea.source.SOURCE_NAME_PARAM
 import app.mcorg.pipeline.idea.source.filledFrom
@@ -65,7 +64,10 @@ private suspend fun ApplicationCall.fillFromSource(ideaId: Int?) {
     val params = receiveParameters()
     val picked = DesignSources.named(params[SOURCE_NAME_PARAM])?.let { source -> params[SOURCE_KEY_PARAM]?.trim()?.let { source to it } }
     val linked = parseSourceUrl(params)?.let { url -> DesignSources.forUrl(url)?.let { source -> source.keyOf(url)?.let { source to it } } }
-    val (source, key) = picked ?: linked ?: run { respond(HttpStatusCode.NoContent); return }
+    val (source, key) = (picked ?: linked)
+        // A picked key becomes the Source link, so it must be one the source's own links have.
+        ?.takeIf { (source, key) -> source.keyOf(source.pageUrl(key)) == key }
+        ?: run { respond(HttpStatusCode.NoContent); return }
 
     val posted = parseDesignForm(params, user.minecraftUsername, keepEmptyWays = true)
     val files = parseDesignFormFilesOfPostedWays(params)
@@ -79,7 +81,8 @@ private suspend fun ApplicationCall.fillFromSource(ideaId: Int?) {
         // The library hosts the file: Seam keeps the link, never a copy (MCO-845).
         filesAtSource = true,
         worldDownloadAtSource = parseWorldDownloadAtSource(params),
-        sourceImageUrl = design?.previewImageUrl ?: params[SOURCE_IMAGE_PARAM]?.takeIf { url -> DesignSources.all.any { it.isPreviewImage(url) } },
+        // This design's image or none: an earlier pick's must not end up on another design.
+        sourceImageUrl = design?.previewImageUrl,
         sourceNotice = notice,
     )
     respondHtml(

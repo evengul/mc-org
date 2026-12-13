@@ -55,6 +55,11 @@ class RedactionTest {
         assertRedacted(app.mcorg.pipeline.idea.source.RedenMcAuthor(secret).toString())
         assertRedacted(app.mcorg.pipeline.idea.source.SourceHit("k", secret, secret, emptyList(), null).toString())
         assertRedacted(upstream.toSourceDesignForTest().toString())
+        assertRedacted(
+            app.mcorg.presentation.templated.idea.createwizard.SourceNotice.Filled(
+                app.mcorg.pipeline.idea.source.RedenMc, secret, onlyBlanks = false, copiesImage = true,
+            ).toString()
+        )
     }
 
     private fun app.mcorg.pipeline.idea.source.RedenMcDesign.toSourceDesignForTest() =

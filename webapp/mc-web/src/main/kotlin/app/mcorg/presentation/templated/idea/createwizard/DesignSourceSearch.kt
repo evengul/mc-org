@@ -1,5 +1,6 @@
 package app.mcorg.presentation.templated.idea.createwizard
 
+import app.mcorg.logging.redacted
 import app.mcorg.pipeline.idea.source.DesignSource
 import app.mcorg.pipeline.idea.source.DesignSources
 import app.mcorg.pipeline.idea.source.SourceHit
@@ -51,7 +52,10 @@ private const val WHOLE_FORM = "#$DESIGN_FORM_ID form.idea-form"
 /** What the form says after it was filled from a source, or after the source failed. */
 sealed interface SourceNotice {
     /** [onlyBlanks]: an existing design only had its empty fields filled, so the author's answers stand. */
-    data class Filled(val source: DesignSource, val designName: String, val onlyBlanks: Boolean, val copiesImage: Boolean) : SourceNotice
+    data class Filled(val source: DesignSource, val designName: String, val onlyBlanks: Boolean, val copiesImage: Boolean) : SourceNotice {
+        // The name is the library's content (mc-web CLAUDE.md, secret-bearing types).
+        override fun toString() = "Filled(source=${source.name}, designName=${redacted(designName)}, onlyBlanks=$onlyBlanks, copiesImage=$copiesImage)"
+    }
 
     /** The source could not be read. The link is kept, and everything else is the author's to fill. */
     data class Failed(val source: DesignSource) : SourceNotice
