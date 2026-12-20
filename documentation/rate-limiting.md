@@ -74,7 +74,7 @@ while the row exists.
 `app.seam.gg` is proxied by Cloudflare, and Cloudflare's own rate limiting would stop a flood
 before it reaches Fly. On the Free plan there is exactly **one** rate-limiting rule, matching on
 path only, with a fixed 10-second counting period and a fixed 10-second block — and that rule is
-taken by `mc-dashboard.seam.gg` (`seam-server-dashboard/plans/security-hardening.md` § 2). A
+taken by `mc-dashboard.seam.gg` (`MCO-1002` § 2). A
 10-second block would not stop a steady one request per second anyway: that is 86,400 device codes
 a day.
 
