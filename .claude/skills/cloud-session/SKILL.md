@@ -132,8 +132,8 @@ you added. The dataset is `SEED_PROJECTS` / `SEED_IDEAS` in `cli/SeedDemo.kt`.
 | `ss` | not installed; `curl -s -o /dev/null -w '%{http_code}' localhost:8080` (000 = nothing listening) |
 | the `postgres` MCP server (`.mcp.json`) | fails to connect: it `docker run`s before the hook has started Docker, and its `localhost` is the MCP container's own. Use `psql -h localhost -U postgres` (`PGPASSWORD=supersecret`) |
 
-The `start`, `commit`, `verify` and `deliver` skills each have a "Cloud session" section that
-maps their own steps.
+The `commit` and `verify` skills each have a "Cloud session" section that maps their own
+steps, and `levering` says what `sak` and `lever` from the Bas plugin do here.
 
 ## Production: the Neon, Fly and Axiom connectors
 

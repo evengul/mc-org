@@ -103,7 +103,7 @@ the other at 12:55. `list_machines` gives the current number.
 - Anything a log line can answer: errors, request cost (`sql= db_ms= plans=`, see
   [request-cost.md](request-cost.md)), ingest runs, webhook delivery.
 - `checkMonitors` for the eight monitors and their open alerts.
-- The production check after a deploy, in the `deliver` skill, step 5.
+- The production check after a deploy, in the `levering` skill, `lever` step 5.
 
 Keep the time range as narrow as the question. Queries cost GB-hours, and each result ends with
 the remaining budget.

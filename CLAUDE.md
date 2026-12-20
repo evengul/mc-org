@@ -267,12 +267,14 @@ replace `gh`, and the fixes when the JDK is 21 or Docker is down after a resume.
 
 ## Issue Tracking
 
-Linear — workspace: evegul, team: Mcorg. Do NOT create GitHub issues.
+Bas (`https://bas.evengultvedt.no`) — area `MCO`. Do NOT create GitHub issues. The Bas
+tools are deferred: find them with ToolSearch by name (`issue_get issue_save`), not by "bas".
 
-An issue runs through three skills: `/start MCO-xxx` (premise check, worktree, In Progress,
-plan), `commit` (review by subagent, commit, PR), and `/deliver` (CI, merge, deploy, cleanup —
-owner-invoked only, since merging to master deploys to production). Design rounds before an
-issue can be written: `claude-design`.
+An issue runs through three skills: `/sak MCO-xxx` (premise check, worktree, claim, plan) and
+`/lever` (CI, merge, deploy, cleanup — owner-invoked only, since merging to master deploys to
+production) from the Bas plugin, with `commit` (review by subagent, commit, PR) in between.
+What only applies here is in the `levering` skill. Design rounds before an issue can be
+written: `claude-design`.
 
 ## Critical Rules
 
@@ -280,7 +282,7 @@ issue can be written: `claude-design`.
 checkout. If `git rev-parse --abbrev-ref HEAD` is `master`, STOP and start a worktree
 (`git worktree add`, or an agent's `isolation: "worktree"`) before editing — do not edit
 files on `master`. If a worktree is impractical, at minimum create a feature branch first
-(`git checkout -b <linear-branch>`); never commit work directly onto `master`. See
+(`git checkout -b mco-xxx-short-name`); never commit work directly onto `master`. See
 the `worktree-infrastructure` skill for the mechanics. This is the FIRST thing to
 check when work begins, not an afterthought at commit time. **Cloud session** (`CLAUDE_CODE_REMOTE=true`):
 no worktree — the session's assigned `claude/*` branch is the feature branch; confirm you are on
@@ -366,7 +368,7 @@ fixtures. They are tagged `database` and run via `./webapp/scripts/test.sh --dat
 Skills live under `.claude/skills/`. Every one is already listed with its description at the
 start of a session — consult that listing rather than a table here. Two conventions are not
 visible from the listing: the `docs-*` reference skills set `user-invocable: false`, so Claude
-auto-loads them but you cannot type them as slash commands; and `linear` / `playwright` are
+auto-loads them but you cannot type them as slash commands; and `playwright` is
 user-level (`~/.claude/skills/`), shared with the other Seam repos rather than vendored here.
 
 ## Working Style
@@ -379,7 +381,7 @@ user-level (`~/.claude/skills/`), shared with the other Seam repos rather than v
 - Interview format for missing information — one focused question at a time, not a list.
 - **Findings along the way are not design problems.** A small, contained bug you find while working on something
   else is fixed in the same PR, in its own commit, with a test that reproduces it, and named in the summary. No need
-  to ask. One too big for the PR becomes a follow-up Linear issue with a disabled test (`@Disabled("MCO-xxx")`) that
+  to ask. One too big for the PR becomes a follow-up issue in Bas with a disabled test (`@Disabled("MCO-xxx")`) that
   should go green with it. Ask only when the fix needs a real design decision.
 - **Do not spelunk inside `~/.m2`, vendored jars, or other dependency caches to discover library APIs.** If you need to
   know the exact signature, class hierarchy, or DSL shape of a third-party library (e.g. `kotlinx.html`), either fetch
@@ -426,5 +428,5 @@ The `commit` skill is the procedure, including the subagent review before the PR
 - [ ] Authorization in plugins, not pipelines
 - [ ] HTMX targets match response element IDs
 - [ ] Correct import: `stream.createHTML`
-- [ ] Linear issue linked if applicable
+- [ ] `Closes MCO-xxx` or `Refs MCO-xxx` in the PR body if there is an issue
 - [ ] Graph/cost changes flagged if `mc-engine` was touched
