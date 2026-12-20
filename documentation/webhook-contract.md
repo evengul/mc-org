@@ -2,7 +2,7 @@
 
 **mc-org is the producer, and this file is canonical.** The contract previously lived only in the
 *consumer* (`seam-discord/CLAUDE.md`), which is backwards — and it matters now that
-`seam-server-dashboard/plans/discord-player-notifications.md` describes a second producer cloning
+`MCO-927` describes a second producer cloning
 the same shape.
 
 If this document and any code disagree, the code wins and this document is a bug. The pieces it
