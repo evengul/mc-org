@@ -36,7 +36,7 @@ production-backed dev database; worktrees each get their own isolated copy (belo
 Working in a worktree keeps `master` clean, lets features run in parallel without
 database or migration collisions, and matches how CI builds each PR. Use an agent's
 `isolation: "worktree"` or `git worktree add` to start. If you only realise mid-task
-that you are on `master`, immediately branch off (`git checkout -b <linear-branch>`)
+that you are on `master`, immediately branch off (`git checkout -b mco-xxx-short-name`)
 so the work leaves `master` clean — a branch is the fallback floor; a worktree is the
 default. Never edit or commit on `master` directly.
 

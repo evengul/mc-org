@@ -1,6 +1,6 @@
 ---
 name: implementer
-description: Use this agent to write code. Implements features, pipeline steps, handlers, templates, migrations, and tests from a clear task description or Linear issue.
+description: Use this agent to write code. Implements features, pipeline steps, handlers, templates, migrations, and tests from a clear task description or an issue in Bas.
 tools: Read, Write, Edit, Bash, Glob, Grep
 model: opus
 ---

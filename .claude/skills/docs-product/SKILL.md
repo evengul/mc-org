@@ -8,7 +8,7 @@ user-invocable: false
 
 MC-ORG design system. This is the ground truth for all UI implementation and review decisions.
 
-Components are described as built. Where the Webapp coherence pass (Linear project P-MCO-63) has
+Components are described as built. Where the Webapp coherence pass (project P-MCO-63 in Bas) has
 decided a change that is not built yet, the entry says **Decided, not built** and names the issue
 that builds it. Each design round updates this file in the same PR as its implementation.
 *(Rewritten to the build on 2026-11-27, MCO-617. Until then it specified a PLAN / EXEC toggle, a

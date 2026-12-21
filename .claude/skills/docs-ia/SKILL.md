@@ -11,7 +11,7 @@ decision has been made and not yet built, it is marked **Decided, not built** an
 that builds it. Read those as the target, not as a description of the code.
 
 *(This file was rewritten on 2026-11-27 (MCO-617) to match the build and the decisions of the
-Webapp coherence pass (Linear project P-MCO-63). Until then its spine was a per-project,
+Webapp coherence pass (project P-MCO-63 in Bas). Until then its spine was a per-project,
 server-persisted Plan/Execute toggle that MCO-481 had removed, and it described a mobile drawer
 that was never built. Each design round updates this file in the same PR as its implementation.)*
 

@@ -82,7 +82,7 @@ CI went green costs a push, a CI run and a second approval.
    is a bug. A finding you dismiss gets one line on why. Don't argue with a
    finding in code comments.
 4. Note the reviewed commit (`git rev-parse --short HEAD`) for the PR's
-   Review section. `/deliver` uses it to see whether anything landed after
+   Review section. `/lever` uses it to see whether anything landed after
    the review.
 
 Skip the review for docs-only and config-only changes, and say so in the PR.
@@ -133,15 +133,15 @@ gh pr create --base master --title "MCO-xxx: …" --body-file <scratchpad>/pr.md
 - Say what is different for whoever uses it, not which files changed:
   "every final project gets a panel, and the graph names the states it hid",
   not "add RoadmapPanel component".
-- Work split over several PRs: one issue per PR (see "Linear keywords").
+- Work split over several PRs: one issue per PR (see "Issue keywords").
 - About 72 characters. GitHub appends `(#n)`.
 - No issue: `chore: …`.
 
 ### Description
 
 ```
-[MCO-xxx](https://linear.app/evegul/issue/MCO-xxx): <one or two sentences:
-what the user gets, and where the work came from (parent issue, design frame)>
+<One or two sentences: what the user gets, and where the work came from
+(parent issue, design frame).>
 
 ## Why
 
@@ -187,28 +187,18 @@ Closes MCO-xxx
 Give the counts, not just "green". A tier that silently skipped its tests
 also reports success.
 
-## Linear keywords
+## Issue keywords
 
-**The issue number in the PR title can link the PR, and close the issue on
-merge.** "Can": the GitHub integration fires on some PRs and not others, so
-`/deliver` sets the final status itself (step 6). Don't rely on it either
-way. When it does fire, it closes whatever the title names: MCO-566 went to
-Done with its phase-1 PR (#487) while two phases were still left, and they
-were split out as MCO-571 and MCO-572 afterwards.
+Bas reads issue keys in the PR title, the body and the branch name, and links
+the PR to each issue it finds. Only the body's keyword changes a status:
 
-So when a PR is only part of an issue, split the remaining phases into their
-own issues before merging, or keep the number out of the title and write
-`Refs MCO-xxx` in the description.
+- `Closes MCO-xxx` (or `Fixes`, `Resolves`): the PR finishes the issue. On
+  merge it goes to `verifying`, since in MCO `done` only comes from there.
+- `Refs MCO-xxx`, or a key with no keyword: linked, and left where it is.
 
-In the description, the keyword before the issue number decides:
-
-- `Closes MCO-xxx`: the PR finishes the issue. It goes to Done.
-- `Refs MCO-xxx`: linked, but left where it is.
-
-An issue number with no keyword can move that issue too, also under "Not
-included". Describe what's left out without the number where you can. If it
-has to be there, use `Refs`, and after merge check the issue is where it was
-(`/deliver` does).
+The key in the title only links. When a PR is only part of an issue, use
+`Refs` and leave the rest open, or split the remaining phases into their own
+issues first.
 
 ## Stacked PRs
 

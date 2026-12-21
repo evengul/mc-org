@@ -12,6 +12,6 @@ Last migration: $LAST_MIGRATION
 Stack: Ktor + Kotlin, Maven (NOT Gradle), PostgreSQL + Flyway, HTMX + Kotlin HTML DSL
 Key rules: HTML-only (no JSON), auth in plugins not pipelines, import kotlinx.html.stream.createHTML
 Tests: ./webapp/scripts/test.sh (NOT bare mvn test — it skips database-tagged ITs)
-Slash commands: /add-endpoint /add-migration /add-step /commit /linear /devstart /run /migrate /start-db
+Slash commands: /add-endpoint /add-migration /add-step /commit /sak /devstart /run /migrate /start-db
 (docs-* reference skills auto-load by task — they are not slash commands)
 EOF

@@ -21,7 +21,7 @@ CLAUDE.md — this skill covers the planning altitude on top of them.
   personas, build phases, progressive disclosure) and `/docs-product`
   (design intent). A plan that conflicts with the IA is wrong even if it is
   technically sound.
-- Check the current build phase against docs-ia and recent Linear activity —
+- Check the current build phase against docs-ia and recent activity in Bas —
   don't assume; phases advance.
 
 ## The user-visibility question
@@ -61,5 +61,5 @@ so the human checkpoint reviews exactly that change and nothing else.
 A plan is ready when it names: modules touched (and which need a
 sub-CLAUDE.md read first), new routes/steps/migrations, the skills to load
 during implementation, the test tiers the change requires, and what is
-explicitly out of scope. Track the work in Linear (`/linear`) — specs live
-in the Linear issue, not in files.
+explicitly out of scope. Track the work in Bas (area `MCO`, `issue_save`) — specs
+live in the issue, not in files.

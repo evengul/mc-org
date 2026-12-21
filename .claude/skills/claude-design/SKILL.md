@@ -31,7 +31,7 @@ the first one made on a canvas.)*
    its components: what each section shows in each state, exact copy, which
    role sees what (auth plugins and template checks), links and sub-pages,
    and the Plan/Execute toggle's effect where there is one. Read the
-   neighbouring Linear issues and check their status: a neighbour that is
+   neighbouring issues in Bas and check their status: a neighbour that is
    Done may have changed the page the brief describes.
 2. **Measure it on real data.** Query the worktree's Neon branch (a fork of
    production) and write down the numbers the page shows in each state. The
@@ -86,8 +86,8 @@ the first one made on a canvas.)*
    and a status update on the project: the canvas URL, the boards and the
    frame codes (MCO-566 is the model). The canvas is linked from the issues,
    but it is not where a decision lives. Write the implementation issues with
-   `/linear`, following `seam-prioritization`. One issue per phase, so a
-   phase's PR doesn't close the rest (`commit` → "Linear keywords").
+   `issue_save` in Bas, following `seam-prioritization`. One issue per phase,
+   so a phase's PR closes only its own (`commit` → "Issue keywords").
 
 ## Changes during implementation
 
