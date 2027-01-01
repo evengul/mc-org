@@ -47,7 +47,7 @@
         <bcrypt.version>0.10.2</bcrypt.version>
         <hikari.version>7.1.0</hikari.version>
         <postgresql.version>42.7.15</postgresql.version>
-        <flyway.version>13.13.0</flyway.version>
+        <flyway.version>13.15.0</flyway.version>
         <wiremock.version>3.13.2</wiremock.version>
         <mockk.version>1.14.12</mockk.version>
         <!-- Design images (MCO-645): the JDK's ImageIO has no WebP reader. -->
