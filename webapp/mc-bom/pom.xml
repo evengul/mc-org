@@ -42,7 +42,7 @@
         <kotlinx_html_version>0.12.0</kotlinx_html_version>
         <kotlinx_io_version>0.9.3</kotlinx_io_version>
         <slf4j_version>2.0.20</slf4j_version>
-        <logback_version>1.6.8</logback_version>
+        <logback_version>1.6.10</logback_version>
         <caffeine.version>3.3.1</caffeine.version>
         <bcrypt.version>0.10.2</bcrypt.version>
         <hikari.version>7.1.0</hikari.version>
