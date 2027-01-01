@@ -100,7 +100,7 @@
             </plugin>
             <plugin>
                 <artifactId>maven-surefire-plugin</artifactId>
-                <version>3.6.1</version>
+                <version>3.7.0</version>
                 <!--
                   Two forks, each its own JVM with its own Testcontainers PostgreSQL (seam.test.fork
                   names the database, see DatabaseTestExtension). Classes still run one at a time
@@ -141,7 +141,7 @@
             </plugin>
             <plugin>
                 <artifactId>maven-failsafe-plugin</artifactId>
-                <version>3.6.1</version>
+                <version>3.7.0</version>
             </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
